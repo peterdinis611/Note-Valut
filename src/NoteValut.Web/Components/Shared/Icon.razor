@@ -1,0 +1,9 @@
+<svg class="@Class" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="@Stroke" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    @((MarkupString)LucideIcons.Markup(Name))
+</svg>
+
+@code {
+    [Parameter] public string Name { get; set; } = "file";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string Stroke { get; set; } = "1.75";
+}

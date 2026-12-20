@@ -6,7 +6,7 @@
 @inject IJSRuntime JS
 
 <div class="nv-main">
-    <p class="nv-page-icon" aria-hidden="true">🏷️</p>
+    <Icon Name="tag" Class="nv-page-icon" />
     <p class="nv-kicker">Tag</p>
     <h1 class="nv-title">@(tag is null ? "Tag" : $"#{tag.Name}")</h1>
     @if (!string.IsNullOrEmpty(error))

@@ -19,6 +19,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<NoteBlock> NoteBlocks => Set<NoteBlock>();
     public DbSet<NoteTag> NoteTags => Set<NoteTag>();
+    public DbSet<NoteFile> NoteFiles => Set<NoteFile>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -75,6 +76,15 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         builder.Entity<NoteBlock>(e =>
         {
             e.HasIndex(x => new { x.NoteId, x.SortOrder });
+        });
+
+        builder.Entity<NoteFile>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.NoteId });
+            e.Property(x => x.FileName).HasMaxLength(180);
+            e.Property(x => x.ContentType).HasMaxLength(120);
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.HasOne(x => x.Note).WithMany(x => x.Files).HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<RefreshToken>(e =>

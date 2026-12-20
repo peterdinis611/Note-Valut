@@ -10,7 +10,7 @@ using NoteValut.Infrastructure.Data;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class NoteService(NoteValutDbContext db) : INoteService
+public sealed class NoteService(NoteValutDbContext db, INoteFileService files) : INoteService
 {
     public async Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {
@@ -137,6 +137,7 @@ public sealed class NoteService(NoteValutDbContext db) : INoteService
             return false;
         }
 
+        await files.DeleteForNoteAsync(userId, id, ct);
         db.Notes.Remove(note);
         await db.SaveChangesAsync(ct);
         return true;

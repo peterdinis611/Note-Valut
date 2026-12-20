@@ -532,6 +532,8 @@ html.dark .nv-page.active {
 .nv-chev.open { transform: none; }
 
 .nv-iconbtn {
+  display: grid;
+  place-items: center;
   width: 22px;
   height: 22px;
   margin-top: 8px;
@@ -541,6 +543,11 @@ html.dark .nv-page.active {
   color: var(--mute);
   cursor: pointer;
   opacity: 0.7;
+}
+
+.nv-iconbtn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .nv-side-group:hover .nv-iconbtn,
@@ -1263,9 +1270,11 @@ html.dark .nv-home-sheet {
 }
 
 .nv-page-icon {
+  display: block;
+  width: 40px;
+  height: 40px;
   margin: 8px 0 0;
-  font-size: 40px;
-  line-height: 1;
+  color: var(--mute);
 }
 
 .nv-kicker {
@@ -1501,7 +1510,169 @@ html.dark .nv-btn { background: #e3e2e0; color: #191919; }
 .nv-event p { margin: 0; }
 .nv-event small { color: var(--mute); }
 
-.nv-stage:has(.nv-cal-page) { overflow: hidden; }
+.nv-stage:has(.nv-cal-page),
+.nv-stage:has(.nv-tasks) { overflow: hidden; }
+
+.nv-main.nv-tasks {
+  width: 100%;
+  max-width: none;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 20px 16px;
+}
+
+.nv-tasks-head .nv-page-icon { margin-top: 0; }
+
+.nv-kanban {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(240px, 1fr));
+  gap: 12px;
+  overflow: auto;
+  padding-bottom: 4px;
+}
+
+.nv-kanban-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-side);
+}
+
+.nv-kanban-col.is-drop {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--bg-side));
+}
+
+.nv-kanban-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 8px;
+}
+
+.nv-kanban-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.nv-kanban-count {
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.nv-kanban-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.nv-kanban-dot.doing { background: var(--accent); }
+.nv-kanban-dot.done { background: var(--health); }
+
+.nv-kanban-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 0 8px 10px;
+}
+
+.nv-kanban-empty {
+  margin: 8px 4px;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.nv-kanban-card {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: grab;
+  touch-action: none;
+}
+
+.nv-kanban-card:hover,
+.nv-kanban-card:focus-visible {
+  border-color: color-mix(in srgb, var(--text) 28%, var(--line));
+}
+
+.nv-kanban-card.dragging { opacity: 0.35; }
+
+.nv-kanban-card.done h3 {
+  color: var(--mute);
+  text-decoration: line-through;
+}
+
+.nv-kanban-card-top {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 16px;
+  gap: 8px;
+  align-items: start;
+}
+
+.nv-kanban-card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.nv-kanban-card .nv-check { margin-top: 2px; }
+
+.nv-kanban-grip {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  color: var(--faint);
+}
+
+.nv-kanban-move {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.nv-kanban-move .nv-select {
+  min-height: 28px;
+  width: auto;
+  flex: 1;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+.nv-kanban-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  pointer-events: none;
+  opacity: 0.96;
+  box-shadow: var(--shadow-float);
+  cursor: grabbing;
+}
+
+.nv-tasks-more { margin: 8px 0 0; }
+
+body.nv-kanban-drag,
+body.nv-kanban-drag .nv-kanban-card { cursor: grabbing; user-select: none; }
 
 .nv-cal-page {
   flex: 1;
@@ -1550,12 +1721,21 @@ html.dark .nv-btn { background: #e3e2e0; color: #191919; }
 
 .nv-cal-tools button,
 .nv-cal-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--bg);
   color: var(--text);
   padding: 5px 10px;
   cursor: pointer;
+}
+
+.nv-cal-tools button svg {
+  width: 15px;
+  height: 15px;
 }
 
 .nv-cal-switch {
@@ -1859,6 +2039,21 @@ html.dark .nv-btn { background: #e3e2e0; color: #191919; }
   cursor: pointer;
 }
 
+.nv-cal-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.nv-cal-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.nv-cal-icon:hover { background: var(--bg-hover); color: var(--text); }
+
 .nv-cal-danger { color: #c4554d; }
 
 .nv-cal-save {
@@ -2160,6 +2355,21 @@ html.dark .nv-btn { background: #e3e2e0; color: #191919; }
   cursor: pointer;
 }
 
+.nv-editor-tools button,
+.nv-bubble button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  padding: 0 7px;
+}
+
+.nv-editor-tools button svg,
+.nv-bubble button svg {
+  width: 16px;
+  height: 16px;
+}
+
 .nv-editor-tools button:hover,
 .nv-bubble button:hover,
 .nv-slash button:hover,
@@ -2306,6 +2516,7 @@ html.dark .nv-btn { background: #e3e2e0; color: #191919; }
   height: auto;
   margin: 0.8em 0;
   border-radius: 6px;
+  cursor: zoom-in;
 }
 .nv-prose img.ProseMirror-selectednode,
 .nv-prose .ProseMirror-selectednode img {
@@ -2386,14 +2597,28 @@ html.dark .nv-btn { background: #e3e2e0; color: #191919; }
 
 .nv-slash button {
   display: grid;
-  justify-items: start;
-  gap: 1px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   width: 100%;
   padding: 7px 8px;
   text-align: left;
 }
 
-.nv-slash span { color: var(--mute); font-size: 12px; }
+.nv-slash button svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mute);
+}
+
+.nv-slash-copy {
+  display: grid;
+  justify-items: start;
+  gap: 1px;
+}
+
+.nv-slash-copy strong { color: var(--text); font-size: 13px; font-weight: 600; }
+.nv-slash-copy span { color: var(--mute); font-size: 12px; }
 .nv-slash { max-height: min(360px, 52vh); overflow: auto; }
 
 .nv-table-bar {
@@ -2630,6 +2855,9 @@ html.dark .nv-palette {
 .nv-modes { justify-content: flex-start; }
 
 .nv-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 28px;
   border: 0;
   border-radius: 4px;
@@ -2637,6 +2865,11 @@ html.dark .nv-palette {
   color: var(--mute);
   padding: 4px 8px;
   cursor: pointer;
+}
+
+.nv-mode svg {
+  width: 14px;
+  height: 14px;
 }
 
 .nv-mode.on { background: var(--bg-active); color: var(--text); }
@@ -2842,6 +3075,8 @@ html.dark .toastify.nv-toast-error::before { background: #e07a72; }
   .nv-top { padding: 8px 16px 0 48px; }
   .nv-top-search { min-width: 0; max-width: 180px; }
   .nv-main { padding: 12px 16px 72px; }
+  .nv-main.nv-tasks { padding: 8px 12px 12px; }
+  .nv-kanban { grid-template-columns: repeat(3, minmax(220px, 1fr)); }
   .nv-title, .nv-doc-title { font-size: 32px; }
   .nv-notes-head { align-items: center; }
   .nv-editor-bar { align-items: flex-start; flex-direction: column; gap: 4px; padding: 8px 12px 0; }
@@ -2885,31 +3120,28 @@ html.dark .toastify.nv-toast-error::before { background: #e07a72; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html.nv-anime .nv-home:not(.nv-played):not(.settled) .nv-home-date,
-  html.nv-anime .nv-home:not(.nv-played):not(.settled) .nv-home-hero h1,
-  html.nv-anime .nv-home:not(.nv-played):not(.settled) .nv-home-find,
-  html.nv-anime .nv-home:not(.nv-played):not(.settled) .nv-widget,
-  html.nv-anime .nv-home:not(.nv-played):not(.settled) .nv-home-card,
-  html.nv-anime .nv-home:not(.nv-played):not(.settled) .nv-home-task,
-  html.nv-anime .nv-home:not(.nv-played):not(.settled) .nv-home-line {
+  html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-date,
+  html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-hero h1,
+  html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-find,
+  html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-widget,
+  html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-card,
+  html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-task,
+  html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-line {
     animation: none;
     opacity: 0;
   }
 
-  html.nv-anime .nv-notes:not(.nv-played) .nv-notes-head,
+  html.nv-anime .nv-notes:not([data-nv-played]) .nv-notes-head,
   html.nv-anime .nv-notes:not([data-nv-rows]) .nv-note-row,
-  html.nv-anime .nv-editor:not(.nv-played) .nv-editor-bar,
-  html.nv-anime .nv-editor:not(.nv-played) .nv-editor-sheet,
-  html.nv-anime .nv-main:not(.nv-home):not(.nv-notes):not(.nv-played),
-  html.nv-anime .nv-cal-page:not(.nv-played):has(.nv-cal-bar),
-  html.nv-anime .nv-auth-card:not(.nv-played),
-  html.nv-anime .nv-palette:not(.nv-played) .nv-palette-card {
+  html.nv-anime .nv-editor:not([data-nv-played]) .nv-editor-bar,
+  html.nv-anime .nv-editor:not([data-nv-played]) .nv-editor-sheet,
+  html.nv-anime .nv-main:not(.nv-home):not(.nv-notes):not([data-nv-played]),
+  html.nv-anime .nv-cal-page:not([data-nv-played]):has(.nv-cal-bar),
+  html.nv-anime .nv-auth-card:not([data-nv-played]),
+  html.nv-anime .nv-palette:not([data-nv-played]) .nv-palette-card {
     opacity: 0;
   }
 
-  html.nv-anime .nv-auth-art {
-    animation: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2934,4 +3166,367 @@ html.dark .toastify.nv-toast-error::before { background: #e07a72; }
   .nv-widget-resize {
     transition: none;
   }
+}
+
+.nv-editor-pdf {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nv-editor-pdf:hover { background: var(--bg-hover); }
+
+.nv-editor.is-drop .nv-editor-sheet {
+  outline: 1px dashed var(--accent);
+  outline-offset: 6px;
+}
+
+.nv-files {
+  margin: 8px 20px 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.nv-files-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nv-files-head h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+
+.nv-files-add {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.nv-files-add svg {
+  width: 15px;
+  height: 15px;
+}
+
+.nv-files-add input,
+.nv-files-image {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nv-files-image {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.nv-files-empty {
+  margin: 12px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-files-list {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nv-files-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.nv-file-chip {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nv-file-chip:hover { background: var(--bg-hover); }
+
+.nv-file-chip strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.nv-file-chip small,
+.nv-file-kind {
+  color: var(--mute);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nv-file-chip .nv-file-kind {
+  display: grid;
+  place-items: center;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.nv-file-chip .nv-file-kind svg {
+  width: 18px;
+  height: 18px;
+}
+
+.nv-file-remove {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+
+.nv-file-remove svg {
+  width: 15px;
+  height: 15px;
+}
+
+.nv-file-remove:hover {
+  background: rgba(196, 85, 77, 0.12);
+  color: #c4554d;
+}
+
+.nv-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background:
+    radial-gradient(circle at 20% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 36%),
+    color-mix(in srgb, var(--bg) 88%, #000);
+  backdrop-filter: blur(16px);
+}
+
+.nv-viewer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+
+.nv-viewer-bar strong {
+  display: block;
+  max-width: 52vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nv-viewer-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nv-viewer-tools button,
+.nv-viewer-tools a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nv-viewer-tools svg {
+  width: 16px;
+  height: 16px;
+}
+
+.nv-viewer-stage {
+  min-height: 0;
+  overflow: auto;
+  padding: 22px;
+}
+
+.nv-view-image {
+  display: block;
+  max-width: min(1100px, 100%);
+  max-height: calc(100vh - 120px);
+  margin: 0 auto;
+  border-radius: 8px;
+  box-shadow: var(--shadow-float);
+}
+
+.nv-pdf-page {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: var(--shadow-float);
+}
+
+.nv-sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.nv-sheet-tabs button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nv-sheet-tabs button.on {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.nv-sheet-wrap {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+
+.nv-sheet-grid {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.nv-sheet-grid th,
+.nv-sheet-grid td {
+  min-width: 88px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.nv-sheet-grid th { background: var(--bg-soft); }
+
+.nv-sheet-index {
+  min-width: 42px !important;
+  color: var(--mute);
+  text-align: right !important;
+}
+
+.nv-xml-tree,
+.nv-view-source {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+
+.nv-view-source {
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.nv-xml-node { margin-left: calc(var(--depth) * 14px); }
+
+.nv-xml-tag {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.nv-xml-tag.shut { color: var(--mute); }
+
+.nv-xml-attr,
+.nv-xml-text {
+  margin: 2px 0 2px 16px;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-view-empty {
+  max-width: 420px;
+  margin: 12vh auto 0;
+  color: var(--mute);
+  text-align: center;
+}
+
+.nv-pdf-export {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  width: 720px;
+  padding: 28px 32px;
+  background: #fff;
+  color: #1f1f1f;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.nv-pdf-export h1 {
+  margin: 0 0 16px;
+  font-size: 28px;
+}
+
+.nv-pdf-export img { max-width: 100%; }
+
+@media (max-width: 720px) {
+  .nv-files { margin-inline: 12px; }
+  .nv-file-chip { grid-template-columns: 44px minmax(0, 1fr); }
+  .nv-file-chip small { display: none; }
+  .nv-viewer-bar { align-items: flex-start; flex-direction: column; }
 }

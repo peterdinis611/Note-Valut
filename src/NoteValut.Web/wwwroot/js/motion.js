@@ -3922,7 +3922,7 @@
     const mark = root.querySelector(".nv-land-hero h1 span");
     const checks = root.querySelectorAll(".nv-sheet-today .done i");
     if (reduced()) {
-      root.classList.add("nv-hero-played");
+      root.dataset.nvHero = "1";
       if (mark) mark.style.setProperty("--nv-mark", "1");
       return;
     }
@@ -3931,7 +3931,7 @@
     if (today) set(today, { opacity: 0, y: 32, rotate: 10 });
     if (stamp) set(stamp, { opacity: 0, scale: 1.16, rotate: -16 });
     if (doodle) set(doodle, { opacity: 0, y: 8 });
-    root.classList.add("nv-hero-played");
+    root.dataset.nvHero = "1";
     const tl = createTimeline({
       defaults: { ease: "outCubic" },
       onComplete: () => release([...copy, note, today, stamp, doodle, ...checks])
@@ -3961,7 +3961,7 @@
     if (!root) return;
     if (reduced()) {
       root.querySelectorAll("[data-reveal]").forEach((el) => el.classList.add("in"));
-      root.classList.add("nv-hero-played");
+      root.dataset.nvHero = "1";
       return;
     }
     if (!once(root)) return;
@@ -3986,11 +3986,11 @@
     const rows = home.querySelectorAll(".nv-home-task, .nv-home-line");
     const targets = [date, title, find, ...widgets, ...cards, ...rows];
     if (reduced()) {
-      home.classList.add("nv-played");
+      home.dataset.nvPlayed = "1";
       return;
     }
     set(list(targets), { opacity: 0 });
-    home.classList.add("nv-played");
+    home.dataset.nvPlayed = "1";
     const settle = () => {
       remove(list(targets));
       release(targets);
@@ -4026,10 +4026,10 @@
     const rows = page2.querySelectorAll(".nv-note-row");
     if (once(page2)) {
       if (reduced()) {
-        page2.classList.add("nv-played");
+        page2.dataset.nvPlayed = "1";
       } else {
         if (head) set(head, { opacity: 0, y: 10 });
-        page2.classList.add("nv-played");
+        page2.dataset.nvPlayed = "1";
         if (head) play(head, { opacity: [0, 1], y: [10, 0], duration: 420 });
       }
     }
@@ -4052,11 +4052,11 @@
     const sheet = page2.querySelector(".nv-editor-sheet");
     const bar = page2.querySelector(".nv-editor-bar");
     if (reduced() || !sheet) {
-      page2.classList.add("nv-played");
+      page2.dataset.nvPlayed = "1";
       return;
     }
     set([bar, sheet].filter(Boolean), { opacity: 0, y: 8 });
-    page2.classList.add("nv-played");
+    page2.dataset.nvPlayed = "1";
     play([bar, sheet].filter(Boolean), {
       opacity: [0, 1],
       y: [8, 0],
@@ -4067,54 +4067,44 @@
   function calendar(page2 = document.querySelector(".nv-cal-page")) {
     if (!page2 || !page2.querySelector(".nv-cal-bar") || !once(page2)) return;
     if (reduced()) {
-      page2.classList.add("nv-played");
+      page2.dataset.nvPlayed = "1";
       return;
     }
     set(page2, { opacity: 0, y: 8 });
-    page2.classList.add("nv-played");
+    page2.dataset.nvPlayed = "1";
     play(page2, { opacity: [0, 1], y: [8, 0], duration: 420 });
   }
   function page(main) {
     if (!main || main.classList.contains("nv-home") || main.classList.contains("nv-notes")) return;
     if (!once(main)) return;
     if (reduced()) {
-      main.classList.add("nv-played");
+      main.dataset.nvPlayed = "1";
       return;
     }
     set(main, { opacity: 0, y: 8 });
-    main.classList.add("nv-played");
+    main.dataset.nvPlayed = "1";
     play(main, { opacity: [0, 1], y: [8, 0], duration: 360 });
   }
   function palette(node = document.querySelector(".nv-palette")) {
     if (!node || !once(node)) return;
     const card = node.querySelector(".nv-palette-card");
     if (reduced() || !card) {
-      node.classList.add("nv-played");
+      node.dataset.nvPlayed = "1";
       return;
     }
     set(card, { opacity: 0, y: 12, scale: 0.98 });
-    node.classList.add("nv-played");
+    node.dataset.nvPlayed = "1";
     play(card, { opacity: [0, 1], y: [12, 0], scale: [0.98, 1], duration: 280 });
   }
   function auth(card = document.querySelector(".nv-auth-card")) {
     if (!card || !once(card)) return;
-    const art = card.querySelector(".nv-auth-art");
     if (reduced()) {
-      card.classList.add("nv-played");
+      card.dataset.nvPlayed = "1";
       return;
     }
     set(card, { opacity: 0, y: 12 });
-    card.classList.add("nv-played");
+    card.dataset.nvPlayed = "1";
     play(card, { opacity: [0, 1], y: [12, 0], duration: 460 });
-    if (art) {
-      animate(art, {
-        y: [0, -6],
-        duration: 2400,
-        ease: "inOutSine",
-        loop: true,
-        alternate: true
-      });
-    }
   }
   function scan() {
     scanning = false;

@@ -5,6 +5,8 @@ using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
 using NoteValut.Infrastructure;
 using NoteValut.Infrastructure.Data;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.SignalR;
 using NoteValut.Web.Api;
 using NoteValut.Web.Auth;
 using NoteValut.Web.Components;
@@ -69,6 +71,19 @@ builder.Services.AddAuthentication(options =>
     });
 builder.Services.AddAuthorization();
 
+builder.Services.Configure<HubOptions>(options =>
+{
+    options.MaximumReceiveMessageSize = 16 * 1024 * 1024;
+});
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 16 * 1024 * 1024;
+});
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 16 * 1024 * 1024;
+});
+
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
@@ -115,6 +130,7 @@ app.UseAntiforgery();
 
 app.MapAuthEndpoints();
 app.MapPlannerApi();
+app.MapFileApi();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

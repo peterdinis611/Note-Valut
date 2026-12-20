@@ -13,6 +13,10 @@
     loading: false
   };
 
+  function ico(name, className) {
+    return window.noteValutIcons?.svg(name, className) || "";
+  }
+
   function startOfDay(date) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate());
   }
@@ -285,7 +289,7 @@
       <form data-cal-form>
         <div class="nv-cal-panel-head">
           <h2>${editing ? "Edit event" : "New event"}</h2>
-          <button type="button" class="nv-cal-icon" data-cal-close aria-label="Close">×</button>
+          <button type="button" class="nv-cal-icon" data-cal-close aria-label="Close">${ico("x")}</button>
         </div>
         ${state.error ? `<p class="nv-error" role="alert">${escapeHtml(state.error)}</p>` : ""}
         <label>Title<input data-cal-title name="title" maxlength="200" value="${escapeAttr(state.draft.title)}" placeholder="Write a title"></label>
@@ -332,10 +336,10 @@
             <button type="button" role="tab" aria-selected="${state.view === "month"}" data-cal-view="month">Month</button>
             <button type="button" role="tab" aria-selected="${state.view === "week"}" data-cal-view="week">Week</button>
           </div>
-          <button type="button" data-cal-prev>Previous</button>
+          <button type="button" data-cal-prev aria-label="Previous">${ico("chevron-left")}</button>
           <button type="button" data-cal-today>Today</button>
-          <button type="button" data-cal-next>Next</button>
-          <button type="button" class="nv-cal-new" data-cal-new>New event</button>
+          <button type="button" data-cal-next aria-label="Next">${ico("chevron-right")}</button>
+          <button type="button" class="nv-cal-new" data-cal-new>${ico("plus")} New event</button>
         </div>
       </header>
       ${panelError ? `<p class="nv-error nv-banner" role="alert">${escapeHtml(panelError)}</p>` : ""}

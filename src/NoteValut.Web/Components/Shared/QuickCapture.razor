@@ -15,7 +15,7 @@
             <div class="nv-modes">
                 @foreach (var mode in modes)
                 {
-                    <button type="button" class="nv-mode @(kind == mode ? "on" : null)" @onclick="() => SetKind(mode)">@Label(mode)</button>
+                    <button type="button" class="nv-mode @(kind == mode ? "on" : null)" @onclick="() => SetKind(mode)"><Icon Name="@ModeIcon(mode)" />@Label(mode)</button>
                 }
             </div>
             <div class="nv-palette-body">
@@ -297,5 +297,13 @@
         "note" => "Page",
         "event" => "Event",
         _ => "Task"
+    };
+
+    private static string ModeIcon(string mode) => mode switch
+    {
+        "search" => "search",
+        "note" => "file-text",
+        "event" => "calendar",
+        _ => "square-check"
     };
 }

@@ -346,6 +346,52 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.ToTable("NoteBlocks");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.NoteFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("NoteId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NoteId");
+
+                    b.HasIndex("UserId", "NoteId");
+
+                    b.ToTable("NoteFiles");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.NoteTag", b =>
                 {
                     b.Property<Guid>("NoteId")
@@ -702,6 +748,17 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Navigation("Note");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.NoteFile", b =>
+                {
+                    b.HasOne("NoteValut.Domain.Entities.Note", "Note")
+                        .WithMany("Files")
+                        .HasForeignKey("NoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Note");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.NoteTag", b =>
                 {
                     b.HasOne("NoteValut.Domain.Entities.Note", "Note")
@@ -798,6 +855,8 @@ namespace NoteValut.Infrastructure.Data.Migrations
             modelBuilder.Entity("NoteValut.Domain.Entities.Note", b =>
                 {
                     b.Navigation("Blocks");
+
+                    b.Navigation("Files");
 
                     b.Navigation("NoteTags");
                 });

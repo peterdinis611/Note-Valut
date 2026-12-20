@@ -1,14 +1,21 @@
 @page "/tasks"
 @attribute [Authorize]
+@implements IAsyncDisposable
 @inject ITaskService TaskApi
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
-<div class="nv-main">
-    <p class="nv-page-icon" aria-hidden="true">☑️</p>
-    <p class="nv-kicker">Tasks</p>
-    <h1 class="nv-title">Open work</h1>
-    <p class="nv-kicker">@result.TotalCount in this view</p>
+<PageTitle>Tasks · Note-Valut</PageTitle>
+
+<div class="nv-main nv-tasks">
+    <header class="nv-tasks-head">
+        <div>
+            <Icon Name="square-check" Class="nv-page-icon" />
+            <p class="nv-kicker">Tasks</p>
+            <h1 class="nv-title">Open work</h1>
+            <p class="nv-kicker">@result.TotalCount in this view · drag a card onto a column</p>
+        </div>
+    </header>
     @if (!string.IsNullOrEmpty(error))
     {
         <p class="nv-error nv-banner" role="alert">@error</p>
@@ -16,12 +23,6 @@
 
     <div class="nv-filters">
         <input class="nv-input" placeholder="Filter by title" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
-        <select class="nv-select" @bind="statusFilter" @bind:after="Reload">
-            <option value="">Any status</option>
-            <option value="Todo">Todo</option>
-            <option value="InProgress">In progress</option>
-            <option value="Done">Done</option>
-        </select>
         <select class="nv-select" @bind="priorityFilter" @bind:after="Reload">
             <option value="">Any priority</option>
             <option value="High">High</option>
@@ -30,50 +31,112 @@
         </select>
     </div>
 
-    @if (result.Items.Count == 0)
+    @if (loading)
     {
-        <p class="nv-empty">No tasks match. Capture one with ⌘K.</p>
+        <PageReload Label="Opening tasks" />
     }
-    @foreach (var task in result.Items)
+    else
     {
-        <article class="nv-item @(task.Status == WorkStatus.Done ? "done" : null)">
-            <button type="button" class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)" @onclick="() => Toggle(task)"></button>
-            <div>
-                <h3>@task.Title</h3>
-                <div class="nv-meta">
-                    <span>@(task.DueDate?.ToString("ddd, MMM d") ?? "No due date")</span>
-                    <span>@Label(task.Status)</span>
-                    @if (task.Priority == TaskPriority.High)
-                    {
-                        <span class="nv-tag work">High</span>
-                    }
-                    @foreach (var tag in task.Tags)
-                    {
-                        <span class="nv-tag @(tag == "Health" ? "health" : tag == "Work" ? "work" : "plain")">@tag</span>
-                    }
-                </div>
-            </div>
-        </article>
+        <div class="nv-kanban" data-kanban>
+            @foreach (var column in columns)
+            {
+                var items = ColumnItems(column.Status);
+                <section class="nv-kanban-col" data-status="@column.Status" aria-label="@column.Label">
+                    <header class="nv-kanban-head">
+                        <span class="nv-kanban-dot @column.Tone" aria-hidden="true"></span>
+                        <h2>@column.Label</h2>
+                        <span class="nv-kanban-count">@items.Count</span>
+                    </header>
+                    <div class="nv-kanban-list">
+                        @if (items.Count == 0)
+                        {
+                            <p class="nv-kanban-empty">Drop a task here</p>
+                        }
+                        @foreach (var task in items)
+                        {
+                            <article @key="task.Id"
+                                     class="nv-kanban-card @(task.Status == WorkStatus.Done ? "done" : null)"
+                                     data-task-id="@task.Id"
+                                     data-status="@task.Status"
+                                     tabindex="0"
+                                     aria-grabbed="false"
+                                     aria-label="@($"{task.Title}, {Label(task.Status)}")">
+                                <div class="nv-kanban-card-top">
+                                    <button type="button"
+                                            class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"
+                                            @onclick="() => Toggle(task)"
+                                            @onclick:stopPropagation="true"
+                                            aria-label="@($"Toggle {task.Title}")"></button>
+                                    <h3>@task.Title</h3>
+                                    <Icon Name="grip-vertical" Class="nv-kanban-grip" />
+                                </div>
+                                <div class="nv-meta">
+                                    <span>@(task.DueDate?.ToString("ddd, MMM d") ?? "No due date")</span>
+                                    <span>@task.Priority</span>
+                                    @foreach (var tag in task.Tags)
+                                    {
+                                        <span class="nv-tag @(tag == "Health" ? "health" : tag == "Work" ? "work" : "plain")">@tag</span>
+                                    }
+                                </div>
+                                <label class="nv-kanban-move">
+                                    <span>Move to</span>
+                                    <select class="nv-select" value="@task.Status" @onchange="e => MoveFromSelect(task, e)" aria-label="@($"Move {task.Title}")">
+                                        <option value="Todo">Todo</option>
+                                        <option value="InProgress">In progress</option>
+                                        <option value="Done">Done</option>
+                                    </select>
+                                </label>
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+        @if (result.TotalCount > result.Items.Count)
+        {
+            <p class="nv-kicker nv-tasks-more">Showing the first @result.Items.Count of @result.TotalCount tasks.</p>
+        }
     }
-
-    <div class="nv-toolbar">
-        <span class="nv-kicker">Page @result.Page of @Math.Max(result.TotalPages, 1)</span>
-        <button class="nv-ghost" disabled="@(page <= 1)" @onclick="Prev">Previous</button>
-        <button class="nv-ghost" disabled="@(page >= result.TotalPages)" @onclick="Next">Next</button>
-    </div>
 </div>
 
 @code {
     [SupplyParameterFromQuery] public Guid? Tag { get; set; }
 
-    private PagedResult<TaskDto> result = new() { Items = [], Page = 1, PageSize = 20, TotalCount = 0 };
-    private int page = 1;
+    private readonly (WorkStatus Status, string Label, string Tone)[] columns =
+    [
+        (WorkStatus.Todo, "Todo", "todo"),
+        (WorkStatus.InProgress, "In progress", "doing"),
+        (WorkStatus.Done, "Done", "done")
+    ];
+
+    private PagedResult<TaskDto> result = new() { Items = [], Page = 1, PageSize = 100, TotalCount = 0 };
     private string search = "";
-    private string statusFilter = "";
     private string priorityFilter = "";
     private string? error;
+    private bool loading = true;
+    private DotNetObjectReference<Tasks>? self;
 
     protected override async Task OnParametersSetAsync() => await Reload();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (loading)
+        {
+            return;
+        }
+
+        try
+        {
+            self ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValutTasks.bind", self);
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
 
     private async Task Reload()
     {
@@ -82,10 +145,9 @@
             var userId = await Auth.RequireUserIdAsync();
             result = await TaskApi.ListAsync(userId, new TaskQuery
             {
-                Page = page,
-                PageSize = 20,
+                Page = 1,
+                PageSize = 100,
                 Search = string.IsNullOrWhiteSpace(search) ? null : search,
-                Status = Enum.TryParse<WorkStatus>(statusFilter, out var s) ? s : null,
                 Priority = Enum.TryParse<TaskPriority>(priorityFilter, out var p) ? p : null,
                 TagId = Tag
             });
@@ -96,15 +158,50 @@
             error = UiError.From(ex);
             await UiToast.Error(JS, error);
         }
+        finally
+        {
+            loading = false;
+        }
     }
 
+    private List<TaskDto> ColumnItems(WorkStatus status) =>
+        result.Items.Where(task => task.Status == status).ToList();
+
     private async Task Toggle(TaskDto task)
+    {
+        var next = task.Status == WorkStatus.Done ? WorkStatus.Todo : WorkStatus.Done;
+        await Move(task.Id, next);
+    }
+
+    private async Task MoveFromSelect(TaskDto task, ChangeEventArgs args)
+    {
+        if (Enum.TryParse<WorkStatus>(args.Value?.ToString(), out var status))
+        {
+            await Move(task.Id, status);
+        }
+    }
+
+    [JSInvokable]
+    public async Task MoveTask(string id, string status)
+    {
+        if (!Guid.TryParse(id, out var taskId) || !Enum.TryParse<WorkStatus>(status, out var next))
+        {
+            return;
+        }
+
+        await InvokeAsync(async () =>
+        {
+            await Move(taskId, next);
+            StateHasChanged();
+        });
+    }
+
+    private async Task Move(Guid id, WorkStatus status)
     {
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var next = task.Status == WorkStatus.Done ? WorkStatus.Todo : WorkStatus.Done;
-            var updated = await TaskApi.SetStatusAsync(userId, task.Id, next);
+            var updated = await TaskApi.SetStatusAsync(userId, id, status);
             if (updated is null)
             {
                 await Reload();
@@ -122,16 +219,20 @@
         }
     }
 
-    private async Task Prev()
+    public async ValueTask DisposeAsync()
     {
-        page = Math.Max(1, page - 1);
-        await Reload();
-    }
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutTasks.unbind");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
 
-    private async Task Next()
-    {
-        page++;
-        await Reload();
+        self?.Dispose();
     }
 
     private static string Label(WorkStatus status) => status switch

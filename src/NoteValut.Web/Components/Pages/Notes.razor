@@ -25,7 +25,7 @@
 
     <div class="nv-notes-tools">
         <label class="nv-notes-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+            <Icon Name="search" />
             <input class="nv-input" placeholder="Search titles and pages" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
         </label>
         <div class="nv-notes-chips" role="tablist" aria-label="Folders">
@@ -56,7 +56,7 @@
             {
                 <a class="nv-note-row" href="@($"/notes/{note.Id}")">
                     <span class="nv-note-mark" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4h8l5 5v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M15 4v5h5"/></svg>
+                        <Icon Name="file-text" />
                     </span>
                     <span class="nv-note-copy">
                         <strong>@note.Title</strong>

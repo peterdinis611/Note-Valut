@@ -39,6 +39,15 @@ public sealed record NoteDto(
     IReadOnlyList<NoteBlockDto> Blocks,
     string Content);
 
+public sealed record NoteFileDto(
+    Guid Id,
+    Guid NoteId,
+    string FileName,
+    string ContentType,
+    long Size,
+    string Kind,
+    DateTimeOffset CreatedAt);
+
 public sealed record NoteListItemDto(
     Guid Id,
     string Title,

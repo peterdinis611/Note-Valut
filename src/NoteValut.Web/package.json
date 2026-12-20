@@ -7,7 +7,9 @@
     "copy:fuse": "cp node_modules/fuse.js/dist/fuse.basic.min.mjs wwwroot/js/fuse.min.mjs",
     "copy:toast": "mkdir -p wwwroot/css && cp node_modules/toastify-js/src/toastify.js wwwroot/js/toastify.js && cp node_modules/toastify-js/src/toastify.css wwwroot/css/toastify.css",
     "editor": "esbuild Scripts/editor.js --bundle --format=iife --outfile=wwwroot/js/editor.js",
-    "motion": "esbuild Scripts/motion.js --bundle --format=iife --outfile=wwwroot/js/motion.js"
+    "motion": "esbuild Scripts/motion.js --bundle --format=iife --outfile=wwwroot/js/motion.js",
+    "files": "esbuild Scripts/files.js --bundle --format=iife --outfile=wwwroot/js/files.js && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs wwwroot/js/pdf.worker.min.mjs",
+    "icons": "node Scripts/build-icons.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",
@@ -35,6 +37,10 @@
     "animejs": "^5.1.0",
     "esbuild": "^0.28.2",
     "fuse.js": "^7.5.0",
-    "toastify-js": "^1.12.0"
+    "html2pdf.js": "^0.14.0",
+    "lucide": "^1.94.0",
+    "pdfjs-dist": "^6.5.438",
+    "toastify-js": "^1.12.0",
+    "xlsx": "^0.18.5"
   }
 }

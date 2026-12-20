@@ -14,6 +14,7 @@ internal static class NoteHtmlSanitizer
         }
 
         var clean = Sanitizer.Sanitize(html).Trim();
+        clean = RestrictImages(clean);
         return string.IsNullOrWhiteSpace(clean) ? "<p></p>" : clean;
     }
 
@@ -68,5 +69,21 @@ internal static class NoteHtmlSanitizer
 
         sanitizer.KeepChildNodes = true;
         return sanitizer;
+    }
+
+    private static string RestrictImages(string html)
+    {
+        return System.Text.RegularExpressions.Regex.Replace(
+            html,
+            "(<img\\b[^>]*?\\bsrc\\s*=\\s*[\"'])([^\"']+)([\"'])",
+            match =>
+            {
+                var src = match.Groups[2].Value.Trim();
+                var ok = src.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                         || src.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                         || System.Text.RegularExpressions.Regex.IsMatch(src, "^/api/files/[0-9a-fA-F-]{36}$");
+                return ok ? match.Value : match.Groups[1].Value + match.Groups[3].Value;
+            },
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 }

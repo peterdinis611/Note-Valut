@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @implements IAsyncDisposable
 @inject INoteService NotesApi
+@inject INoteFileService FilesApi
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -23,7 +24,7 @@ else if (missing)
 }
 else if (note is not null)
 {
-    <div class="nv-editor" data-note-editor>
+    <div class="nv-editor" data-note-editor @ref="editorRoot">
         <div class="nv-editor-bar">
             <div class="nv-editor-lead">
                 <a class="nv-editor-back" href="/notes">Notes</a>
@@ -33,36 +34,37 @@ else if (note is not null)
                 <span class="nv-editor-saved">@savedLabel</span>
                 <span>@words @(words == 1 ? "word" : "words")</span>
                 <span class="nv-editor-chars">@chars chars</span>
+                <button class="nv-editor-pdf" type="button" @onclick="ExportPdf" disabled="@exporting">@(exporting ? "PDF…" : "PDF")</button>
                 <button class="nv-editor-delete" type="button" @onclick="Delete">Delete</button>
             </div>
         </div>
 
         <div class="nv-editor-tools" data-editor-toolbar>
             <div class="nv-editor-tools-row">
-            <button type="button" data-cmd="undo" title="Undo" aria-label="Undo">↶</button>
-            <button type="button" data-cmd="redo" title="Redo" aria-label="Redo">↷</button>
+            <button type="button" data-cmd="undo" title="Undo" aria-label="Undo"><Icon Name="undo-2" /></button>
+            <button type="button" data-cmd="redo" title="Redo" aria-label="Redo"><Icon Name="redo-2" /></button>
             <span class="nv-editor-split" aria-hidden="true"></span>
-            <button type="button" data-cmd="heading" data-level="1" title="Heading 1" aria-label="Heading 1">H1</button>
-            <button type="button" data-cmd="heading" data-level="2" title="Heading 2" aria-label="Heading 2">H2</button>
-            <button type="button" data-cmd="heading" data-level="3" title="Heading 3" aria-label="Heading 3">H3</button>
+            <button type="button" data-cmd="heading" data-level="1" title="Heading 1" aria-label="Heading 1"><Icon Name="heading-1" /></button>
+            <button type="button" data-cmd="heading" data-level="2" title="Heading 2" aria-label="Heading 2"><Icon Name="heading-2" /></button>
+            <button type="button" data-cmd="heading" data-level="3" title="Heading 3" aria-label="Heading 3"><Icon Name="heading-3" /></button>
             <span class="nv-editor-split" aria-hidden="true"></span>
-            <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><b>B</b></button>
-            <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><i>I</i></button>
-            <button type="button" data-cmd="underline" title="Underline" aria-label="Underline"><u>U</u></button>
-            <button type="button" data-cmd="strike" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+            <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><Icon Name="bold" /></button>
+            <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><Icon Name="italic" /></button>
+            <button type="button" data-cmd="underline" title="Underline" aria-label="Underline"><Icon Name="underline" /></button>
+            <button type="button" data-cmd="strike" title="Strikethrough" aria-label="Strikethrough"><Icon Name="strikethrough" /></button>
             <span class="nv-editor-split" aria-hidden="true"></span>
-            <button type="button" data-cmd="highlight" title="Highlight" aria-label="Highlight">Mark</button>
-            <button type="button" data-cmd="color" title="Text color" aria-label="Text color">Color</button>
-            <button type="button" data-cmd="link" title="Link" aria-label="Link">Link</button>
+            <button type="button" data-cmd="highlight" title="Highlight" aria-label="Highlight"><Icon Name="highlighter" /></button>
+            <button type="button" data-cmd="color" title="Text color" aria-label="Text color"><Icon Name="palette" /></button>
+            <button type="button" data-cmd="link" title="Link" aria-label="Link"><Icon Name="link" /></button>
             <span class="nv-editor-split" aria-hidden="true"></span>
-            <button type="button" data-cmd="bullet" title="Bullet list" aria-label="Bullet list">• List</button>
-            <button type="button" data-cmd="ordered" title="Numbered list" aria-label="Numbered list">1. List</button>
-            <button type="button" data-cmd="todo" title="To-do list" aria-label="To-do list">Todo</button>
-            <button type="button" data-cmd="quote" title="Quote" aria-label="Quote">Quote</button>
+            <button type="button" data-cmd="bullet" title="Bullet list" aria-label="Bullet list"><Icon Name="list" /></button>
+            <button type="button" data-cmd="ordered" title="Numbered list" aria-label="Numbered list"><Icon Name="list-ordered" /></button>
+            <button type="button" data-cmd="todo" title="To-do list" aria-label="To-do list"><Icon Name="list-todo" /></button>
+            <button type="button" data-cmd="quote" title="Quote" aria-label="Quote"><Icon Name="quote" /></button>
             </div>
             <span class="nv-editor-split" aria-hidden="true"></span>
             <div class="nv-editor-more-wrap">
-            <button type="button" class="nv-editor-more-btn" data-editor-more-toggle aria-expanded="false" aria-haspopup="true" title="More formatting" aria-label="More formatting">More</button>
+            <button type="button" class="nv-editor-more-btn" data-editor-more-toggle aria-expanded="false" aria-haspopup="true" title="More formatting" aria-label="More formatting"><Icon Name="ellipsis" /></button>
             <div class="nv-editor-more" data-editor-more hidden>
                 <p>Type</p>
                 <button type="button" data-cmd="size" data-value="14px">Small text</button>
@@ -79,6 +81,7 @@ else if (note is not null)
                 <button type="button" data-cmd="codeblock">Code block</button>
                 <button type="button" data-cmd="table">Table</button>
                 <button type="button" data-cmd="image">Image</button>
+                <button type="button" data-cmd="image-url">Image URL</button>
                 <button type="button" data-cmd="rule">Divider</button>
             </div>
             </div>
@@ -104,17 +107,80 @@ else if (note is not null)
         <div class="nv-editor-sheet">
             <input class="nv-doc-title" maxlength="200" placeholder="Untitled" aria-label="Page title" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
             <div class="nv-bubble" data-editor-bubble hidden>
-                <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
-                <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
-                <button type="button" data-cmd="underline" aria-label="Underline"><u>U</u></button>
-                <button type="button" data-cmd="strike" aria-label="Strikethrough"><s>S</s></button>
-                <button type="button" data-cmd="highlight" aria-label="Highlight">Mark</button>
-                <button type="button" data-cmd="color" aria-label="Text color">Color</button>
-                <button type="button" data-cmd="link" aria-label="Link">Link</button>
+                <button type="button" data-cmd="bold" aria-label="Bold"><Icon Name="bold" /></button>
+                <button type="button" data-cmd="italic" aria-label="Italic"><Icon Name="italic" /></button>
+                <button type="button" data-cmd="underline" aria-label="Underline"><Icon Name="underline" /></button>
+                <button type="button" data-cmd="strike" aria-label="Strikethrough"><Icon Name="strikethrough" /></button>
+                <button type="button" data-cmd="highlight" aria-label="Highlight"><Icon Name="highlighter" /></button>
+                <button type="button" data-cmd="color" aria-label="Text color"><Icon Name="palette" /></button>
+                <button type="button" data-cmd="link" aria-label="Link"><Icon Name="link" /></button>
             </div>
             <div data-editor-host></div>
         </div>
+
+        <section class="nv-files" aria-label="Page files">
+            <div class="nv-files-head">
+                <div>
+                    <p class="nv-kicker">Files</p>
+                    <h2>Attached to this page</h2>
+                </div>
+                <label class="nv-files-add">
+                    <Icon Name="paperclip" />
+                    Attach
+                    <InputFile OnChange="Attach" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.xlsx,.xls,.csv,.xml,.txt,.md,.json,.zip,.docx" />
+                </label>
+                <InputFile class="nv-files-image" data-image-input OnChange="AttachImage" accept="image/png,image/jpeg,image/gif,image/webp" />
+            </div>
+            @if (files.Count == 0)
+            {
+                <p class="nv-files-empty">Drop an image, PDF, spreadsheet, CSV, or XML onto the page. Each file opens in its own viewer.</p>
+            }
+            else
+            {
+                <ul class="nv-files-list">
+                    @foreach (var file in files)
+                    {
+                        <li>
+                            <button type="button" class="nv-file-chip" @onclick="() => OpenFile(file)">
+                                <span class="nv-file-kind"><Icon Name="@KindIcon(file.Kind)" /></span>
+                                <strong>@file.FileName</strong>
+                                <small>@FormatSize(file.Size)</small>
+                            </button>
+                            <button type="button" class="nv-file-remove" @onclick="() => RemoveFile(file)" aria-label="@($"Remove {file.FileName}")"><Icon Name="trash-2" /></button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
     </div>
+
+    @if (viewer is not null)
+    {
+        <div class="nv-viewer" data-file-viewer role="dialog" aria-modal="true" aria-label="@viewer.FileName">
+            <div class="nv-viewer-bar">
+                <div>
+                    <p class="nv-file-kind">@KindLabel(viewer.Kind)</p>
+                    <strong>@viewer.FileName</strong>
+                </div>
+                <div class="nv-viewer-tools">
+                    @if (viewer.Kind == "pdf")
+                    {
+                        <button type="button" @onclick="() => PdfStep(-1)" aria-label="Previous page"><Icon Name="chevron-left" /></button>
+                        <span data-view-page>1 / 1</span>
+                        <button type="button" @onclick="() => PdfStep(1)" aria-label="Next page"><Icon Name="chevron-right" /></button>
+                        <button type="button" @onclick="() => PdfZoom(-0.15)" aria-label="Zoom out"><Icon Name="zoom-out" /></button>
+                        <button type="button" @onclick="() => PdfZoom(0.15)" aria-label="Zoom in"><Icon Name="zoom-in" /></button>
+                    }
+                    @if (viewer.Id != Guid.Empty)
+                    {
+                        <a href="@($"/api/files/{viewer.Id}/download")" aria-label="Download"><Icon Name="download" /></a>
+                    }
+                    <button type="button" @onclick="CloseViewer" aria-label="Close"><Icon Name="x" /></button>
+                </div>
+            </div>
+            <div class="nv-viewer-stage" data-view-host @ref="viewHost"></div>
+        </div>
+    }
 }
 
 @code {
@@ -135,6 +201,14 @@ else if (note is not null)
     private Guid mountedId;
     private bool mounting;
     private DotNetObjectReference<NotePage>? self;
+    private List<NoteFileDto> files = [];
+    private NoteFileDto? viewer;
+    private bool viewerDirty;
+    private bool exporting;
+    private bool dropBound;
+    private ElementReference editorRoot;
+    private ElementReference viewHost;
+    private string? viewerUrl;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -160,6 +234,9 @@ else if (note is not null)
                     self?.Dispose();
                     self = DotNetObjectReference.Create(this);
                     await JS.InvokeVoidAsync("noteValutEditor.mount", "[data-note-editor]", content, self);
+                    await JS.InvokeVoidAsync("noteValutFiles.bindPage", self);
+                    await JS.InvokeVoidAsync("noteValutFiles.bindDrop", editorRoot, Id, self);
+                    dropBound = true;
                     mountedId = Id;
                 }
                 finally
@@ -174,6 +251,27 @@ else if (note is not null)
         catch (JSDisconnectedException)
         {
         }
+
+        if (viewer is not null && viewerDirty)
+        {
+            viewerDirty = false;
+            try
+            {
+                await JS.InvokeVoidAsync("noteValutFiles.render", viewHost, new
+                {
+                    id = viewer.Id,
+                    fileName = viewer.FileName,
+                    kind = viewer.Kind,
+                    url = viewerUrl
+                });
+            }
+            catch (JSException)
+            {
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
     }
 
     private async Task Load()
@@ -183,6 +281,7 @@ else if (note is not null)
             var userId = await Auth.RequireUserIdAsync();
             note = await NotesApi.GetAsync(userId, Id);
             missing = note is null;
+            files = note is null ? [] : (await FilesApi.ListAsync(userId, Id)).ToList();
             saveError = null;
         }
         catch (Exception ex)
@@ -207,6 +306,8 @@ else if (note is not null)
         if (mountedId != Guid.Empty && mountedId != Id)
         {
             mountedId = Guid.Empty;
+            dropBound = false;
+            viewer = null;
         }
     }
 
@@ -274,6 +375,156 @@ else if (note is not null)
             await InvokeAsync(StateHasChanged);
         }
     }
+
+    private async Task ExportPdf()
+    {
+        if (exporting)
+        {
+            return;
+        }
+
+        exporting = true;
+        try
+        {
+            if (dirty)
+            {
+                await Save();
+            }
+
+            var html = await JS.InvokeAsync<string>("noteValutEditor.html");
+            await JS.InvokeVoidAsync("noteValutFiles.exportPdf", string.IsNullOrWhiteSpace(title) ? "Untitled" : title, html);
+            await UiToast.Success(JS, "PDF downloaded");
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+        finally
+        {
+            exporting = false;
+        }
+    }
+
+    private async Task Attach(InputFileChangeEventArgs args)
+    {
+        await SaveFiles(args.GetMultipleFiles(8), insertImages: false);
+    }
+
+    private async Task AttachImage(InputFileChangeEventArgs args)
+    {
+        await SaveFiles(args.GetMultipleFiles(1), insertImages: true);
+    }
+
+    private async Task SaveFiles(IReadOnlyList<IBrowserFile> uploads, bool insertImages)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            foreach (var upload in uploads)
+            {
+                await using var stream = upload.OpenReadStream(12 * 1024 * 1024);
+                var saved = await FilesApi.AddAsync(userId, Id, upload.Name, upload.ContentType, stream, upload.Size);
+                if (insertImages && saved.Kind == "image")
+                {
+                    await JS.InvokeVoidAsync("noteValutEditor.insertImage", $"/api/files/{saved.Id}", saved.FileName);
+                }
+            }
+
+            files = (await FilesApi.ListAsync(userId, Id)).ToList();
+            await UiToast.Success(JS, uploads.Count == 1 ? "File attached" : "Files attached");
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnFilesChanged()
+    {
+        var userId = await Auth.RequireUserIdAsync();
+        files = (await FilesApi.ListAsync(userId, Id)).ToList();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public Task OpenImage(string src, string alt)
+    {
+        viewer = new NoteFileDto(Guid.Empty, Id, string.IsNullOrWhiteSpace(alt) ? "Image" : alt, "image/*", 0, "image", DateTimeOffset.UtcNow);
+        viewerUrl = src;
+        viewerDirty = true;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private void OpenFile(NoteFileDto file)
+    {
+        viewer = file;
+        viewerUrl = $"/api/files/{file.Id}";
+        viewerDirty = true;
+    }
+
+    private void CloseViewer()
+    {
+        viewer = null;
+        viewerUrl = null;
+        viewerDirty = false;
+    }
+
+    private async Task PdfStep(int delta) => await JS.InvokeVoidAsync("noteValutFiles.pdfStep", delta);
+
+    private async Task PdfZoom(double delta) => await JS.InvokeVoidAsync("noteValutFiles.pdfZoom", delta);
+
+    private async Task RemoveFile(NoteFileDto file)
+    {
+        try
+        {
+            var confirmed = await JS.InvokeAsync<bool>("confirm", $"Remove {file.FileName}?");
+            if (!confirmed)
+            {
+                return;
+            }
+
+            var userId = await Auth.RequireUserIdAsync();
+            await FilesApi.DeleteAsync(userId, file.Id);
+            files = (await FilesApi.ListAsync(userId, Id)).ToList();
+            if (viewer?.Id == file.Id)
+            {
+                CloseViewer();
+            }
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+    }
+
+    private static string KindLabel(string kind) => kind switch
+    {
+        "image" => "Image",
+        "pdf" => "PDF",
+        "sheet" => "Sheet",
+        "csv" => "CSV",
+        "xml" => "XML",
+        "text" => "Text",
+        _ => "File"
+    };
+
+    private static string KindIcon(string kind) => kind switch
+    {
+        "image" => "image",
+        "pdf" => "file-text",
+        "sheet" => "file-spreadsheet",
+        "csv" => "file-spreadsheet",
+        "xml" => "file-code",
+        "text" => "file-text",
+        _ => "file"
+    };
+
+    private static string FormatSize(long size) => size < 1024
+        ? $"{size} B"
+        : size < 1024 * 1024
+            ? $"{size / 1024.0:0.#} KB"
+            : $"{size / (1024.0 * 1024.0):0.#} MB";
 
     private async Task Delete()
     {

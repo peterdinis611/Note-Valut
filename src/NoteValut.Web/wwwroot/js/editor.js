@@ -27029,17 +27029,17 @@ ${prefix}
     { label: "Orange", value: "rgba(217, 115, 13, 0.32)" }
   ];
   var slashItems = [
-    { id: "h1", label: "Heading 1", hint: "Large title", run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
-    { id: "h2", label: "Heading 2", hint: "Section title", run: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-    { id: "h3", label: "Heading 3", hint: "Small title", run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
-    { id: "bullet", label: "Bullet list", hint: "Simple list", run: (editor) => editor.chain().focus().toggleBulletList().run() },
-    { id: "ordered", label: "Numbered list", hint: "1, 2, 3", run: (editor) => editor.chain().focus().toggleOrderedList().run() },
-    { id: "todo", label: "To-do list", hint: "Checkboxes", run: (editor) => editor.chain().focus().toggleTaskList().run() },
-    { id: "quote", label: "Quote", hint: "Callout line", run: (editor) => editor.chain().focus().toggleBlockquote().run() },
-    { id: "code", label: "Code block", hint: "Monospace", run: (editor) => editor.chain().focus().toggleCodeBlock().run() },
-    { id: "table", label: "Table", hint: "3 \xD7 3 grid", run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-    { id: "image", label: "Image", hint: "From a URL", run: () => setImage() },
-    { id: "rule", label: "Divider", hint: "Horizontal line", run: (editor) => editor.chain().focus().setHorizontalRule().run() }
+    { id: "h1", icon: "heading-1", label: "Heading 1", hint: "Large title", run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+    { id: "h2", icon: "heading-2", label: "Heading 2", hint: "Section title", run: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+    { id: "h3", icon: "heading-3", label: "Heading 3", hint: "Small title", run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    { id: "bullet", icon: "list", label: "Bullet list", hint: "Simple list", run: (editor) => editor.chain().focus().toggleBulletList().run() },
+    { id: "ordered", icon: "list-ordered", label: "Numbered list", hint: "1, 2, 3", run: (editor) => editor.chain().focus().toggleOrderedList().run() },
+    { id: "todo", icon: "list-todo", label: "To-do list", hint: "Checkboxes", run: (editor) => editor.chain().focus().toggleTaskList().run() },
+    { id: "quote", icon: "quote", label: "Quote", hint: "Callout line", run: (editor) => editor.chain().focus().toggleBlockquote().run() },
+    { id: "code", icon: "code", label: "Code block", hint: "Monospace", run: (editor) => editor.chain().focus().toggleCodeBlock().run() },
+    { id: "table", icon: "table", label: "Table", hint: "3 \xD7 3 grid", run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    { id: "image", icon: "image", label: "Image", hint: "Upload a picture", run: () => pickImage() },
+    { id: "rule", icon: "minus", label: "Divider", hint: "Horizontal line", run: (editor) => editor.chain().focus().setHorizontalRule().run() }
   ];
   var state = {
     editor: null,
@@ -27117,7 +27117,8 @@ ${prefix}
     else if (cmd === "codeblock") chain.toggleCodeBlock().run();
     else if (cmd === "rule") chain.setHorizontalRule().run();
     else if (cmd === "table") chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-    else if (cmd === "image") setImage();
+    else if (cmd === "image") pickImage();
+    else if (cmd === "image-url") setImage();
     else if (cmd === "row-after") chain.addRowAfter().run();
     else if (cmd === "col-after") chain.addColumnAfter().run();
     else if (cmd === "row-del") chain.deleteRow().run();
@@ -27148,6 +27149,14 @@ ${prefix}
     }
     editor.chain().focus().extendMarkRange("link").setLink({ href, target: "_blank", rel: "noopener noreferrer" }).run();
   }
+  function pickImage() {
+    const input = state.root?.querySelector("[data-image-input]");
+    if (input) {
+      input.click();
+      return;
+    }
+    setImage();
+  }
   function setImage() {
     const editor = state.editor;
     if (!editor) return;
@@ -27159,6 +27168,11 @@ ${prefix}
       return;
     }
     editor.chain().focus().setImage({ src, alt: "Image" }).run();
+  }
+  function insertImage(src, alt) {
+    const editor = state.editor;
+    if (!editor || !src) return;
+    editor.chain().focus().setImage({ src, alt: alt || "Image" }).run();
   }
   function hideSlash() {
     state.slash?.remove();
@@ -27189,7 +27203,8 @@ ${prefix}
       const button = document.createElement("button");
       button.type = "button";
       button.className = index === 0 ? "on" : "";
-      button.innerHTML = `<strong>${item.label}</strong><span>${item.hint}</span>`;
+      const icon = window.noteValutIcons?.svg(item.icon) || "";
+      button.innerHTML = `${icon}<span class="nv-slash-copy"><strong>${item.label}</strong><span>${item.hint}</span></span>`;
       button.addEventListener("mousedown", (event) => {
         event.preventDefault();
         applySlash(item, found2);
@@ -27350,6 +27365,12 @@ ${prefix}
     bindChrome(root);
     document.addEventListener("mousedown", onDocPointer, { signal: state.chromeAbort.signal });
     root.querySelector(".nv-editor-sheet")?.addEventListener("mousedown", onSheetPointer, { signal: state.chromeAbort.signal });
+    host.addEventListener("click", (event) => {
+      const image = event.target.closest?.("img");
+      if (!image?.src) return;
+      event.preventDefault();
+      window.noteValutFiles?.previewImage(image.src, image.alt || "Image");
+    }, { signal: state.chromeAbort.signal });
     state.editor = new Editor({
       element: host,
       extensions: [
@@ -27468,6 +27489,7 @@ ${prefix}
     setContent: setEditorContent,
     unmount: unmountEditor,
     html: () => state.editor?.getHTML() ?? "",
-    words: () => state.editor ? wordCount(state.editor) : 0
+    words: () => state.editor ? wordCount(state.editor) : 0,
+    insertImage
   };
 })();

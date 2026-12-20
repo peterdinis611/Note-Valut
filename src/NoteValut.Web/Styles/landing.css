@@ -225,6 +225,7 @@ html.dark .nv-auth {
 
 .nv-theme:hover { transform: translateY(-1px) rotate(-8deg); border-color: var(--ink); }
 .nv-theme svg { width: 18px; height: 18px; }
+.nv-theme-moon { display: block; }
 .nv-theme-sun { display: none; }
 html.dark .nv-theme-sun { display: block; }
 html.dark .nv-theme-moon { display: none; }
@@ -1002,11 +1003,11 @@ html.dark .nv-theme-moon { display: none; }
     animation: none;
   }
 
-  html.nv-anime .nv-land:not(.nv-hero-played) .nv-land-hero-copy > *,
-  html.nv-anime .nv-land:not(.nv-hero-played) .nv-sheet-note,
-  html.nv-anime .nv-land:not(.nv-hero-played) .nv-sheet-today,
-  html.nv-anime .nv-land:not(.nv-hero-played) .nv-stamp,
-  html.nv-anime .nv-land:not(.nv-hero-played) .nv-doodle {
+  html.nv-anime .nv-land:not([data-nv-hero]) .nv-land-hero-copy > *,
+  html.nv-anime .nv-land:not([data-nv-hero]) .nv-sheet-note,
+  html.nv-anime .nv-land:not([data-nv-hero]) .nv-sheet-today,
+  html.nv-anime .nv-land:not([data-nv-hero]) .nv-stamp,
+  html.nv-anime .nv-land:not([data-nv-hero]) .nv-doodle {
     opacity: 0;
   }
 

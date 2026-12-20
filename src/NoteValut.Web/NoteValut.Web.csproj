@@ -23,7 +23,7 @@
   </PropertyGroup>
 
   <Target Name="BuildTailwind" BeforeTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)/node_modules')">
-    <Exec Command="npm run copy:fuse &amp;&amp; npm run copy:toast &amp;&amp; npm run editor &amp;&amp; npm run motion &amp;&amp; npm run css" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="npm run copy:fuse &amp;&amp; npm run copy:toast &amp;&amp; npm run icons &amp;&amp; npm run editor &amp;&amp; npm run motion &amp;&amp; npm run files &amp;&amp; npm run css" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
 </Project>

@@ -36,6 +36,23 @@ public interface INoteService
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
 }
 
+public interface INoteFileService
+{
+    Task<IReadOnlyList<NoteFileDto>> ListAsync(string userId, Guid noteId, CancellationToken ct = default);
+    Task<NoteFileDto> AddAsync(string userId, Guid noteId, string fileName, string? contentType, Stream content, long size, CancellationToken ct = default);
+    Task<NoteFileOpen?> OpenAsync(string userId, Guid fileId, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid fileId, CancellationToken ct = default);
+    Task DeleteForNoteAsync(string userId, Guid noteId, CancellationToken ct = default);
+}
+
+public sealed class NoteFileOpen : IAsyncDisposable
+{
+    public required NoteFileDto File { get; init; }
+    public required Stream Content { get; init; }
+
+    public ValueTask DisposeAsync() => Content.DisposeAsync();
+}
+
 public interface IFolderService
 {
     Task<IReadOnlyList<FolderDto>> ListAsync(string userId, CancellationToken ct = default);
