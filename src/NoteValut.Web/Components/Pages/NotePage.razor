@@ -25,55 +25,72 @@ else if (note is not null)
 {
     <div class="nv-editor" data-note-editor>
         <div class="nv-editor-bar">
-            <div class="nv-editor-tools" data-editor-toolbar>
-                <button type="button" data-cmd="undo" title="Undo" aria-label="Undo">↶</button>
-                <button type="button" data-cmd="redo" title="Redo" aria-label="Redo">↷</button>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="heading" data-level="1" title="Heading 1" aria-label="Heading 1">H1</button>
-                <button type="button" data-cmd="heading" data-level="2" title="Heading 2" aria-label="Heading 2">H2</button>
-                <button type="button" data-cmd="heading" data-level="3" title="Heading 3" aria-label="Heading 3">H3</button>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><b>B</b></button>
-                <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><i>I</i></button>
-                <button type="button" data-cmd="underline" title="Underline" aria-label="Underline"><u>U</u></button>
-                <button type="button" data-cmd="strike" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
-                <button type="button" data-cmd="sub" title="Subscript" aria-label="Subscript">x₂</button>
-                <button type="button" data-cmd="sup" title="Superscript" aria-label="Superscript">x²</button>
-                <button type="button" data-cmd="highlight" title="Highlight" aria-label="Highlight">Mark</button>
-                <button type="button" data-cmd="color" title="Text color" aria-label="Text color">Color</button>
-                <button type="button" data-cmd="size" data-value="14px" title="Small text" aria-label="Small text">S</button>
-                <button type="button" data-cmd="size" data-value="20px" title="Large text" aria-label="Large text">L</button>
-                <button type="button" data-cmd="code" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
-                <button type="button" data-cmd="link" title="Link" aria-label="Link">Link</button>
-                <button type="button" data-cmd="clear" title="Clear formatting" aria-label="Clear formatting">Clear</button>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="align" data-value="left" title="Align left" aria-label="Align left">Left</button>
-                <button type="button" data-cmd="align" data-value="center" title="Align center" aria-label="Align center">Center</button>
-                <button type="button" data-cmd="align" data-value="right" title="Align right" aria-label="Align right">Right</button>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="bullet" title="Bullet list" aria-label="Bullet list">• List</button>
-                <button type="button" data-cmd="ordered" title="Numbered list" aria-label="Numbered list">1. List</button>
-                <button type="button" data-cmd="todo" title="To-do list" aria-label="To-do list">Todo</button>
-                <button type="button" data-cmd="quote" title="Quote" aria-label="Quote">Quote</button>
-                <button type="button" data-cmd="codeblock" title="Code block" aria-label="Code block">Code</button>
-                <button type="button" data-cmd="table" title="Table" aria-label="Table">Table</button>
-                <button type="button" data-cmd="image" title="Image" aria-label="Image">Image</button>
-                <button type="button" data-cmd="rule" title="Divider" aria-label="Divider">Line</button>
+            <div class="nv-editor-lead">
+                <a class="nv-editor-back" href="/notes">Notes</a>
+                <span class="nv-editor-crumb">@(string.IsNullOrWhiteSpace(title) ? "Untitled" : title)</span>
             </div>
             <div class="nv-editor-status">
-                <span>@savedLabel</span>
+                <span class="nv-editor-saved">@savedLabel</span>
                 <span>@words @(words == 1 ? "word" : "words")</span>
                 <span class="nv-editor-chars">@chars chars</span>
-                <button class="nv-ghost" type="button" @onclick="Delete">Delete</button>
+                <button class="nv-editor-delete" type="button" @onclick="Delete">Delete</button>
+            </div>
+        </div>
+
+        <div class="nv-editor-tools" data-editor-toolbar>
+            <div class="nv-editor-tools-row">
+            <button type="button" data-cmd="undo" title="Undo" aria-label="Undo">↶</button>
+            <button type="button" data-cmd="redo" title="Redo" aria-label="Redo">↷</button>
+            <span class="nv-editor-split" aria-hidden="true"></span>
+            <button type="button" data-cmd="heading" data-level="1" title="Heading 1" aria-label="Heading 1">H1</button>
+            <button type="button" data-cmd="heading" data-level="2" title="Heading 2" aria-label="Heading 2">H2</button>
+            <button type="button" data-cmd="heading" data-level="3" title="Heading 3" aria-label="Heading 3">H3</button>
+            <span class="nv-editor-split" aria-hidden="true"></span>
+            <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><b>B</b></button>
+            <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><i>I</i></button>
+            <button type="button" data-cmd="underline" title="Underline" aria-label="Underline"><u>U</u></button>
+            <button type="button" data-cmd="strike" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+            <span class="nv-editor-split" aria-hidden="true"></span>
+            <button type="button" data-cmd="highlight" title="Highlight" aria-label="Highlight">Mark</button>
+            <button type="button" data-cmd="color" title="Text color" aria-label="Text color">Color</button>
+            <button type="button" data-cmd="link" title="Link" aria-label="Link">Link</button>
+            <span class="nv-editor-split" aria-hidden="true"></span>
+            <button type="button" data-cmd="bullet" title="Bullet list" aria-label="Bullet list">• List</button>
+            <button type="button" data-cmd="ordered" title="Numbered list" aria-label="Numbered list">1. List</button>
+            <button type="button" data-cmd="todo" title="To-do list" aria-label="To-do list">Todo</button>
+            <button type="button" data-cmd="quote" title="Quote" aria-label="Quote">Quote</button>
+            </div>
+            <span class="nv-editor-split" aria-hidden="true"></span>
+            <div class="nv-editor-more-wrap">
+            <button type="button" class="nv-editor-more-btn" data-editor-more-toggle aria-expanded="false" aria-haspopup="true" title="More formatting" aria-label="More formatting">More</button>
+            <div class="nv-editor-more" data-editor-more hidden>
+                <p>Type</p>
+                <button type="button" data-cmd="size" data-value="14px">Small text</button>
+                <button type="button" data-cmd="size" data-value="20px">Large text</button>
+                <button type="button" data-cmd="sub">Subscript</button>
+                <button type="button" data-cmd="sup">Superscript</button>
+                <button type="button" data-cmd="code">Inline code</button>
+                <button type="button" data-cmd="clear">Clear formatting</button>
+                <p>Align</p>
+                <button type="button" data-cmd="align" data-value="left">Align left</button>
+                <button type="button" data-cmd="align" data-value="center">Align center</button>
+                <button type="button" data-cmd="align" data-value="right">Align right</button>
+                <p>Insert</p>
+                <button type="button" data-cmd="codeblock">Code block</button>
+                <button type="button" data-cmd="table">Table</button>
+                <button type="button" data-cmd="image">Image</button>
+                <button type="button" data-cmd="rule">Divider</button>
+            </div>
             </div>
         </div>
 
         <div class="nv-table-bar" data-table-bar hidden>
-            <button type="button" data-cmd="row-after">+ Row</button>
-            <button type="button" data-cmd="col-after">+ Column</button>
-            <button type="button" data-cmd="row-del">− Row</button>
-            <button type="button" data-cmd="col-del">− Column</button>
-            <button type="button" data-cmd="header-row">Header</button>
+            <span>Table</span>
+            <button type="button" data-cmd="row-after">Add row</button>
+            <button type="button" data-cmd="col-after">Add column</button>
+            <button type="button" data-cmd="row-del">Remove row</button>
+            <button type="button" data-cmd="col-del">Remove column</button>
+            <button type="button" data-cmd="header-row">Header row</button>
             <button type="button" data-cmd="table-del">Delete table</button>
         </div>
         <div class="nv-swatches" data-color-menu hidden></div>
@@ -81,12 +98,11 @@ else if (note is not null)
 
         @if (!string.IsNullOrEmpty(saveError))
         {
-            <p class="nv-error nv-banner" role="alert">@saveError</p>
+            <p class="nv-error nv-banner nv-editor-error" role="alert">@saveError</p>
         }
 
         <div class="nv-editor-sheet">
-            <a class="nv-editor-back" href="/notes">Notes</a>
-            <input class="nv-doc-title" maxlength="200" placeholder="Untitled" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
+            <input class="nv-doc-title" maxlength="200" placeholder="Untitled" aria-label="Page title" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
             <div class="nv-bubble" data-editor-bubble hidden>
                 <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
                 <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
@@ -97,7 +113,6 @@ else if (note is not null)
                 <button type="button" data-cmd="link" aria-label="Link">Link</button>
             </div>
             <div data-editor-host></div>
-            <p class="nv-editor-hint">Type <kbd>/</kbd> for headings, lists, tables, images, quotes, and a divider.</p>
         </div>
     </div>
 }
@@ -116,7 +131,9 @@ else if (note is not null)
     private int chars;
     private bool saving;
     private bool dirty;
+    private string? lastSaveToast;
     private Guid mountedId;
+    private bool mounting;
     private DotNetObjectReference<NotePage>? self;
 
     protected override async Task OnParametersSetAsync()
@@ -135,12 +152,20 @@ else if (note is not null)
 
         try
         {
-            if (mountedId != Id)
+            if (mountedId != Id && !mounting)
             {
-                self?.Dispose();
-                self = DotNetObjectReference.Create(this);
-                await JS.InvokeVoidAsync("noteValutEditor.mount", "[data-note-editor]", content, self);
-                mountedId = Id;
+                mounting = true;
+                try
+                {
+                    self?.Dispose();
+                    self = DotNetObjectReference.Create(this);
+                    await JS.InvokeVoidAsync("noteValutEditor.mount", "[data-note-editor]", content, self);
+                    mountedId = Id;
+                }
+                finally
+                {
+                    mounting = false;
+                }
             }
         }
         catch (JSException)
@@ -164,6 +189,7 @@ else if (note is not null)
         {
             missing = true;
             saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
             return;
         }
 
@@ -222,18 +248,25 @@ else if (note is not null)
                 missing = true;
                 note = null;
                 saveError = "This page is gone.";
+                await UiToast.Error(JS, saveError);
                 return;
             }
 
             note = saved;
             savedLabel = "Saved " + DateTime.Now.ToString("HH:mm");
             saveError = null;
+            lastSaveToast = null;
             dirty = false;
         }
         catch (Exception ex)
         {
             savedLabel = "Could not save";
             saveError = UiError.From(ex);
+            if (saveError != lastSaveToast)
+            {
+                lastSaveToast = saveError;
+                await UiToast.Error(JS, saveError);
+            }
         }
         finally
         {
@@ -254,11 +287,13 @@ else if (note is not null)
 
             var userId = await Auth.RequireUserIdAsync();
             await NotesApi.DeleteAsync(userId, Id);
+            await UiToast.Success(JS, "Page deleted");
             Nav.NavigateTo("/notes");
         }
         catch (Exception ex)
         {
             saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
         }
     }
 

@@ -98,6 +98,7 @@
       state.error = "";
     } catch (error) {
       state.error = error.message || "The calendar could not load.";
+      window.noteValutToast?.error(state.error);
     } finally {
       state.loading = false;
       render();
@@ -167,6 +168,7 @@
     const description = form.description.value.trim();
     if (!title) {
       state.error = "Title is required.";
+      window.noteValutToast?.error(state.error);
       render();
       return;
     }
@@ -174,6 +176,7 @@
     const endAt = parseLocal(date, end);
     if (!(endAt > startAt)) {
       state.error = "End time must be after start.";
+      window.noteValutToast?.error(state.error);
       render();
       return;
     }
@@ -189,10 +192,13 @@
       } else {
         await api("/api/events", { method: "POST", body: JSON.stringify({ ...payload, taskId: null, noteId: null }) });
       }
+      const updated = Boolean(state.draft?.id);
       state.draft = null;
       await loadEvents();
+      window.noteValutToast?.success(updated ? "Event updated" : "Event saved");
     } catch (error) {
       state.error = error.message;
+      window.noteValutToast?.error(state.error);
       render();
     }
   }
@@ -204,8 +210,10 @@
       await api(`/api/events/${state.draft.id}`, { method: "DELETE" });
       state.draft = null;
       await loadEvents();
+      window.noteValutToast?.success("Event deleted");
     } catch (error) {
       state.error = error.message;
+      window.noteValutToast?.error(state.error);
       render();
     }
   }

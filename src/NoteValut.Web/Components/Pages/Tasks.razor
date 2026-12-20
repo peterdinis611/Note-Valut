@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject ITaskService TaskApi
 @inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
 
 <div class="nv-main">
     <p class="nv-page-icon" aria-hidden="true">☑️</p>
@@ -93,6 +94,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 
@@ -107,6 +109,7 @@
             {
                 await Reload();
                 error = "That task is gone.";
+                await UiToast.Error(JS, error);
                 return;
             }
 
@@ -115,6 +118,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 

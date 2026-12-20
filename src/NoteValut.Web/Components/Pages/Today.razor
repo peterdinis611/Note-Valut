@@ -4,6 +4,7 @@
 @inject IEventService Events
 @inject IHabitService Habits
 @inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
 
 <PageTitle>Today · Note-Valut</PageTitle>
 
@@ -117,6 +118,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
         finally
         {
@@ -155,6 +157,7 @@
                 if (habit is null)
                 {
                     error = "That habit is not available on this day.";
+                    await UiToast.Error(JS, error);
                     return;
                 }
             }
@@ -166,6 +169,7 @@
                 if (updated is null)
                 {
                     error = "That task is gone.";
+                    await UiToast.Error(JS, error);
                     return;
                 }
             }
@@ -175,6 +179,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 

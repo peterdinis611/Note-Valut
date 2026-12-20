@@ -57,7 +57,12 @@ window.noteValut = {
     }
   },
   hideBoot() {
-    document.documentElement.classList.remove("nv-booting");
+    const finish = () => document.documentElement.classList.remove("nv-booting");
+    if (window.noteValutMotion && typeof window.noteValutMotion.bootOut === "function") {
+      window.noteValutMotion.bootOut(finish);
+      return;
+    }
+    finish();
   },
   isDark() {
     return document.documentElement.classList.contains("dark");
@@ -129,6 +134,9 @@ window.noteValut = {
     if (!board) return;
     this.layoutDashboard(board);
     this.bindDashboard(board);
+    if (window.noteValutMotion && typeof window.noteValutMotion.dashboard === "function") {
+      window.noteValutMotion.dashboard();
+    }
     if (!window.__nvDashResize) {
       window.__nvDashResize = true;
       window.addEventListener("resize", () => {
@@ -679,15 +687,19 @@ window.noteValut = {
       root.querySelectorAll("[data-reveal]").forEach((el) => el.classList.add("in"));
       return;
     }
-    root.classList.add("is-motion");
-    const io = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add("in");
-        io.unobserve(entry.target);
-      }
-    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
-    root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
+    if (window.noteValutMotion && typeof window.noteValutMotion.land === "function") {
+      window.noteValutMotion.land(root);
+    } else {
+      root.classList.add("is-motion");
+      const io = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("in");
+          io.unobserve(entry.target);
+        }
+      }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+      root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
+    }
 
     const desk = root.querySelector(".nv-desk");
     if (desk) {

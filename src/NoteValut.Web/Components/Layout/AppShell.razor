@@ -280,6 +280,7 @@
         catch (Exception ex)
         {
             folderError = UiError.From(ex);
+            await UiToast.Error(JS, folderError);
         }
     }
 
@@ -291,11 +292,13 @@
             var userId = await Auth.RequireUserIdAsync();
             var created = await Notes.CreateAsync(userId, new CreateNoteRequest("Untitled", null));
             CloseNav();
+            await UiToast.Success(JS, "Page created");
             Nav.NavigateTo($"/notes/{created.Id}");
         }
         catch (Exception ex)
         {
             sideError = UiError.From(ex);
+            await UiToast.Error(JS, sideError);
         }
     }
 
@@ -377,11 +380,13 @@
             folderError = null;
             addingFolder = false;
             await ReloadSidebar();
+            await UiToast.Success(JS, "Folder created");
             Nav.NavigateTo($"/folders/{created.Id}");
         }
         catch (Exception ex)
         {
             folderError = UiError.From(ex);
+            await UiToast.Error(JS, folderError);
         }
     }
 

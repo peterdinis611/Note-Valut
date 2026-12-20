@@ -5,7 +5,9 @@
     "css": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css",
     "css:watch": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css --watch",
     "copy:fuse": "cp node_modules/fuse.js/dist/fuse.basic.min.mjs wwwroot/js/fuse.min.mjs",
-    "editor": "esbuild Scripts/editor.js --bundle --format=iife --outfile=wwwroot/js/editor.js"
+    "copy:toast": "mkdir -p wwwroot/css && cp node_modules/toastify-js/src/toastify.js wwwroot/js/toastify.js && cp node_modules/toastify-js/src/toastify.css wwwroot/css/toastify.css",
+    "editor": "esbuild Scripts/editor.js --bundle --format=iife --outfile=wwwroot/js/editor.js",
+    "motion": "esbuild Scripts/motion.js --bundle --format=iife --outfile=wwwroot/js/motion.js"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",
@@ -30,7 +32,9 @@
     "@tiptap/extension-underline": "^3.35.3",
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
+    "animejs": "^5.1.0",
     "esbuild": "^0.28.2",
-    "fuse.js": "^7.5.0"
+    "fuse.js": "^7.5.0",
+    "toastify-js": "^1.12.0"
   }
 }

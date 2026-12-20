@@ -237,6 +237,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 
@@ -287,6 +288,7 @@
                 {
                     error = "That habit is not available today.";
                     popKey = null;
+                    await UiToast.Error(JS, error);
                     return;
                 }
             }
@@ -299,6 +301,7 @@
                 {
                     error = "That task is gone.";
                     popKey = null;
+                    await UiToast.Error(JS, error);
                     return;
                 }
             }
@@ -311,6 +314,7 @@
         {
             popKey = null;
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 
@@ -330,6 +334,7 @@
             if (updated is null)
             {
                 error = "That task is gone.";
+                await UiToast.Error(JS, error);
             }
         }
         catch (Exception ex)
@@ -338,6 +343,7 @@
             var message = UiError.From(ex);
             await Load();
             error = message;
+            await UiToast.Error(JS, error);
         }
     }
 

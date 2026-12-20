@@ -179,6 +179,7 @@
             catalogReady = false;
             hits = [];
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 
@@ -212,6 +213,7 @@
         {
             hits = [];
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 
@@ -233,6 +235,12 @@
             description = null;
             open = false;
             await OnCreated.InvokeAsync();
+            await UiToast.Success(JS, created.Kind switch
+            {
+                "event" => "Event created",
+                "note" => "Page created",
+                _ => "Task created"
+            });
             Nav.NavigateTo(created.Kind switch
             {
                 "event" => "/calendar",
@@ -243,6 +251,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 

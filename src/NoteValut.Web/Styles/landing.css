@@ -993,6 +993,41 @@ html.dark .nv-theme-moon { display: none; }
   50%, 100% { opacity: 0; }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html.nv-anime .nv-land-hero-copy > *,
+  html.nv-anime .nv-sheet-note,
+  html.nv-anime .nv-sheet-today,
+  html.nv-anime .nv-stamp,
+  html.nv-anime .nv-doodle {
+    animation: none;
+  }
+
+  html.nv-anime .nv-land:not(.nv-hero-played) .nv-land-hero-copy > *,
+  html.nv-anime .nv-land:not(.nv-hero-played) .nv-sheet-note,
+  html.nv-anime .nv-land:not(.nv-hero-played) .nv-sheet-today,
+  html.nv-anime .nv-land:not(.nv-hero-played) .nv-stamp,
+  html.nv-anime .nv-land:not(.nv-hero-played) .nv-doodle {
+    opacity: 0;
+  }
+
+  html.nv-anime .nv-land-hero h1 span::after {
+    animation: none;
+    transform: scaleX(var(--nv-mark, 0));
+  }
+
+  html.nv-anime .nv-land.is-motion [data-reveal] {
+    transition: none;
+  }
+
+  html.nv-anime .nv-land-feature.in .nv-palette-demo li {
+    animation: none;
+  }
+
+  html.nv-anime .nv-sheet-today .done i {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nv-land *, .nv-land *::before, .nv-land *::after {
     animation: none !important;

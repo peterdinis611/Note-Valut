@@ -3,6 +3,7 @@
 @inject ITaskService TaskApi
 @inject IEventService Events
 @inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
 
 <PageTitle>Upcoming · Note-Valut</PageTitle>
 
@@ -82,6 +83,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
         finally
         {

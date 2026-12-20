@@ -27051,7 +27051,10 @@ ${prefix}
     bubble: null,
     toolbar: null,
     tableBar: null,
-    palette: null
+    palette: null,
+    more: null,
+    moreToggle: null,
+    chromeAbort: null
   };
   function wordCount(editor) {
     const text = editor.getText().trim();
@@ -27125,6 +27128,7 @@ ${prefix}
     else if (cmd === "redo") chain.redo().run();
     else if (cmd === "link") setLink();
     if (cmd !== "color" && cmd !== "highlight") hidePalette();
+    if (cmd !== "color" && cmd !== "highlight") hideMore();
     renderToolbar();
   }
   function setLink() {
@@ -27139,7 +27143,7 @@ ${prefix}
       return;
     }
     if (!/^(https?:|mailto:)/i.test(href)) {
-      window.alert("Use an http, https, or mailto link.");
+      window.noteValutToast?.error("Use an http, https, or mailto link.");
       return;
     }
     editor.chain().focus().extendMarkRange("link").setLink({ href, target: "_blank", rel: "noopener noreferrer" }).run();
@@ -27151,7 +27155,7 @@ ${prefix}
     if (next === null) return;
     const src = next.trim();
     if (!/^https?:\/\//i.test(src)) {
-      window.alert("Use an http or https image URL.");
+      window.noteValutToast?.error("Use an http or https image URL.");
       return;
     }
     editor.chain().focus().setImage({ src, alt: "Image" }).run();
@@ -27241,6 +27245,17 @@ ${prefix}
     if (state.palette) state.palette.hidden = true;
     state.palette = null;
   }
+  function hideMore() {
+    if (state.more) state.more.hidden = true;
+    state.moreToggle?.setAttribute("aria-expanded", "false");
+  }
+  function toggleMore() {
+    if (!state.more || !state.moreToggle) return;
+    const open = state.more.hidden;
+    hidePalette();
+    state.more.hidden = !open;
+    state.moreToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
   function togglePalette(kind) {
     const menu = state.root?.querySelector(kind === "color" ? "[data-color-menu]" : "[data-highlight-menu]");
     if (!menu) return;
@@ -27296,16 +27311,27 @@ ${prefix}
     state.toolbar = root.querySelector("[data-editor-toolbar]");
     state.bubble = root.querySelector("[data-editor-bubble]");
     state.tableBar = root.querySelector("[data-table-bar]");
+    state.more = root.querySelector("[data-editor-more]");
+    state.moreToggle = root.querySelector("[data-editor-more-toggle]");
     fillPalette(root.querySelector("[data-color-menu]"), textColors, "color");
     fillPalette(root.querySelector("[data-highlight-menu]"), highlights, "highlight");
+    const signal = state.chromeAbort?.signal;
+    state.moreToggle?.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
+    state.moreToggle?.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleMore();
+    }, { signal });
     root.querySelectorAll("[data-cmd]").forEach((button) => {
-      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
       button.addEventListener("click", () => {
         runCommand(button.getAttribute("data-cmd"), button.getAttribute("data-level"), button.getAttribute("data-value"));
-      });
+      }, { signal });
     });
   }
   function onDocPointer(event) {
+    if (state.more && !state.more.hidden) {
+      if (!state.more.contains(event.target) && !state.moreToggle?.contains(event.target)) hideMore();
+    }
     if (!state.palette) return;
     if (state.palette.contains(event.target)) return;
     if (event.target.closest?.("[data-cmd='color'], [data-cmd='highlight']")) return;
@@ -27320,8 +27346,10 @@ ${prefix}
     state.root = root;
     state.host = host;
     state.dotNet = dotNet;
+    state.chromeAbort = new AbortController();
     bindChrome(root);
-    document.addEventListener("mousedown", onDocPointer);
+    document.addEventListener("mousedown", onDocPointer, { signal: state.chromeAbort.signal });
+    root.querySelector(".nv-editor-sheet")?.addEventListener("mousedown", onSheetPointer, { signal: state.chromeAbort.signal });
     state.editor = new Editor({
       element: host,
       extensions: [
@@ -27375,12 +27403,18 @@ ${prefix}
         hideBubble();
       }
     });
-    host.addEventListener("keydown", onKey);
+    host.addEventListener("keydown", onKey, { signal: state.chromeAbort.signal });
     renderToolbar();
+  }
+  function onSheetPointer(event) {
+    if (event.target.closest("input, button, a, .nv-bubble, .ProseMirror")) return;
+    event.preventDefault();
+    state.editor?.chain().focus("end").run();
   }
   function onKey(event) {
     if (event.key === "Escape") {
       hidePalette();
+      hideMore();
       hideSlash();
       return;
     }
@@ -27415,8 +27449,9 @@ ${prefix}
     window.clearTimeout(state.timer);
     hideSlash();
     hidePalette();
-    document.removeEventListener("mousedown", onDocPointer);
-    state.host?.removeEventListener("keydown", onKey);
+    hideMore();
+    state.chromeAbort?.abort();
+    state.chromeAbort = null;
     state.editor?.destroy();
     state.editor = null;
     state.host = null;
@@ -27425,6 +27460,8 @@ ${prefix}
     state.toolbar = null;
     state.bubble = null;
     state.tableBar = null;
+    state.more = null;
+    state.moreToggle = null;
   }
   window.noteValutEditor = {
     mount: mountEditor,

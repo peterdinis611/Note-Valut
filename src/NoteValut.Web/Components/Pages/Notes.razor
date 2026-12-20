@@ -4,6 +4,7 @@
 @inject IFolderService Folders
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Notes · Note-Valut</PageTitle>
 
@@ -103,6 +104,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 
@@ -123,6 +125,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
         finally
         {
@@ -142,11 +145,13 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", folderId is { } id && id != Guid.Empty ? id : null));
+            await UiToast.Success(JS, "Page created");
             Nav.NavigateTo($"/notes/{created.Id}");
         }
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 

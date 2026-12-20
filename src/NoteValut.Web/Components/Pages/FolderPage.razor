@@ -5,6 +5,7 @@
 @inject ITaskService TaskApi
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <div class="nv-main">
     <p class="nv-page-icon" aria-hidden="true">📁</p>
@@ -89,6 +90,7 @@
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 
@@ -98,11 +100,13 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", Id));
+            await UiToast.Success(JS, "Page created");
             Nav.NavigateTo($"/notes/{created.Id}");
         }
         catch (Exception ex)
         {
             error = UiError.From(ex);
+            await UiToast.Error(JS, error);
         }
     }
 }
