@@ -171,7 +171,7 @@ public static class DatabaseSeeder
                 Bullet("Nested pages")),
             Page(userId, work.Id, "Welcome to Note-Valut",
                 Heading("Start here"),
-                Para("Use ⌘K to capture a task, event, or page. Open a note and write in blocks."),
+                Para("Use ⌘K to capture a task, event, or page. Open a note and write with the editor."),
                 Check("Open Today", true),
                 Check("Create a page", false))
         );
@@ -232,9 +232,22 @@ public static class DatabaseSeeder
             });
         }
 
-        var welcome = await db.Notes.FirstOrDefaultAsync(n => n.UserId == userId && n.Title == "Welcome to Note-Valut");
+        var welcome = await db.Notes.Include(n => n.Blocks).FirstOrDefaultAsync(n => n.UserId == userId && n.Title == "Welcome to Note-Valut");
         if (welcome is not null)
         {
+            var stale = (welcome.Content ?? "") + string.Join(" ", welcome.Blocks.Select(b => b.Text));
+            if (stale.Contains("write in blocks", StringComparison.OrdinalIgnoreCase)
+                || stale.Contains("This page now saves", StringComparison.OrdinalIgnoreCase))
+            {
+                welcome.Content = NoteValut.Application.Common.NoteHtml.FromBlocks(
+                [
+                    Heading("Start here"),
+                    Para("Use ⌘K to capture a task, event, or page. Open a note and write with the editor."),
+                    Check("Open Today", true),
+                    Check("Create a page", false)
+                ]);
+            }
+
             welcome.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
@@ -258,6 +271,7 @@ public static class DatabaseSeeder
             note.Blocks.Add(block);
         }
 
+        note.Content = NoteValut.Application.Common.NoteHtml.FromBlocks(note.Blocks);
         return note;
     }
 

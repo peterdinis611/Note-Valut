@@ -1,57 +1,122 @@
 @page "/notes"
 @attribute [Authorize]
 @inject INoteService NotesApi
+@inject IFolderService Folders
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 
-<div class="nv-main">
-    <div class="nv-toolbar" style="justify-content:space-between">
+<PageTitle>Notes · Note-Valut</PageTitle>
+
+<div class="nv-main nv-notes">
+    <header class="nv-notes-head">
         <div>
-            <p class="nv-page-icon" aria-hidden="true">📄</p>
-            <p class="nv-kicker">Pages</p>
+            <p class="nv-kicker">Library</p>
             <h1 class="nv-title">Notes</h1>
+            <p class="nv-notes-lead">@Lead</p>
         </div>
         <button class="nv-btn" type="button" @onclick="Create">New page</button>
-    </div>
+    </header>
 
     @if (!string.IsNullOrEmpty(error))
     {
         <p class="nv-error nv-banner" role="alert">@error</p>
     }
 
-    <div class="nv-filters">
-        <input class="nv-input" placeholder="Filter pages" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
+    <div class="nv-notes-tools">
+        <label class="nv-notes-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg>
+            <input class="nv-input" placeholder="Search titles and pages" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
+        </label>
+        <div class="nv-notes-chips" role="tablist" aria-label="Folders">
+            <button type="button" class="@(folderId is null ? "on" : null)" @onclick="() => Filter(null)">All</button>
+            @foreach (var folder in folders)
+            {
+                <button type="button" class="@(folderId == folder.Id ? "on" : null)" @onclick="() => Filter(folder.Id)">@folder.Name</button>
+            }
+            <button type="button" class="@(folderId == Guid.Empty ? "on" : null)" @onclick="() => Filter(Guid.Empty)">Unfiled</button>
+        </div>
     </div>
 
-    @if (notes.Count == 0)
+    @if (loading)
     {
-        <p class="nv-empty">No pages yet. Create one, or press ⌘K.</p>
+        <PageReload Label="Opening notes" />
     }
-    @foreach (var note in notes)
+    else if (Visible.Count == 0)
     {
-        <a class="nv-note-card" href="@($"/notes/{note.Id}")">
-            <strong>@note.Title</strong>
-            <span>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</span>
-        </a>
+        <div class="nv-notes-empty">
+            <p>@(string.IsNullOrWhiteSpace(search) ? "No pages here yet." : "Nothing matches that search.")</p>
+            <button class="nv-btn" type="button" @onclick="Create">Write a page</button>
+        </div>
+    }
+    else
+    {
+        <div class="nv-notes-list">
+            @foreach (var note in Visible)
+            {
+                <a class="nv-note-row" href="@($"/notes/{note.Id}")">
+                    <span class="nv-note-mark" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4h8l5 5v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M15 4v5h5"/></svg>
+                    </span>
+                    <span class="nv-note-copy">
+                        <strong>@note.Title</strong>
+                        <span>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</span>
+                    </span>
+                    <span class="nv-note-meta">
+                        <em>@(note.FolderName ?? "Unfiled")</em>
+                        <small>@When(note.UpdatedAt)</small>
+                    </span>
+                </a>
+            }
+        </div>
     }
 </div>
 
 @code {
     private List<NoteListItemDto> notes = [];
+    private List<FolderDto> folders = [];
     private string search = "";
     private string? error;
+    private Guid? folderId;
+    private bool loading = true;
 
-    protected override async Task OnInitializedAsync() => await Load();
+    private List<NoteListItemDto> Visible => folderId == Guid.Empty
+        ? notes.Where(n => n.FolderId is null).ToList()
+        : notes;
+
+    private string Lead => loading
+        ? "Pages in this vault"
+        : Visible.Count == 1 ? "1 page" : $"{Visible.Count} pages";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadFolders();
+        await Load();
+    }
+
+    private async Task LoadFolders()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            folders = (await Folders.ListAsync(userId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
 
     private async Task Load()
     {
+        loading = notes.Count == 0;
         try
         {
             var userId = await Auth.RequireUserIdAsync();
             notes = (await NotesApi.ListAsync(userId, new NoteQuery
             {
                 Search = string.IsNullOrWhiteSpace(search) ? null : search,
-                Limit = 60
+                FolderId = folderId is { } id && id != Guid.Empty ? id : null,
+                Limit = 80
             })).ToList();
             error = null;
         }
@@ -59,6 +124,16 @@
         {
             error = UiError.From(ex);
         }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task Filter(Guid? id)
+    {
+        folderId = id;
+        await Load();
     }
 
     private async Task Create()
@@ -66,12 +141,22 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", null));
+            var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", folderId is { } id && id != Guid.Empty ? id : null));
             Nav.NavigateTo($"/notes/{created.Id}");
         }
         catch (Exception ex)
         {
             error = UiError.From(ex);
         }
+    }
+
+    private static string When(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime();
+        var today = DateTime.Today;
+        if (local.Date == today) return local.ToString("HH:mm");
+        if (local.Date == today.AddDays(-1)) return "Yesterday";
+        if (local.Date > today.AddDays(-7)) return local.ToString("dddd");
+        return local.ToString("d MMM");
     }
 }

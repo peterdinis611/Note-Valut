@@ -1,71 +1,155 @@
 @page "/notes/{Id:guid}"
 @attribute [Authorize]
+@implements IAsyncDisposable
 @inject INoteService NotesApi
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
-<div class="nv-main">
-    @if (missing)
-    {
+<PageTitle>@(string.IsNullOrWhiteSpace(title) ? "Page" : title) · Note-Valut</PageTitle>
+
+@if (loading)
+{
+    <div class="nv-main">
+        <PageReload Label="Opening the page" />
+    </div>
+}
+else if (missing)
+{
+    <div class="nv-main">
         <p class="nv-empty">@(saveError ?? "This page is gone.")</p>
-    }
-    else if (note is not null)
-    {
-        <div class="nv-doc">
-            <div class="nv-toolbar" style="justify-content:space-between">
-                <p class="nv-kicker">Page · saved @savedLabel</p>
+        <a class="nv-ghost" href="/notes">Back to notes</a>
+    </div>
+}
+else if (note is not null)
+{
+    <div class="nv-editor" data-note-editor>
+        <div class="nv-editor-bar">
+            <div class="nv-editor-tools" data-editor-toolbar>
+                <button type="button" data-cmd="undo" title="Undo" aria-label="Undo">↶</button>
+                <button type="button" data-cmd="redo" title="Redo" aria-label="Redo">↷</button>
+                <span class="nv-editor-split" aria-hidden="true"></span>
+                <button type="button" data-cmd="heading" data-level="1" title="Heading 1" aria-label="Heading 1">H1</button>
+                <button type="button" data-cmd="heading" data-level="2" title="Heading 2" aria-label="Heading 2">H2</button>
+                <button type="button" data-cmd="heading" data-level="3" title="Heading 3" aria-label="Heading 3">H3</button>
+                <span class="nv-editor-split" aria-hidden="true"></span>
+                <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><b>B</b></button>
+                <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><i>I</i></button>
+                <button type="button" data-cmd="underline" title="Underline" aria-label="Underline"><u>U</u></button>
+                <button type="button" data-cmd="strike" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+                <button type="button" data-cmd="sub" title="Subscript" aria-label="Subscript">x₂</button>
+                <button type="button" data-cmd="sup" title="Superscript" aria-label="Superscript">x²</button>
+                <button type="button" data-cmd="highlight" title="Highlight" aria-label="Highlight">Mark</button>
+                <button type="button" data-cmd="color" title="Text color" aria-label="Text color">Color</button>
+                <button type="button" data-cmd="size" data-value="14px" title="Small text" aria-label="Small text">S</button>
+                <button type="button" data-cmd="size" data-value="20px" title="Large text" aria-label="Large text">L</button>
+                <button type="button" data-cmd="code" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
+                <button type="button" data-cmd="link" title="Link" aria-label="Link">Link</button>
+                <button type="button" data-cmd="clear" title="Clear formatting" aria-label="Clear formatting">Clear</button>
+                <span class="nv-editor-split" aria-hidden="true"></span>
+                <button type="button" data-cmd="align" data-value="left" title="Align left" aria-label="Align left">Left</button>
+                <button type="button" data-cmd="align" data-value="center" title="Align center" aria-label="Align center">Center</button>
+                <button type="button" data-cmd="align" data-value="right" title="Align right" aria-label="Align right">Right</button>
+                <span class="nv-editor-split" aria-hidden="true"></span>
+                <button type="button" data-cmd="bullet" title="Bullet list" aria-label="Bullet list">• List</button>
+                <button type="button" data-cmd="ordered" title="Numbered list" aria-label="Numbered list">1. List</button>
+                <button type="button" data-cmd="todo" title="To-do list" aria-label="To-do list">Todo</button>
+                <button type="button" data-cmd="quote" title="Quote" aria-label="Quote">Quote</button>
+                <button type="button" data-cmd="codeblock" title="Code block" aria-label="Code block">Code</button>
+                <button type="button" data-cmd="table" title="Table" aria-label="Table">Table</button>
+                <button type="button" data-cmd="image" title="Image" aria-label="Image">Image</button>
+                <button type="button" data-cmd="rule" title="Divider" aria-label="Divider">Line</button>
+            </div>
+            <div class="nv-editor-status">
+                <span>@savedLabel</span>
+                <span>@words @(words == 1 ? "word" : "words")</span>
+                <span class="nv-editor-chars">@chars chars</span>
                 <button class="nv-ghost" type="button" @onclick="Delete">Delete</button>
             </div>
-            @if (!string.IsNullOrEmpty(saveError))
-            {
-                <p class="nv-error nv-banner" role="alert">@saveError</p>
-            }
-            <p class="nv-page-icon" aria-hidden="true">📄</p>
-            <input class="nv-doc-title" maxlength="200" @bind="title" @onblur="Save" />
-
-            @for (var i = 0; i < blocks.Count; i++)
-            {
-                var index = i;
-                var block = blocks[i];
-                <div class="nv-block @block.Kind.ToString().ToLowerInvariant()">
-                    @if (block.Kind == NoteBlockKind.Checklist)
-                    {
-                        <button type="button" class="nv-check @(block.IsChecked ? "on" : null)" @onclick="() => Toggle(index)"></button>
-                    }
-                    else if (block.Kind == NoteBlockKind.Bullet)
-                    {
-                        <span class="nv-bullet-mark">•</span>
-                    }
-                    else
-                    {
-                        <span></span>
-                    }
-                    <textarea rows="1"
-                              maxlength="8000"
-                              value="@block.Text"
-                              @oninput="e => UpdateText(index, e.Value?.ToString())"
-                              @onblur="Save"></textarea>
-                    <button class="nv-iconbtn" type="button" @onclick="() => CycleKind(index)" title="Change block type">/</button>
-                </div>
-            }
-
-            <button class="nv-add" type="button" @onclick="AddBlock">+ Add a block</button>
         </div>
-    }
-</div>
+
+        <div class="nv-table-bar" data-table-bar hidden>
+            <button type="button" data-cmd="row-after">+ Row</button>
+            <button type="button" data-cmd="col-after">+ Column</button>
+            <button type="button" data-cmd="row-del">− Row</button>
+            <button type="button" data-cmd="col-del">− Column</button>
+            <button type="button" data-cmd="header-row">Header</button>
+            <button type="button" data-cmd="table-del">Delete table</button>
+        </div>
+        <div class="nv-swatches" data-color-menu hidden></div>
+        <div class="nv-swatches" data-highlight-menu hidden></div>
+
+        @if (!string.IsNullOrEmpty(saveError))
+        {
+            <p class="nv-error nv-banner" role="alert">@saveError</p>
+        }
+
+        <div class="nv-editor-sheet">
+            <a class="nv-editor-back" href="/notes">Notes</a>
+            <input class="nv-doc-title" maxlength="200" placeholder="Untitled" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
+            <div class="nv-bubble" data-editor-bubble hidden>
+                <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
+                <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
+                <button type="button" data-cmd="underline" aria-label="Underline"><u>U</u></button>
+                <button type="button" data-cmd="strike" aria-label="Strikethrough"><s>S</s></button>
+                <button type="button" data-cmd="highlight" aria-label="Highlight">Mark</button>
+                <button type="button" data-cmd="color" aria-label="Text color">Color</button>
+                <button type="button" data-cmd="link" aria-label="Link">Link</button>
+            </div>
+            <div data-editor-host></div>
+            <p class="nv-editor-hint">Type <kbd>/</kbd> for headings, lists, tables, images, quotes, and a divider.</p>
+        </div>
+    </div>
+}
 
 @code {
     [Parameter] public Guid Id { get; set; }
 
     private NoteDto? note;
     private bool missing;
+    private bool loading = true;
     private string title = "";
-    private List<EditBlock> blocks = [];
-    private string savedLabel = "just now";
+    private string content = "<p></p>";
+    private string savedLabel = "Saved";
     private string? saveError;
+    private int words;
+    private int chars;
     private bool saving;
+    private bool dirty;
+    private Guid mountedId;
+    private DotNetObjectReference<NotePage>? self;
 
-    protected override async Task OnParametersSetAsync() => await Load();
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        await Load();
+        loading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (note is null || missing)
+        {
+            return;
+        }
+
+        try
+        {
+            if (mountedId != Id)
+            {
+                self?.Dispose();
+                self = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("noteValutEditor.mount", "[data-note-editor]", content, self);
+                mountedId = Id;
+            }
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
 
     private async Task Load()
     {
@@ -89,37 +173,36 @@
         }
 
         title = note.Title;
-        blocks = note.Blocks.Select(b => new EditBlock { Kind = b.Kind, Text = b.Text, IsChecked = b.IsChecked }).ToList();
-        if (blocks.Count == 0)
+        content = string.IsNullOrWhiteSpace(note.Content) ? "<p></p>" : note.Content;
+        words = CountWords(content);
+        chars = NoteValut.Application.Common.NoteHtml.PlainText(content).Length;
+        savedLabel = "Saved " + note.UpdatedAt.ToLocalTime().ToString("HH:mm");
+        dirty = false;
+        if (mountedId != Guid.Empty && mountedId != Id)
         {
-            blocks.Add(new EditBlock());
+            mountedId = Guid.Empty;
         }
     }
 
-    private void UpdateText(int index, string? value) => blocks[index].Text = value ?? "";
-
-    private async Task Toggle(int index)
+    private void MarkDirty()
     {
-        blocks[index].IsChecked = !blocks[index].IsChecked;
-        await Save();
+        dirty = true;
+        savedLabel = "Saving…";
     }
 
-    private async Task CycleKind(int index)
+    [JSInvokable]
+    public Task OnEditorChanged(string html, int wordCount, int charCount)
     {
-        blocks[index].Kind = blocks[index].Kind switch
+        content = html ?? "<p></p>";
+        words = wordCount;
+        chars = charCount;
+        dirty = true;
+        savedLabel = "Saving…";
+        return InvokeAsync(async () =>
         {
-            NoteBlockKind.Paragraph => NoteBlockKind.Heading,
-            NoteBlockKind.Heading => NoteBlockKind.Bullet,
-            NoteBlockKind.Bullet => NoteBlockKind.Checklist,
-            _ => NoteBlockKind.Paragraph
-        };
-        await Save();
-    }
-
-    private async Task AddBlock()
-    {
-        blocks.Add(new EditBlock());
-        await Save();
+            StateHasChanged();
+            await Save();
+        });
     }
 
     private async Task Save()
@@ -133,10 +216,7 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var saved = await NotesApi.SaveAsync(userId, Id, new SaveNoteRequest(
-                title,
-                note.FolderId,
-                blocks.Select((b, i) => new SaveNoteBlockRequest(null, b.Kind, b.Text, b.IsChecked, i)).ToList()));
+            var saved = await NotesApi.SaveAsync(userId, Id, new SaveNoteRequest(title, note.FolderId, [], content));
             if (saved is null)
             {
                 missing = true;
@@ -146,17 +226,19 @@
             }
 
             note = saved;
-            savedLabel = DateTime.Now.ToString("HH:mm");
+            savedLabel = "Saved " + DateTime.Now.ToString("HH:mm");
             saveError = null;
+            dirty = false;
         }
         catch (Exception ex)
         {
-            savedLabel = "could not save";
+            savedLabel = "Could not save";
             saveError = UiError.From(ex);
         }
         finally
         {
             saving = false;
+            await InvokeAsync(StateHasChanged);
         }
     }
 
@@ -164,6 +246,12 @@
     {
         try
         {
+            var confirmed = await JS.InvokeAsync<bool>("confirm", "Delete this page?");
+            if (!confirmed)
+            {
+                return;
+            }
+
             var userId = await Auth.RequireUserIdAsync();
             await NotesApi.DeleteAsync(userId, Id);
             Nav.NavigateTo("/notes");
@@ -174,10 +262,30 @@
         }
     }
 
-    private sealed class EditBlock
+    public async ValueTask DisposeAsync()
     {
-        public NoteBlockKind Kind { get; set; } = NoteBlockKind.Paragraph;
-        public string Text { get; set; } = "";
-        public bool IsChecked { get; set; }
+        try
+        {
+            if (dirty)
+            {
+                await Save();
+            }
+
+            await JS.InvokeVoidAsync("noteValutEditor.unmount");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        self?.Dispose();
+    }
+
+    private static int CountWords(string html)
+    {
+        var text = NoteValut.Application.Common.NoteHtml.PlainText(html);
+        return string.IsNullOrWhiteSpace(text) ? 0 : text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
     }
 }

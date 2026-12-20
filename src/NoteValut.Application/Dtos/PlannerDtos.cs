@@ -36,14 +36,16 @@ public sealed record NoteDto(
     string Title,
     Guid? FolderId,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<NoteBlockDto> Blocks);
+    IReadOnlyList<NoteBlockDto> Blocks,
+    string Content);
 
 public sealed record NoteListItemDto(
     Guid Id,
     string Title,
     Guid? FolderId,
     DateTimeOffset UpdatedAt,
-    string? Preview);
+    string? Preview,
+    string? FolderName);
 
 public sealed record HabitTodayDto(
     Guid Id,
@@ -82,7 +84,7 @@ public sealed record CreateNoteRequest(string Title, Guid? FolderId);
 
 public sealed record SaveNoteBlockRequest(Guid? Id, NoteBlockKind Kind, string Text, bool IsChecked, int SortOrder);
 
-public sealed record SaveNoteRequest(string Title, Guid? FolderId, IReadOnlyList<SaveNoteBlockRequest> Blocks);
+public sealed record SaveNoteRequest(string Title, Guid? FolderId, IReadOnlyList<SaveNoteBlockRequest> Blocks, string? Content = null);
 
 public sealed record CreateFolderRequest(string Name, Guid? ParentId, FolderKind Kind);
 

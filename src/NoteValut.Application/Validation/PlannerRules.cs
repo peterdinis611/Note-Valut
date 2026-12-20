@@ -14,6 +14,7 @@ public static class PlannerRules
     public const int SearchMax = 120;
     public const int NoteBlockMax = 200;
     public const int NoteBlockTextMax = 8000;
+    public const int NoteContentMax = 100_000;
     public const int EventRangeDaysMax = 366;
 
     public static string RequireTitle(string? title, string label, List<string> errors)
@@ -126,6 +127,21 @@ public static class PlannerRules
                 errors.Add($"A block can be at most {NoteBlockTextMax} characters.");
             }
         }
+    }
+
+    public static string? ValidateContent(string? content, List<string> errors)
+    {
+        if (content is null)
+        {
+            return null;
+        }
+
+        if (content.Length > NoteContentMax)
+        {
+            errors.Add($"A page can be at most {NoteContentMax} characters.");
+        }
+
+        return content;
     }
 
     public static void ValidateEventTimes(DateTimeOffset start, DateTimeOffset end, List<string> errors)

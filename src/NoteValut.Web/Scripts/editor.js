@@ -1,0 +1,505 @@
+import { Editor } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import Placeholder from "@tiptap/extension-placeholder";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
+import Highlight from "@tiptap/extension-highlight";
+import { TableKit } from "@tiptap/extension-table";
+import Image from "@tiptap/extension-image";
+import TextAlign from "@tiptap/extension-text-align";
+import { TextStyleKit } from "@tiptap/extension-text-style";
+import Subscript from "@tiptap/extension-subscript";
+import Superscript from "@tiptap/extension-superscript";
+import Typography from "@tiptap/extension-typography";
+import CharacterCount from "@tiptap/extension-character-count";
+
+const textColors = [
+  { label: "Default", value: "" },
+  { label: "Gray", value: "#9b9a97" },
+  { label: "Brown", value: "#9f6b53" },
+  { label: "Orange", value: "#d9730d" },
+  { label: "Yellow", value: "#cb912f" },
+  { label: "Green", value: "#0f7b6c" },
+  { label: "Blue", value: "#2eaadc" },
+  { label: "Purple", value: "#9065b0" },
+  { label: "Pink", value: "#c14c8a" },
+  { label: "Red", value: "#d44c47" }
+];
+
+const highlights = [
+  { label: "None", value: "" },
+  { label: "Yellow", value: "rgba(255, 212, 0, 0.35)" },
+  { label: "Blue", value: "rgba(46, 170, 220, 0.32)" },
+  { label: "Green", value: "rgba(15, 123, 108, 0.32)" },
+  { label: "Pink", value: "rgba(193, 76, 138, 0.32)" },
+  { label: "Orange", value: "rgba(217, 115, 13, 0.32)" }
+];
+
+const slashItems = [
+  { id: "h1", label: "Heading 1", hint: "Large title", run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+  { id: "h2", label: "Heading 2", hint: "Section title", run: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+  { id: "h3", label: "Heading 3", hint: "Small title", run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+  { id: "bullet", label: "Bullet list", hint: "Simple list", run: (editor) => editor.chain().focus().toggleBulletList().run() },
+  { id: "ordered", label: "Numbered list", hint: "1, 2, 3", run: (editor) => editor.chain().focus().toggleOrderedList().run() },
+  { id: "todo", label: "To-do list", hint: "Checkboxes", run: (editor) => editor.chain().focus().toggleTaskList().run() },
+  { id: "quote", label: "Quote", hint: "Callout line", run: (editor) => editor.chain().focus().toggleBlockquote().run() },
+  { id: "code", label: "Code block", hint: "Monospace", run: (editor) => editor.chain().focus().toggleCodeBlock().run() },
+  { id: "table", label: "Table", hint: "3 × 3 grid", run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { id: "image", label: "Image", hint: "From a URL", run: () => setImage() },
+  { id: "rule", label: "Divider", hint: "Horizontal line", run: (editor) => editor.chain().focus().setHorizontalRule().run() }
+];
+
+const state = {
+  editor: null,
+  host: null,
+  root: null,
+  dotNet: null,
+  timer: 0,
+  slash: null,
+  bubble: null,
+  toolbar: null,
+  tableBar: null,
+  palette: null
+};
+
+function wordCount(editor) {
+  const text = editor.getText().trim();
+  if (!text) return 0;
+  return text.split(/\s+/).length;
+}
+
+function charCount(editor) {
+  return editor.storage.characterCount?.characters?.() ?? editor.getText().length;
+}
+
+function notify() {
+  if (!state.editor || !state.dotNet) return;
+  window.clearTimeout(state.timer);
+  state.timer = window.setTimeout(() => {
+    state.dotNet.invokeMethodAsync(
+      "OnEditorChanged",
+      state.editor.getHTML(),
+      wordCount(state.editor),
+      charCount(state.editor)
+    );
+  }, 280);
+}
+
+function renderToolbar() {
+  if (!state.toolbar || !state.editor) return;
+  const editor = state.editor;
+  const size = editor.getAttributes("textStyle").fontSize || "";
+  const align = editor.isActive({ textAlign: "center" })
+    ? "center"
+    : editor.isActive({ textAlign: "right" })
+      ? "right"
+      : "left";
+
+  state.root?.querySelectorAll("[data-cmd]").forEach((button) => {
+    const cmd = button.getAttribute("data-cmd");
+    const level = button.getAttribute("data-level");
+    const value = button.getAttribute("data-value");
+    const on =
+      cmd === "heading" ? editor.isActive("heading", { level: Number(level) }) :
+      cmd === "bold" ? editor.isActive("bold") :
+      cmd === "italic" ? editor.isActive("italic") :
+      cmd === "underline" ? editor.isActive("underline") :
+      cmd === "strike" ? editor.isActive("strike") :
+      cmd === "highlight" ? editor.isActive("highlight") :
+      cmd === "color" ? Boolean(editor.getAttributes("textStyle").color) :
+      cmd === "size" ? size === value :
+      cmd === "align" ? align === value :
+      cmd === "sub" ? editor.isActive("subscript") :
+      cmd === "sup" ? editor.isActive("superscript") :
+      cmd === "bullet" ? editor.isActive("bulletList") :
+      cmd === "ordered" ? editor.isActive("orderedList") :
+      cmd === "todo" ? editor.isActive("taskList") :
+      cmd === "quote" ? editor.isActive("blockquote") :
+      cmd === "code" ? editor.isActive("code") :
+      cmd === "codeblock" ? editor.isActive("codeBlock") :
+      cmd === "link" ? editor.isActive("link") :
+      cmd === "table" ? editor.isActive("table") :
+      false;
+    button.classList.toggle("on", on);
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+
+  if (state.tableBar) state.tableBar.hidden = !editor.isActive("table");
+}
+
+function runCommand(cmd, level, value) {
+  const editor = state.editor;
+  if (!editor) return;
+  const chain = editor.chain().focus();
+  if (cmd === "bold") chain.toggleBold().run();
+  else if (cmd === "italic") chain.toggleItalic().run();
+  else if (cmd === "underline") chain.toggleUnderline().run();
+  else if (cmd === "strike") chain.toggleStrike().run();
+  else if (cmd === "highlight") togglePalette("highlight");
+  else if (cmd === "color") togglePalette("color");
+  else if (cmd === "heading") chain.toggleHeading({ level: Number(level) }).run();
+  else if (cmd === "size") {
+    if (!value || editor.getAttributes("textStyle").fontSize === value) chain.unsetFontSize().run();
+    else chain.setFontSize(value).run();
+  }
+  else if (cmd === "align") chain.setTextAlign(value || "left").run();
+  else if (cmd === "sub") chain.toggleSubscript().run();
+  else if (cmd === "sup") chain.toggleSuperscript().run();
+  else if (cmd === "clear") chain.unsetAllMarks().clearNodes().unsetFontSize().unsetColor().run();
+  else if (cmd === "bullet") chain.toggleBulletList().run();
+  else if (cmd === "ordered") chain.toggleOrderedList().run();
+  else if (cmd === "todo") chain.toggleTaskList().run();
+  else if (cmd === "quote") chain.toggleBlockquote().run();
+  else if (cmd === "code") chain.toggleCode().run();
+  else if (cmd === "codeblock") chain.toggleCodeBlock().run();
+  else if (cmd === "rule") chain.setHorizontalRule().run();
+  else if (cmd === "table") chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+  else if (cmd === "image") setImage();
+  else if (cmd === "row-after") chain.addRowAfter().run();
+  else if (cmd === "col-after") chain.addColumnAfter().run();
+  else if (cmd === "row-del") chain.deleteRow().run();
+  else if (cmd === "col-del") chain.deleteColumn().run();
+  else if (cmd === "header-row") chain.toggleHeaderRow().run();
+  else if (cmd === "table-del") chain.deleteTable().run();
+  else if (cmd === "undo") chain.undo().run();
+  else if (cmd === "redo") chain.redo().run();
+  else if (cmd === "link") setLink();
+  if (cmd !== "color" && cmd !== "highlight") hidePalette();
+  renderToolbar();
+}
+
+function setLink() {
+  const editor = state.editor;
+  if (!editor) return;
+  const previous = editor.getAttributes("link").href || "";
+  const next = window.prompt("Link URL", previous);
+  if (next === null) return;
+  const href = next.trim();
+  if (!href) {
+    editor.chain().focus().unsetLink().run();
+    return;
+  }
+  if (!/^(https?:|mailto:)/i.test(href)) {
+    window.alert("Use an http, https, or mailto link.");
+    return;
+  }
+  editor.chain().focus().extendMarkRange("link").setLink({ href, target: "_blank", rel: "noopener noreferrer" }).run();
+}
+
+function setImage() {
+  const editor = state.editor;
+  if (!editor) return;
+  const next = window.prompt("Image URL", "https://");
+  if (next === null) return;
+  const src = next.trim();
+  if (!/^https?:\/\//i.test(src)) {
+    window.alert("Use an http or https image URL.");
+    return;
+  }
+  editor.chain().focus().setImage({ src, alt: "Image" }).run();
+}
+
+function hideSlash() {
+  state.slash?.remove();
+  state.slash = null;
+}
+
+function slashQuery() {
+  const editor = state.editor;
+  if (!editor) return null;
+  const { $from } = editor.state.selection;
+  if (!$from.parent.isTextblock) return null;
+  const text = $from.parent.textBetween(0, $from.parentOffset, "\n", "\n");
+  const match = text.match(/(?:^|\s)\/([a-z0-9]*)$/i);
+  if (!match) return null;
+  return { query: match[1].toLowerCase(), from: $from.pos - match[1].length - 1, to: $from.pos };
+}
+
+function showSlash() {
+  hideSlash();
+  const found = slashQuery();
+  if (!found || !state.root) return;
+  const items = slashItems.filter((item) =>
+    item.label.toLowerCase().includes(found.query) ||
+    item.id.includes(found.query) ||
+    item.hint.toLowerCase().includes(found.query)
+  );
+  if (items.length === 0) return;
+
+  const menu = document.createElement("div");
+  menu.className = "nv-slash";
+  menu.setAttribute("role", "listbox");
+  items.forEach((item, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = index === 0 ? "on" : "";
+    button.innerHTML = `<strong>${item.label}</strong><span>${item.hint}</span>`;
+    button.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      applySlash(item, found);
+    });
+    menu.appendChild(button);
+  });
+  state.root.appendChild(menu);
+  const coords = state.editor.view.coordsAtPos(found.to);
+  const box = state.root.getBoundingClientRect();
+  const left = Math.max(8, coords.left - box.left);
+  let top = coords.bottom - box.top + 8;
+  if (top + menu.offsetHeight > box.height - 8) {
+    top = Math.max(8, coords.top - box.top - menu.offsetHeight - 8);
+  }
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  state.slash = menu;
+}
+
+function applySlash(item, found) {
+  const editor = state.editor;
+  if (!editor) return;
+  editor.chain().focus().deleteRange({ from: found.from, to: found.to }).run();
+  item.run(editor);
+  hideSlash();
+  renderToolbar();
+}
+
+function hideBubble() {
+  if (state.bubble) state.bubble.hidden = true;
+}
+
+function showBubble() {
+  const editor = state.editor;
+  const bubble = state.bubble;
+  if (!editor || !bubble || !state.root) return;
+  const { from, to, empty } = editor.state.selection;
+  if (empty || editor.isActive("codeBlock") || editor.isActive("table") || state.palette) {
+    hideBubble();
+    return;
+  }
+  bubble.hidden = false;
+  const start = editor.view.coordsAtPos(from);
+  const end = editor.view.coordsAtPos(to);
+  const box = state.root.getBoundingClientRect();
+  const left = ((start.left + end.left) / 2) - box.left - bubble.offsetWidth / 2;
+  bubble.style.left = `${Math.max(8, Math.min(left, box.width - bubble.offsetWidth - 8))}px`;
+  bubble.style.top = `${Math.max(8, start.top - box.top - bubble.offsetHeight - 8)}px`;
+  bubble.querySelectorAll("[data-cmd]").forEach((button) => {
+    const cmd = button.getAttribute("data-cmd");
+    const on =
+      cmd === "highlight" ? editor.isActive("highlight") :
+      cmd === "color" ? Boolean(editor.getAttributes("textStyle").color) :
+      editor.isActive(cmd);
+    button.classList.toggle("on", on);
+  });
+}
+
+function hidePalette() {
+  if (state.palette) state.palette.hidden = true;
+  state.palette = null;
+}
+
+function togglePalette(kind) {
+  const menu = state.root?.querySelector(kind === "color" ? "[data-color-menu]" : "[data-highlight-menu]");
+  if (!menu) return;
+  const open = state.palette === menu && !menu.hidden;
+  hidePalette();
+  if (open) return;
+  menu.hidden = false;
+  state.palette = menu;
+  const trigger = state.root?.querySelector(`[data-cmd='${kind}']`);
+  const box = state.root?.getBoundingClientRect();
+  const anchor = trigger?.getBoundingClientRect();
+  if (box && anchor) {
+    menu.style.top = `${anchor.bottom - box.top + 6}px`;
+    menu.style.right = "auto";
+    menu.style.left = `${Math.max(8, Math.min(anchor.left - box.left, box.width - menu.offsetWidth - 8))}px`;
+  }
+  hideBubble();
+  const current = kind === "color"
+    ? state.editor?.getAttributes("textStyle").color || ""
+    : state.editor?.getAttributes("highlight").color || "";
+  menu.querySelectorAll("[data-swatch]").forEach((button) => {
+    button.classList.toggle("on", button.getAttribute("data-swatch") === current);
+  });
+}
+
+function applySwatch(kind, value) {
+  const editor = state.editor;
+  if (!editor) return;
+  if (kind === "color") {
+    if (!value) editor.chain().focus().unsetColor().run();
+    else editor.chain().focus().setColor(value).run();
+  } else if (!value) {
+    editor.chain().focus().unsetHighlight().run();
+  } else {
+    editor.chain().focus().setHighlight({ color: value }).run();
+  }
+  hidePalette();
+  renderToolbar();
+}
+
+function fillPalette(menu, items, kind) {
+  if (!menu || menu.childElementCount) return;
+  items.forEach((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("data-swatch", item.value);
+    button.title = item.label;
+    button.setAttribute("aria-label", item.label);
+    if (item.value) button.style.setProperty("--swatch", item.value);
+    else button.classList.add("plain");
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => applySwatch(kind, item.value));
+    menu.appendChild(button);
+  });
+}
+
+function bindChrome(root) {
+  state.toolbar = root.querySelector("[data-editor-toolbar]");
+  state.bubble = root.querySelector("[data-editor-bubble]");
+  state.tableBar = root.querySelector("[data-table-bar]");
+  fillPalette(root.querySelector("[data-color-menu]"), textColors, "color");
+  fillPalette(root.querySelector("[data-highlight-menu]"), highlights, "highlight");
+  root.querySelectorAll("[data-cmd]").forEach((button) => {
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      runCommand(button.getAttribute("data-cmd"), button.getAttribute("data-level"), button.getAttribute("data-value"));
+    });
+  });
+}
+
+function onDocPointer(event) {
+  if (!state.palette) return;
+  if (state.palette.contains(event.target)) return;
+  if (event.target.closest?.("[data-cmd='color'], [data-cmd='highlight']")) return;
+  hidePalette();
+}
+
+function mountEditor(selector, html, dotNet) {
+  unmountEditor();
+  const root = typeof selector === "string" ? document.querySelector(selector) : selector;
+  if (!root) return;
+  const host = root.querySelector("[data-editor-host]");
+  if (!host) return;
+
+  state.root = root;
+  state.host = host;
+  state.dotNet = dotNet;
+  bindChrome(root);
+  document.addEventListener("mousedown", onDocPointer);
+
+  state.editor = new Editor({
+    element: host,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        link: { openOnClick: false, autolink: true, defaultProtocol: "https" }
+      }),
+      Placeholder.configure({ placeholder: "Write, or type / for commands" }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      Highlight.configure({ multicolor: true }),
+      TextStyleKit.configure({
+        backgroundColor: false,
+        fontFamily: false,
+        lineHeight: false
+      }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
+      Subscript,
+      Superscript,
+      Typography,
+      CharacterCount,
+      Image.configure({
+        allowBase64: false,
+        resize: { enabled: true, minWidth: 80, alwaysPreserveAspectRatio: true }
+      }),
+      TableKit.configure({
+        table: { resizable: true }
+      })
+    ],
+    content: html || "<p></p>",
+    editorProps: {
+      attributes: { class: "nv-prose", spellcheck: "true" }
+    },
+    onUpdate: () => {
+      showSlash();
+      renderToolbar();
+      notify();
+    },
+    onTransaction: () => {
+      showSlash();
+    },
+    onSelectionUpdate: () => {
+      showSlash();
+      showBubble();
+      renderToolbar();
+    },
+    onBlur: () => {
+      window.setTimeout(() => {
+        if (!state.slash?.contains(document.activeElement)) hideSlash();
+      }, 120);
+      hideBubble();
+    }
+  });
+
+  host.addEventListener("keydown", onKey);
+  renderToolbar();
+}
+
+function onKey(event) {
+  if (event.key === "Escape") {
+    hidePalette();
+    hideSlash();
+    return;
+  }
+  if (!state.slash) return;
+  const buttons = [...state.slash.querySelectorAll("button")];
+  const current = buttons.findIndex((button) => button.classList.contains("on"));
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    buttons[current]?.classList.remove("on");
+    const next = buttons[(current + 1) % buttons.length];
+    next?.classList.add("on");
+    next?.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    buttons[current]?.classList.remove("on");
+    const next = buttons[(current - 1 + buttons.length) % buttons.length];
+    next?.classList.add("on");
+    next?.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    buttons[Math.max(current, 0)]?.dispatchEvent(new Event("mousedown"));
+  }
+}
+
+function setEditorContent(html) {
+  if (!state.editor) return;
+  const next = html || "<p></p>";
+  if (state.editor.getHTML() === next) return;
+  state.editor.commands.setContent(next, { emitUpdate: false });
+  renderToolbar();
+}
+
+function unmountEditor() {
+  window.clearTimeout(state.timer);
+  hideSlash();
+  hidePalette();
+  document.removeEventListener("mousedown", onDocPointer);
+  state.host?.removeEventListener("keydown", onKey);
+  state.editor?.destroy();
+  state.editor = null;
+  state.host = null;
+  state.root = null;
+  state.dotNet = null;
+  state.toolbar = null;
+  state.bubble = null;
+  state.tableBar = null;
+}
+
+window.noteValutEditor = {
+  mount: mountEditor,
+  setContent: setEditorContent,
+  unmount: unmountEditor,
+  html: () => state.editor?.getHTML() ?? "",
+  words: () => (state.editor ? wordCount(state.editor) : 0)
+};

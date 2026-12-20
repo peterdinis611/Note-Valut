@@ -4,13 +4,33 @@
   "scripts": {
     "css": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css",
     "css:watch": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css --watch",
-    "copy:fuse": "cp node_modules/fuse.js/dist/fuse.basic.min.mjs wwwroot/js/fuse.min.mjs"
+    "copy:fuse": "cp node_modules/fuse.js/dist/fuse.basic.min.mjs wwwroot/js/fuse.min.mjs",
+    "editor": "esbuild Scripts/editor.js --bundle --format=iife --outfile=wwwroot/js/editor.js"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",
     "tailwindcss": "^4.1.11"
   },
   "dependencies": {
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-character-count": "^3.35.3",
+    "@tiptap/extension-color": "^3.35.3",
+    "@tiptap/extension-highlight": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-link": "^3.35.3",
+    "@tiptap/extension-placeholder": "^3.35.3",
+    "@tiptap/extension-subscript": "^3.35.3",
+    "@tiptap/extension-superscript": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/extension-task-item": "^3.35.3",
+    "@tiptap/extension-task-list": "^3.35.3",
+    "@tiptap/extension-text-align": "^3.35.3",
+    "@tiptap/extension-text-style": "^3.35.3",
+    "@tiptap/extension-typography": "^3.35.3",
+    "@tiptap/extension-underline": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "esbuild": "^0.28.2",
     "fuse.js": "^7.5.0"
   }
 }

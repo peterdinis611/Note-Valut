@@ -15,7 +15,7 @@ public sealed class NoteService(NoteValutDbContext db) : INoteService
     public async Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {
         var limit = Math.Clamp(query.Limit, 1, 80);
-        var q = db.Notes.AsNoTracking().Include(n => n.Blocks).Where(n => n.UserId == userId);
+        var q = db.Notes.AsNoTracking().Include(n => n.Blocks).Include(n => n.Folder).Where(n => n.UserId == userId);
 
         if (query.FolderId is { } folderId)
         {
@@ -25,23 +25,29 @@ public sealed class NoteService(NoteValutDbContext db) : INoteService
         var searchErrors = new List<string>();
         var term = PlannerRules.NormalizeSearch(query.Search, searchErrors);
         PlannerRules.Ensure(searchErrors);
-        if (term is not null)
-        {
-            q = q.Where(n => n.Title.Contains(term));
-        }
 
         // SQLite cannot ORDER BY DateTimeOffset; sort in memory for a personal vault.
-        var notes = (await q.ToListAsync(ct))
+        var notes = await q.ToListAsync(ct);
+        if (term is not null)
+        {
+            notes = notes.Where(n =>
+                n.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || NoteHtml.PlainText(NoteHtml.Resolve(n.Content, n.Blocks)).Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return notes
             .OrderByDescending(n => n.UpdatedAt)
             .Take(limit)
+            .Select(n => new NoteListItemDto(
+                n.Id,
+                n.Title,
+                n.FolderId,
+                n.UpdatedAt,
+                NoteHtml.Preview(
+                    NoteHtml.Resolve(n.Content, n.Blocks),
+                    n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))),
+                n.Folder?.Name))
             .ToList();
-
-        return notes.Select(n => new NoteListItemDto(
-            n.Id,
-            n.Title,
-            n.FolderId,
-            n.UpdatedAt,
-            n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)))).ToList();
     }
 
     public async Task<NoteDto?> GetAsync(string userId, Guid id, CancellationToken ct = default)
@@ -64,7 +70,8 @@ public sealed class NoteService(NoteValutDbContext db) : INoteService
         {
             UserId = userId,
             Title = title,
-            FolderId = request.FolderId
+            FolderId = request.FolderId,
+            Content = "<p></p>"
         };
         note.Blocks.Add(new NoteBlock { Note = note, Kind = NoteBlockKind.Paragraph, Text = string.Empty, SortOrder = 0 });
         db.Notes.Add(note);
@@ -83,6 +90,7 @@ public sealed class NoteService(NoteValutDbContext db) : INoteService
         var errors = new List<string>();
         var title = PlannerRules.NoteTitle(request.Title, errors);
         PlannerRules.ValidateBlocks(request.Blocks, errors);
+        var content = PlannerRules.ValidateContent(request.Content, errors);
         PlannerRules.Ensure(errors);
         await EnsureFolderAsync(userId, request.FolderId, ct);
 
@@ -90,25 +98,32 @@ public sealed class NoteService(NoteValutDbContext db) : INoteService
         note.FolderId = request.FolderId;
         note.UpdatedAt = DateTimeOffset.UtcNow;
 
-        db.NoteBlocks.RemoveRange(note.Blocks.ToList());
-        await db.SaveChangesAsync(ct);
-
-        var blocks = request.Blocks is null || request.Blocks.Count == 0
+        var incomingBlocks = request.Blocks is null || request.Blocks.Count == 0
             ? [new SaveNoteBlockRequest(null, NoteBlockKind.Paragraph, string.Empty, false, 0)]
             : request.Blocks.OrderBy(b => b.SortOrder).ToList();
 
-        var order = 0;
-        foreach (var block in blocks)
-        {
-            db.NoteBlocks.Add(new NoteBlock
+        note.Content = content is null
+            ? NoteHtml.FromBlocks(incomingBlocks.Select(b => new NoteBlock
             {
-                NoteId = note.Id,
-                Kind = block.Kind,
-                Text = block.Text ?? "",
-                IsChecked = block.IsChecked,
-                SortOrder = order++
-            });
-        }
+                Kind = b.Kind,
+                Text = b.Text ?? "",
+                IsChecked = b.IsChecked,
+                SortOrder = b.SortOrder
+            }))
+            : NoteHtmlSanitizer.Clean(content);
+
+        db.NoteBlocks.RemoveRange(note.Blocks.ToList());
+        await db.SaveChangesAsync(ct);
+
+        var plain = NoteHtml.PlainText(note.Content);
+        db.NoteBlocks.Add(new NoteBlock
+        {
+            NoteId = note.Id,
+            Kind = NoteBlockKind.Paragraph,
+            Text = plain.Length > PlannerRules.NoteBlockTextMax ? plain[..PlannerRules.NoteBlockTextMax] : plain,
+            IsChecked = false,
+            SortOrder = 0
+        });
 
         await db.SaveChangesAsync(ct);
         return await GetAsync(userId, id, ct);
@@ -132,7 +147,8 @@ public sealed class NoteService(NoteValutDbContext db) : INoteService
         note.Title,
         note.FolderId,
         note.UpdatedAt,
-        note.Blocks.OrderBy(b => b.SortOrder).Select(b => new NoteBlockDto(b.Id, b.Kind, b.Text, b.IsChecked, b.SortOrder)).ToList());
+        note.Blocks.OrderBy(b => b.SortOrder).Select(b => new NoteBlockDto(b.Id, b.Kind, b.Text, b.IsChecked, b.SortOrder)).ToList(),
+        NoteHtml.Resolve(note.Content, note.Blocks));
 
     private async Task EnsureFolderAsync(string userId, Guid? folderId, CancellationToken ct)
     {
@@ -274,12 +290,17 @@ public sealed class SearchService(NoteValutDbContext db) : ISearchService
             .Select(e => new SearchHitDto("event", e.Id, e.Title, e.Start.ToString("g")))
             .ToList();
 
-        var notes = await db.Notes.AsNoTracking()
-            .Where(n => n.UserId == userId && n.Title.Contains(term))
+        var notes = (await db.Notes.AsNoTracking()
+            .Include(n => n.Blocks)
+            .Where(n => n.UserId == userId)
+            .ToListAsync(ct))
+            .Where(n =>
+                n.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || NoteHtml.PlainText(NoteHtml.Resolve(n.Content, n.Blocks)).Contains(term, StringComparison.OrdinalIgnoreCase))
             .OrderBy(n => n.Title)
             .Take(limit)
-            .Select(n => new SearchHitDto("note", n.Id, n.Title, null))
-            .ToListAsync(ct);
+            .Select(n => new SearchHitDto("note", n.Id, n.Title, NoteHtml.Preview(NoteHtml.Resolve(n.Content, n.Blocks))))
+            .ToList();
 
         return tasks.Concat(events).Concat(notes).Take(limit).ToList();
     }
@@ -304,8 +325,9 @@ public sealed class SearchService(NoteValutDbContext db) : ISearchService
 
         var noteItems = notes.Select(n =>
         {
-            var texts = n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
-            return new SearchCatalogItemDto("note", n.Id, n.Title, texts.FirstOrDefault(), string.Join(" ", texts));
+            var html = NoteHtml.Resolve(n.Content, n.Blocks);
+            var preview = NoteHtml.Preview(html, n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)));
+            return new SearchCatalogItemDto("note", n.Id, n.Title, preview, NoteHtml.PlainText(html));
         });
 
         return tasks.Concat(events).Concat(noteItems).ToList();
