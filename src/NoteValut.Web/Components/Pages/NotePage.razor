@@ -62,11 +62,12 @@ else if (note is not null)
             <button type="button" data-cmd="todo" title="To-do list" aria-label="To-do list"><Icon Name="list-todo" /></button>
             <button type="button" data-cmd="quote" title="Quote" aria-label="Quote"><Icon Name="quote" /></button>
             </div>
-            <span class="nv-editor-split" aria-hidden="true"></span>
             <div class="nv-editor-more-wrap">
             <button type="button" class="nv-editor-more-btn" data-editor-more-toggle aria-expanded="false" aria-haspopup="true" title="More formatting" aria-label="More formatting"><Icon Name="ellipsis" /></button>
             <div class="nv-editor-more" data-editor-more hidden>
                 <p>Type</p>
+                <button type="button" data-cmd="paragraph">Normal text</button>
+                <button type="button" data-cmd="size" data-value="">Default size</button>
                 <button type="button" data-cmd="size" data-value="14px">Small text</button>
                 <button type="button" data-cmd="size" data-value="20px">Large text</button>
                 <button type="button" data-cmd="sub">Subscript</button>
@@ -77,12 +78,18 @@ else if (note is not null)
                 <button type="button" data-cmd="align" data-value="left">Align left</button>
                 <button type="button" data-cmd="align" data-value="center">Align center</button>
                 <button type="button" data-cmd="align" data-value="right">Align right</button>
+                <button type="button" data-cmd="align" data-value="justify">Justify</button>
+                <p>List</p>
+                <button type="button" data-cmd="indent">Indent</button>
+                <button type="button" data-cmd="outdent">Outdent</button>
                 <p>Insert</p>
                 <button type="button" data-cmd="codeblock">Code block</button>
                 <button type="button" data-cmd="table">Table</button>
                 <button type="button" data-cmd="image">Image</button>
                 <button type="button" data-cmd="image-url">Image URL</button>
                 <button type="button" data-cmd="rule">Divider</button>
+                <button type="button" data-cmd="date">Today’s date</button>
+                <button type="button" data-cmd="time">Current time</button>
             </div>
             </div>
         </div>
@@ -116,42 +123,42 @@ else if (note is not null)
                 <button type="button" data-cmd="link" aria-label="Link"><Icon Name="link" /></button>
             </div>
             <div data-editor-host></div>
-        </div>
-
-        <section class="nv-files" aria-label="Page files">
-            <div class="nv-files-head">
-                <div>
-                    <p class="nv-kicker">Files</p>
-                    <h2>Attached to this page</h2>
+            <p class="nv-editor-hint">Type / for a heading, list, table, or image.</p>
+            <section class="nv-files" aria-label="Page files">
+                <div class="nv-files-head">
+                    <div>
+                        <p class="nv-kicker">Files</p>
+                        <h2>Attached to this page</h2>
+                    </div>
+                    <label class="nv-files-add">
+                        <Icon Name="paperclip" />
+                        Attach
+                        <InputFile OnChange="Attach" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.ogg,.ogv,.mov,.m4v,.pdf,.xlsx,.xls,.csv,.xml,.txt,.md,.json,.zip,.docx" />
+                    </label>
+                    <InputFile class="nv-files-image" data-image-input OnChange="AttachImage" accept="image/png,image/jpeg,image/gif,image/webp" />
                 </div>
-                <label class="nv-files-add">
-                    <Icon Name="paperclip" />
-                    Attach
-                    <InputFile OnChange="Attach" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.ogg,.ogv,.mov,.m4v,.pdf,.xlsx,.xls,.csv,.xml,.txt,.md,.json,.zip,.docx" />
-                </label>
-                <InputFile class="nv-files-image" data-image-input OnChange="AttachImage" accept="image/png,image/jpeg,image/gif,image/webp" />
-            </div>
-            @if (files.Count == 0)
-            {
-                <p class="nv-files-empty">Drop an image, video, PDF, spreadsheet, CSV, XML, or text file onto the page. Each file opens in its own viewer.</p>
-            }
-            else
-            {
-                <ul class="nv-files-list">
-                    @foreach (var file in files)
-                    {
-                        <li>
-                            <button type="button" class="nv-file-chip" @onclick="() => OpenFile(file)">
-                                <span class="nv-file-kind"><Icon Name="@KindIcon(file.Kind)" /></span>
-                                <strong>@file.FileName</strong>
-                                <small>@FormatSize(file.Size)</small>
-                            </button>
-                            <button type="button" class="nv-file-remove" @onclick="() => RemoveFile(file)" aria-label="@($"Remove {file.FileName}")"><Icon Name="trash-2" /></button>
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
+                @if (files.Count == 0)
+                {
+                    <p class="nv-files-empty">Drop an image, video, PDF, spreadsheet, CSV, XML, or text file onto the page. Each file opens in its own viewer.</p>
+                }
+                else
+                {
+                    <ul class="nv-files-list">
+                        @foreach (var file in files)
+                        {
+                            <li>
+                                <button type="button" class="nv-file-chip" @onclick="() => OpenFile(file)">
+                                    <span class="nv-file-kind"><Icon Name="@KindIcon(file.Kind)" /></span>
+                                    <strong>@file.FileName</strong>
+                                    <small>@FormatSize(file.Size)</small>
+                                </button>
+                                <button type="button" class="nv-file-remove" @onclick="() => RemoveFile(file)" aria-label="@($"Remove {file.FileName}")"><Icon Name="trash-2" /></button>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
     </div>
 
     @if (viewer is not null)

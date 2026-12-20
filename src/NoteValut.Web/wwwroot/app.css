@@ -3776,8 +3776,9 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
   z-index: 4;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 6px 16px 8px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
@@ -3787,7 +3788,11 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
   align-items: center;
   gap: 2px;
   min-width: 0;
+  padding: 3px;
   overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-soft);
   scrollbar-width: none;
 }
 .nv-editor-tools-row::-webkit-scrollbar {
@@ -3799,6 +3804,8 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
 }
 .nv-editor-more-btn {
   margin-left: 0;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
 }
 .nv-editor-tools button, .nv-bubble button, .nv-slash button {
   flex: none;
@@ -3824,6 +3831,11 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
 }
 .nv-editor-tools button:hover, .nv-bubble button:hover, .nv-slash button:hover, .nv-editor-tools button.on, .nv-bubble button.on, .nv-slash button.on, .nv-editor-more-btn[aria-expanded="true"] {
   background: var(--bg-hover);
+}
+.nv-editor-tools button.on, .nv-bubble button.on {
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .nv-editor-split {
   flex: none;
@@ -3859,7 +3871,8 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
 .nv-editor-more {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
+  right: 0;
+  left: auto;
   z-index: 8;
   display: grid;
   min-width: 196px;
@@ -3891,13 +3904,17 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
   flex-direction: column;
   width: min(720px, 100%);
   margin: 0 auto;
-  padding: 36px 28px 48px;
+  padding: 28px 28px 56px;
   cursor: text;
 }
 .nv-editor-sheet [data-editor-host] {
   display: flex;
-  flex: 1;
   flex-direction: column;
+}
+.nv-editor-hint {
+  margin: 18px 0 0;
+  color: var(--faint);
+  font-size: 12px;
 }
 .nv-editor-back {
   display: inline-flex;
@@ -3912,14 +3929,16 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
   margin: 12px 20px 0;
 }
 .nv-prose {
-  flex: 1;
-  min-height: 240px;
+  min-height: 180px;
   outline: none;
   font-size: 16px;
-  line-height: 1.65;
+  line-height: 1.7;
 }
 .nv-prose p {
   margin: 0 0 0.7em;
+}
+.nv-prose [style*="text-align: justify"] {
+  text-align: justify;
 }
 .nv-prose h1 {
   margin: 1.1em 0 0.4em;
@@ -4048,11 +4067,40 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
 .nv-prose ul[data-type="taskList"] li {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr);
-  gap: 8px;
+  gap: 10px;
   align-items: start;
+  margin: 0.35em 0;
 }
 .nv-prose ul[data-type="taskList"] label {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
   margin-top: 4px;
+}
+.nv-prose ul[data-type="taskList"] input[type="checkbox"] {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    border: 1px solid color-mix(in srgb, var(--text) 28%, var(--line));
+  }
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.nv-prose ul[data-type="taskList"] li[data-checked="true"] input[type="checkbox"] {
+  border-color: #0f7b6c;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.2 6.4 11l6-6.2'/%3E%3C/svg%3E") center / 12px 12px no-repeat, #0f7b6c;
+}
+.nv-prose ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: var(--mute);
+}
+html.dark .nv-prose ul[data-type="taskList"] li[data-checked="true"] input[type="checkbox"] {
+  border-color: #4dab9a;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23191919' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.2 6.4 11l6-6.2'/%3E%3C/svg%3E") center / 12px 12px no-repeat, #4dab9a;
 }
 .nv-prose p.is-editor-empty:first-child::before, .nv-prose .is-empty::before {
   float: left;
@@ -4727,7 +4775,8 @@ html.dark .toastify.nv-toast-error .nv-toast-life {
   }
   .nv-editor-tools {
     top: calc(var(--nv-top-h, 50px) + 60px);
-    padding: 6px 8px 8px;
+    justify-content: flex-start;
+    padding: 8px;
   }
   .nv-editor-tools-row {
     flex: 1;
@@ -4838,7 +4887,7 @@ html.dark .toastify.nv-toast-error .nv-toast-life {
   outline-offset: 6px;
 }
 .nv-files {
-  margin: 8px 20px 28px;
+  margin: 28px 0 0;
   padding-top: 18px;
   border-top: 1px solid var(--line);
 }
@@ -5278,7 +5327,7 @@ html.dark .toastify.nv-toast-error .nv-toast-life {
 }
 @media (max-width: 720px) {
   .nv-files {
-    margin-inline: 12px;
+    margin-top: 22px;
   }
   .nv-file-chip {
     grid-template-columns: 44px minmax(0, 1fr);

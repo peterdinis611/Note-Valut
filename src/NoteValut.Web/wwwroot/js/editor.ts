@@ -54,8 +54,23 @@ const slashItems: SlashItem[] = [
   { id: "code", icon: "code", label: "Code block", hint: "Monospace", run: (editor) => editor.chain().focus().toggleCodeBlock().run() },
   { id: "table", icon: "table", label: "Table", hint: "3 × 3 grid", run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { id: "image", icon: "image", label: "Image", hint: "Upload a picture", run: () => pickImage() },
-  { id: "rule", icon: "minus", label: "Divider", hint: "Horizontal line", run: (editor) => editor.chain().focus().setHorizontalRule().run() }
+  { id: "rule", icon: "minus", label: "Divider", hint: "Horizontal line", run: (editor) => editor.chain().focus().setHorizontalRule().run() },
+  { id: "text", icon: "pilcrow", label: "Normal text", hint: "Plain paragraph", run: (editor) => editor.chain().focus().setParagraph().run() },
+  { id: "date", icon: "calendar", label: "Today’s date", hint: "Insert today’s date", run: (editor) => editor.chain().focus().insertContent(todayLabel()).run() },
+  { id: "time", icon: "clock", label: "Current time", hint: "Insert the time", run: (editor) => editor.chain().focus().insertContent(timeLabel()).run() }
 ];
+
+function todayLabel() {
+  return new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function timeLabel() {
+  return new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+function listItemName(editor: Editor) {
+  return editor.isActive("taskList") ? "taskItem" : "listItem";
+}
 
 const state: {
   editor: Editor | null;
@@ -119,13 +134,16 @@ function renderToolbar() {
     ? "center"
     : editor.isActive({ textAlign: "right" })
       ? "right"
-      : "left";
+      : editor.isActive({ textAlign: "justify" })
+        ? "justify"
+        : "left";
 
   state.root?.querySelectorAll("[data-cmd]").forEach((button) => {
     const cmd = button.getAttribute("data-cmd");
     const level = button.getAttribute("data-level");
     const value = button.getAttribute("data-value");
     const on =
+      cmd === "paragraph" ? editor.isActive("paragraph") && !editor.isActive("heading") :
       cmd === "heading" ? editor.isActive("heading", { level: Number(level) }) :
       cmd === "bold" ? editor.isActive("bold") :
       cmd === "italic" ? editor.isActive("italic") :
@@ -133,7 +151,7 @@ function renderToolbar() {
       cmd === "strike" ? editor.isActive("strike") :
       cmd === "highlight" ? editor.isActive("highlight") :
       cmd === "color" ? Boolean(editor.getAttributes("textStyle").color) :
-      cmd === "size" ? size === value :
+      cmd === "size" ? (value ? size === value : !size) :
       cmd === "align" ? align === value :
       cmd === "sub" ? editor.isActive("subscript") :
       cmd === "sup" ? editor.isActive("superscript") :
@@ -164,10 +182,15 @@ function runCommand(cmd: string | null, level: string | null, value: string | nu
   else if (cmd === "highlight") togglePalette("highlight");
   else if (cmd === "color") togglePalette("color");
   else if (cmd === "heading") chain.toggleHeading({ level: Number(level) as 1 | 2 | 3 }).run();
+  else if (cmd === "paragraph") chain.setParagraph().run();
   else if (cmd === "size") {
     if (!value || editor.getAttributes("textStyle").fontSize === value) chain.unsetFontSize().run();
     else chain.setFontSize(value).run();
   }
+  else if (cmd === "indent") chain.sinkListItem(listItemName(editor)).run();
+  else if (cmd === "outdent") chain.liftListItem(listItemName(editor)).run();
+  else if (cmd === "date") chain.insertContent(todayLabel()).run();
+  else if (cmd === "time") chain.insertContent(timeLabel()).run();
   else if (cmd === "align") chain.setTextAlign(value || "left").run();
   else if (cmd === "sub") chain.toggleSubscript().run();
   else if (cmd === "sup") chain.toggleSuperscript().run();
