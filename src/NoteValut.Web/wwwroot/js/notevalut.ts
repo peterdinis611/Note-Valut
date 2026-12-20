@@ -232,7 +232,7 @@ const noteValut: NoteValutApi = {
       const max = el.classList.contains("is-max");
       if (!button) return;
       button.setAttribute("aria-pressed", max ? "true" : "false");
-      button.setAttribute("aria-label", max ? `Restore ${title}` : `Maximize ${title}`);
+      button.setAttribute("aria-label", max ? window.nvT("js.restore", title) : window.nvT("js.maximize", title));
     });
   },
   clearMaximize(board) {
@@ -871,13 +871,13 @@ const noteValut: NoteValutApi = {
       const body = escapeConfirm(options.body);
       const detail = options.detail ? `<p class="nv-confirm-detail">${escapeConfirm(options.detail)}</p>` : "";
       layer.innerHTML = `<div class="nv-palette-card nv-confirm" role="alertdialog" aria-modal="true" aria-labelledby="nv-js-confirm-title" aria-describedby="nv-js-confirm-body">
-        <div class="nv-palette-head"><strong id="nv-js-confirm-title">${title}</strong><span class="nv-kicker">esc to close</span></div>
+        <div class="nv-palette-head"><strong id="nv-js-confirm-title">${title}</strong><span class="nv-kicker">${escapeConfirm(window.nvT("js.esc"))}</span></div>
         <div class="nv-confirm-body">
           <p id="nv-js-confirm-body">${body}</p>
           ${detail}
           <div class="nv-confirm-actions">
-            <button type="button" class="nv-ghost" data-confirm-cancel>${escapeConfirm(options.cancelLabel || "Keep")}</button>
-            <button type="button" class="nv-btn-danger" data-confirm-ok>${escapeConfirm(options.confirmLabel || "Delete")}</button>
+            <button type="button" class="nv-ghost" data-confirm-cancel>${escapeConfirm(options.cancelLabel || window.nvT("js.keep"))}</button>
+            <button type="button" class="nv-btn-danger" data-confirm-ok>${escapeConfirm(options.confirmLabel || window.nvT("js.delete"))}</button>
           </div>
         </div>
       </div>`;

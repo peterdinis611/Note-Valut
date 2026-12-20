@@ -27,13 +27,13 @@ function fileUrl(id: string, download = false) {
 
 async function fetchBuffer(id: string) {
   const response = await fetch(fileUrl(id), { credentials: "same-origin" });
-  if (!response.ok) throw new Error("That file could not be opened.");
+  if (!response.ok) throw new Error(window.nvT("js.fileOpen"));
   return response.arrayBuffer();
 }
 
 async function fetchText(id: string) {
   const response = await fetch(fileUrl(id), { credentials: "same-origin" });
-  if (!response.ok) throw new Error("That file could not be opened.");
+  if (!response.ok) throw new Error(window.nvT("js.fileOpen"));
   return response.text();
 }
 
@@ -161,13 +161,13 @@ function renderTable(host: HTMLElement, rows: string[][], query = "") {
   note.className = "nv-view-meta";
   const shown = Math.min(visible.length, 400);
   note.textContent = needle
-    ? `${shown} matching row${shown === 1 ? "" : "s"}`
-    : `${rows.length} row${rows.length === 1 ? "" : "s"} · ${width} column${width === 1 ? "" : "s"}`;
+    ? (shown === 1 ? window.nvT("js.matchingOne") : window.nvT("js.matchingMany", shown))
+    : `${rows.length === 1 ? window.nvT("js.rowOne") : window.nvT("js.rowMany", rows.length)} · ${width === 1 ? window.nvT("js.colOne") : window.nvT("js.colMany", width)}`;
   host.append(note);
   if (visible.length > 400) {
-    message(host, `Showing the first 400 of ${visible.length} rows.`);
+    message(host, window.nvT("js.firstRows", visible.length));
   }
-  if (!rows.length) message(host, "This sheet is empty.");
+  if (!rows.length) message(host, window.nvT("js.sheetEmpty"));
 }
 
 function renderSheet(host: HTMLElement, rows: string[][]) {
@@ -177,8 +177,8 @@ function renderSheet(host: HTMLElement, rows: string[][]) {
   bar.className = "nv-view-tools";
   const search = document.createElement("input");
   search.type = "search";
-  search.placeholder = "Filter rows";
-  search.setAttribute("aria-label", "Filter rows");
+  search.placeholder = window.nvT("js.filterRows");
+  search.setAttribute("aria-label", window.nvT("js.filterRows"));
   const body = document.createElement("div");
   const draw = () => renderTable(body, rows, search.value);
   search.addEventListener("input", draw);
@@ -234,8 +234,8 @@ function renderText(host: HTMLElement, text: string) {
   bar.className = "nv-view-tools";
   const lines = text.replace(/\n$/, "").split("\n");
   const meta = document.createElement("span");
-  meta.textContent = `${lines.length} line${lines.length === 1 ? "" : "s"}`;
-  const wrap = toolButton("Wrap lines", () => {
+  meta.textContent = lines.length === 1 ? window.nvT("js.lineOne") : window.nvT("js.lineMany", lines.length);
+  const wrap = toolButton(window.nvT("js.wrap"), () => {
     shell.classList.toggle("is-wrap");
     wrap.classList.toggle("on", shell.classList.contains("is-wrap"));
   });
@@ -272,19 +272,19 @@ function renderImage(host: HTMLElement, file: NoteValutFile) {
     img.style.transform = `scale(${zoom}) rotate(${turn}deg)`;
   };
   bar.append(
-    iconButton("Zoom out", "zoom-out", () => {
+    iconButton(window.nvT("js.zoomOut"), "zoom-out", () => {
       zoom = Math.max(0.4, +(zoom - 0.2).toFixed(2));
       apply();
     }),
-    iconButton("Zoom in", "zoom-in", () => {
+    iconButton(window.nvT("js.zoomIn"), "zoom-in", () => {
       zoom = Math.min(3, +(zoom + 0.2).toFixed(2));
       apply();
     }),
-    iconButton("Rotate", "rotate-cw", () => {
+    iconButton(window.nvT("js.rotate"), "rotate-cw", () => {
       turn = (turn + 90) % 360;
       apply();
     }),
-    toolButton("Fit", () => {
+    toolButton(window.nvT("js.fit"), () => {
       zoom = 1;
       turn = 0;
       apply();
@@ -312,7 +312,7 @@ function renderVideo(host: HTMLElement, file: NoteValutFile) {
   video.src = file.url || fileUrl(file.id);
   const bar = document.createElement("div");
   bar.className = "nv-video-bar";
-  const play = iconButton("Play", "play", () => {
+  const play = iconButton(window.nvT("js.play"), "play", () => {
     if (video.paused) void video.play();
     else video.pause();
   });
@@ -322,22 +322,22 @@ function renderVideo(host: HTMLElement, file: NoteValutFile) {
   seek.max = "0";
   seek.step = "0.1";
   seek.value = "0";
-  seek.setAttribute("aria-label", "Seek");
+  seek.setAttribute("aria-label", window.nvT("js.seek"));
   const time = document.createElement("span");
   time.className = "nv-video-time";
   time.textContent = "0:00 / 0:00";
-  const mute = iconButton("Mute", "volume-2", () => {
+  const mute = iconButton(window.nvT("js.mute"), "volume-2", () => {
     video.muted = !video.muted;
     mute.innerHTML = window.noteValutIcons?.svg(video.muted ? "volume-x" : "volume-2") || "";
-    mute.setAttribute("aria-label", video.muted ? "Unmute" : "Mute");
+    mute.setAttribute("aria-label", video.muted ? window.nvT("js.unmute") : window.nvT("js.mute"));
   });
-  const full = iconButton("Full screen", "maximize", () => {
+  const full = iconButton(window.nvT("js.fullscreen"), "maximize", () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void shell.requestFullscreen();
   });
   const sync = () => {
     play.innerHTML = window.noteValutIcons?.svg(video.paused ? "play" : "pause") || "";
-    play.setAttribute("aria-label", video.paused ? "Play" : "Pause");
+    play.setAttribute("aria-label", video.paused ? window.nvT("js.play") : window.nvT("js.pause"));
     seek.max = String(video.duration || 0);
     seek.value = String(video.currentTime || 0);
     time.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
@@ -347,7 +347,7 @@ function renderVideo(host: HTMLElement, file: NoteValutFile) {
   video.addEventListener("timeupdate", sync);
   video.addEventListener("loadedmetadata", sync);
   video.addEventListener("error", () => {
-    message(shell, "This video cannot play in the browser. Download it to open it in another app.");
+    message(shell, window.nvT("js.videoFail"));
   });
   seek.addEventListener("input", () => {
     video.currentTime = Number(seek.value);
@@ -372,7 +372,7 @@ async function renderPdf(host: HTMLElement) {
   canvas.className = "nv-pdf-page";
   host.append(canvas);
   const canvasContext = canvas.getContext("2d");
-  if (!canvasContext) throw new Error("That file could not be opened.");
+  if (!canvasContext) throw new Error(window.nvT("js.fileOpen"));
   await page.render({ canvas, canvasContext, viewport }).promise;
   const label = state.root?.querySelector("[data-view-page]");
   if (label) label.textContent = `${state.page} / ${state.pages}`;
@@ -396,7 +396,7 @@ async function render(host: HTMLElement, file: NoteValutFile) {
   state.pdf = null;
   clear(host);
   bindEscape();
-  message(host, "Opening file");
+  message(host, window.nvT("js.openingFile"));
   try {
     if (file.kind === "image") {
       clear(host);
@@ -451,8 +451,8 @@ async function render(host: HTMLElement, file: NoteValutFile) {
       shell.className = "nv-xml-view";
       const bar = document.createElement("div");
       bar.className = "nv-view-tools";
-      const treeButton = toolButton("Tree", () => show("tree"));
-      const sourceButton = toolButton("Source", () => show("source"));
+      const treeButton = toolButton(window.nvT("js.tree"), () => show("tree"));
+      const sourceButton = toolButton(window.nvT("js.source"), () => show("source"));
       const body = document.createElement("div");
       const xml = new DOMParser().parseFromString(text, "application/xml");
       const broken = Boolean(xml.querySelector("parsererror"));
@@ -465,7 +465,7 @@ async function render(host: HTMLElement, file: NoteValutFile) {
           pre.className = "nv-view-source";
           pre.textContent = text;
           body.append(pre);
-          if (broken) message(body, "This XML could not be parsed, so the source is shown.");
+          if (broken) message(body, window.nvT("js.xmlFail"));
           return;
         }
         const tree = document.createElement("div");
@@ -487,10 +487,10 @@ async function render(host: HTMLElement, file: NoteValutFile) {
       return;
     }
     clear(host);
-    message(host, "This file has no inline preview. Download it to open it in another app.");
+    message(host, window.nvT("js.noPreview"));
   } catch (error) {
     clear(host);
-    message(host, error instanceof Error ? error.message : "That file could not be opened.");
+    message(host, window.nvErr(error instanceof Error ? error.message : window.nvT("js.fileOpen")));
   }
 }
 
@@ -525,7 +525,7 @@ async function exportPdf(title: string, html: string) {
   const sheet = document.createElement("article");
   sheet.className = "nv-pdf-export";
   const heading = document.createElement("h1");
-  heading.textContent = title || "Untitled";
+  heading.textContent = title || window.nvT("js.untitled");
   const body = document.createElement("div");
   body.innerHTML = html || "<p></p>";
   sheet.append(heading, body);
@@ -568,13 +568,13 @@ function upload(noteId: string, file: File, onProgress?: (ratio: number) => void
         payload = { id: "", fileName: file.name, kind: "file" };
       }
       if (request.status < 200 || request.status >= 300) {
-        reject(new Error(payload.error || "The file could not be attached."));
+        reject(new Error(window.nvErr(payload.error || window.nvT("js.attachFail"))));
         return;
       }
       onProgress?.(1);
       resolve(payload);
     };
-    request.onerror = () => reject(new Error("The file could not be attached."));
+    request.onerror = () => reject(new Error(window.nvT("js.attachFail")));
     request.send(body);
   });
 }
@@ -624,10 +624,10 @@ async function attachFiles(noteId: string, files: File[], dotNet: DotNetRef, ins
   for (const file of batch) {
     const row = queueRow(file);
     if (file.size <= 0 || file.size > maxUpload) {
-      setQueue(row, 1, "Too large");
+      setQueue(row, 1, window.nvT("js.tooLarge"));
       window.noteValutToast?.warning({
-        message: `${file.name} is over 12 MB.`,
-        detail: "Choose a smaller file and try again."
+        message: window.nvT("js.overSize", file.name),
+        detail: window.nvT("js.smaller")
       });
       continue;
     }
@@ -638,13 +638,13 @@ async function attachFiles(noteId: string, files: File[], dotNet: DotNetRef, ins
       }
       attached += 1;
     } catch (error) {
-      setQueue(row, 1, "Failed");
-      window.noteValutToast?.error(error instanceof Error ? error.message : "The file could not be attached.");
+      setQueue(row, 1, window.nvT("js.failed"));
+      window.noteValutToast?.error(window.nvErr(error instanceof Error ? error.message : window.nvT("js.attachFail")));
     }
   }
   if (attached) {
     await dotNet.invokeMethodAsync("OnFilesChanged");
-    window.noteValutToast?.success(attached === 1 ? "File attached" : "Files attached");
+    window.noteValutToast?.success(attached === 1 ? window.nvT("js.fileAttached") : window.nvT("js.filesAttached"));
   }
   clearQueueSoon();
 }
@@ -701,7 +701,7 @@ function bindPage(dotNet: DotNetRef) {
 }
 
 function previewImage(src: string, alt?: string) {
-  void window.__nvFilePage?.invokeMethodAsync("OpenImage", src, alt || "Image");
+  void window.__nvFilePage?.invokeMethodAsync("OpenImage", src, alt || window.nvT("js.image"));
 }
 
 window.noteValutFiles = {

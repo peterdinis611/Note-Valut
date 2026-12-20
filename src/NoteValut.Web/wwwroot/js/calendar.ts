@@ -248,7 +248,7 @@
     const end = form.end.value;
     const description = form.description.value.trim();
     if (!title) {
-      state.error = "Title is required.";
+      state.error = window.nvT("js.titleRequired");
       window.noteValutToast?.error(state.error);
       render();
       return;
@@ -256,7 +256,7 @@
     const startAt = parseLocal(date, start);
     const endAt = parseLocal(date, end);
     if (!(endAt > startAt)) {
-      state.error = "End time must be after start.";
+      state.error = window.nvT("js.endAfter");
       window.noteValutToast?.error(state.error);
       render();
       return;
@@ -278,11 +278,11 @@
       state.draft = null;
       await loadEvents();
       window.noteValutToast?.success({
-        message: updated ? "Event updated" : "Event saved",
+        message: updated ? window.nvT("js.eventUpdated") : window.nvT("js.eventSaved"),
         detail: title
       });
     } catch (error) {
-      state.error = error instanceof Error ? error.message : "The calendar could not save that.";
+      state.error = window.nvErr(error instanceof Error ? error.message : window.nvT("js.calSave"));
       window.noteValutToast?.error(state.error);
       render();
     }
@@ -292,18 +292,18 @@
     const id = state.draft?.id;
     if (!id) return;
     const ok = await window.noteValut.confirm({
-      title: "Delete this event?",
-      body: `${state.draft?.title || "This event"} leaves the calendar.`,
-      detail: "Tagged links to this event go with it."
+      title: window.nvT("js.deleteEvent"),
+      body: window.nvT("js.eventLeaves", state.draft?.title || window.nvT("js.thisEvent")),
+      detail: window.nvT("js.eventTags")
     });
     if (!ok) return;
     try {
       await api(`/api/events/${id}`, { method: "DELETE" });
       state.draft = null;
       await loadEvents();
-      window.noteValutToast?.success("Event deleted");
+      window.noteValutToast?.success(window.nvT("js.eventDeleted"));
     } catch (error) {
-      state.error = error instanceof Error ? error.message : "The calendar could not save that.";
+      state.error = window.nvErr(error instanceof Error ? error.message : window.nvT("js.calSave"));
       window.noteValutToast?.error(state.error);
       render();
     }
@@ -330,7 +330,7 @@
         const start = new Date(event.start);
         html += `<span class="nv-cal-chip" data-cal-event="${event.id}"><small>${timeKey(start)}</small>${escapeHtml(event.title)}</span>`;
       });
-      if (items.length > 3) html += `<span class="nv-cal-more">${items.length - 3} more</span>`;
+      if (items.length > 3) html += `<span class="nv-cal-more">${window.nvT("js.more", items.length - 3)}</span>`;
       html += `</span></button>`;
     }
     html += `</div>`;
@@ -340,10 +340,11 @@
   function renderWeek() {
     const start = startOfWeek(state.cursor);
     const today = startOfDay(new Date());
+    const names = weekdays();
     let head = `<div class="nv-cal-week-head"><span></span>`;
     for (let i = 0; i < 7; i++) {
       const day = addDays(start, i);
-      head += `<button type="button" class="nv-cal-week-day${sameDay(day, today) ? " is-today" : ""}" data-cal-day="${dateKey(day)}"><small>${weekdays[i]}</small><strong>${day.getDate()}</strong></button>`;
+      head += `<button type="button" class="nv-cal-week-day${sameDay(day, today) ? " is-today" : ""}" data-cal-day="${dateKey(day)}"><small>${names[i]}</small><strong>${day.getDate()}</strong></button>`;
     }
     head += `</div>`;
     let body = `<div class="nv-cal-week-body"><div class="nv-cal-hours">`;
@@ -352,7 +353,7 @@
     for (let i = 0; i < 7; i++) {
       const day = addDays(start, i);
       body += `<div class="nv-cal-col" data-cal-day="${dateKey(day)}">`;
-      for (let hour = 0; hour < 24; hour++) body += `<button type="button" class="nv-cal-slot" data-cal-slot="${dateKey(day)}T${pad(hour)}:00" aria-label="Add event"></button>`;
+      for (let hour = 0; hour < 24; hour++) body += `<button type="button" class="nv-cal-slot" data-cal-slot="${dateKey(day)}T${pad(hour)}:00" aria-label="${window.nvT("js.addEvent")}"></button>`;
       eventsOn(day).forEach((event) => {
         const from = new Date(event.start);
         const to = new Date(event.end);
@@ -372,31 +373,31 @@
   function renderPanel() {
     if (!state.draft) return "";
     const editing = Boolean(state.draft.id);
-    return `<aside class="nv-cal-panel" role="dialog" aria-label="${editing ? "Edit event" : "New event"}">
+    return `<aside class="nv-cal-panel" role="dialog" aria-label="${editing ? window.nvT("js.editEvent") : window.nvT("js.newEvent")}">
       <form data-cal-form>
         <div class="nv-cal-panel-head">
-          <h2>${editing ? "Edit event" : "New event"}</h2>
-          <button type="button" class="nv-cal-icon" data-cal-close aria-label="Close">${ico("x")}</button>
+          <h2>${editing ? window.nvT("js.editEvent") : window.nvT("js.newEvent")}</h2>
+          <button type="button" class="nv-cal-icon" data-cal-close aria-label="${window.nvT("js.close")}">${ico("x")}</button>
         </div>
         ${state.error ? `<p class="nv-error" role="alert">${escapeHtml(state.error)}</p>` : ""}
-        <label>Title<input data-cal-title name="title" maxlength="200" value="${escapeAttr(state.draft.title)}" placeholder="Write a title"></label>
-        <label>Date<input name="date" type="date" value="${escapeAttr(state.draft.date)}"></label>
+        <label>${window.nvT("js.title")}<input data-cal-title name="title" maxlength="200" value="${escapeAttr(state.draft.title)}" placeholder="${window.nvT("js.writeTitle")}"></label>
+        <label>${window.nvT("js.date")}<input name="date" type="date" value="${escapeAttr(state.draft.date)}"></label>
         <div class="nv-cal-times">
-          <label>Start<input name="start" type="time" value="${escapeAttr(state.draft.start)}"></label>
-          <label>End<input name="end" type="time" value="${escapeAttr(state.draft.end)}"></label>
+          <label>${window.nvT("js.start")}<input name="start" type="time" value="${escapeAttr(state.draft.start)}"></label>
+          <label>${window.nvT("js.end")}<input name="end" type="time" value="${escapeAttr(state.draft.end)}"></label>
         </div>
-        <label>Notes<textarea name="description" rows="5" maxlength="4000" placeholder="Add details">${escapeHtml(state.draft.description)}</textarea></label>
+        <label>${window.nvT("js.notes")}<textarea name="description" rows="5" maxlength="4000" placeholder="${window.nvT("js.addDetails")}">${escapeHtml(state.draft.description)}</textarea></label>
         <div class="nv-cal-tagpick">
-          <span>Tags</span>
+          <span>${window.nvT("js.tags")}</span>
           <div class="nv-cal-tags">${renderTagChoices()}</div>
           <div class="nv-cal-times">
-            <input name="newTag" maxlength="40" placeholder="New tag" value="${escapeAttr(state.draft.newTag || "")}">
-            <button type="button" data-cal-add-tag>Add</button>
+            <input name="newTag" maxlength="40" placeholder="${window.nvT("js.newTag")}" value="${escapeAttr(state.draft.newTag || "")}">
+            <button type="button" data-cal-add-tag>${window.nvT("js.add")}</button>
           </div>
         </div>
         <div class="nv-cal-panel-actions">
-          ${editing ? `<button type="button" class="nv-cal-danger" data-cal-delete>Delete</button>` : `<span></span>`}
-          <button type="submit" class="nv-cal-save">Save</button>
+          ${editing ? `<button type="button" class="nv-cal-danger" data-cal-delete>${window.nvT("js.delete")}</button>` : `<span></span>`}
+          <button type="submit" class="nv-cal-save">${window.nvT("js.save")}</button>
         </div>
       </form>
     </aside>`;
@@ -408,7 +409,7 @@
     (state.draft?.tags || []).forEach((name) => {
       if (!names.some((item) => item.toLowerCase() === name.toLowerCase())) names.push(name);
     });
-    if (names.length === 0) return `<span class="nv-cal-kicker">No tags yet</span>`;
+    if (names.length === 0) return `<span class="nv-cal-kicker">${window.nvT("js.noTags")}</span>`;
     return names.map((name) => `<button type="button" class="${selected.has(name.toLowerCase()) ? "on" : ""}" data-cal-tag="${escapeAttr(name)}">${escapeHtml(name)}</button>`).join("");
   }
 
@@ -428,14 +429,14 @@
     const name = (state.draft.newTag || "").trim();
     if (!name) return;
     if (name.length > 40) {
-      state.error = "Tag can be at most 40 characters.";
+      state.error = window.nvT("js.tagMax");
       window.noteValutToast?.error(state.error);
       render();
       return;
     }
     if (!state.draft.tags.some((item) => item.toLowerCase() === name.toLowerCase())) {
       if (state.draft.tags.length >= 12) {
-        state.error = "You can add at most 12 tags.";
+        state.error = window.nvT("js.tagCount");
         window.noteValutToast?.error(state.error);
         render();
         return;
@@ -468,23 +469,23 @@
     state.host.innerHTML = `
       <header class="nv-cal-bar">
         <div>
-          <p class="nv-cal-kicker">Calendar</p>
+          <p class="nv-cal-kicker">${window.nvT("js.calendar")}</p>
           <h1>${titleText()}</h1>
         </div>
         <div class="nv-cal-tools">
-          <div class="nv-cal-switch" role="tablist" aria-label="Calendar view">
-            <button type="button" role="tab" aria-selected="${state.view === "month"}" data-cal-view="month">Month</button>
-            <button type="button" role="tab" aria-selected="${state.view === "week"}" data-cal-view="week">Week</button>
+          <div class="nv-cal-switch" role="tablist" aria-label="${window.nvT("js.calendarView")}">
+            <button type="button" role="tab" aria-selected="${state.view === "month"}" data-cal-view="month">${window.nvT("js.month")}</button>
+            <button type="button" role="tab" aria-selected="${state.view === "week"}" data-cal-view="week">${window.nvT("js.week")}</button>
           </div>
-          <button type="button" data-cal-prev aria-label="Previous">${ico("chevron-left")}</button>
-          <button type="button" data-cal-today>Today</button>
-          <button type="button" data-cal-next aria-label="Next">${ico("chevron-right")}</button>
-          <button type="button" class="nv-cal-new" data-cal-new>${ico("plus")} New event</button>
+          <button type="button" data-cal-prev aria-label="${window.nvT("js.previous")}">${ico("chevron-left")}</button>
+          <button type="button" data-cal-today>${window.nvT("js.today")}</button>
+          <button type="button" data-cal-next aria-label="${window.nvT("js.next")}">${ico("chevron-right")}</button>
+          <button type="button" class="nv-cal-new" data-cal-new>${ico("plus")} ${window.nvT("js.newEvent")}</button>
         </div>
       </header>
       ${panelError ? `<p class="nv-error nv-banner" role="alert">${escapeHtml(panelError)}</p>` : ""}
       <div class="nv-cal-board${state.loading ? " is-loading" : ""}">
-        ${state.view === "week" ? renderWeek() : `<div class="nv-cal-dow">${weekdays.map((day) => `<span>${day}</span>`).join("")}</div>${renderMonth()}`}
+        ${state.view === "week" ? renderWeek() : `<div class="nv-cal-dow">${weekdays().map((day) => `<span>${day}</span>`).join("")}</div>${renderMonth()}`}
       </div>
       ${renderPanel()}`;
     if (state.view === "week") {

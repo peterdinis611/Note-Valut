@@ -255,7 +255,7 @@
   "logs.sourceLabel": "Zdroj",
   "logs.category": "Kategória",
   "logs.request": "Požiadavka",
-  "logs.status": "Stav",
+  "logs.status": "Stav {0}",
   "logs.duration": "Trvanie",
   "logs.event": "Udalosť",
   "logs.scope": "Rozsah",
@@ -765,5 +765,10 @@
   "js.opening": "Otváram",
   "js.rowOne": "1 riadok",
   "js.colOne": "1 stĺpec",
-  "js.savedAt": "Uložené {0}"
+  "js.savedAt": "Uložené {0}",
+  "js.diagramLeaves": "{0} zmizne z trezora.",
+  "js.times": "{0}-krát",
+  "js.rowMany": "{0} riadkov",
+  "js.colMany": "{0} stĺpcov",
+  "land.demoLaunch": "Plán spustenia produktu"
 }

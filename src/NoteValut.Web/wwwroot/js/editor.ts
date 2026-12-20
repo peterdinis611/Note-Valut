@@ -14,58 +14,71 @@ import Typography from "@tiptap/extension-typography";
 import CharacterCount from "@tiptap/extension-character-count";
 
 const textColors = [
-  { label: "Default", value: "" },
-  { label: "Gray", value: "#9b9a97" },
-  { label: "Brown", value: "#9f6b53" },
-  { label: "Orange", value: "#d9730d" },
-  { label: "Yellow", value: "#cb912f" },
-  { label: "Green", value: "#0f7b6c" },
-  { label: "Blue", value: "#2eaadc" },
-  { label: "Purple", value: "#9065b0" },
-  { label: "Pink", value: "#c14c8a" },
-  { label: "Red", value: "#d44c47" }
+  { key: "js.colorDefault", value: "" },
+  { key: "js.gray", value: "#9b9a97" },
+  { key: "js.brown", value: "#9f6b53" },
+  { key: "js.orange", value: "#d9730d" },
+  { key: "js.yellow", value: "#cb912f" },
+  { key: "js.green", value: "#0f7b6c" },
+  { key: "js.blue", value: "#2eaadc" },
+  { key: "js.purple", value: "#9065b0" },
+  { key: "js.pink", value: "#c14c8a" },
+  { key: "js.red", value: "#d44c47" }
 ];
 
 const highlights = [
-  { label: "None", value: "" },
-  { label: "Yellow", value: "rgba(255, 212, 0, 0.35)" },
-  { label: "Blue", value: "rgba(46, 170, 220, 0.32)" },
-  { label: "Green", value: "rgba(15, 123, 108, 0.32)" },
-  { label: "Pink", value: "rgba(193, 76, 138, 0.32)" },
-  { label: "Orange", value: "rgba(217, 115, 13, 0.32)" }
+  { key: "js.none", value: "" },
+  { key: "js.yellow", value: "rgba(255, 212, 0, 0.35)" },
+  { key: "js.blue", value: "rgba(46, 170, 220, 0.32)" },
+  { key: "js.green", value: "rgba(15, 123, 108, 0.32)" },
+  { key: "js.pink", value: "rgba(193, 76, 138, 0.32)" },
+  { key: "js.orange", value: "rgba(217, 115, 13, 0.32)" }
 ];
 
 type SlashItem = {
   id: string;
   icon: string;
-  label: string;
-  hint: string;
+  labelKey: string;
+  hintKey: string;
+  hint?: string;
   run: (editor: Editor) => void;
 };
 
 const slashItems: SlashItem[] = [
-  { id: "h1", icon: "heading-1", label: "Heading 1", hint: "Large title", run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
-  { id: "h2", icon: "heading-2", label: "Heading 2", hint: "Section title", run: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-  { id: "h3", icon: "heading-3", label: "Heading 3", hint: "Small title", run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
-  { id: "bullet", icon: "list", label: "Bullet list", hint: "Simple list", run: (editor) => editor.chain().focus().toggleBulletList().run() },
-  { id: "ordered", icon: "list-ordered", label: "Numbered list", hint: "1, 2, 3", run: (editor) => editor.chain().focus().toggleOrderedList().run() },
-  { id: "todo", icon: "list-todo", label: "To-do list", hint: "Checkboxes", run: (editor) => editor.chain().focus().toggleTaskList().run() },
-  { id: "quote", icon: "quote", label: "Quote", hint: "Callout line", run: (editor) => editor.chain().focus().toggleBlockquote().run() },
-  { id: "code", icon: "code", label: "Code block", hint: "Monospace", run: (editor) => editor.chain().focus().toggleCodeBlock().run() },
-  { id: "table", icon: "table", label: "Table", hint: "3 × 3 grid", run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
-  { id: "image", icon: "image", label: "Image", hint: "Upload a picture", run: () => pickImage() },
-  { id: "rule", icon: "minus", label: "Divider", hint: "Horizontal line", run: (editor) => editor.chain().focus().setHorizontalRule().run() },
-  { id: "text", icon: "pilcrow", label: "Normal text", hint: "Plain paragraph", run: (editor) => editor.chain().focus().setParagraph().run() },
-  { id: "date", icon: "calendar", label: "Today’s date", hint: "Insert today’s date", run: (editor) => editor.chain().focus().insertContent(todayLabel()).run() },
-  { id: "time", icon: "clock", label: "Current time", hint: "Insert the time", run: (editor) => editor.chain().focus().insertContent(timeLabel()).run() }
+  { id: "h1", icon: "heading-1", labelKey: "js.heading1", hintKey: "js.largeTitle", run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
+  { id: "h2", icon: "heading-2", labelKey: "js.heading2", hintKey: "js.sectionTitle", run: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
+  { id: "h3", icon: "heading-3", labelKey: "js.heading3", hintKey: "js.smallTitle", run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+  { id: "bullet", icon: "list", labelKey: "js.bullet", hintKey: "js.simpleList", run: (editor) => editor.chain().focus().toggleBulletList().run() },
+  { id: "ordered", icon: "list-ordered", labelKey: "js.numbered", hintKey: "", hint: "1, 2, 3", run: (editor) => editor.chain().focus().toggleOrderedList().run() },
+  { id: "todo", icon: "list-todo", labelKey: "js.todo", hintKey: "js.checkboxes", run: (editor) => editor.chain().focus().toggleTaskList().run() },
+  { id: "quote", icon: "quote", labelKey: "js.quote", hintKey: "js.callout", run: (editor) => editor.chain().focus().toggleBlockquote().run() },
+  { id: "code", icon: "code", labelKey: "js.codeBlock", hintKey: "js.monospace", run: (editor) => editor.chain().focus().toggleCodeBlock().run() },
+  { id: "table", icon: "table", labelKey: "js.table", hintKey: "js.grid", run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+  { id: "image", icon: "image", labelKey: "js.image", hintKey: "js.uploadPicture", run: () => pickImage() },
+  { id: "rule", icon: "minus", labelKey: "js.divider", hintKey: "js.hline", run: (editor) => editor.chain().focus().setHorizontalRule().run() },
+  { id: "text", icon: "pilcrow", labelKey: "js.normal", hintKey: "js.plain", run: (editor) => editor.chain().focus().setParagraph().run() },
+  { id: "date", icon: "calendar", labelKey: "js.dateToday", hintKey: "js.insertDate", run: (editor) => editor.chain().focus().insertContent(todayLabel()).run() },
+  { id: "time", icon: "clock", labelKey: "js.timeNow", hintKey: "js.insertTime", run: (editor) => editor.chain().focus().insertContent(timeLabel()).run() }
 ];
 
+function locale() {
+  return window.__nvI18n?.lang === "sk" ? "sk-SK" : "en-GB";
+}
+
 function todayLabel() {
-  return new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return new Date().toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
 }
 
 function timeLabel() {
-  return new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+}
+
+function slashLabel(item: SlashItem) {
+  return window.nvT(item.labelKey);
+}
+
+function slashHint(item: SlashItem) {
+  return item.hint || window.nvT(item.hintKey);
 }
 
 function listItemName(editor: Editor) {
@@ -169,12 +182,12 @@ function renderToolbar() {
   const style = state.root?.querySelector("[data-style-label]");
   if (style) {
     style.textContent = editor.isActive("heading", { level: 1 })
-      ? "Heading 1"
+      ? window.nvT("js.heading1")
       : editor.isActive("heading", { level: 2 })
-        ? "Heading 2"
+        ? window.nvT("js.heading2")
         : editor.isActive("heading", { level: 3 })
-          ? "Heading 3"
-          : "Text";
+          ? window.nvT("js.heading3")
+          : window.nvT("js.text");
   }
 
   const alignIcon = state.root?.querySelector("[data-align-icon]");
@@ -187,11 +200,11 @@ function renderToolbar() {
 async function runEditorCommand(cmd: string | null, level: string | null, value: string | null) {
   if (cmd === "table-del" || cmd === "row-del" || cmd === "col-del") {
     const copy = cmd === "table-del"
-      ? { title: "Delete this table?", body: "The rows and cells leave the page.", detail: "You can undo this from the editor." }
+      ? { title: window.nvT("js.deleteTable"), body: window.nvT("js.tableBody"), detail: window.nvT("js.undoEditor") }
       : cmd === "row-del"
-        ? { title: "Remove this row?", body: "The selected row leaves the table.", detail: "You can undo this from the editor." }
-        : { title: "Remove this column?", body: "The selected column leaves the table.", detail: "You can undo this from the editor." };
-    const ok = await window.noteValut.confirm({ ...copy, confirmLabel: cmd === "table-del" ? "Delete" : "Remove" });
+        ? { title: window.nvT("js.removeRow"), body: window.nvT("js.rowBody"), detail: window.nvT("js.undoEditor") }
+        : { title: window.nvT("js.removeCol"), body: window.nvT("js.colBody"), detail: window.nvT("js.undoEditor") };
+    const ok = await window.noteValut.confirm({ ...copy, confirmLabel: cmd === "table-del" ? window.nvT("js.delete") : window.nvT("js.remove") });
     if (!ok) return;
   }
   runCommand(cmd, level, value);
@@ -249,7 +262,7 @@ function setLink() {
   const editor = state.editor;
   if (!editor) return;
   const previous = editor.getAttributes("link").href || "";
-  const next = window.prompt("Link URL", previous);
+  const next = window.prompt(window.nvT("js.linkUrl"), previous);
   if (next === null) return;
   const href = next.trim();
   if (!href) {
@@ -257,7 +270,7 @@ function setLink() {
     return;
   }
   if (!/^(https?:|mailto:)/i.test(href)) {
-    window.noteValutToast?.warning("Use an http, https, or mailto link.");
+    window.noteValutToast?.warning(window.nvT("js.linkWarn"));
     return;
   }
   editor.chain().focus().extendMarkRange("link").setLink({ href, target: "_blank", rel: "noopener noreferrer" }).run();
@@ -275,20 +288,20 @@ function pickImage() {
 function setImage() {
   const editor = state.editor;
   if (!editor) return;
-  const next = window.prompt("Image URL", "https://");
+  const next = window.prompt(window.nvT("js.imageUrl"), "https://");
   if (next === null) return;
   const src = next.trim();
   if (!/^https?:\/\//i.test(src)) {
-    window.noteValutToast?.warning("Use an http or https image URL.");
+    window.noteValutToast?.warning(window.nvT("js.imageWarn"));
     return;
   }
-  editor.chain().focus().setImage({ src, alt: "Image" }).run();
+  editor.chain().focus().setImage({ src, alt: window.nvT("js.image") }).run();
 }
 
 function insertImage(src: string, alt?: string) {
   const editor = state.editor;
   if (!editor || !src) return;
-  editor.chain().focus().setImage({ src, alt: alt || "Image" }).run();
+  editor.chain().focus().setImage({ src, alt: alt || window.nvT("js.image") }).run();
 }
 
 function hideSlash() {
@@ -312,9 +325,9 @@ function showSlash() {
   const found = slashQuery();
   if (!found || !state.root || !state.editor) return;
   const items = slashItems.filter((item) =>
-    item.label.toLowerCase().includes(found.query) ||
+    slashLabel(item).toLowerCase().includes(found.query) ||
     item.id.includes(found.query) ||
-    item.hint.toLowerCase().includes(found.query)
+    slashHint(item).toLowerCase().includes(found.query)
   );
   if (items.length === 0) return;
 
@@ -326,7 +339,7 @@ function showSlash() {
     button.type = "button";
     button.className = index === 0 ? "on" : "";
     const icon = window.noteValutIcons?.svg(item.icon) || "";
-    button.innerHTML = `${icon}<span class="nv-slash-copy"><strong>${item.label}</strong><span>${item.hint}</span></span>`;
+    button.innerHTML = `${icon}<span class="nv-slash-copy"><strong>${slashLabel(item)}</strong><span>${slashHint(item)}</span></span>`;
     button.addEventListener("mousedown", (event) => {
       event.preventDefault();
       applySlash(item, found);
@@ -466,14 +479,15 @@ function applySwatch(kind: "color" | "highlight", value: string) {
   renderToolbar();
 }
 
-function fillPalette(menu: Element | null, items: { label: string; value: string }[], kind: "color" | "highlight") {
+function fillPalette(menu: Element | null, items: { key: string; value: string }[], kind: "color" | "highlight") {
   if (!menu || menu.childElementCount) return;
   items.forEach((item) => {
     const button = document.createElement("button");
     button.type = "button";
     button.setAttribute("data-swatch", item.value);
-    button.title = item.label;
-    button.setAttribute("aria-label", item.label);
+    const label = window.nvT(item.key);
+    button.title = label;
+    button.setAttribute("aria-label", label);
     if (item.value) button.style.setProperty("--swatch", item.value);
     else button.classList.add("plain");
     button.addEventListener("mousedown", (event) => event.preventDefault());
@@ -533,7 +547,7 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
     const image = (event.target as Element | null)?.closest?.("img");
     if (!(image instanceof HTMLImageElement) || !image.src) return;
     event.preventDefault();
-    window.noteValutFiles?.previewImage(image.src, image.alt || "Image");
+    window.noteValutFiles?.previewImage(image.src, image.alt || window.nvT("js.image"));
   }, { signal: state.chromeAbort.signal });
 
   state.editor = new Editor({
@@ -543,7 +557,7 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
         heading: { levels: [1, 2, 3] },
         link: { openOnClick: false, autolink: true, defaultProtocol: "https" }
       }),
-      Placeholder.configure({ placeholder: "Write, or type / for commands" }),
+      Placeholder.configure({ placeholder: window.nvT("js.placeholder") }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Highlight.configure({ multicolor: true }),

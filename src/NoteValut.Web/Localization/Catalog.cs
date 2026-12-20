@@ -58,6 +58,16 @@ public static class Catalog
             }
         }
 
+        if (message.StartsWith("Cannot move task from ", StringComparison.Ordinal) && message.EndsWith(".", StringComparison.Ordinal))
+        {
+            var body = message["Cannot move task from ".Length..^1];
+            var split = body.Split(" to ", 2, StringSplitOptions.None);
+            if (split.Length == 2)
+            {
+                return $"Úlohu nie je možné presunúť zo stavu {StatusName(split[0])} do stavu {StatusName(split[1])}.";
+            }
+        }
+
         return message;
     }
 
@@ -86,4 +96,12 @@ public static class Catalog
 
     public static string CurrentLang() =>
         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "sk" ? "sk" : "en";
+
+    private static string StatusName(string status) => status switch
+    {
+        "Todo" => "na rade",
+        "InProgress" => "prebieha",
+        "Done" => "hotovo",
+        _ => status
+    };
 }

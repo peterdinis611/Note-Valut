@@ -59,5 +59,8 @@
   "The calendar could not save that.": "Kalendár to neuložil.",
   "That file could not be opened.": "Tento súbor sa nepodarilo otvoriť.",
   "The file could not be attached.": "Súbor sa nepodarilo priložiť.",
-  "Tag can be at most 40 characters.": "Štítok môže mať najviac 40 znakov."
+  "Tag can be at most 40 characters.": "Štítok môže mať najviac 40 znakov.",
+  "That file is gone.": "Tento súbor už nie je k dispozícii.",
+  "Not signed in.": "Nie ste prihlásení.",
+  "The demo password stays fixed.": "Demo heslo ostáva pevné."
 }

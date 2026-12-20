@@ -255,7 +255,7 @@
   "logs.sourceLabel": "Source",
   "logs.category": "Category",
   "logs.request": "Request",
-  "logs.status": "Status",
+  "logs.status": "Status {0}",
   "logs.duration": "Duration",
   "logs.event": "Event",
   "logs.scope": "Scope",
@@ -765,5 +765,10 @@
   "js.opening": "Opening",
   "js.rowOne": "1 row",
   "js.colOne": "1 column",
-  "js.savedAt": "Saved {0}"
+  "js.savedAt": "Saved {0}",
+  "js.diagramLeaves": "{0} leaves the vault.",
+  "js.times": "{0} times",
+  "js.rowMany": "{0} rows",
+  "js.colMany": "{0} columns",
+  "land.demoLaunch": "Product launch plan"
 }

@@ -17,7 +17,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Localization\*.json" />
+    <EmbeddedResource Include="Localization\*.json">
+      <WithCulture>false</WithCulture>
+      <LogicalName>NoteValut.Web.Localization.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <PropertyGroup>

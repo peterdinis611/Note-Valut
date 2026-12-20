@@ -65,10 +65,10 @@ function kindOf(value: string | undefined): ToastKind {
 }
 
 function titleFor(kind: ToastKind) {
-  if (kind === "success") return "Done";
-  if (kind === "error") return "Could not finish";
-  if (kind === "warning") return "Check this";
-  return "Note";
+  if (kind === "success") return window.nvT?.("js.toastDone") || "Done";
+  if (kind === "error") return window.nvT?.("js.toastFail") || "Could not finish";
+  if (kind === "warning") return window.nvT?.("js.toastCheck") || "Check this";
+  return window.nvT?.("js.toastNote") || "Note";
 }
 
 function iconFor(kind: ToastKind) {
@@ -92,7 +92,7 @@ function host() {
   node.className = "nv-toast-host";
   node.setAttribute("aria-live", "polite");
   node.setAttribute("aria-relevant", "additions");
-  node.setAttribute("aria-label", "Notifications");
+  node.setAttribute("aria-label", window.nvT?.("js.notifications") || "Notifications");
   document.body.append(node);
   return node;
 }
@@ -131,7 +131,7 @@ function paint(item: ActiveToast) {
   if (copy) copy.textContent = item.message;
   item.countNode.hidden = item.count < 2;
   item.countNode.textContent = String(item.count);
-  item.countNode.setAttribute("aria-label", `${item.count} times`);
+  item.countNode.setAttribute("aria-label", window.nvT?.("js.times", item.count) || `${item.count} times`);
 }
 
 function stopLife(item: ActiveToast) {
@@ -239,7 +239,7 @@ function mount(spec: ToastSpec) {
   const close = document.createElement("button");
   close.type = "button";
   close.className = "nv-toast-close";
-  close.setAttribute("aria-label", "Dismiss");
+  close.setAttribute("aria-label", window.nvT?.("js.dismiss") || "Dismiss");
   close.innerHTML = window.noteValutIcons?.svg("x") || "×";
 
   const life = document.createElement("i");

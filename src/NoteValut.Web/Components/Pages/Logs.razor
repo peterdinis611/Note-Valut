@@ -301,7 +301,7 @@
     private string SourceLabel(AppLogEntry entry) =>
         entry.Category == "NoteValut.Request" ? L["logs.sourceRequest"] : L["logs.sourceApp"];
 
-    private static string DetailText(AppLogEntry entry)
+    private string DetailText(AppLogEntry entry)
     {
         var lines = new List<string>
         {
@@ -310,7 +310,7 @@
             entry.Message
         };
         if (!string.IsNullOrWhiteSpace(entry.Path)) lines.Add(RequestLine(entry));
-        if (entry.Status is { } status) lines.Add($"Status {status}");
+        if (entry.Status is { } status) lines.Add(L.T("logs.status", status));
         if (entry.DurationMs is { } ms) lines.Add($"{ms} ms");
         if (!string.IsNullOrWhiteSpace(entry.Exception)) lines.Add(entry.Exception);
         return string.Join('\n', lines);

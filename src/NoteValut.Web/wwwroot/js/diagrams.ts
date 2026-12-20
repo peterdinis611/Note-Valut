@@ -52,21 +52,27 @@ import {
     y: number;
   };
 
-  const kinds: Record<NodeKind, { label: string; width: number; height: number }> = {
-    step: { label: "Step", width: 188, height: 58 },
-    decision: { label: "Decision", width: 168, height: 72 },
-    end: { label: "End", width: 148, height: 48 }
+  const kinds: Record<NodeKind, { width: number; height: number }> = {
+    step: { width: 188, height: 58 },
+    decision: { width: 168, height: 72 },
+    end: { width: 148, height: 48 }
   };
+
+  function kindLabel(type: NodeKind) {
+    if (type === "decision") return window.nvT("js.decision");
+    if (type === "end") return window.nvT("js.endNode");
+    return window.nvT("js.step");
+  }
 
   const state = {
     host: null as HTMLElement | null,
     id: "",
-    title: "Untitled",
+    title: window.nvT?.("js.untitled") || "Untitled",
     graph: emptyGraph(),
     selected: null as string | null,
     selectedEdge: null as string | null,
     editing: null as string | null,
-    status: "Saved",
+    status: window.nvT?.("js.saved") || "Saved",
     dirty: false,
     saving: false,
     saveTimer: 0,
@@ -78,7 +84,7 @@ import {
 
   function emptyGraph(): FlowGraph {
     return {
-      nodes: [{ id: "start", type: "step", position: { x: 96, y: 148 }, data: { label: "Start" } }],
+      nodes: [{ id: "start", type: "step", position: { x: 96, y: 148 }, data: { label: window.nvT?.("js.startNode") || "Start" } }],
       edges: [],
       viewport: { x: 24, y: 24, zoom: 1 }
     };
@@ -110,7 +116,7 @@ import {
     const text = await response.text();
     const data = text ? JSON.parse(text) as { errors?: string[]; error?: string } : null;
     if (!response.ok) {
-      throw new Error(data?.errors?.[0] || data?.error || "The diagram could not be saved.");
+      throw new Error(window.nvErr(data?.errors?.[0] || data?.error || window.nvT("js.diagramSave")));
     }
     return data as T;
   }
@@ -125,7 +131,7 @@ import {
           id: node.id,
           type,
           position: { x: Number(node.position.x) || 0, y: Number(node.position.y) || 0 },
-          data: { label: String(node.data?.label || kinds[type].label).slice(0, 80) }
+          data: { label: String(node.data?.label || kindLabel(type)).slice(0, 80) }
         }];
       }) : [];
       const ids = new Set(nodes.map((node) => node.id));
@@ -185,7 +191,7 @@ import {
 
   function markDirty() {
     state.dirty = true;
-    state.status = "Unsaved";
+    state.status = window.nvT("js.unsaved");
     const status = state.host?.querySelector("[data-flow-status]");
     if (status) status.textContent = state.status;
     window.clearTimeout(state.saveTimer);
@@ -195,7 +201,7 @@ import {
   async function save() {
     if (!state.id || state.saving || !state.dirty) return;
     state.saving = true;
-    state.status = "Saving";
+    state.status = window.nvT("js.saving");
     const status = state.host?.querySelector("[data-flow-status]");
     if (status) status.textContent = state.status;
     try {
@@ -205,11 +211,11 @@ import {
       });
       state.title = saved.title;
       state.dirty = false;
-      state.status = `Saved ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      state.status = window.nvT("js.savedAt", new Date().toLocaleTimeString(window.__nvI18n?.lang === "sk" ? "sk-SK" : "en-GB", { hour: "2-digit", minute: "2-digit" }));
       document.title = `${state.title} · Note-Valut`;
     } catch (error) {
-      state.status = "Could not save";
-      window.noteValutToast?.error(error instanceof Error ? error.message : "The diagram could not be saved.");
+      state.status = window.nvT("js.couldNotSave");
+      window.noteValutToast?.error(window.nvErr(error instanceof Error ? error.message : window.nvT("js.diagramSave")));
     } finally {
       state.saving = false;
       const next = state.host?.querySelector("[data-flow-status]");
@@ -285,9 +291,9 @@ import {
       const target = node.type === "end" ? "" : "";
       void target;
       return `<article class="nv-flow-node ${node.type}${selected} nv-flow-nopan" data-node="${node.id}" style="width:${size.width}px;height:${size.height}px;transform:translate(${node.position.x}px, ${node.position.y}px)">
-        <button type="button" class="nv-flow-handle target nv-flow-nopan" data-handle="target" data-node="${node.id}" aria-label="Connect into ${escapeHtml(node.data.label)}"></button>
+        <button type="button" class="nv-flow-handle target nv-flow-nopan" data-handle="target" data-node="${node.id}" aria-label="${window.nvT("js.connectIn", escapeHtml(node.data.label))}"></button>
         ${label}
-        <button type="button" class="nv-flow-handle source nv-flow-nopan" data-handle="source" data-node="${node.id}" aria-label="Connect from ${escapeHtml(node.data.label)}"></button>
+        <button type="button" class="nv-flow-handle source nv-flow-nopan" data-handle="source" data-node="${node.id}" aria-label="${window.nvT("js.connectOut", escapeHtml(node.data.label))}"></button>
       </article>`;
     }).join("");
     if (state.editing) {
@@ -311,17 +317,17 @@ import {
     state.host.innerHTML = `
       <header class="nv-flow-bar">
         <div class="nv-flow-lead">
-          <a class="nv-flow-back" href="/diagrams">Diagrams</a>
-          <input class="nv-flow-title nv-flow-nowheel" data-flow-title maxlength="200" value="${escapeHtml(state.title)}" aria-label="Diagram title" />
+          <a class="nv-flow-back" href="/diagrams">${window.nvT("js.diagrams")}</a>
+          <input class="nv-flow-title nv-flow-nowheel" data-flow-title maxlength="200" value="${escapeHtml(state.title)}" aria-label="${window.nvT("js.diagramTitle")}" />
           <span class="nv-flow-status" data-flow-status>${escapeHtml(state.status)}</span>
         </div>
         <div class="nv-flow-tools">
-          <button type="button" data-add="step">${icon("plus")} Step</button>
-          <button type="button" data-add="decision">Decision</button>
-          <button type="button" data-add="end">End</button>
-          <button type="button" data-fit>Fit</button>
-          <button type="button" data-delete-selection ${state.selected || state.selectedEdge ? "" : "disabled"}>Delete</button>
-          <button type="button" class="nv-flow-danger" data-delete-diagram>Delete diagram</button>
+          <button type="button" data-add="step">${icon("plus")} ${window.nvT("js.step")}</button>
+          <button type="button" data-add="decision">${window.nvT("js.decision")}</button>
+          <button type="button" data-add="end">${window.nvT("js.endNode")}</button>
+          <button type="button" data-fit>${window.nvT("js.fit")}</button>
+          <button type="button" data-delete-selection ${state.selected || state.selectedEdge ? "" : "disabled"}>${window.nvT("js.delete")}</button>
+          <button type="button" class="nv-flow-danger" data-delete-diagram>${window.nvT("js.deleteDiagram")}</button>
         </div>
       </header>
       <div class="nv-flow-pane">
@@ -329,7 +335,7 @@ import {
           <svg class="nv-flow-edges" aria-hidden="true"></svg>
           <div class="nv-flow-nodes"></div>
         </div>
-        ${state.graph.nodes.length === 0 ? `<p class="nv-flow-empty">Add a step, then drag from a right handle to another step.</p>` : ""}
+        ${state.graph.nodes.length === 0 ? `<p class="nv-flow-empty">${window.nvT("js.diagramEmpty")}</p>` : ""}
       </div>`;
     renderNodes();
     measureNodes();
@@ -384,7 +390,7 @@ import {
 
   function addNode(type: NodeKind) {
     if (state.graph.nodes.length >= 80) {
-      window.noteValutToast?.warning("A diagram can have at most 80 steps.");
+      window.noteValutToast?.warning(window.nvT("js.nodesMax"));
       return;
     }
     const size = kinds[type];
@@ -400,7 +406,7 @@ import {
       id: uid(),
       type,
       position,
-      data: { label: size.label }
+      data: { label: kindLabel(type) }
     };
     state.graph.nodes.push(node);
     state.selected = node.id;
@@ -414,7 +420,7 @@ import {
     if (source === target) return;
     if (state.graph.edges.some((edge) => edge.source === source && edge.target === target)) return;
     if (state.graph.edges.length >= 160) {
-      window.noteValutToast?.warning("A diagram can have at most 160 connections.");
+      window.noteValutToast?.warning(window.nvT("js.edgesMax"));
       return;
     }
     state.graph.edges.push({ id: uid(), source, target });
@@ -460,19 +466,19 @@ import {
 
   async function deleteDiagram() {
     const ok = await window.noteValut.confirm({
-      title: "Delete this diagram?",
-      body: `${state.title} leaves the vault.`,
-      detail: "The canvas and its connections go with it.",
-      confirmLabel: "Delete",
-      cancelLabel: "Keep"
+      title: window.nvT("js.deleteDiagramTitle"),
+      body: window.nvT("js.diagramLeaves", state.title),
+      detail: window.nvT("js.diagramDetail"),
+      confirmLabel: window.nvT("js.delete"),
+      cancelLabel: window.nvT("js.keep")
     });
     if (!ok) return;
     try {
       await api(`/api/diagrams/${state.id}`, { method: "DELETE" });
-      window.noteValutToast?.success("Diagram deleted");
+      window.noteValutToast?.success(window.nvT("js.diagramDeleted"));
       window.location.href = "/diagrams";
     } catch (error) {
-      window.noteValutToast?.error(error instanceof Error ? error.message : "The diagram could not be deleted.");
+      window.noteValutToast?.error(window.nvErr(error instanceof Error ? error.message : window.nvT("js.diagramDeleteFail")));
     }
   }
 
@@ -596,7 +602,7 @@ import {
     const target = event.target as HTMLInputElement | null;
     if (!target?.dataset.rename) return;
     const node = state.graph.nodes.find((item) => item.id === target.dataset.rename);
-    if (node && !node.data.label.trim()) node.data.label = kinds[node.type].label;
+    if (node && !node.data.label.trim()) node.data.label = kindLabel(node.type);
     state.editing = null;
     refreshCanvas();
   }
@@ -626,12 +632,12 @@ import {
       state.title = diagram.title;
       state.graph = parseGraph(diagram.graph);
       state.viewport = { ...state.graph.viewport };
-      state.status = "Saved";
+      state.status = window.nvT("js.saved");
       state.dirty = false;
       document.title = `${state.title} · Note-Valut`;
       render();
     } catch (error) {
-      state.host.innerHTML = `<div class="nv-main"><p class="nv-empty">${escapeHtml(error instanceof Error ? error.message : "That diagram is gone.")}</p><a class="nv-ghost" href="/diagrams">Back to diagrams</a></div>`;
+      state.host.innerHTML = `<div class="nv-main"><p class="nv-empty">${escapeHtml(window.nvErr(error instanceof Error ? error.message : window.nvT("js.diagramGone")))}</p><a class="nv-ghost" href="/diagrams">${window.nvT("js.backDiagrams")}</a></div>`;
     }
   }
 
@@ -643,7 +649,7 @@ import {
     if (state.host) unmountDiagram();
     state.host = host;
     state.id = id;
-    host.innerHTML = `<header class="nv-flow-bar"><div class="nv-flow-lead"><a class="nv-flow-back" href="/diagrams">Diagrams</a><span class="nv-flow-status">Opening</span></div></header>`;
+    host.innerHTML = `<header class="nv-flow-bar"><div class="nv-flow-lead"><a class="nv-flow-back" href="/diagrams">${window.nvT("js.diagrams")}</a><span class="nv-flow-status">${window.nvT("js.opening")}</span></div></header>`;
     host.addEventListener("pointerdown", onPointerDown);
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
