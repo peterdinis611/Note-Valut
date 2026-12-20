@@ -23,11 +23,12 @@
     }
 
     <div class="nv-board-bar">
-        <p>Drag a widget by its handle. The layout stays on this browser.</p>
+        <p>Drag a widget onto another to swap them, or into empty space. Esc cancels.</p>
         <button type="button" class="nv-board-reset" @onclick="ResetBoard">Reset layout</button>
     </div>
 
     <div class="nv-board">
+    <div class="nv-widget-slot" hidden></div>
     <section class="nv-home-block nv-widget" data-widget="recent">
         <div class="nv-home-head nv-widget-bar">
             <button type="button" class="nv-widget-grip" aria-label="Move Recently visited">
@@ -56,6 +57,7 @@
                 }
             </div>
         }
+        <button type="button" class="nv-widget-resize" aria-label="Resize Recently visited"></button>
     </section>
 
     <section class="nv-home-block nv-widget" data-widget="tasks">
@@ -85,6 +87,7 @@
                 }
             </div>
         }
+        <button type="button" class="nv-widget-resize" aria-label="Resize My tasks"></button>
     </section>
 
     <section class="nv-home-block nv-widget" data-widget="today">
@@ -117,6 +120,7 @@
                     </div>
                 }
             }
+            <button type="button" class="nv-widget-resize" aria-label="Resize On today"></button>
         </section>
 
         <section class="nv-home-block nv-widget" data-widget="upcoming">
@@ -142,6 +146,7 @@
                     </a>
                 }
             }
+            <button type="button" class="nv-widget-resize" aria-label="Resize Coming up"></button>
         </section>
     </div>
 </div>
