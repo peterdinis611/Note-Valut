@@ -2,7 +2,7 @@
 @attribute [AllowAnonymous]
 @layout Layout.LandingLayout
 
-<PageTitle>Sign in · Note-Valut</PageTitle>
+<PageTitle>@L["auth.loginTitle"]</PageTitle>
 
 <div class="nv-auth">
     <div class="nv-auth-bar">
@@ -10,33 +10,36 @@
             <span class="nv-land-logo" aria-hidden="true">NV</span>
             Note-Valut
         </a>
-        <ThemeToggle />
+        <div class="nv-auth-tools">
+            <LanguageSwitch />
+            <ThemeToggle />
+        </div>
     </div>
     <div class="nv-auth-card">
         <AuthArt />
         <p class="nv-kicker"><a href="/">Note-Valut</a></p>
-        <h1>Open the workspace</h1>
-        <p class="nv-kicker">Demo workspace: hannah.h@example.com · NoteValut1!</p>
+        <h1>@L["auth.open"]</h1>
+        <p class="nv-kicker">@L["auth.demo"]</p>
         @if (Error == "missing")
         {
-            <p class="nv-error" role="alert">Enter an email and password.</p>
+            <p class="nv-error" role="alert">@L["auth.missing"]</p>
         }
         else if (Error == "email")
         {
-            <p class="nv-error" role="alert">Enter a valid email.</p>
+            <p class="nv-error" role="alert">@L["auth.email"]</p>
         }
         else if (Error == "1")
         {
-            <p class="nv-error" role="alert">Email or password did not match.</p>
+            <p class="nv-error" role="alert">@L["auth.mismatch"]</p>
         }
-        <DemoEntry Label="Continue as demo" ButtonClass="nv-btn" />
+        <DemoEntry Label="@L["auth.demoContinue"]" ButtonClass="nv-btn" />
         <form method="post" action="/account/login">
             <AntiforgeryToken />
-            <input class="nv-input" name="email" type="email" placeholder="Email" value="hannah.h@example.com" required maxlength="256" />
-            <input class="nv-input" name="password" type="password" placeholder="Password" value="NoteValut1!" required />
-            <button class="nv-btn nv-btn-ghost" type="submit">Sign in</button>
+            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" value="hannah.h@example.com" required maxlength="256" />
+            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" value="NoteValut1!" required />
+            <button class="nv-btn nv-btn-ghost" type="submit">@L["auth.signIn"]</button>
         </form>
-        <p class="nv-kicker" style="margin-top:16px">New here? <a href="/register">Create an account</a></p>
+        <p class="nv-kicker" style="margin-top:16px">@L["auth.new"] <a href="/register">@L["auth.create"]</a></p>
     </div>
 </div>
 

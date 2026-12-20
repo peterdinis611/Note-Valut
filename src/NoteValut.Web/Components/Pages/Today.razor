@@ -6,12 +6,12 @@
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
-<PageTitle>Today · Note-Valut</PageTitle>
+<PageTitle>@L["today.title"] · Note-Valut</PageTitle>
 
 <div class="nv-main">
     <Icon Name="sun" Class="nv-page-icon" />
-    <p class="nv-kicker">@selected.ToString("yyyy. MMMM d.")</p>
-    <h1 class="nv-title">Today</h1>
+    <p class="nv-kicker">@selected.ToDateTime(TimeOnly.MinValue).ToString(L.Lang == "sk" ? "d. MMMM yyyy" : "dddd, d MMMM yyyy", L.Culture)</p>
+    <h1 class="nv-title">@L["today.title"]</h1>
     @if (!string.IsNullOrEmpty(error))
     {
         <p class="nv-error nv-banner" role="alert">@error</p>
@@ -24,27 +24,27 @@
             var current = day;
             <button type="button" class="nv-day @(day == selected ? "today" : null)" @onclick="() => Select(current)">
                 <strong>@day.Day</strong>
-                <span>@day.ToString("ddd")</span>
+                <span>@day.ToDateTime(TimeOnly.MinValue).ToString("ddd", L.Culture)</span>
             </button>
         }
     </div>
 
     @if (loading)
     {
-        <PageReload Label="Loading this day from the calendar" />
+        <PageReload Label="@L["today.loading"]" />
     }
     else
     {
         <div class="nv-summary">
-            <p>@Greeting, you have</p>
-            <span class="nv-chip hot">@events.Count events</span>
-            <span class="nv-chip">@habits.Count(h => !h.Done) daily habit@(habits.Count(h => !h.Done) == 1 ? "" : "s")</span>
-            <span class="nv-chip">@tasks.Count(t => t.Status != WorkStatus.Done) tasks</span>
+            <p>@L.T("today.have", Greeting)</p>
+            <span class="nv-chip hot">@L.T("today.events", events.Count)</span>
+            <span class="nv-chip">@(habits.Count(h => !h.Done) == 1 ? L["today.habitOne"] : L.T("today.habitMany", habits.Count(h => !h.Done)))</span>
+            <span class="nv-chip">@L.T("today.tasks", tasks.Count(t => t.Status != WorkStatus.Done))</span>
         </div>
 
         @if (items.Count == 0)
         {
-            <p class="nv-empty">Nothing on this day. Add it on the <a href="/calendar">calendar</a>.</p>
+            <p class="nv-empty">@L["today.emptyLead"] <a href="/calendar">@L["nav.calendar"]</a>.</p>
         }
 
         @foreach (var item in items)
@@ -56,7 +56,7 @@
                 }
                 else
                 {
-                    <button type="button" class="nv-check @(item.Done ? "on" : null)" @onclick="() => Toggle(item)" aria-label="Toggle"></button>
+                    <button type="button" class="nv-check @(item.Done ? "on" : null)" @onclick="() => Toggle(item)" aria-label="@L["today.toggle"]"></button>
                 }
                 <div>
                     @if (item.Kind == "event")
@@ -95,7 +95,7 @@
         get
         {
             var hour = DateTime.Now.Hour;
-            return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+            return hour < 12 ? L["greeting.morning"] : hour < 18 ? L["greeting.afternoon"] : L["greeting.evening"];
         }
     }
 
@@ -134,12 +134,13 @@
         events = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(1) })).ToList();
         habits = (await Habits.ListForDateAsync(userId, selected)).ToList();
 
+        var dayLabel = selected.ToDateTime(TimeOnly.MinValue).ToString("ddd, MMM d", L.Culture);
         items = [];
         items.AddRange(tasks.Select(t => new DayItem("task", t.Id, t.Title, t.Status == WorkStatus.Done,
-            $"{selected:ddd, MMM d}", t.Tags.FirstOrDefault())));
-        items.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, $"{selected:ddd, MMM d} · habit", "Health")));
+            dayLabel, t.Tags.FirstOrDefault())));
+        items.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, $"{dayLabel} · {L["today.habitMeta"]}", "Health")));
         items.AddRange(events.Select(e => new DayItem("event", e.Id, e.Title, false,
-            $"{selected:ddd, MMM d} · {e.Start.ToLocalTime():HH:mm}–{e.End.ToLocalTime():HH:mm}", null)));
+            $"{dayLabel} · {e.Start.ToLocalTime():HH:mm}–{e.End.ToLocalTime():HH:mm}", null)));
         items = items
             .OrderBy(i => i.Kind == "event" ? 1 : 0)
             .ThenBy(i => i.Done)
@@ -156,7 +157,7 @@
                 var habit = await Habits.ToggleAsync(userId, item.Id, selected);
                 if (habit is null)
                 {
-                    error = "That habit is not available on this day.";
+                    error = L["error.habitDay"];
                     await UiToast.Error(JS, error);
                     return;
                 }
@@ -168,7 +169,7 @@
                 var updated = await TaskApi.SetStatusAsync(userId, task.Id, next);
                 if (updated is null)
                 {
-                    error = "That task is gone.";
+                    error = L["error.taskGone"];
                     await UiToast.Error(JS, error);
                     return;
                 }

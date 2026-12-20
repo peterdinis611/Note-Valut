@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="@L.HtmlLang">
 
 <head>
     <meta charset="utf-8" />
@@ -21,6 +21,11 @@
             document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
             document.documentElement.classList.toggle('nv-side-pre', localStorage.getItem('nv-side') === 'collapsed');
             document.documentElement.classList.add('nv-booting');
+            var lang = localStorage.getItem('nv-lang');
+            if ((lang === 'sk' || lang === 'en') && lang !== document.documentElement.lang) {
+                document.cookie = 'nv-lang=' + lang + ';path=/;max-age=31536000;samesite=lax';
+                location.reload();
+            }
             if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 document.documentElement.classList.add('nv-anime');
                 window.setTimeout(function () {
@@ -38,21 +43,22 @@
     <div id="nv-boot" class="nv-boot" role="status" aria-live="polite">
         <div class="nv-reload">
             <div class="nv-reload-mark" aria-hidden="true"><span></span><span></span></div>
-            <p>Opening the vault</p>
+            <p>@L["boot.open"]</p>
             <div class="nv-reload-lines" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
     </div>
+    @L.Script()
     <Routes @rendermode="InteractiveServer" />
     <ReconnectModal />
     <script src="build/icons.js?v=13"></script>
-    <script src="build/toast.js?v=7"></script>
+    <script src="build/toast.js?v=8"></script>
     <script src="build/motion.js?v=10"></script>
-    <script src="build/notevalut.js?v=30"></script>
+    <script src="build/notevalut.js?v=31"></script>
     <script src="build/tasks.js?v=3"></script>
-    <script src="build/calendar.js?v=9"></script>
-    <script src="build/diagrams.js?v=2"></script>
-    <script src="build/editor.js?v=16"></script>
-    <script src="build/files.js?v=5"></script>
+    <script src="build/calendar.js?v=10"></script>
+    <script src="build/diagrams.js?v=3"></script>
+    <script src="build/editor.js?v=17"></script>
+    <script src="build/files.js?v=6"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script>window.noteValut && window.noteValut.watchTheme(); window.noteValut && window.noteValut.bindSideTips();</script>
 </body>

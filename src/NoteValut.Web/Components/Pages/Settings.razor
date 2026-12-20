@@ -6,15 +6,15 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Settings · Note-Valut</PageTitle>
+<PageTitle>@L["settings.title"] · Note-Valut</PageTitle>
 
 <div class="nv-main nv-settings">
     <ConfirmDialog @ref="confirm" />
     <header class="nv-settings-head">
         <Icon Name="settings" Class="nv-page-icon" />
-        <p class="nv-kicker">@(user?.DisplayName ?? "Vault")</p>
-        <h1 class="nv-title">Settings</h1>
-        <p class="nv-kicker">Account, look, vault contents, and shortcuts</p>
+        <p class="nv-kicker">@(user?.DisplayName ?? L["common.vault"])</p>
+        <h1 class="nv-title">@L["settings.title"]</h1>
+        <p class="nv-kicker">@L["settings.lead"]</p>
     </header>
 
     @if (!string.IsNullOrEmpty(banner))
@@ -28,15 +28,15 @@
 
     @if (loading)
     {
-        <PageReload Label="Opening settings" />
+        <PageReload Label="@L["settings.loading"]" />
     }
     else if (user is null || vault is null)
     {
-        <p class="nv-empty">This vault could not be opened. Sign in again.</p>
+        <p class="nv-empty">@L["settings.missing"]</p>
     }
     else
     {
-        <section class="nv-vault-plate" aria-label="Vault contents">
+        <section class="nv-vault-plate" aria-label="@L["settings.contents"]">
             <div class="nv-vault-id">
                 <span class="nv-avatar" aria-hidden="true">@Initial</span>
                 <div>
@@ -44,59 +44,59 @@
                     <span>@user.Email</span>
                     @if (demo)
                     {
-                        <small>Demo vault</small>
+                        <small>@L["settings.demo"]</small>
                     }
                 </div>
             </div>
             <dl class="nv-vault-counts">
                 <div>
-                    <dt>Pages</dt>
+                    <dt>@L["settings.pages"]</dt>
                     <dd><a href="/notes">@vault.Notes</a></dd>
                 </div>
                 <div>
-                    <dt>Open tasks</dt>
-                    <dd><a href="/tasks">@vault.OpenTasks <small>of @vault.Tasks</small></a></dd>
+                    <dt>@L["settings.openTasks"]</dt>
+                    <dd><a href="/tasks">@vault.OpenTasks <small>@L.T("settings.of", vault.Tasks)</small></a></dd>
                 </div>
                 <div>
-                    <dt>Events</dt>
+                    <dt>@L["settings.events"]</dt>
                     <dd><a href="/events">@vault.Events</a></dd>
                 </div>
                 <div>
-                    <dt>Folders</dt>
+                    <dt>@L["settings.folders"]</dt>
                     <dd>@vault.Folders</dd>
                 </div>
                 <div>
-                    <dt>Tags</dt>
+                    <dt>@L["settings.tags"]</dt>
                     <dd>@vault.Tags</dd>
                 </div>
                 <div>
-                    <dt>Files</dt>
+                    <dt>@L["settings.files"]</dt>
                     <dd><a href="/notes">@vault.Files</a></dd>
                 </div>
             </dl>
         </section>
 
         <div class="nv-settings-layout">
-            <nav class="nv-settings-nav" aria-label="Settings areas">
+            <nav class="nv-settings-nav" aria-label="@L["settings.areas"]">
                 <button type="button" class="@(area == "account" ? "on" : null)" @onclick='() => SetArea("account")'>
                     <Icon Name="settings" />
-                    <span>Account</span>
+                    <span>@L["settings.account"]</span>
                 </button>
                 <button type="button" class="@(area == "appearance" ? "on" : null)" @onclick='() => SetArea("appearance")'>
                     <Icon Name="sun" />
-                    <span>Appearance</span>
+                    <span>@L["settings.appearance"]</span>
                 </button>
                 <button type="button" class="@(area == "workspace" ? "on" : null)" @onclick='() => SetArea("workspace")'>
                     <Icon Name="house" />
-                    <span>Workspace</span>
+                    <span>@L["settings.workspace"]</span>
                 </button>
                 <button type="button" class="@(area == "shortcuts" ? "on" : null)" @onclick='() => SetArea("shortcuts")'>
                     <Icon Name="search" />
-                    <span>Shortcuts</span>
+                    <span>@L["settings.shortcuts"]</span>
                 </button>
                 <button type="button" class="@(area == "apps" ? "on" : null)" @onclick='() => SetArea("apps")'>
                     <Icon Name="plug" />
-                    <span>Connected apps</span>
+                    <span>@L["settings.apps"]</span>
                 </button>
             </nav>
 
@@ -104,111 +104,130 @@
                 @if (area == "account")
                 {
                     <section>
-                        <h2>Name on the vault</h2>
-                        <p>This is the name in the sidebar and on Today.</p>
+                        <h2>@L["settings.nameTitle"]</h2>
+                        <p>@L["settings.nameHelp"]</p>
                         <form method="post" action="/account/profile" class="nv-settings-form">
                             <AntiforgeryToken />
                             <label>
-                                Display name
+                                @L["settings.displayName"]
                                 <input class="nv-input" name="displayName" maxlength="80" value="@user.DisplayName" autocomplete="nickname" />
                             </label>
                             <label>
-                                Email
+                                @L["settings.email"]
                                 <input class="nv-input" value="@user.Email" readonly />
                             </label>
-                            <button class="nv-btn" type="submit">Save name</button>
+                            <button class="nv-btn" type="submit">@L["settings.saveName"]</button>
                         </form>
                     </section>
 
                     <section>
-                        <h2>Password</h2>
+                        <h2>@L["settings.password"]</h2>
                         @if (demo)
                         {
-                            <p>The demo password stays fixed, so this vault can be opened again after a restart.</p>
+                            <p>@L["settings.demoPassword"]</p>
                         }
                         else
                         {
-                            <p>A new password signs out the other sessions on this account.</p>
+                            <p>@L["settings.passwordHelp"]</p>
                             <form method="post" action="/account/password" class="nv-settings-form">
                                 <AntiforgeryToken />
                                 <label>
-                                    Current password
+                                    @L["settings.currentPassword"]
                                     <input class="nv-input" type="password" name="currentPassword" autocomplete="current-password" />
                                 </label>
                                 <label>
-                                    New password
+                                    @L["settings.newPassword"]
                                     <input class="nv-input" type="password" name="newPassword" autocomplete="new-password" />
                                 </label>
                                 <label>
-                                    Repeat new password
+                                    @L["settings.repeatPassword"]
                                     <input class="nv-input" type="password" name="confirmPassword" autocomplete="new-password" />
                                 </label>
-                                <button class="nv-btn" type="submit">Change password</button>
+                                <button class="nv-btn" type="submit">@L["settings.changePassword"]</button>
                             </form>
                         }
                     </section>
 
                     <section>
-                        <h2>Session</h2>
-                        <p>Signing out leaves the vault on this device until the next sign-in.</p>
+                        <h2>@L["settings.session"]</h2>
+                        <p>@L["settings.sessionHelp"]</p>
                         <form method="post" action="/account/logout">
                             <AntiforgeryToken />
-                            <button class="nv-ghost" type="submit">Sign out</button>
+                            <button class="nv-ghost" type="submit">@L["nav.signOut"]</button>
                         </form>
                     </section>
                 }
                 else if (area == "appearance")
                 {
                     <section>
-                        <h2>Theme</h2>
-                        <p>The vault keeps the theme you choose on this browser.</p>
-                        <div class="nv-theme-picks" role="group" aria-label="Theme">
+                        <h2>@L["settings.theme"]</h2>
+                        <p>@L["settings.themeHelp"]</p>
+                        <div class="nv-theme-picks" role="group" aria-label="@L["settings.theme"]">
                             <button type="button" class="nv-theme-pick @(!dark ? "on" : null)" @onclick="() => SetTheme(false)">
                                 <span class="nv-theme-swatch light" aria-hidden="true"></span>
-                                <strong>Light</strong>
-                                <small>Paper and ink</small>
+                                <strong>@L["settings.light"]</strong>
+                                <small>@L["settings.lightHelp"]</small>
                             </button>
                             <button type="button" class="nv-theme-pick @(dark ? "on" : null)" @onclick="() => SetTheme(true)">
                                 <span class="nv-theme-swatch dark" aria-hidden="true"></span>
-                                <strong>Dark</strong>
-                                <small>Night vault</small>
+                                <strong>@L["settings.dark"]</strong>
+                                <small>@L["settings.darkHelp"]</small>
                             </button>
                         </div>
                     </section>
 
                     <section>
-                        <h2>Sidebar</h2>
-                        <p>Collapsed, the sidebar keeps only the icons.</p>
-                        <div class="nv-settings-choices" role="group" aria-label="Sidebar">
-                            <button type="button" class="nv-chip @(!collapsed ? "hot" : null)" @onclick="() => SetSidebar(false)">Expanded</button>
-                            <button type="button" class="nv-chip @(collapsed ? "hot" : null)" @onclick="() => SetSidebar(true)">Collapsed</button>
+                        <h2>@L["lang.label"]</h2>
+                        <p>@L["lang.help"]</p>
+                        <div class="nv-theme-picks" role="group" aria-label="@L["lang.label"]">
+                            <a class="nv-theme-pick @(L.Lang == "en" ? "on" : null)" href="@L.Href("en", "/settings?area=appearance")">
+                                <strong>@L["lang.english"]</strong>
+                                <small>English</small>
+                            </a>
+                            <a class="nv-theme-pick @(L.Lang == "sk" ? "on" : null)" href="@L.Href("sk", "/settings?area=appearance")">
+                                <strong>@L["lang.slovak"]</strong>
+                                <small>Slovenčina</small>
+                            </a>
                         </div>
                     </section>
 
                     <section>
-                        <h2>Calendar</h2>
-                        <p>The calendar opens on this view next time.</p>
-                        <div class="nv-settings-choices" role="group" aria-label="Calendar view">
-                            <button type="button" class="nv-chip @(calendarView == "month" ? "hot" : null)" @onclick='() => SetCalendar("month")'>Month</button>
-                            <button type="button" class="nv-chip @(calendarView == "week" ? "hot" : null)" @onclick='() => SetCalendar("week")'>Week</button>
+                        <h2>@L["settings.sidebar"]</h2>
+                        <p>@L["settings.sidebarHelp"]</p>
+                        <div class="nv-settings-choices" role="group" aria-label="@L["settings.sidebar"]">
+                            <button type="button" class="nv-chip @(!collapsed ? "hot" : null)" @onclick="() => SetSidebar(false)">@L["settings.expanded"]</button>
+                            <button type="button" class="nv-chip @(collapsed ? "hot" : null)" @onclick="() => SetSidebar(true)">@L["settings.collapsed"]</button>
                         </div>
                     </section>
 
                     <section>
-                        <h2>On this browser</h2>
-                        <p>These choices stay here. They do not travel with the account.</p>
+                        <h2>@L["settings.calendar"]</h2>
+                        <p>@L["settings.calendarHelp"]</p>
+                        <div class="nv-settings-choices" role="group" aria-label="@L["settings.calendar"]">
+                            <button type="button" class="nv-chip @(calendarView == "month" ? "hot" : null)" @onclick='() => SetCalendar("month")'>@L["settings.month"]</button>
+                            <button type="button" class="nv-chip @(calendarView == "week" ? "hot" : null)" @onclick='() => SetCalendar("week")'>@L["settings.week"]</button>
+                        </div>
+                    </section>
+
+                    <section>
+                        <h2>@L["settings.browser"]</h2>
+                        <p>@L["settings.browserHelp"]</p>
                         <dl class="nv-settings-facts">
                             <div>
-                                <dt>Theme</dt>
-                                <dd>@(dark ? "Dark" : "Light")</dd>
+                                <dt>@L["settings.theme"]</dt>
+                                <dd>@(dark ? L["settings.dark"] : L["settings.light"])</dd>
                             </div>
                             <div>
-                                <dt>Sidebar</dt>
-                                <dd>@(collapsed ? "Collapsed" : "Expanded")</dd>
+                                <dt>@L["lang.label"]</dt>
+                                <dd>@(L.Lang == "sk" ? L["lang.slovak"] : L["lang.english"])</dd>
                             </div>
                             <div>
-                                <dt>Calendar</dt>
-                                <dd>@(calendarView == "week" ? "Week" : "Month")</dd>
+                                <dt>@L["settings.sidebar"]</dt>
+                                <dd>@(collapsed ? L["settings.collapsed"] : L["settings.expanded"])</dd>
+                            </div>
+                            <div>
+                                <dt>@L["settings.calendar"]</dt>
+                                <dd>@(calendarView == "week" ? L["settings.week"] : L["settings.month"])</dd>
                             </div>
                         </dl>
                     </section>
@@ -220,39 +239,39 @@
                 else if (area == "shortcuts")
                 {
                     <section>
-                        <h2>Keyboard</h2>
-                        <p>These work from anywhere in the vault.</p>
+                        <h2>@L["settings.keyboard"]</h2>
+                        <p>@L["settings.keyboardHelp"]</p>
                         <dl class="nv-settings-keys">
                             <div>
                                 <dt><kbd>⌘K</kbd></dt>
-                                <dd>Search or create a page, task, or event</dd>
+                                <dd>@L["settings.keySearch"]</dd>
                             </div>
                             <div>
                                 <dt><kbd>Esc</kbd></dt>
-                                <dd>Close a dialog, menu, or maximized widget</dd>
+                                <dd>@L["settings.keyEsc"]</dd>
                             </div>
                             <div>
                                 <dt><kbd>/</kbd></dt>
-                                <dd>Open editor commands inside a page</dd>
+                                <dd>@L["settings.keySlash"]</dd>
                             </div>
                         </dl>
                     </section>
 
                     <section>
-                        <h2>Dashboard</h2>
-                        <p>Widgets stay on this browser.</p>
+                        <h2>@L["settings.dash"]</h2>
+                        <p>@L["settings.dashHelp"]</p>
                         <dl class="nv-settings-keys">
                             <div>
-                                <dt>Drag</dt>
-                                <dd>Move a widget, or drop it onto another to swap</dd>
+                                <dt>@L["settings.drag"]</dt>
+                                <dd>@L["settings.dragHelp"]</dd>
                             </div>
                             <div>
-                                <dt>Stretch</dt>
-                                <dd>Pull an edge or the corner to resize</dd>
+                                <dt>@L["settings.stretch"]</dt>
+                                <dd>@L["settings.stretchHelp"]</dd>
                             </div>
                             <div>
-                                <dt>Maximize</dt>
-                                <dd>Open one widget across the board</dd>
+                                <dt>@L["settings.maximize"]</dt>
+                                <dd>@L["settings.maximizeHelp"]</dd>
                             </div>
                         </dl>
                     </section>
@@ -260,98 +279,98 @@
                 else
                 {
                     <section>
-                        <h2>Inside the vault</h2>
-                        <p>@vault.Habits habit@(vault.Habits == 1 ? "" : "s") · @vault.OpenTasks open of @vault.Tasks tasks · @vault.Tags tag@(vault.Tags == 1 ? "" : "s")</p>
+                        <h2>@L["settings.inside"]</h2>
+                        <p>@L.T("settings.insideLead", vault.Habits, vault.OpenTasks, vault.Tasks, vault.Tags)</p>
                         <div class="nv-settings-rows">
                             <a href="/dashboard">
                                 <Icon Name="house" />
                                 <span>
-                                    <strong>Dashboard</strong>
-                                    <small>Widgets for today, tasks, and recent pages</small>
+                                    <strong>@L["nav.dashboard"]</strong>
+                                    <small>@L["settings.dashSmall"]</small>
                                 </span>
                             </a>
                             <a href="/today">
                                 <Icon Name="clock" />
                                 <span>
-                                    <strong>Today</strong>
-                                    <small>Tasks, habits, and events due today</small>
+                                    <strong>@L["nav.today"]</strong>
+                                    <small>@L["settings.todaySmall"]</small>
                                 </span>
                             </a>
                             <a href="/notes">
                                 <Icon Name="file-text" />
                                 <span>
-                                    <strong>Pages</strong>
-                                    <small>@vault.Notes pages · @vault.Files files, up to 12 MB each</small>
+                                    <strong>@L["settings.pages"]</strong>
+                                    <small>@L.T("settings.pagesSmall", vault.Notes, vault.Files)</small>
                                 </span>
                             </a>
                             <a href="/tasks">
                                 <Icon Name="square-check" />
                                 <span>
-                                    <strong>Tasks</strong>
-                                    <small>@vault.OpenTasks open of @vault.Tasks</small>
+                                    <strong>@L["nav.tasks"]</strong>
+                                    <small>@L.T("settings.tasksSmall", vault.OpenTasks, vault.Tasks)</small>
                                 </span>
                             </a>
                             <a href="/events">
                                 <Icon Name="calendar" />
                                 <span>
-                                    <strong>Events</strong>
-                                    <small>@vault.Events events</small>
+                                    <strong>@L["nav.events"]</strong>
+                                    <small>@L.T("settings.eventsSmall", vault.Events)</small>
                                 </span>
                             </a>
                             <a href="/calendar">
                                 <Icon Name="calendar-days" />
                                 <span>
-                                    <strong>Calendar</strong>
-                                    <small>Week and month, with the events written there</small>
+                                    <strong>@L["nav.calendar"]</strong>
+                                    <small>@L["settings.calendarSmall"]</small>
                                 </span>
                             </a>
                             <a href="/upcoming">
                                 <Icon Name="clock" />
                                 <span>
-                                    <strong>Upcoming</strong>
-                                    <small>The next few days from the calendar</small>
+                                    <strong>@L["nav.upcoming"]</strong>
+                                    <small>@L["settings.upcomingSmall"]</small>
                                 </span>
                             </a>
                             <a href="/diagrams">
                                 <Icon Name="workflow" />
                                 <span>
-                                    <strong>Diagrams</strong>
-                                    <small>@(vault.Diagrams == 1 ? "1 canvas" : $"{vault.Diagrams} canvases") for your own flows</small>
+                                    <strong>@L["nav.diagrams"]</strong>
+                                    <small>@(vault.Diagrams == 1 ? L["settings.diagramOne"] : L.T("settings.diagramMany", vault.Diagrams))</small>
                                 </span>
                             </a>
                             <a href="/logs">
                                 <Icon Name="scroll-text" />
                                 <span>
-                                    <strong>Logs</strong>
-                                    <small>Requests, warnings, and errors from this vault</small>
+                                    <strong>@L["nav.logs"]</strong>
+                                    <small>@L["settings.logsSmall"]</small>
                                 </span>
                             </a>
                         </div>
                     </section>
 
                     <section>
-                        <h2>Folders and tags</h2>
-                        <p>Folders and tags live in the sidebar. Open one to see what it holds.</p>
+                        <h2>@L["settings.foldersTitle"]</h2>
+                        <p>@L["settings.foldersHelp"]</p>
                         <dl class="nv-settings-facts">
                             <div>
-                                <dt>Folders</dt>
+                                <dt>@L["settings.folders"]</dt>
                                 <dd>@vault.Folders</dd>
                             </div>
                             <div>
-                                <dt>Tags</dt>
+                                <dt>@L["settings.tags"]</dt>
                                 <dd>@vault.Tags</dd>
                             </div>
                             <div>
-                                <dt>Files</dt>
+                                <dt>@L["settings.files"]</dt>
                                 <dd>@vault.Files</dd>
                             </div>
                         </dl>
                     </section>
 
                     <section>
-                        <h2>Dashboard layout</h2>
-                        <p>Widgets go back to the starting arrangement on this browser.</p>
-                        <button type="button" class="nv-ghost" @onclick="ResetDashboard">Reset dashboard layout</button>
+                        <h2>@L["settings.layoutTitle"]</h2>
+                        <p>@L["settings.layoutHelp"]</p>
+                        <button type="button" class="nv-ghost" @onclick="ResetDashboard">@L["settings.resetLayout"]</button>
                     </section>
                 }
             </div>
@@ -383,17 +402,17 @@
         area = Area is "appearance" or "workspace" or "apps" or "shortcuts" ? Area : "account";
         banner = Error switch
         {
-            "name" => "Enter a name of at most 80 characters.",
-            "demo" => "The demo password stays fixed.",
-            "current" => "The current password did not match.",
-            "mismatch" => "The new passwords do not match.",
-            "password" => "Enter the current password and a new one of at least 8 characters.",
+            "name" => L["settings.errName"],
+            "demo" => L["settings.errDemo"],
+            "current" => L["settings.errCurrent"],
+            "mismatch" => L["settings.errMismatch"],
+            "password" => L["settings.errPassword"],
             _ => null
         };
         saved = SavedFlag switch
         {
-            "name" => "Name saved.",
-            "password" => "Password saved.",
+            "name" => L["settings.savedName"],
+            "password" => L["settings.savedPassword"],
             _ => null
         };
 
@@ -467,13 +486,13 @@
     {
         if (confirm is null) return;
         var ok = await confirm.Ask(
-            "Reset dashboard layout?",
-            "Widgets go back to the starting arrangement on this browser.",
+            L["confirm.layoutTitle"],
+            L["confirm.layoutBody"],
             null,
-            "Reset layout",
-            "Keep layout");
+            L["confirm.layoutOk"],
+            L["confirm.layoutKeep"]);
         if (!ok) return;
         await JS.InvokeVoidAsync("noteValut.resetDashboard");
-        await UiToast.Success(JS, "Dashboard layout reset");
+        await UiToast.Success(JS, L["toast.layoutReset"]);
     }
 }

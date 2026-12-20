@@ -9,26 +9,26 @@
 
 <div class="nv-main">
     <Icon Name="folder" Class="nv-page-icon" />
-    <p class="nv-kicker">Folder</p>
-    <h1 class="nv-title">@(folder?.Name ?? "Folder")</h1>
+    <p class="nv-kicker">@L["folder.page"]</p>
+    <h1 class="nv-title">@(folder?.Name ?? L["folder.page"])</h1>
     @if (!string.IsNullOrEmpty(error))
     {
         <p class="nv-error nv-banner" role="alert">@error</p>
     }
     else if (folder is null)
     {
-        <p class="nv-empty">This folder is gone.</p>
+        <p class="nv-empty">@L["folder.gone"]</p>
     }
     @if (folder is not null)
     {
     <div class="nv-toolbar">
-        <button class="nv-btn" type="button" @onclick="NewPage">New page</button>
+        <button class="nv-btn" type="button" @onclick="NewPage">@L["nav.newPage"]</button>
     </div>
 
-    <div class="nv-section"><span>Pages</span></div>
+    <div class="nv-section"><span>@L["folder.pages"]</span></div>
     @if (notes.Count == 0)
     {
-        <p class="nv-empty">No pages in this folder.</p>
+        <p class="nv-empty">@L["folder.noPages"]</p>
     }
     <div class="nv-notes-list">
     @foreach (var note in notes)
@@ -39,23 +39,23 @@
             </span>
             <span class="nv-note-copy">
                 <strong>@note.Title</strong>
-                <span>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</span>
+                <span>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</span>
             </span>
             <span class="nv-note-meta">
-                <small>@note.UpdatedAt.ToLocalTime().ToString("d MMM")</small>
+                <small>@note.UpdatedAt.ToLocalTime().ToString("d MMM", L.Culture)</small>
             </span>
         </a>
     }
     </div>
 
-    <div class="nv-section" style="margin-top:24px"><span>Tasks</span></div>
+    <div class="nv-section" style="margin-top:24px"><span>@L["nav.tasks"]</span></div>
     @foreach (var task in tasks)
     {
         <article class="nv-item @(task.Status == WorkStatus.Done ? "done" : null)">
             <span class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"></span>
             <div>
                 <h3>@task.Title</h3>
-                <div class="nv-meta"><span>@(task.DueDate?.ToString("d MMM") ?? "No due date")</span></div>
+                <div class="nv-meta"><span>@(task.DueDate?.ToDateTime(TimeOnly.MinValue).ToString("d MMM", L.Culture) ?? L["common.noDue"])</span></div>
             </div>
         </article>
     }
@@ -100,7 +100,7 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", Id));
-            await UiToast.Success(JS, "Page created");
+            await UiToast.Success(JS, L["toast.pageCreated"]);
             Nav.NavigateTo($"/notes/{created.Id}");
         }
         catch (Exception ex)

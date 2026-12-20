@@ -1,27 +1,27 @@
-<section class="nv-files" aria-label="Page files">
+<section class="nv-files" aria-label="@L["files.aria"]">
     <div class="nv-files-head">
         <div>
-            <p class="nv-kicker">Files</p>
-            <h2>Attached to this page</h2>
+            <p class="nv-kicker">@L["files.kicker"]</p>
+            <h2>@L["files.title"]</h2>
         </div>
-        <span class="nv-files-count">@(Files.Count == 1 ? "1 file" : $"{Files.Count} files")</span>
+        <span class="nv-files-count">@(Files.Count == 1 ? L["files.one"] : L.T("files.many", Files.Count))</span>
     </div>
 
     <div class="nv-uploader @(Busy ? "is-busy" : null)" data-uploader>
         <label class="nv-uploader-well">
             <span class="nv-uploader-mark" aria-hidden="true"><Icon Name="upload" /></span>
-            <strong>@(Busy ? "Attaching files" : "Drop files here")</strong>
-            <span>or browse from this computer. Each file opens in its own viewer.</span>
+            <strong>@(Busy ? L["files.busy"] : L["files.drop"])</strong>
+            <span>@L["files.browse"]</span>
             <span class="nv-uploader-kinds">
-                <em>Images</em>
-                <em>Video</em>
-                <em>PDF</em>
-                <em>Sheets</em>
+                <em>@L["files.images"]</em>
+                <em>@L["files.video"]</em>
+                <em>@L["files.pdf"]</em>
+                <em>@L["files.sheets"]</em>
                 <em>CSV</em>
                 <em>XML</em>
-                <em>Text</em>
+                <em>@L["files.text"]</em>
             </span>
-            <small>Up to 12 MB each</small>
+            <small>@L["files.limit"]</small>
             <InputFile OnChange="OnBrowse" multiple disabled="@Busy" accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.ogg,.ogv,.mov,.m4v,.pdf,.xlsx,.xls,.csv,.xml,.txt,.md,.json,.zip,.docx" />
         </label>
         <div class="nv-upload-queue" data-upload-queue hidden></div>
@@ -31,7 +31,7 @@
 
     @if (Files.Count == 0)
     {
-        <p class="nv-files-empty">Nothing attached yet. Drop a file onto the page or into the tray above.</p>
+        <p class="nv-files-empty">@L["files.empty"]</p>
     }
     else
     {
@@ -46,7 +46,7 @@
                             <small>@KindLabel(file.Kind) · @FormatSize(file.Size)</small>
                         </span>
                     </button>
-                    <button type="button" class="nv-file-remove" @onclick="() => OnRemove.InvokeAsync(file)" aria-label="@($"Remove {file.FileName}")"><Icon Name="trash-2" /></button>
+                    <button type="button" class="nv-file-remove" @onclick="() => OnRemove.InvokeAsync(file)" aria-label="@L.T("files.remove", file.FileName)"><Icon Name="trash-2" /></button>
                 </li>
             }
         </ul>
@@ -61,16 +61,16 @@
     [Parameter] public EventCallback<NoteFileDto> OnOpen { get; set; }
     [Parameter] public EventCallback<NoteFileDto> OnRemove { get; set; }
 
-    private static string KindLabel(string kind) => kind switch
+    private string KindLabel(string kind) => kind switch
     {
-        "image" => "Image",
-        "video" => "Video",
-        "pdf" => "PDF",
-        "sheet" => "Sheet",
+        "image" => L["files.image"],
+        "video" => L["files.video"],
+        "pdf" => L["files.pdf"],
+        "sheet" => L["files.sheet"],
         "csv" => "CSV",
         "xml" => "XML",
-        "text" => "Text",
-        _ => "File"
+        "text" => L["files.text"],
+        _ => L["files.file"]
     };
 
     private static string KindIcon(string kind) => kind switch

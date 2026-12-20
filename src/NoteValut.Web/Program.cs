@@ -11,12 +11,16 @@ using NoteValut.Logs;
 using NoteValut.Web.Api;
 using NoteValut.Web.Auth;
 using NoteValut.Web.Components;
+using NoteValut.Web.Localization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAppLogs(builder.Configuration.GetConnectionString("Logs") ?? "Data Source=notevalut-logs.db");
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Locale>();
+builder.Services.AddScoped<CircuitHandler, CultureCircuitHandler>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddScoped<JwtTokenService>();
 builder.Services.AddCascadingAuthenticationState();
@@ -131,6 +135,22 @@ app.UseWhen(
     context => !context.Request.Path.StartsWithSegments("/api"),
     branch => branch.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
 app.UseHttpsRedirection();
+app.Use(async (http, next) =>
+{
+    var lang = LocaleCookie.Read(http);
+    var culture = LocaleCookie.Culture(lang);
+    System.Globalization.CultureInfo.CurrentCulture = culture;
+    System.Globalization.CultureInfo.CurrentUICulture = culture;
+    await next();
+});
+app.MapGet("/locale/{lang}", (string lang, string? redirect, HttpContext http) =>
+{
+    var chosen = lang == "sk" ? "sk" : "en";
+    LocaleCookie.Write(http.Response, chosen);
+    var target = string.IsNullOrWhiteSpace(redirect) || !redirect.StartsWith('/') || redirect.StartsWith("//") ? "/" : redirect;
+    var html = "<!DOCTYPE html><html><body><script>localStorage.setItem('nv-lang','" + chosen + "');location.replace(" + System.Text.Json.JsonSerializer.Serialize(target) + ");</script></body></html>";
+    return Results.Content(html, "text/html");
+});
 app.Use(async (http, next) =>
 {
     var tokens = http.RequestServices.GetRequiredService<JwtTokenService>();

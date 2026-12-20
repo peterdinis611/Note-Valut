@@ -2,7 +2,7 @@
 @attribute [AllowAnonymous]
 @layout Layout.LandingLayout
 
-<PageTitle>Start a workspace · Note-Valut</PageTitle>
+<PageTitle>@L["auth.registerTitle"]</PageTitle>
 
 <div class="nv-auth">
     <div class="nv-auth-bar">
@@ -10,25 +10,28 @@
             <span class="nv-land-logo" aria-hidden="true">NV</span>
             Note-Valut
         </a>
-        <ThemeToggle />
+        <div class="nv-auth-tools">
+            <LanguageSwitch />
+            <ThemeToggle />
+        </div>
     </div>
     <div class="nv-auth-card">
         <AuthArt />
         <p class="nv-kicker"><a href="/">Note-Valut</a></p>
-        <h1>Start a workspace</h1>
+        <h1>@L["auth.start"]</h1>
         @if (!string.IsNullOrWhiteSpace(Error))
         {
             <p class="nv-error" role="alert">@RegisterMessage(Error)</p>
         }
         <form method="post" action="/account/register">
             <AntiforgeryToken />
-            <input class="nv-input" name="displayName" placeholder="Name" value="@Name" maxlength="80" />
-            <input class="nv-input" name="email" type="email" placeholder="Email" required maxlength="256" />
-            <input class="nv-input" name="password" type="password" placeholder="Password" required minlength="8" />
-            <button class="nv-btn" type="submit">Create account</button>
+            <input class="nv-input" name="displayName" placeholder="@L["auth.namePh"]" value="@Name" maxlength="80" />
+            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" required maxlength="256" />
+            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" required minlength="8" />
+            <button class="nv-btn" type="submit">@L["auth.create"]</button>
         </form>
-        <DemoEntry Label="Look around the demo first" ButtonClass="nv-btn nv-btn-ghost" Class="nv-demo" />
-        <p class="nv-kicker" style="margin-top:16px">Already in? <a href="/login">Sign in</a></p>
+        <DemoEntry Label="@L["auth.demoFirst"]" ButtonClass="nv-btn nv-btn-ghost" Class="nv-demo" />
+        <p class="nv-kicker" style="margin-top:16px">@L["auth.already"] <a href="/login">@L["auth.signIn"]</a></p>
     </div>
 </div>
 
@@ -36,13 +39,13 @@
     [SupplyParameterFromQuery] public string? Error { get; set; }
     [SupplyParameterFromQuery] public string? Name { get; set; }
 
-    private static string RegisterMessage(string error) => error switch
+    private string RegisterMessage(string error) => error switch
     {
-        "missing" => "Enter an email and password.",
-        "email" => "Enter a valid email.",
-        "password" => "Use a password with at least 8 characters.",
-        "exists" => "That email already has a workspace.",
-        "name" => "Name can be at most 80 characters.",
-        _ => "Could not create that account. Check the email and password."
+        "missing" => L["auth.missing"],
+        "email" => L["auth.email"],
+        "password" => L["auth.passwordLen"],
+        "exists" => L["auth.exists"],
+        "name" => L["auth.nameMax"],
+        _ => L["auth.createFail"]
     };
 }

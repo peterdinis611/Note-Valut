@@ -1,0 +1,19 @@
+@inject NavigationManager Nav
+
+<div class="nv-lang @Class" role="group" aria-label="@L["lang.label"]">
+    <a class="@(L.Lang == "en" ? "on" : null)" href="@L.Href("en", Current)" hreflang="en" lang="en">EN</a>
+    <a class="@(L.Lang == "sk" ? "on" : null)" href="@L.Href("sk", Current)" hreflang="sk" lang="sk">SK</a>
+</div>
+
+@code {
+    [Parameter] public string? Class { get; set; }
+
+    private string Current
+    {
+        get
+        {
+            var relative = Nav.ToBaseRelativePath(Nav.Uri);
+            return string.IsNullOrWhiteSpace(relative) ? "/" : "/" + relative;
+        }
+    }
+}

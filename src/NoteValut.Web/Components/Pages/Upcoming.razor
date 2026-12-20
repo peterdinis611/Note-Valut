@@ -5,12 +5,12 @@
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
-<PageTitle>Upcoming · Note-Valut</PageTitle>
+<PageTitle>@L["upcoming.title"] · Note-Valut</PageTitle>
 
 <div class="nv-main">
     <Icon Name="calendar-days" Class="nv-page-icon" />
-    <p class="nv-kicker">Next seven days</p>
-    <h1 class="nv-title">Upcoming</h1>
+    <p class="nv-kicker">@L["upcoming.kicker"]</p>
+    <h1 class="nv-title">@L["upcoming.title"]</h1>
     @if (!string.IsNullOrEmpty(error))
     {
         <p class="nv-error nv-banner" role="alert">@error</p>
@@ -18,7 +18,7 @@
 
     @if (loading)
     {
-        <PageReload Label="Loading the week from the calendar" />
+        <PageReload Label="@L["upcoming.loading"]" />
     }
     else
     {
@@ -28,10 +28,10 @@
             var dayTasks = tasks.Where(t => t.DueDate == day).ToList();
             var dayEvents = EventsOn(day);
             <section style="margin-top:28px">
-                <p class="nv-kicker">@day.ToString("dddd, d MMM")</p>
+                <p class="nv-kicker">@day.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMM", L.Culture)</p>
                 @if (dayTasks.Count == 0 && dayEvents.Count == 0)
                 {
-                    <p class="nv-empty">Clear.</p>
+                    <p class="nv-empty">@L["upcoming.clear"]</p>
                 }
                 @foreach (var task in dayTasks)
                 {
@@ -39,7 +39,7 @@
                         <span class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"></span>
                         <div>
                             <h3>@task.Title</h3>
-                            <div class="nv-meta"><span>Task</span></div>
+                            <div class="nv-meta"><span>@L["common.task"]</span></div>
                         </div>
                     </article>
                 }

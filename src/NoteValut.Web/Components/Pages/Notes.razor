@@ -6,16 +6,16 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Notes · Note-Valut</PageTitle>
+<PageTitle>@L["notes.title"] · Note-Valut</PageTitle>
 
 <div class="nv-main nv-notes">
     <header class="nv-notes-head">
         <div>
-            <p class="nv-kicker">Library</p>
-            <h1 class="nv-title">Notes</h1>
+            <p class="nv-kicker">@L["notes.library"]</p>
+            <h1 class="nv-title">@L["notes.title"]</h1>
             <p class="nv-notes-lead">@Lead</p>
         </div>
-        <button class="nv-btn" type="button" @onclick="Create">New page</button>
+        <button class="nv-btn" type="button" @onclick="Create">@L["nav.newPage"]</button>
     </header>
 
     @if (!string.IsNullOrEmpty(error))
@@ -26,27 +26,27 @@
     <div class="nv-notes-tools">
         <label class="nv-notes-search">
             <Icon Name="search" />
-            <input class="nv-input" placeholder="Search titles and pages" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
+            <input class="nv-input" placeholder="@L["notes.search"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
         </label>
-        <div class="nv-notes-chips" role="tablist" aria-label="Folders">
-            <button type="button" class="@(folderId is null ? "on" : null)" @onclick="() => Filter(null)">All</button>
+        <div class="nv-notes-chips" role="tablist" aria-label="@L["notes.folders"]">
+            <button type="button" class="@(folderId is null ? "on" : null)" @onclick="() => Filter(null)">@L["common.all"]</button>
             @foreach (var folder in folders)
             {
                 <button type="button" class="@(folderId == folder.Id ? "on" : null)" @onclick="() => Filter(folder.Id)">@folder.Name</button>
             }
-            <button type="button" class="@(folderId == Guid.Empty ? "on" : null)" @onclick="() => Filter(Guid.Empty)">Unfiled</button>
+            <button type="button" class="@(folderId == Guid.Empty ? "on" : null)" @onclick="() => Filter(Guid.Empty)">@L["common.unfiled"]</button>
         </div>
     </div>
 
     @if (loading)
     {
-        <PageReload Label="Opening notes" />
+        <PageReload Label="@L["notes.loading"]" />
     }
     else if (Visible.Count == 0)
     {
         <div class="nv-notes-empty">
-            <p>@(string.IsNullOrWhiteSpace(search) ? "No pages here yet." : "Nothing matches that search.")</p>
-            <button class="nv-btn" type="button" @onclick="Create">Write a page</button>
+            <p>@(string.IsNullOrWhiteSpace(search) ? L["notes.empty"] : L["notes.noMatch"])</p>
+            <button class="nv-btn" type="button" @onclick="Create">@L["notes.write"]</button>
         </div>
     }
     else
@@ -61,14 +61,14 @@
                         </span>
                         <span class="nv-note-copy">
                             <strong>@note.Title</strong>
-                            <span>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</span>
+                            <span>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</span>
                         </span>
                         <span class="nv-note-meta">
-                            <em>@(note.FolderName ?? "Unfiled")</em>
+                            <em>@(note.FolderName ?? L["common.unfiled"])</em>
                             <small>@When(note.UpdatedAt)</small>
                         </span>
                     </a>
-                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(note)" aria-label="@($"Delete {note.Title}")">
+                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(note)" aria-label="@L.T("notes.delete", note.Title)">
                         <Icon Name="trash-2" />
                     </button>
                 </div>
@@ -93,8 +93,8 @@
         : notes;
 
     private string Lead => loading
-        ? "Pages in this vault"
-        : Visible.Count == 1 ? "1 page" : $"{Visible.Count} pages";
+        ? L["notes.pages"]
+        : Visible.Count == 1 ? L["notes.pageOne"] : L.T("notes.pageMany", Visible.Count);
 
     protected override async Task OnInitializedAsync()
     {
@@ -153,7 +153,7 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", folderId is { } id && id != Guid.Empty ? id : null));
-            await UiToast.Success(JS, "Page created");
+            await UiToast.Success(JS, L["toast.pageCreated"]);
             Nav.NavigateTo($"/notes/{created.Id}");
         }
         catch (Exception ex)
@@ -171,9 +171,9 @@
         }
 
         var confirmed = await confirm.Ask(
-            "Delete this page?",
-            $"{note.Title} leaves the vault.",
-            "Attached files go with the page.");
+            L["confirm.pageTitle"],
+            L.T("confirm.pageBody", note.Title),
+            L["confirm.pageDetail"]);
         if (!confirmed)
         {
             return;
@@ -183,7 +183,7 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             await NotesApi.DeleteAsync(userId, note.Id);
-            await UiToast.Success(JS, "Page deleted");
+            await UiToast.Success(JS, L["toast.pageDeleted"]);
             await Load();
         }
         catch (Exception ex)
@@ -193,13 +193,13 @@
         }
     }
 
-    private static string When(DateTimeOffset value)
+    private string When(DateTimeOffset value)
     {
         var local = value.ToLocalTime();
         var today = DateTime.Today;
         if (local.Date == today) return local.ToString("HH:mm");
-        if (local.Date == today.AddDays(-1)) return "Yesterday";
-        if (local.Date > today.AddDays(-7)) return local.ToString("dddd");
-        return local.ToString("d MMM");
+        if (local.Date == today.AddDays(-1)) return L["common.yesterday"];
+        if (local.Date > today.AddDays(-7)) return local.ToString("dddd", L.Culture);
+        return local.ToString("d MMM", L.Culture);
     }
 }

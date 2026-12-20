@@ -5,40 +5,40 @@
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
-<PageTitle>Logs · Note-Valut</PageTitle>
+<PageTitle>@L["logs.title"] · Note-Valut</PageTitle>
 
 <div class="nv-main wide nv-logs">
     <ConfirmDialog @ref="confirm" />
     <header class="nv-logs-head">
         <div>
             <Icon Name="scroll-text" Class="nv-page-icon" />
-            <p class="nv-kicker">Application</p>
-            <h1 class="nv-title">Logs</h1>
-            <p class="nv-kicker">@entries.Count shown · newest first</p>
+            <p class="nv-kicker">@L["logs.kicker"]</p>
+            <h1 class="nv-title">@L["logs.title"]</h1>
+            <p class="nv-kicker">@L.T("logs.shown", entries.Count)</p>
         </div>
         <div class="nv-logs-actions">
-            <button type="button" class="nv-ghost @(live ? "hot" : null)" @onclick="ToggleLive">@(live ? "Live on" : "Live off")</button>
-            <button type="button" class="nv-ghost" @onclick="Reload">Refresh</button>
-            <button type="button" class="nv-ghost" @onclick="ClearMine">Clear my logs</button>
+            <button type="button" class="nv-ghost @(live ? "hot" : null)" @onclick="ToggleLive">@(live ? L["logs.liveOn"] : L["logs.liveOff"])</button>
+            <button type="button" class="nv-ghost" @onclick="Reload">@L["logs.refresh"]</button>
+            <button type="button" class="nv-ghost" @onclick="ClearMine">@L["logs.clear"]</button>
         </div>
     </header>
 
-    <div class="nv-log-stats" role="group" aria-label="Log counts">
+    <div class="nv-log-stats" role="group" aria-label="@L["logs.counts"]">
         <button type="button" class="@(level is null ? "on" : null)" @onclick="() => SetLevel(null)">
             <strong>@summary.Total</strong>
-            <span>All</span>
+            <span>@L["common.all"]</span>
         </button>
         <button type="button" class="@(level == "Information" ? "on" : null)" @onclick='() => SetLevel("Information")'>
             <strong>@summary.Info</strong>
-            <span>Info</span>
+            <span>@L["logs.info"]</span>
         </button>
         <button type="button" class="is-warn @(level == "Warning" ? "on" : null)" @onclick='() => SetLevel("Warning")'>
             <strong>@summary.Warning</strong>
-            <span>Warnings</span>
+            <span>@L["logs.warnings"]</span>
         </button>
         <button type="button" class="is-error @(level == "Error" ? "on" : null)" @onclick='() => SetLevel("Error")'>
             <strong>@summary.Error</strong>
-            <span>Errors</span>
+            <span>@L["logs.errors"]</span>
         </button>
     </div>
 
@@ -50,22 +50,22 @@
     <div class="nv-logs-tools">
         <label class="nv-notes-search">
             <Icon Name="search" />
-            <input class="nv-input" placeholder="Search message, path, status, or source" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
+            <input class="nv-input" placeholder="@L["logs.search"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
         </label>
-        <div class="nv-logs-levels" role="tablist" aria-label="Log source">
-            <button type="button" class="nv-chip @(source is null ? "hot" : null)" @onclick="() => SetSource(null)">Everything</button>
-            <button type="button" class="nv-chip @(source == "request" ? "hot" : null)" @onclick='() => SetSource("request")'>Requests</button>
-            <button type="button" class="nv-chip @(source == "app" ? "hot" : null)" @onclick='() => SetSource("app")'>Application</button>
+        <div class="nv-logs-levels" role="tablist" aria-label="@L["logs.source"]">
+            <button type="button" class="nv-chip @(source is null ? "hot" : null)" @onclick="() => SetSource(null)">@L["logs.everything"]</button>
+            <button type="button" class="nv-chip @(source == "request" ? "hot" : null)" @onclick='() => SetSource("request")'>@L["logs.requests"]</button>
+            <button type="button" class="nv-chip @(source == "app" ? "hot" : null)" @onclick='() => SetSource("app")'>@L["logs.application"]</button>
         </div>
     </div>
 
     @if (loading)
     {
-        <PageReload Label="Opening logs" />
+        <PageReload Label="@L["logs.loading"]" />
     }
     else if (entries.Count == 0)
     {
-        <p class="nv-empty">No logs match this view.</p>
+        <p class="nv-empty">@L["logs.empty"]</p>
     }
     else
     {
@@ -74,7 +74,7 @@
             {
                 <li @key="entry.Id" class="nv-log @LevelClass(entry.Level) @(openId == entry.Id ? "open" : null)">
                     <button type="button" class="nv-log-row" aria-expanded="@(openId == entry.Id ? "true" : "false")" @onclick="() => Toggle(entry.Id)">
-                        <time datetime="@entry.At.ToString("O")" title="@entry.At.ToLocalTime().ToString("d MMM yyyy HH:mm:ss")">@entry.At.ToLocalTime().ToString("HH:mm:ss")</time>
+                        <time datetime="@entry.At.ToString("O")" title="@entry.At.ToLocalTime().ToString("d MMM yyyy HH:mm:ss", L.Culture)">@entry.At.ToLocalTime().ToString("HH:mm:ss")</time>
                         <span class="nv-log-level">@LevelLabel(entry.Level)</span>
                         <span class="nv-log-copy">
                             <strong>@Title(entry)</strong>
@@ -95,34 +95,34 @@
                     {
                         <div class="nv-log-detail">
                             <dl>
-                                <div><dt>When</dt><dd>@entry.At.ToLocalTime().ToString("dddd, d MMM yyyy · HH:mm:ss")</dd></div>
-                                <div><dt>Level</dt><dd>@entry.Level</dd></div>
-                                <div><dt>Source</dt><dd>@SourceLabel(entry)</dd></div>
-                                <div><dt>Category</dt><dd>@entry.Category</dd></div>
+                                <div><dt>@L["logs.when"]</dt><dd>@entry.At.ToLocalTime().ToString("dddd, d MMM yyyy · HH:mm:ss", L.Culture)</dd></div>
+                                <div><dt>@L["logs.level"]</dt><dd>@LevelLabel(entry.Level)</dd></div>
+                                <div><dt>@L["logs.sourceLabel"]</dt><dd>@SourceLabel(entry)</dd></div>
+                                <div><dt>@L["logs.category"]</dt><dd>@entry.Category</dd></div>
                                 @if (!string.IsNullOrWhiteSpace(entry.Method) || !string.IsNullOrWhiteSpace(entry.Path))
                                 {
-                                    <div><dt>Request</dt><dd>@RequestLine(entry)</dd></div>
+                                    <div><dt>@L["logs.request"]</dt><dd>@RequestLine(entry)</dd></div>
                                 }
                                 @if (entry.Status is { } detailStatus)
                                 {
-                                    <div><dt>Status</dt><dd>@detailStatus · @StatusText(detailStatus)</dd></div>
+                                    <div><dt>@L["logs.status"]</dt><dd>@detailStatus · @StatusText(detailStatus)</dd></div>
                                 }
                                 @if (entry.DurationMs is { } detailMs)
                                 {
-                                    <div><dt>Duration</dt><dd>@detailMs ms</dd></div>
+                                    <div><dt>@L["logs.duration"]</dt><dd>@detailMs ms</dd></div>
                                 }
                                 @if (entry.EventId is { } eventId)
                                 {
-                                    <div><dt>Event</dt><dd>@eventId</dd></div>
+                                    <div><dt>@L["logs.event"]</dt><dd>@eventId</dd></div>
                                 }
-                                <div><dt>Scope</dt><dd>@(string.IsNullOrWhiteSpace(entry.UserId) ? "System" : "This account")</dd></div>
+                                <div><dt>@L["logs.scope"]</dt><dd>@(string.IsNullOrWhiteSpace(entry.UserId) ? L["logs.system"] : L["logs.account"])</dd></div>
                             </dl>
                             <p class="nv-log-message">@entry.Message</p>
                             @if (!string.IsNullOrWhiteSpace(entry.Exception))
                             {
                                 <pre>@entry.Exception</pre>
                             }
-                            <button type="button" class="nv-ghost" @onclick="() => Copy(entry)">Copy details</button>
+                            <button type="button" class="nv-ghost" @onclick="() => Copy(entry)">@L["logs.copy"]</button>
                         </div>
                     }
                 </li>
@@ -222,7 +222,7 @@
         try
         {
             await JS.InvokeVoidAsync("noteValut.copyText", DetailText(entry));
-            await UiToast.Success(JS, "Log copied");
+            await UiToast.Success(JS, L["toast.logCopied"]);
         }
         catch (Exception ex)
         {
@@ -234,18 +234,18 @@
     {
         if (confirm is null) return;
         var ok = await confirm.Ask(
-            "Clear your logs?",
-            "This removes log entries tied to this account. System entries stay.",
+            L["confirm.logsTitle"],
+            L["confirm.logsBody"],
             null,
-            "Clear logs",
-            "Keep logs");
+            L["confirm.logsOk"],
+            L["confirm.logsKeep"]);
         if (!ok) return;
         try
         {
             var userId = await Auth.RequireUserIdAsync();
             var removed = LogsStore.Clear(userId);
             await Reload();
-            await UiToast.Success(JS, removed == 1 ? "1 log cleared" : $"{removed} logs cleared");
+            await UiToast.Success(JS, removed == 1 ? L["toast.logsClearedOne"] : L.T("toast.logsCleared", removed));
         }
         catch (Exception ex)
         {
@@ -280,11 +280,11 @@
         return text.Length <= 110 ? text : text[..107] + "…";
     }
 
-    private static string Subtitle(AppLogEntry entry)
+    private string Subtitle(AppLogEntry entry)
     {
         if (entry.Category == "NoteValut.Request")
         {
-            var bits = new List<string> { "Request" };
+            var bits = new List<string> { L["logs.sourceRequest"] };
             if (!string.IsNullOrWhiteSpace(entry.Query)) bits.Add(entry.Query);
             return string.Join(" · ", bits);
         }
@@ -298,8 +298,8 @@
         return $"{method}{entry.Path}{entry.Query}";
     }
 
-    private static string SourceLabel(AppLogEntry entry) =>
-        entry.Category == "NoteValut.Request" ? "Request" : "Application";
+    private string SourceLabel(AppLogEntry entry) =>
+        entry.Category == "NoteValut.Request" ? L["logs.sourceRequest"] : L["logs.sourceApp"];
 
     private static string DetailText(AppLogEntry entry)
     {
@@ -316,11 +316,11 @@
         return string.Join('\n', lines);
     }
 
-    private static string LevelLabel(string value) => value switch
+    private string LevelLabel(string value) => value switch
     {
-        "Warning" => "Warning",
-        "Error" or "Critical" => "Error",
-        _ => "Info"
+        "Warning" => L["logs.levelWarning"],
+        "Error" or "Critical" => L["logs.levelError"],
+        _ => L["logs.levelInfo"]
     };
 
     private static string LevelClass(string value) => value switch
@@ -332,11 +332,11 @@
 
     private static string StatusClass(int status) => status >= 500 ? "bad" : status >= 400 ? "warn" : "ok";
 
-    private static string StatusText(int status) => status switch
+    private string StatusText(int status) => status switch
     {
-        >= 500 => "Server error",
-        >= 400 => "Request failed",
-        >= 300 => "Redirect",
-        _ => "OK"
+        >= 500 => L["logs.server"],
+        >= 400 => L["logs.failed"],
+        >= 300 => L["logs.redirect"],
+        _ => L["logs.ok"]
     };
 }

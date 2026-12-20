@@ -1,7 +1,22 @@
 (function () {
-  const weekdays = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
-  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const hourHeight = 48;
+
+  function locale() {
+    return window.__nvI18n?.lang === "sk" ? "sk-SK" : "en-GB";
+  }
+
+  function weekdays() {
+    const monday = new Date(2026, 11, 14);
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(monday);
+      day.setDate(monday.getDate() + index);
+      return day.toLocaleDateString(locale(), { weekday: "short" });
+    });
+  }
+
+  function monthName(date: Date, short = false) {
+    return date.toLocaleDateString(locale(), { month: short ? "short" : "long" });
+  }
 
   type CalView = "week" | "month";
 
@@ -136,8 +151,8 @@
     const text = await response.text();
     const data = text ? JSON.parse(text) as { errors?: string[]; error?: string } : null;
     if (!response.ok) {
-      const message = data?.errors?.[0] || data?.error || "The calendar could not save that.";
-      throw new Error(message);
+      const message = data?.errors?.[0] || data?.error || window.nvT("js.calSave");
+      throw new Error(window.nvErr(message));
     }
     return data;
   }
@@ -159,7 +174,7 @@
       state.tags = tags || [];
       state.error = "";
     } catch (error) {
-      state.error = error instanceof Error ? error.message : "The calendar could not load.";
+      state.error = window.nvErr(error instanceof Error ? error.message : window.nvT("js.calLoad"));
       window.noteValutToast?.error(state.error);
     } finally {
       state.loading = false;
@@ -173,10 +188,10 @@
       const end = addDays(start, 6);
       const sameMonth = start.getMonth() === end.getMonth();
       return sameMonth
-        ? `${start.getDate()}–${end.getDate()} ${monthNames[start.getMonth()]} ${start.getFullYear()}`
-        : `${start.getDate()} ${monthNames[start.getMonth()].slice(0, 3)} – ${end.getDate()} ${monthNames[end.getMonth()].slice(0, 3)} ${end.getFullYear()}`;
+        ? `${start.getDate()}–${end.getDate()} ${monthName(start)} ${start.getFullYear()}`
+        : `${start.getDate()} ${monthName(start, true)} – ${end.getDate()} ${monthName(end, true)} ${end.getFullYear()}`;
     }
-    return `${monthNames[state.cursor.getMonth()]} ${state.cursor.getFullYear()}`;
+    return `${monthName(state.cursor)} ${state.cursor.getFullYear()}`;
   }
 
   function openDraft(partial: DraftPartial) {

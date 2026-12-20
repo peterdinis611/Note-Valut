@@ -7,14 +7,14 @@
     <div class="nv-palette nv-folder-layer" @onclick="Close">
         <div class="nv-palette-card nv-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="nv-folder-title" @onclick:stopPropagation="true" @onkeydown="OnKey">
             <div class="nv-palette-head">
-                <strong id="nv-folder-title">New folder</strong>
-                <span class="nv-kicker">esc to close</span>
+                <strong id="nv-folder-title">@L["folder.title"]</strong>
+                <span class="nv-kicker">@L["common.esc"]</span>
             </div>
             <div class="nv-folder-body">
-                <p class="nv-folder-copy">Name a place for pages and tasks. It shows up in the sidebar.</p>
+                <p class="nv-folder-copy">@L["folder.copy"]</p>
                 <label class="nv-folder-field">
-                    <span>Folder name</span>
-                    <input @ref="nameInput" class="nv-input" placeholder="Weekend plans" maxlength="80" autocomplete="off" disabled="@busy" value="@name" @oninput="OnName" />
+                    <span>@L["folder.name"]</span>
+                    <input @ref="nameInput" class="nv-input" placeholder="@L["folder.placeholder"]" maxlength="80" autocomplete="off" disabled="@busy" value="@name" @oninput="OnName" />
                 </label>
                 <div class="nv-folder-meta">
                     <span>@name.Trim().Length / 80</span>
@@ -24,8 +24,8 @@
                     }
                 </div>
                 <div class="nv-folder-actions">
-                    <button type="button" class="nv-ghost" disabled="@busy" @onclick="Close">Cancel</button>
-                    <button type="button" class="nv-btn" disabled="@busy" @onclick="Submit">@(busy ? "Creating…" : "Create folder")</button>
+                    <button type="button" class="nv-ghost" disabled="@busy" @onclick="Close">@L["common.cancel"]</button>
+                    <button type="button" class="nv-btn" disabled="@busy" @onclick="Submit">@(busy ? L["folder.creating"] : L["folder.create"])</button>
                 </div>
             </div>
         </div>
@@ -111,7 +111,7 @@
         var trimmed = name.Trim();
         if (trimmed.Length == 0)
         {
-            error = "Folder name is required.";
+            error = L["folder.required"];
             await UiToast.Error(JS, error);
             focusPending = true;
             return;
@@ -119,7 +119,7 @@
 
         if (trimmed.Length > 80)
         {
-            error = "Folder name can be at most 80 characters.";
+            error = L["folder.max"];
             await UiToast.Error(JS, error);
             return;
         }
@@ -133,7 +133,7 @@
             open = false;
             name = "";
             busy = false;
-            await UiToast.Success(JS, "Folder created", trimmed);
+            await UiToast.Success(JS, L["toast.folderCreated"], trimmed);
             await OnCreated.InvokeAsync(created);
         }
         catch (Exception ex)

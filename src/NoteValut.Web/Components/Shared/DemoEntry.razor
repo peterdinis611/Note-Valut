@@ -4,7 +4,15 @@
 </form>
 
 @code {
-    [Parameter] public string Label { get; set; } = "Try demo";
+    [Parameter] public string? Label { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Label))
+        {
+            Label = L["land.demo"];
+        }
+    }
     [Parameter] public string? Class { get; set; }
     [Parameter] public string ButtonClass { get; set; } = "nv-land-btn";
 }

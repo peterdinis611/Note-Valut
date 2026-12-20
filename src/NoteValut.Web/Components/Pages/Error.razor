@@ -2,18 +2,18 @@
 @layout Layout.LandingLayout
 @using System.Diagnostics
 
-<PageTitle>Error · Note-Valut</PageTitle>
+<PageTitle>@L["error.title"]</PageTitle>
 
 <div class="nv-auth">
     <div class="nv-auth-card">
         <p class="nv-kicker"><a href="/">Note-Valut</a></p>
-        <h1>Something went wrong</h1>
-        <p class="nv-error" role="alert">The request could not be finished. Try again, or go back to the workspace.</p>
+        <h1>@L["error.heading"]</h1>
+        <p class="nv-error" role="alert">@L["error.body"]</p>
         @if (ShowRequestId)
         {
-            <p class="nv-kicker">Request ID: <code>@RequestId</code></p>
+            <p class="nv-kicker">@L["error.request"] <code>@RequestId</code></p>
         }
-        <p class="nv-kicker" style="margin-top:16px"><a href="/dashboard">Open workspace</a></p>
+        <p class="nv-kicker" style="margin-top:16px"><a href="/dashboard">@L["land.open"]</a></p>
     </div>
 </div>
 

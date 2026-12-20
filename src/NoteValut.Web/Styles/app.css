@@ -723,6 +723,39 @@ html.dark .nv-tip { background: #2a2a2a; }
 
 .nv-top-search { min-width: min(280px, 48vw); }
 
+.nv-lang {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.nv-lang a {
+  padding: 3px 8px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.nv-lang a.on {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.nv-lang-top { margin-left: auto; }
+
+.nv-auth-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+a.nv-theme-pick { text-decoration: none; }
+
 .nv-main {
   width: min(900px, 100%);
   margin: 0 auto;

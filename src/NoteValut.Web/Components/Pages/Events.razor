@@ -6,17 +6,17 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Events · Note-Valut</PageTitle>
+<PageTitle>@L["events.title"] · Note-Valut</PageTitle>
 
 <div class="nv-main wide nv-events">
     <header class="nv-events-head">
         <div>
             <Icon Name="pin" Class="nv-page-icon" />
             <p class="nv-kicker">@RangeLabel</p>
-            <h1 class="nv-title">Events</h1>
-            <p class="nv-kicker">@Visible.Count in this view · grouped by day</p>
+            <h1 class="nv-title">@L["events.title"]</h1>
+            <p class="nv-kicker">@L.T("events.lead", Visible.Count)</p>
         </div>
-        <button type="button" class="nv-btn" @onclick="OpenNew">New event</button>
+        <button type="button" class="nv-btn" @onclick="OpenNew">@L["events.new"]</button>
     </header>
 
     @if (!string.IsNullOrEmpty(error))
@@ -25,16 +25,16 @@
     }
 
     <div class="nv-filters">
-        <input class="nv-input" placeholder="Filter by title" maxlength="120" @bind="search" @bind:event="oninput" />
-        <div class="nv-events-ranges" role="tablist" aria-label="Event range">
-            <button type="button" class="nv-chip @(range == "today" ? "hot" : null)" @onclick='() => SetRange("today")'>Today</button>
-            <button type="button" class="nv-chip @(range == "week" ? "hot" : null)" @onclick='() => SetRange("week")'>7 days</button>
-            <button type="button" class="nv-chip @(range == "month" ? "hot" : null)" @onclick='() => SetRange("month")'>30 days</button>
+        <input class="nv-input" placeholder="@L["events.filter"]" maxlength="120" @bind="search" @bind:event="oninput" />
+        <div class="nv-events-ranges" role="tablist" aria-label="@L["events.range"]">
+            <button type="button" class="nv-chip @(range == "today" ? "hot" : null)" @onclick='() => SetRange("today")'>@L["common.today"]</button>
+            <button type="button" class="nv-chip @(range == "week" ? "hot" : null)" @onclick='() => SetRange("week")'>@L["events.days7"]</button>
+            <button type="button" class="nv-chip @(range == "month" ? "hot" : null)" @onclick='() => SetRange("month")'>@L["events.days30"]</button>
         </div>
     </div>
 
-    <div class="nv-events-tags" role="group" aria-label="Filter by tag">
-        <button type="button" class="nv-chip @(tagFilter is null && !untaggedOnly ? "hot" : null)" @onclick="ClearTag">All tags</button>
+    <div class="nv-events-tags" role="group" aria-label="@L["events.tags"]">
+        <button type="button" class="nv-chip @(tagFilter is null && !untaggedOnly ? "hot" : null)" @onclick="ClearTag">@L["events.allTags"]</button>
         @foreach (var tag in tags)
         {
             <button type="button" class="nv-chip @(tagFilter == tag.Id ? "hot" : null)" @onclick="() => SetTag(tag.Id)">
@@ -42,16 +42,16 @@
                 @tag.Name
             </button>
         }
-        <button type="button" class="nv-chip @(untaggedOnly ? "hot" : null)" @onclick="ShowUntagged">Untagged</button>
+        <button type="button" class="nv-chip @(untaggedOnly ? "hot" : null)" @onclick="ShowUntagged">@L["common.untagged"]</button>
     </div>
 
     @if (loading)
     {
-        <PageReload Label="Loading events from the calendar" />
+        <PageReload Label="@L["events.loading"]" />
     }
     else if (Visible.Count == 0)
     {
-        <p class="nv-empty">No events match this view. Add one here or on the <a href="/calendar">calendar</a>.</p>
+        <p class="nv-empty">@L["events.emptyLead"] <a href="/calendar">@L["nav.calendar"]</a>.</p>
     }
     else
     {
@@ -78,7 +78,7 @@
                                 <span class="nv-agenda-tags">
                                     @if (ev.Tags.Count == 0)
                                     {
-                                        <span class="nv-tag plain">Untagged</span>
+                                        <span class="nv-tag plain">@L["common.untagged"]</span>
                                     }
                                     @foreach (var tag in ev.Tags)
                                     {
@@ -96,11 +96,11 @@
     @if (draft is not null)
     {
         <div class="nv-events-scrim" @onclick="CloseDraft"></div>
-        <aside class="nv-events-panel" role="dialog" aria-label="@(draft.Id is null ? "New event" : "Edit event")">
+        <aside class="nv-events-panel" role="dialog" aria-label="@(draft.Id is null ? L["events.new"] : L["events.edit"])">
             <div class="nv-events-form">
                 <div class="nv-cal-panel-head">
-                    <h2>@(draft.Id is null ? "New event" : "Edit event")</h2>
-                    <button type="button" class="nv-cal-icon" @onclick="CloseDraft" aria-label="Close">
+                    <h2>@(draft.Id is null ? L["events.new"] : L["events.edit"])</h2>
+                    <button type="button" class="nv-cal-icon" @onclick="CloseDraft" aria-label="@L["common.close"]">
                         <Icon Name="x" />
                     </button>
                 </div>
@@ -108,15 +108,15 @@
                 {
                     <p class="nv-error" role="alert">@formError</p>
                 }
-                <label>Title<input class="nv-input" maxlength="200" @bind="draft.Title" placeholder="Write a title" /></label>
-                <label>Date<input class="nv-input" type="date" @bind="draft.Date" /></label>
+                <label>@L["editor.title"]<input class="nv-input" maxlength="200" @bind="draft.Title" placeholder="@L["events.writeTitle"]" /></label>
+                <label>@L["events.date"]<input class="nv-input" type="date" @bind="draft.Date" /></label>
                 <div class="nv-cal-times">
-                    <label>Start<input class="nv-input" type="time" @bind="draft.Start" /></label>
-                    <label>End<input class="nv-input" type="time" @bind="draft.End" /></label>
+                    <label>@L["events.start"]<input class="nv-input" type="time" @bind="draft.Start" /></label>
+                    <label>@L["events.end"]<input class="nv-input" type="time" @bind="draft.End" /></label>
                 </div>
-                <label>Notes<textarea class="nv-area" rows="4" maxlength="4000" @bind="draft.Description" placeholder="Add details"></textarea></label>
+                <label>@L["events.notes"]<textarea class="nv-area" rows="4" maxlength="4000" @bind="draft.Description" placeholder="@L["events.details"]"></textarea></label>
                 <div class="nv-events-tagpick">
-                    <span>Tags</span>
+                    <span>@L["events.tagLabel"]</span>
                     <div class="nv-events-tags">
                         @foreach (var tag in tags)
                         {
@@ -127,20 +127,20 @@
                         }
                     </div>
                     <div class="nv-events-newtag">
-                        <input class="nv-input" maxlength="40" placeholder="New tag" @bind="newTag" @bind:event="oninput" @onkeydown="OnTagKey" />
-                        <button type="button" class="nv-ghost" @onclick="AddDraftTag">Add</button>
+                        <input class="nv-input" maxlength="40" placeholder="@L["events.newTag"]" @bind="newTag" @bind:event="oninput" @onkeydown="OnTagKey" />
+                        <button type="button" class="nv-ghost" @onclick="AddDraftTag">@L["common.add"]</button>
                     </div>
                 </div>
                 <div class="nv-cal-panel-actions">
                     @if (draft.Id is not null)
                     {
-                        <button type="button" class="nv-cal-danger" @onclick="AskDelete">Delete</button>
+                        <button type="button" class="nv-cal-danger" @onclick="AskDelete">@L["common.delete"]</button>
                     }
                     else
                     {
                         <span></span>
                     }
-                    <button type="button" class="nv-btn" disabled="@saving" @onclick="SaveDraft">@(saving ? "Saving" : "Save")</button>
+                    <button type="button" class="nv-btn" disabled="@saving" @onclick="SaveDraft">@(saving ? L["common.saving"] : L["common.save"])</button>
                 </div>
             </div>
         </aside>
@@ -178,9 +178,9 @@
 
     private string RangeLabel => range switch
     {
-        "today" => "Today",
-        "week" => "Next 7 days",
-        _ => "Next 30 days"
+        "today" => L["common.today"],
+        "week" => L["events.next7"],
+        _ => L["events.next30"]
     };
 
     protected override async Task OnParametersSetAsync()
@@ -356,13 +356,13 @@
 
         if (name.Length > 40)
         {
-            formError = "Tag can be at most 40 characters.";
+            formError = L["error.tagMax"];
             return;
         }
 
         if (draft.Tags.Count >= 12 && !draft.Tags.Contains(name, StringComparer.OrdinalIgnoreCase))
         {
-            formError = "You can add at most 12 tags.";
+            formError = L["error.tagCount"];
             return;
         }
 
@@ -399,7 +399,7 @@
         var title = draft.Title.Trim();
         if (title.Length == 0)
         {
-            formError = "Title is required.";
+            formError = L["error.titleRequired"];
             return;
         }
 
@@ -407,7 +407,7 @@
         var endLocal = draft.Date.ToDateTime(draft.End);
         if (endLocal <= startLocal)
         {
-            formError = "End time must be after start.";
+            formError = L["error.endAfterStart"];
             return;
         }
 
@@ -423,17 +423,17 @@
                 var updated = await EventsApi.UpdateAsync(userId, id, new UpdateEventRequest(title, start, end, description, draft.Tags));
                 if (updated is null)
                 {
-                    formError = "That event is gone.";
+                    formError = L["error.eventGone"];
                     await UiToast.Error(JS, formError);
                     return;
                 }
 
-                await UiToast.Success(JS, "Event updated", title);
+                await UiToast.Success(JS, L["toast.eventUpdated"], title);
             }
             else
             {
                 await EventsApi.CreateAsync(userId, new CreateEventRequest(title, start, end, description, null, null, draft.Tags));
-                await UiToast.Success(JS, "Event saved", title);
+                await UiToast.Success(JS, L["toast.eventSaved"], title);
             }
 
             draft = null;
@@ -457,11 +457,11 @@
             return;
         }
 
-        var name = string.IsNullOrWhiteSpace(draft.Title) ? "This event" : draft.Title;
+        var name = string.IsNullOrWhiteSpace(draft.Title) ? L["confirm.thisEvent"] : draft.Title;
         var confirmed = await confirm.Ask(
-            "Delete this event?",
-            $"{name} leaves the calendar.",
-            "Tagged links to this event go with it.");
+            L["confirm.eventTitle"],
+            L.T("confirm.eventBody", name),
+            L["confirm.eventDetail"]);
         if (!confirmed)
         {
             return;
@@ -482,13 +482,13 @@
             var userId = await Auth.RequireUserIdAsync();
             if (!await EventsApi.DeleteAsync(userId, id))
             {
-                formError = "That event is gone.";
+                formError = L["error.eventGone"];
                 await UiToast.Error(JS, formError);
                 return;
             }
 
             draft = null;
-            await UiToast.Success(JS, "Event deleted");
+            await UiToast.Success(JS, L["toast.eventDeleted"]);
             await Reload();
         }
         catch (Exception ex)
@@ -498,12 +498,12 @@
         }
     }
 
-    private static string DayLabel(DateOnly day)
+    private string DayLabel(DateOnly day)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        if (day == today) return "Today";
-        if (day == today.AddDays(1)) return "Tomorrow";
-        return day.ToString("dddd");
+        if (day == today) return L["common.today"];
+        if (day == today.AddDays(1)) return L["common.tomorrow"];
+        return day.ToDateTime(TimeOnly.MinValue).ToString("dddd", L.Culture);
     }
 
     private static string TagClass(string tag) => tag.Equals("Health", StringComparison.OrdinalIgnoreCase) ? "health"

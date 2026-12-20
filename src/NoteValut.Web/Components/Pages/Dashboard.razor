@@ -9,11 +9,11 @@
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
-<PageTitle>Dashboard · Note-Valut</PageTitle>
+<PageTitle>@L["nav.dashboard"] · Note-Valut</PageTitle>
 
 <div class="nv-main nv-home @(settled ? "settled" : null)">
     <header class="nv-home-hero">
-        <p class="nv-home-date">@today.ToString("dddd, d MMMM yyyy", Ui)</p>
+        <p class="nv-home-date">@today.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", L.Culture)</p>
         <h1>@Greeting@(string.IsNullOrWhiteSpace(displayName) ? "" : $", {displayName}")</h1>
         <p class="nv-home-find">@Finding</p>
     </header>
@@ -23,28 +23,28 @@
     }
 
     <div class="nv-board-bar">
-        <p>Drag to rearrange. Stretch an edge or corner to resize. Maximize opens the widget. Esc cancels.</p>
-        <button type="button" class="nv-board-reset" @onclick="ResetBoard">Reset layout</button>
+        <p>@L["dash.hint"]</p>
+        <button type="button" class="nv-board-reset" @onclick="ResetBoard">@L["dash.reset"]</button>
     </div>
 
     <div class="nv-board">
     <div class="nv-widget-slot" hidden></div>
     <section class="nv-home-block nv-widget" data-widget="recent">
         <div class="nv-home-head nv-widget-bar">
-            <button type="button" class="nv-widget-grip" aria-label="Move Recently visited">
+            <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["dash.recent"])">
                 <Icon Name="grip-vertical" />
             </button>
-            <h2>Recently visited</h2>
-            <button type="button" class="nv-widget-max" aria-label="Maximize Recently visited" aria-pressed="false">
+            <h2>@L["dash.recent"]</h2>
+            <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["dash.recent"])" aria-pressed="false">
                 <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
                 <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
             </button>
-            <a href="/notes">All pages</a>
+            <a href="/notes">@L["dash.allPages"]</a>
         </div>
         <div class="nv-widget-body">
         @if (notes.Count == 0)
         {
-            <p class="nv-home-empty">No pages yet. Capture one with ⌘K.</p>
+            <p class="nv-home-empty">@L["dash.noPages"]</p>
         }
         else
         {
@@ -54,7 +54,7 @@
                     <a @key="note.Id" class="nv-home-card" href="@($"/notes/{note.Id}")">
                         <div class="nv-home-sheet">
                             <span>@FolderName(note.FolderId)</span>
-                            <p>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</p>
+                            <p>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</p>
                         </div>
                         <strong>@note.Title</strong>
                         <small>@Visited(note.UpdatedAt)</small>
@@ -63,35 +63,35 @@
             </div>
         }
         </div>
-        <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="Resize Recently visited width"></button>
-        <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="Resize Recently visited height"></button>
-        <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="Resize Recently visited"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["dash.recent"])"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["dash.recent"])"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.recent"])"></button>
     </section>
 
     <section class="nv-home-block nv-widget" data-widget="tasks">
         <div class="nv-home-head nv-widget-bar">
-            <button type="button" class="nv-widget-grip" aria-label="Move My tasks">
+            <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["dash.tasks"])">
                 <Icon Name="grip-vertical" />
             </button>
-            <h2>My tasks</h2>
-            <button type="button" class="nv-widget-max" aria-label="Maximize My tasks" aria-pressed="false">
+            <h2>@L["dash.tasks"]</h2>
+            <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["dash.tasks"])" aria-pressed="false">
                 <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
                 <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
             </button>
-            <a href="/tasks">All tasks</a>
+            <a href="/tasks">@L["dash.allTasks"]</a>
         </div>
         <div class="nv-widget-body">
         @if (openTasks.Count == 0)
         {
-            <p class="nv-home-empty">No open tasks. Capture one with ⌘K.</p>
+            <p class="nv-home-empty">@L["dash.noTasks"]</p>
         }
         else
         {
-            <div class="nv-home-tasks" role="table" aria-label="Open tasks">
+            <div class="nv-home-tasks" role="table" aria-label="@L["dash.openTasks"]">
                 @foreach (var task in openTasks)
                 {
                     <div @key="task.Id" class="nv-home-task @(leavingId == task.Id ? "leaving" : null)" role="row">
-                        <button type="button" class="nv-check @(leavingId == task.Id ? "on pop" : null)" @onclick="() => Complete(task)" aria-label="@($"Complete {task.Title}")"></button>
+                        <button type="button" class="nv-check @(leavingId == task.Id ? "on pop" : null)" @onclick="() => Complete(task)" aria-label="@L.T("dash.complete", task.Title)"></button>
                         <span class="nv-home-task-title">@task.Title</span>
                         <span class="nv-home-task-due @(IsOverdue(task) ? "late" : null)">@DueLabel(task.DueDate)</span>
                         <span class="nv-home-pill @StatusClass(task.Status)">@StatusLabel(task.Status)</span>
@@ -101,27 +101,27 @@
             </div>
         }
         </div>
-        <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="Resize My tasks width"></button>
-        <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="Resize My tasks height"></button>
-        <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="Resize My tasks"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["dash.tasks"])"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["dash.tasks"])"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.tasks"])"></button>
     </section>
 
     <section class="nv-home-block nv-widget" data-widget="today">
             <div class="nv-home-head nv-widget-bar">
-                <button type="button" class="nv-widget-grip" aria-label="Move On today">
+                <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["dash.onToday"])">
                     <Icon Name="grip-vertical" />
                 </button>
-                <h2>On today</h2>
-                <button type="button" class="nv-widget-max" aria-label="Maximize On today" aria-pressed="false">
+                <h2>@L["dash.onToday"]</h2>
+                <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["dash.onToday"])" aria-pressed="false">
                     <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
                     <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
                 </button>
-                <a href="/today">Open Today</a>
+                <a href="/today">@L["dash.openToday"]</a>
             </div>
             <div class="nv-widget-body">
             @if (todayItems.Count == 0)
             {
-                <p class="nv-home-empty">Nothing on today. Capture something with ⌘K.</p>
+                <p class="nv-home-empty">@L["dash.nothingToday"]</p>
             }
             else
             {
@@ -134,7 +134,7 @@
                         }
                         else
                         {
-                            <button type="button" class="nv-check @(item.Done ? "on" : null) @(popKey == $"{item.Kind}-{item.Id}" ? "pop" : null)" @onclick="() => Toggle(item)" aria-label="@($"Toggle {item.Title}")"></button>
+                            <button type="button" class="nv-check @(item.Done ? "on" : null) @(popKey == $"{item.Kind}-{item.Id}" ? "pop" : null)" @onclick="() => Toggle(item)" aria-label="@L.T("dash.toggle", item.Title)"></button>
                         }
                         <span>@item.Title</span>
                         <small>@item.When</small>
@@ -142,27 +142,27 @@
                 }
             }
             </div>
-            <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="Resize On today width"></button>
-            <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="Resize On today height"></button>
-            <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="Resize On today"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["dash.onToday"])"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["dash.onToday"])"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.onToday"])"></button>
         </section>
 
         <section class="nv-home-block nv-widget" data-widget="upcoming">
             <div class="nv-home-head nv-widget-bar">
-                <button type="button" class="nv-widget-grip" aria-label="Move Coming up">
+                <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["dash.coming"])">
                     <Icon Name="grip-vertical" />
                 </button>
-                <h2>Coming up</h2>
-                <button type="button" class="nv-widget-max" aria-label="Maximize Coming up" aria-pressed="false">
+                <h2>@L["dash.coming"]</h2>
+                <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["dash.coming"])" aria-pressed="false">
                     <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
                     <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
                 </button>
-                <a href="/upcoming">See the week</a>
+                <a href="/upcoming">@L["dash.week"]</a>
             </div>
             <div class="nv-widget-body">
             @if (upcoming.Count == 0)
             {
-                <p class="nv-home-empty">The next few days are clear.</p>
+                <p class="nv-home-empty">@L["dash.clear"]</p>
             }
             else
             {
@@ -176,15 +176,14 @@
                 }
             }
             </div>
-            <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="Resize Coming up width"></button>
-            <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="Resize Coming up height"></button>
-            <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="Resize Coming up"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["dash.coming"])"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["dash.coming"])"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.coming"])"></button>
         </section>
     </div>
 </div>
 
 @code {
-    private static readonly CultureInfo Ui = CultureInfo.GetCultureInfo("en-GB");
     private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private string displayName = "";
     private bool settled;
@@ -208,7 +207,7 @@
         get
         {
             var hour = DateTime.Now.Hour;
-            return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+            return hour < 12 ? L["greeting.morning"] : hour < 18 ? L["greeting.afternoon"] : L["greeting.evening"];
         }
     }
 
@@ -218,11 +217,11 @@
         {
             if (openToday == 0 && openTasks.Count == 0)
             {
-                return "The vault is quiet. Today is clear.";
+                return L["dash.quiet"];
             }
 
-            var todayBit = openToday == 1 ? "1 open on today" : $"{openToday} open on today";
-            var taskBit = openTasks.Count == 1 ? "1 task still open" : $"{openTasks.Count} tasks still open";
+            var todayBit = openToday == 1 ? L["dash.openOne"] : L.T("dash.openMany", openToday);
+            var taskBit = openTasks.Count == 1 ? L["dash.taskOne"] : L.T("dash.taskMany", openTasks.Count);
             return $"{todayBit} · {taskBit}";
         }
     }
@@ -293,8 +292,8 @@
         weekEvents = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = start.AddDays(1), To = start.AddDays(8) })).ToList();
 
         todayItems = [];
-        todayItems.AddRange(todayTasks.Select(t => new DayItem("task", t.Id, t.Title, t.Status == WorkStatus.Done, "Task")));
-        todayItems.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, "Habit")));
+        todayItems.AddRange(todayTasks.Select(t => new DayItem("task", t.Id, t.Title, t.Status == WorkStatus.Done, L["common.task"])));
+        todayItems.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, L["common.habit"])));
         todayItems.AddRange(todayEvents.Select(e => new DayItem("event", e.Id, e.Title, false, e.Start.ToLocalTime().ToString("HH:mm"))));
         todayItems = todayItems.OrderBy(i => i.Kind == "event" ? 1 : 0).ThenBy(i => i.Done).ToList();
 
@@ -302,7 +301,7 @@
             .Where(t => t.DueDate is { } due && due > today && due <= today.AddDays(7))
             .Select(t => new UpcomingItem(t.Title, DueLabel(t.DueDate), "/tasks", t.DueDate!.Value.ToDateTime(TimeOnly.MinValue)));
         var weekMeetings = weekEvents
-            .Select(e => new UpcomingItem(e.Title, e.Start.ToLocalTime().ToString("ddd d MMM · HH:mm", Ui), "/calendar", e.Start.LocalDateTime));
+            .Select(e => new UpcomingItem(e.Title, e.Start.ToLocalTime().ToString("ddd d MMM · HH:mm", L.Culture), "/calendar", e.Start.LocalDateTime));
         upcoming = weekTasks.Concat(weekMeetings).OrderBy(i => i.Sort).Take(6).ToList();
     }
 
@@ -318,7 +317,7 @@
                 var habit = await Habits.ToggleAsync(userId, item.Id, today);
                 if (habit is null)
                 {
-                    error = "That habit is not available today.";
+                    error = L["error.habitToday"];
                     popKey = null;
                     await UiToast.Error(JS, error);
                     return;
@@ -331,7 +330,7 @@
                 var updated = await TaskApi.SetStatusAsync(userId, task.Id, next);
                 if (updated is null)
                 {
-                    error = "That task is gone.";
+                    error = L["error.taskGone"];
                     popKey = null;
                     await UiToast.Error(JS, error);
                     return;
@@ -365,7 +364,7 @@
             await Load();
             if (updated is null)
             {
-                error = "That task is gone.";
+                error = L["error.taskGone"];
                 await UiToast.Error(JS, error);
             }
         }
@@ -382,34 +381,34 @@
     public void Dispose() => settleCts?.Cancel();
 
     private string FolderName(Guid? id) =>
-        id is { } folderId && folderNames.TryGetValue(folderId, out var name) ? name : "Vault";
+        id is { } folderId && folderNames.TryGetValue(folderId, out var name) ? name : L["common.vault"];
 
     private string Visited(DateTimeOffset at)
     {
         var local = at.ToLocalTime();
         var age = DateTimeOffset.Now - local;
-        if (age.TotalMinutes < 2) return "Just now";
-        if (local.Date == DateTime.Today) return "Today";
-        if (local.Date == DateTime.Today.AddDays(-1)) return "Yesterday";
-        return local.ToString("d MMM", Ui);
+        if (age.TotalMinutes < 2) return L["common.justNow"];
+        if (local.Date == DateTime.Today) return L["common.today"];
+        if (local.Date == DateTime.Today.AddDays(-1)) return L["common.yesterday"];
+        return local.ToString("d MMM", L.Culture);
     }
 
     private string DueLabel(DateOnly? due)
     {
         if (due is null) return "—";
-        if (due == today) return "Today";
-        if (due == today.AddDays(1)) return "Tomorrow";
-        if (due == today.AddDays(-1)) return "Yesterday";
-        return due.Value.ToString("ddd d MMM", Ui);
+        if (due == today) return L["common.today"];
+        if (due == today.AddDays(1)) return L["common.tomorrow"];
+        if (due == today.AddDays(-1)) return L["common.yesterday"];
+        return due.Value.ToString("ddd d MMM", L.Culture);
     }
 
     private bool IsOverdue(TaskDto task) => task.DueDate is { } due && due < today;
 
-    private static string StatusLabel(WorkStatus status) => status switch
+    private string StatusLabel(WorkStatus status) => status switch
     {
-        WorkStatus.InProgress => "In progress",
-        WorkStatus.Done => "Done",
-        _ => "Not started"
+        WorkStatus.InProgress => L["status.inProgress"],
+        WorkStatus.Done => L["status.done"],
+        _ => L["status.notStarted"]
     };
 
     private static string StatusClass(WorkStatus status) => status switch

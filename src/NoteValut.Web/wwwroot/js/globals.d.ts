@@ -168,8 +168,17 @@ interface BlazorApi {
   resumeCircuit(): Promise<boolean>;
 }
 
+interface NvI18n {
+  lang: string;
+  text: Record<string, string>;
+  errors: Record<string, string>;
+}
+
 interface Window {
   noteValut: NoteValutApi;
+  __nvI18n?: NvI18n;
+  nvT(key: string, ...args: Array<string | number>): string;
+  nvErr(message: string): string;
   noteValutEditor?: NoteValutEditor;
   noteValutFiles?: NoteValutFiles;
   noteValutMotion?: NoteValutMotion;

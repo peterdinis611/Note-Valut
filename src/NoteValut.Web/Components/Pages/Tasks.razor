@@ -5,15 +5,15 @@
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
-<PageTitle>Tasks · Note-Valut</PageTitle>
+<PageTitle>@L["nav.tasks"] · Note-Valut</PageTitle>
 
 <div class="nv-main nv-tasks">
     <header class="nv-tasks-head">
         <div>
             <Icon Name="square-check" Class="nv-page-icon" />
-            <p class="nv-kicker">Tasks</p>
-            <h1 class="nv-title">Open work</h1>
-            <p class="nv-kicker">@result.TotalCount in this view · drag a card onto a column</p>
+            <p class="nv-kicker">@L["tasks.kicker"]</p>
+            <h1 class="nv-title">@L["tasks.title"]</h1>
+            <p class="nv-kicker">@L.T("tasks.lead", result.TotalCount)</p>
         </div>
     </header>
     @if (!string.IsNullOrEmpty(error))
@@ -22,23 +22,23 @@
     }
 
     <div class="nv-filters">
-        <input class="nv-input" placeholder="Filter by title" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
+        <input class="nv-input" placeholder="@L["tasks.filter"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
         <select class="nv-select" @bind="priorityFilter" @bind:after="Reload">
-            <option value="">Any priority</option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
+            <option value="">@L["priority.any"]</option>
+            <option value="High">@L["priority.high"]</option>
+            <option value="Medium">@L["priority.medium"]</option>
+            <option value="Low">@L["priority.low"]</option>
         </select>
     </div>
 
     @if (loading)
     {
-        <PageReload Label="Opening tasks" />
+        <PageReload Label="@L["tasks.loading"]" />
     }
     else
     {
         <div class="nv-kanban" data-kanban>
-            @foreach (var column in columns)
+            @foreach (var column in Columns)
             {
                 var items = ColumnItems(column.Status);
                 <section class="nv-kanban-col" data-status="@column.Status" aria-label="@column.Label">
@@ -50,7 +50,7 @@
                     <div class="nv-kanban-list">
                         @if (items.Count == 0)
                         {
-                            <p class="nv-kanban-empty">Drop a task here</p>
+                            <p class="nv-kanban-empty">@L["tasks.drop"]</p>
                         }
                         @foreach (var task in items)
                         {
@@ -66,27 +66,27 @@
                                             class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"
                                             @onclick="() => Toggle(task)"
                                             @onclick:stopPropagation="true"
-                                            aria-label="@($"Toggle {task.Title}")"></button>
+                                            aria-label="@L.T("dash.toggle", task.Title)"></button>
                                     <h3>@task.Title</h3>
-                                    <button type="button" class="nv-kanban-delete" @onclick="() => AskDelete(task)" @onclick:stopPropagation="true" aria-label="@($"Delete {task.Title}")">
+                                    <button type="button" class="nv-kanban-delete" @onclick="() => AskDelete(task)" @onclick:stopPropagation="true" aria-label="@L.T("notes.delete", task.Title)">
                                         <Icon Name="trash-2" />
                                     </button>
                                     <Icon Name="grip-vertical" Class="nv-kanban-grip" />
                                 </div>
                                 <div class="nv-meta">
-                                    <span>@(task.DueDate?.ToString("ddd, MMM d") ?? "No due date")</span>
-                                    <span>@task.Priority</span>
+                                    <span>@(task.DueDate?.ToDateTime(TimeOnly.MinValue).ToString("ddd, MMM d", L.Culture) ?? L["common.noDue"])</span>
+                                    <span>@PriorityLabel(task.Priority)</span>
                                     @foreach (var tag in task.Tags)
                                     {
                                         <span class="nv-tag @(tag == "Health" ? "health" : tag == "Work" ? "work" : "plain")">@tag</span>
                                     }
                                 </div>
                                 <label class="nv-kanban-move">
-                                    <span>Move to</span>
-                                    <select class="nv-select" value="@task.Status" @onchange="e => MoveFromSelect(task, e)" aria-label="@($"Move {task.Title}")">
-                                        <option value="Todo">Todo</option>
-                                        <option value="InProgress">In progress</option>
-                                        <option value="Done">Done</option>
+                                    <span>@L["tasks.moveTo"]</span>
+                                    <select class="nv-select" value="@task.Status" @onchange="e => MoveFromSelect(task, e)" aria-label="@L.T("tasks.move", task.Title)">
+                                        <option value="Todo">@L["status.todo"]</option>
+                                        <option value="InProgress">@L["status.inProgress"]</option>
+                                        <option value="Done">@L["status.done"]</option>
                                     </select>
                                 </label>
                             </article>
@@ -97,7 +97,7 @@
         </div>
         @if (result.TotalCount > result.Items.Count)
         {
-            <p class="nv-kicker nv-tasks-more">Showing the first @result.Items.Count of @result.TotalCount tasks.</p>
+            <p class="nv-kicker nv-tasks-more">@L.T("tasks.more", result.Items.Count, result.TotalCount)</p>
         }
     }
 
@@ -107,11 +107,11 @@
 @code {
     [SupplyParameterFromQuery] public Guid? Tag { get; set; }
 
-    private readonly (WorkStatus Status, string Label, string Tone)[] columns =
+    private (WorkStatus Status, string Label, string Tone)[] Columns =>
     [
-        (WorkStatus.Todo, "Todo", "todo"),
-        (WorkStatus.InProgress, "In progress", "doing"),
-        (WorkStatus.Done, "Done", "done")
+        (WorkStatus.Todo, L["status.todo"], "todo"),
+        (WorkStatus.InProgress, L["status.inProgress"], "doing"),
+        (WorkStatus.Done, L["status.done"], "done")
     ];
 
     private PagedResult<TaskDto> result = new() { Items = [], Page = 1, PageSize = 100, TotalCount = 0 };
@@ -211,7 +211,7 @@
             if (updated is null)
             {
                 await Reload();
-                error = "That task is gone.";
+                error = L["error.taskGone"];
                 await UiToast.Error(JS, error);
                 return;
             }
@@ -233,9 +233,9 @@
         }
 
         var confirmed = await confirm.Ask(
-            "Delete this task?",
-            $"{task.Title} leaves the board.",
-            "This cannot be undone.");
+            L["confirm.taskTitle"],
+            L.T("confirm.taskBody", task.Title),
+            L["confirm.cannotUndo"]);
         if (!confirmed)
         {
             return;
@@ -246,13 +246,13 @@
             var userId = await Auth.RequireUserIdAsync();
             if (!await TaskApi.DeleteAsync(userId, task.Id))
             {
-                error = "That task is gone.";
+                error = L["error.taskGone"];
                 await UiToast.Error(JS, error);
                 await Reload();
                 return;
             }
 
-            await UiToast.Success(JS, "Task deleted");
+            await UiToast.Success(JS, L["toast.taskDeleted"]);
             await Reload();
         }
         catch (Exception ex)
@@ -278,10 +278,17 @@
         self?.Dispose();
     }
 
-    private static string Label(WorkStatus status) => status switch
+    private string Label(WorkStatus status) => status switch
     {
-        WorkStatus.InProgress => "In progress",
-        WorkStatus.Done => "Done",
-        _ => "Todo"
+        WorkStatus.InProgress => L["status.inProgress"],
+        WorkStatus.Done => L["status.done"],
+        _ => L["status.todo"]
+    };
+
+    private string PriorityLabel(TaskPriority priority) => priority switch
+    {
+        TaskPriority.High => L["priority.high"],
+        TaskPriority.Low => L["priority.low"],
+        _ => L["priority.medium"]
     };
 }

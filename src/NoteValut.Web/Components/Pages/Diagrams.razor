@@ -5,17 +5,17 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Diagrams · Note-Valut</PageTitle>
+<PageTitle>@L["diagrams.title"] · Note-Valut</PageTitle>
 
 <div class="nv-main nv-notes nv-diagrams">
     <header class="nv-notes-head">
         <div>
             <Icon Name="workflow" Class="nv-page-icon" />
-            <p class="nv-kicker">Canvas</p>
-            <h1 class="nv-title">Diagrams</h1>
+            <p class="nv-kicker">@L["diagrams.kicker"]</p>
+            <h1 class="nv-title">@L["diagrams.title"]</h1>
             <p class="nv-notes-lead">@Lead</p>
         </div>
-        <button class="nv-btn" type="button" @onclick="Create">New diagram</button>
+        <button class="nv-btn" type="button" @onclick="Create">@L["diagrams.new"]</button>
     </header>
 
     @if (!string.IsNullOrEmpty(error))
@@ -26,19 +26,19 @@
     <div class="nv-notes-tools">
         <label class="nv-notes-search">
             <Icon Name="search" />
-            <input class="nv-input" placeholder="Search diagrams" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
+            <input class="nv-input" placeholder="@L["diagrams.search"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
         </label>
     </div>
 
     @if (loading)
     {
-        <PageReload Label="Opening diagrams" />
+        <PageReload Label="@L["diagrams.loading"]" />
     }
     else if (diagrams.Count == 0)
     {
         <div class="nv-notes-empty">
-            <p>@(string.IsNullOrWhiteSpace(search) ? "No diagrams yet. Draw the first flow on the canvas." : "Nothing matches that search.")</p>
-            <button class="nv-btn" type="button" @onclick="Create">Draw a diagram</button>
+            <p>@(string.IsNullOrWhiteSpace(search) ? L["diagrams.empty"] : L["notes.noMatch"])</p>
+            <button class="nv-btn" type="button" @onclick="Create">@L["diagrams.draw"]</button>
         </div>
     }
     else
@@ -56,11 +56,11 @@
                             <span>@diagram.Preview</span>
                         </span>
                         <span class="nv-note-meta">
-                            <em>Canvas</em>
+                            <em>@L["diagrams.kicker"]</em>
                             <small>@When(diagram.UpdatedAt)</small>
                         </span>
                     </a>
-                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(diagram)" aria-label="@($"Delete {diagram.Title}")">
+                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(diagram)" aria-label="@L.T("notes.delete", diagram.Title)">
                         <Icon Name="trash-2" />
                     </button>
                 </div>
@@ -78,7 +78,7 @@
     private bool loading = true;
     private ConfirmDialog? confirm;
 
-    private string Lead => diagrams.Count == 1 ? "1 diagram in this vault." : $"{diagrams.Count} diagrams in this vault.";
+    private string Lead => diagrams.Count == 1 ? L["diagrams.one"] : L.T("diagrams.many", diagrams.Count);
 
     protected override async Task OnInitializedAsync() => await Load();
 
@@ -112,7 +112,7 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             var created = await DiagramsApi.CreateAsync(userId, new CreateDiagramRequest("Untitled"));
-            await UiToast.Success(JS, "Diagram created");
+            await UiToast.Success(JS, L["toast.diagramCreated"]);
             Nav.NavigateTo($"/diagrams/{created.Id}");
         }
         catch (Exception ex)
@@ -130,9 +130,9 @@
         }
 
         var confirmed = await confirm.Ask(
-            "Delete this diagram?",
-            $"{diagram.Title} leaves the vault.",
-            "The canvas and its connections go with it.");
+            L["confirm.diagramTitle"],
+            L.T("confirm.pageBody", diagram.Title),
+            L["confirm.diagramDetail"]);
         if (!confirmed)
         {
             return;
@@ -142,7 +142,7 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             await DiagramsApi.DeleteAsync(userId, diagram.Id);
-            await UiToast.Success(JS, "Diagram deleted");
+            await UiToast.Success(JS, L["toast.diagramDeleted"]);
             await Load();
         }
         catch (Exception ex)
@@ -152,13 +152,13 @@
         }
     }
 
-    private static string When(DateTimeOffset value)
+    private string When(DateTimeOffset value)
     {
         var local = value.ToLocalTime();
         var today = DateTime.Today;
         if (local.Date == today) return local.ToString("HH:mm");
-        if (local.Date == today.AddDays(-1)) return "Yesterday";
-        if (local.Date > today.AddDays(-7)) return local.ToString("dddd");
-        return local.ToString("d MMM");
+        if (local.Date == today.AddDays(-1)) return L["common.yesterday"];
+        if (local.Date > today.AddDays(-7)) return local.ToString("dddd", L.Culture);
+        return local.ToString("d MMM", L.Culture);
     }
 }

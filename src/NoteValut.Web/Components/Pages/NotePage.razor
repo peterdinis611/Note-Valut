@@ -7,19 +7,19 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>@(string.IsNullOrWhiteSpace(title) ? "Page" : title) · Note-Valut</PageTitle>
+<PageTitle>@(string.IsNullOrWhiteSpace(title) ? L["editor.page"] : title) · Note-Valut</PageTitle>
 
 @if (loading)
 {
     <div class="nv-main">
-        <PageReload Label="Opening the page" />
+        <PageReload Label="@L["editor.opening"]" />
     </div>
 }
 else if (missing)
 {
     <div class="nv-main">
-        <p class="nv-empty">@(saveError ?? "This page is gone.")</p>
-        <a class="nv-ghost" href="/notes">Back to notes</a>
+        <p class="nv-empty">@(saveError ?? L["editor.gone"])</p>
+        <a class="nv-ghost" href="/notes">@L["editor.back"]</a>
     </div>
 }
 else if (note is not null)
@@ -27,105 +27,105 @@ else if (note is not null)
     <div class="nv-editor" data-note-editor @ref="editorRoot">
         <div class="nv-editor-bar">
             <div class="nv-editor-lead">
-                <a class="nv-editor-back" href="/notes">Notes</a>
-                <span class="nv-editor-crumb">@(string.IsNullOrWhiteSpace(title) ? "Untitled" : title)</span>
+                <a class="nv-editor-back" href="/notes">@L["nav.notes"]</a>
+                <span class="nv-editor-crumb">@(string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title)</span>
             </div>
             <div class="nv-editor-status">
                 <span class="nv-editor-saved">@savedLabel</span>
-                <span class="nv-editor-meta">@words @(words == 1 ? "word" : "words") · @chars chars</span>
+                <span class="nv-editor-meta">@words @(words == 1 ? L["editor.word"] : L["editor.words"]) · @chars @L["editor.chars"]</span>
                 <span class="nv-editor-status-split" aria-hidden="true"></span>
                 <button class="nv-editor-pdf" type="button" @onclick="ExportPdf" disabled="@exporting">@(exporting ? "PDF…" : "PDF")</button>
-                <button class="nv-editor-delete" type="button" @onclick="AskDelete">Delete</button>
+                <button class="nv-editor-delete" type="button" @onclick="AskDelete">@L["common.delete"]</button>
             </div>
         </div>
 
         <div class="nv-editor-tools" data-editor-toolbar>
             <div class="nv-editor-tools-row">
-                <button type="button" data-cmd="undo" title="Undo" aria-label="Undo"><Icon Name="undo-2" /></button>
-                <button type="button" data-cmd="redo" title="Redo" aria-label="Redo"><Icon Name="redo-2" /></button>
+                <button type="button" data-cmd="undo" title="@L["editor.undo"]" aria-label="@L["editor.undo"]"><Icon Name="undo-2" /></button>
+                <button type="button" data-cmd="redo" title="@L["editor.redo"]" aria-label="@L["editor.redo"]"><Icon Name="redo-2" /></button>
                 <span class="nv-editor-split" aria-hidden="true"></span>
                 <div class="nv-editor-menu" data-editor-menu>
-                    <button type="button" class="nv-editor-menu-btn nv-editor-style-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="Text style" aria-label="Text style">
-                        <span data-style-label>Text</span>
+                    <button type="button" class="nv-editor-menu-btn nv-editor-style-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.style"]" aria-label="@L["editor.style"]">
+                        <span data-style-label>@L["editor.text"]</span>
                         <Icon Name="chevron-down" Class="nv-editor-caret" />
                     </button>
                     <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                        <button type="button" data-cmd="paragraph"><Icon Name="pilcrow" /> Normal text</button>
-                        <button type="button" data-cmd="heading" data-level="1"><Icon Name="heading-1" /> Heading 1</button>
-                        <button type="button" data-cmd="heading" data-level="2"><Icon Name="heading-2" /> Heading 2</button>
-                        <button type="button" data-cmd="heading" data-level="3"><Icon Name="heading-3" /> Heading 3</button>
+                        <button type="button" data-cmd="paragraph"><Icon Name="pilcrow" /> @L["editor.normal"]</button>
+                        <button type="button" data-cmd="heading" data-level="1"><Icon Name="heading-1" /> @L["editor.h1"]</button>
+                        <button type="button" data-cmd="heading" data-level="2"><Icon Name="heading-2" /> @L["editor.h2"]</button>
+                        <button type="button" data-cmd="heading" data-level="3"><Icon Name="heading-3" /> @L["editor.h3"]</button>
                     </div>
                 </div>
                 <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><Icon Name="bold" /></button>
-                <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><Icon Name="italic" /></button>
-                <button type="button" data-cmd="underline" title="Underline" aria-label="Underline"><Icon Name="underline" /></button>
-                <button type="button" data-cmd="strike" title="Strikethrough" aria-label="Strikethrough"><Icon Name="strikethrough" /></button>
+                <button type="button" data-cmd="bold" title="@L["editor.bold"]" aria-label="@L["editor.bold"]"><Icon Name="bold" /></button>
+                <button type="button" data-cmd="italic" title="@L["editor.italic"]" aria-label="@L["editor.italic"]"><Icon Name="italic" /></button>
+                <button type="button" data-cmd="underline" title="@L["editor.underline"]" aria-label="@L["editor.underline"]"><Icon Name="underline" /></button>
+                <button type="button" data-cmd="strike" title="@L["editor.strike"]" aria-label="@L["editor.strike"]"><Icon Name="strikethrough" /></button>
                 <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="highlight" title="Highlight" aria-label="Highlight"><Icon Name="highlighter" /></button>
-                <button type="button" data-cmd="color" title="Text color" aria-label="Text color"><Icon Name="palette" /></button>
-                <button type="button" data-cmd="link" title="Link" aria-label="Link"><Icon Name="link" /></button>
+                <button type="button" data-cmd="highlight" title="@L["editor.highlight"]" aria-label="@L["editor.highlight"]"><Icon Name="highlighter" /></button>
+                <button type="button" data-cmd="color" title="@L["editor.color"]" aria-label="@L["editor.color"]"><Icon Name="palette" /></button>
+                <button type="button" data-cmd="link" title="@L["editor.link"]" aria-label="@L["editor.link"]"><Icon Name="link" /></button>
                 <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="bullet" title="Bullet list" aria-label="Bullet list"><Icon Name="list" /></button>
-                <button type="button" data-cmd="ordered" title="Numbered list" aria-label="Numbered list"><Icon Name="list-ordered" /></button>
-                <button type="button" data-cmd="todo" title="To-do list" aria-label="To-do list"><Icon Name="list-todo" /></button>
-                <button type="button" data-cmd="quote" title="Quote" aria-label="Quote"><Icon Name="quote" /></button>
+                <button type="button" data-cmd="bullet" title="@L["editor.bullet"]" aria-label="@L["editor.bullet"]"><Icon Name="list" /></button>
+                <button type="button" data-cmd="ordered" title="@L["editor.ordered"]" aria-label="@L["editor.ordered"]"><Icon Name="list-ordered" /></button>
+                <button type="button" data-cmd="todo" title="@L["editor.todo"]" aria-label="@L["editor.todo"]"><Icon Name="list-todo" /></button>
+                <button type="button" data-cmd="quote" title="@L["editor.quote"]" aria-label="@L["editor.quote"]"><Icon Name="quote" /></button>
                 <span class="nv-editor-split" aria-hidden="true"></span>
                 <div class="nv-editor-menu" data-editor-menu>
-                    <button type="button" class="nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="Align" aria-label="Align">
+                    <button type="button" class="nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.align"]" aria-label="@L["editor.align"]">
                         <span data-align-icon><Icon Name="align-left" /></span>
                         <Icon Name="chevron-down" Class="nv-editor-caret" />
                     </button>
                     <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                        <button type="button" data-cmd="align" data-value="left"><Icon Name="align-left" /> Align left</button>
-                        <button type="button" data-cmd="align" data-value="center"><Icon Name="align-center" /> Align center</button>
-                        <button type="button" data-cmd="align" data-value="right"><Icon Name="align-right" /> Align right</button>
-                        <button type="button" data-cmd="align" data-value="justify"><Icon Name="align-justify" /> Justify</button>
+                        <button type="button" data-cmd="align" data-value="left"><Icon Name="align-left" /> @L["editor.alignLeft"]</button>
+                        <button type="button" data-cmd="align" data-value="center"><Icon Name="align-center" /> @L["editor.alignCenter"]</button>
+                        <button type="button" data-cmd="align" data-value="right"><Icon Name="align-right" /> @L["editor.alignRight"]</button>
+                        <button type="button" data-cmd="align" data-value="justify"><Icon Name="align-justify" /> @L["editor.justify"]</button>
                     </div>
                 </div>
                 <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
-                    <button type="button" class="nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="Insert" aria-label="Insert">
+                    <button type="button" class="nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.insert"]" aria-label="@L["editor.insert"]">
                         <Icon Name="plus" />
-                        <span>Insert</span>
+                        <span>@L["editor.insert"]</span>
                     </button>
                     <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                        <button type="button" data-cmd="table"><Icon Name="table" /> Table</button>
-                        <button type="button" data-cmd="image"><Icon Name="image" /> Image</button>
-                        <button type="button" data-cmd="image-url"><Icon Name="link" /> Image URL</button>
-                        <button type="button" data-cmd="rule"><Icon Name="minus" /> Divider</button>
-                        <button type="button" data-cmd="codeblock"><Icon Name="square-code" /> Code block</button>
-                        <button type="button" data-cmd="date"><Icon Name="calendar" /> Today’s date</button>
-                        <button type="button" data-cmd="time"><Icon Name="clock" /> Current time</button>
+                        <button type="button" data-cmd="table"><Icon Name="table" /> @L["editor.table"]</button>
+                        <button type="button" data-cmd="image"><Icon Name="image" /> @L["editor.image"]</button>
+                        <button type="button" data-cmd="image-url"><Icon Name="link" /> @L["editor.imageUrl"]</button>
+                        <button type="button" data-cmd="rule"><Icon Name="minus" /> @L["editor.divider"]</button>
+                        <button type="button" data-cmd="codeblock"><Icon Name="square-code" /> @L["editor.codeBlock"]</button>
+                        <button type="button" data-cmd="date"><Icon Name="calendar" /> @L["editor.date"]</button>
+                        <button type="button" data-cmd="time"><Icon Name="clock" /> @L["editor.time"]</button>
                     </div>
                 </div>
                 <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
-                    <button type="button" class="nv-editor-menu-btn nv-editor-more-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="More formatting" aria-label="More formatting"><Icon Name="ellipsis" /></button>
+                    <button type="button" class="nv-editor-menu-btn nv-editor-more-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.more"]" aria-label="@L["editor.more"]"><Icon Name="ellipsis" /></button>
                     <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                        <p>Size</p>
-                        <button type="button" data-cmd="size" data-value="">Default size</button>
-                        <button type="button" data-cmd="size" data-value="14px">Small text</button>
-                        <button type="button" data-cmd="size" data-value="20px">Large text</button>
-                        <p>Type</p>
-                        <button type="button" data-cmd="code"><Icon Name="code" /> Inline code</button>
-                        <button type="button" data-cmd="sub"><Icon Name="subscript" /> Subscript</button>
-                        <button type="button" data-cmd="sup"><Icon Name="superscript" /> Superscript</button>
-                        <button type="button" data-cmd="clear"><Icon Name="eraser" /> Clear formatting</button>
-                        <p>List</p>
-                        <button type="button" data-cmd="indent"><Icon Name="indent-increase" /> Indent</button>
-                        <button type="button" data-cmd="outdent"><Icon Name="indent-decrease" /> Outdent</button>
+                        <p>@L["editor.size"]</p>
+                        <button type="button" data-cmd="size" data-value="">@L["editor.sizeDefault"]</button>
+                        <button type="button" data-cmd="size" data-value="14px">@L["editor.sizeSmall"]</button>
+                        <button type="button" data-cmd="size" data-value="20px">@L["editor.sizeLarge"]</button>
+                        <p>@L["editor.type"]</p>
+                        <button type="button" data-cmd="code"><Icon Name="code" /> @L["editor.inline"]</button>
+                        <button type="button" data-cmd="sub"><Icon Name="subscript" /> @L["editor.sub"]</button>
+                        <button type="button" data-cmd="sup"><Icon Name="superscript" /> @L["editor.sup"]</button>
+                        <button type="button" data-cmd="clear"><Icon Name="eraser" /> @L["editor.clear"]</button>
+                        <p>@L["editor.list"]</p>
+                        <button type="button" data-cmd="indent"><Icon Name="indent-increase" /> @L["editor.indent"]</button>
+                        <button type="button" data-cmd="outdent"><Icon Name="indent-decrease" /> @L["editor.outdent"]</button>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="nv-table-bar" data-table-bar hidden>
-            <span>Table</span>
-            <button type="button" data-cmd="row-after">Add row</button>
-            <button type="button" data-cmd="col-after">Add column</button>
-            <button type="button" data-cmd="row-del">Remove row</button>
-            <button type="button" data-cmd="col-del">Remove column</button>
-            <button type="button" data-cmd="header-row">Header row</button>
-            <button type="button" data-cmd="table-del">Delete table</button>
+            <span>@L["editor.table"]</span>
+            <button type="button" data-cmd="row-after">@L["editor.addRow"]</button>
+            <button type="button" data-cmd="col-after">@L["editor.addCol"]</button>
+            <button type="button" data-cmd="row-del">@L["editor.removeRow"]</button>
+            <button type="button" data-cmd="col-del">@L["editor.removeCol"]</button>
+            <button type="button" data-cmd="header-row">@L["editor.headerRow"]</button>
+            <button type="button" data-cmd="table-del">@L["editor.deleteTable"]</button>
         </div>
         <div class="nv-swatches" data-color-menu hidden></div>
         <div class="nv-swatches" data-highlight-menu hidden></div>
@@ -136,18 +136,18 @@ else if (note is not null)
         }
 
         <div class="nv-editor-sheet">
-            <input class="nv-doc-title" maxlength="200" placeholder="Untitled" aria-label="Page title" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
+            <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
             <div class="nv-bubble" data-editor-bubble hidden>
-                <button type="button" data-cmd="bold" aria-label="Bold"><Icon Name="bold" /></button>
-                <button type="button" data-cmd="italic" aria-label="Italic"><Icon Name="italic" /></button>
-                <button type="button" data-cmd="underline" aria-label="Underline"><Icon Name="underline" /></button>
-                <button type="button" data-cmd="strike" aria-label="Strikethrough"><Icon Name="strikethrough" /></button>
-                <button type="button" data-cmd="highlight" aria-label="Highlight"><Icon Name="highlighter" /></button>
-                <button type="button" data-cmd="color" aria-label="Text color"><Icon Name="palette" /></button>
-                <button type="button" data-cmd="link" aria-label="Link"><Icon Name="link" /></button>
+                <button type="button" data-cmd="bold" aria-label="@L["editor.bold"]"><Icon Name="bold" /></button>
+                <button type="button" data-cmd="italic" aria-label="@L["editor.italic"]"><Icon Name="italic" /></button>
+                <button type="button" data-cmd="underline" aria-label="@L["editor.underline"]"><Icon Name="underline" /></button>
+                <button type="button" data-cmd="strike" aria-label="@L["editor.strike"]"><Icon Name="strikethrough" /></button>
+                <button type="button" data-cmd="highlight" aria-label="@L["editor.highlight"]"><Icon Name="highlighter" /></button>
+                <button type="button" data-cmd="color" aria-label="@L["editor.color"]"><Icon Name="palette" /></button>
+                <button type="button" data-cmd="link" aria-label="@L["editor.link"]"><Icon Name="link" /></button>
             </div>
             <div data-editor-host></div>
-            <p class="nv-editor-hint">Type / for a heading, list, table, or image.</p>
+            <p class="nv-editor-hint">@L["editor.hint"]</p>
             <FileUploader Files="files"
                           Busy="attaching"
                           OnBrowse="Attach"
@@ -168,17 +168,17 @@ else if (note is not null)
                 <div class="nv-viewer-tools">
                     @if (viewer.Kind == "pdf")
                     {
-                        <button type="button" @onclick="() => PdfStep(-1)" aria-label="Previous page"><Icon Name="chevron-left" /></button>
+                        <button type="button" @onclick="() => PdfStep(-1)" aria-label="@L["editor.prev"]"><Icon Name="chevron-left" /></button>
                         <span data-view-page>1 / 1</span>
-                        <button type="button" @onclick="() => PdfStep(1)" aria-label="Next page"><Icon Name="chevron-right" /></button>
-                        <button type="button" @onclick="() => PdfZoom(-0.15)" aria-label="Zoom out"><Icon Name="zoom-out" /></button>
-                        <button type="button" @onclick="() => PdfZoom(0.15)" aria-label="Zoom in"><Icon Name="zoom-in" /></button>
+                        <button type="button" @onclick="() => PdfStep(1)" aria-label="@L["editor.next"]"><Icon Name="chevron-right" /></button>
+                        <button type="button" @onclick="() => PdfZoom(-0.15)" aria-label="@L["editor.zoomOut"]"><Icon Name="zoom-out" /></button>
+                        <button type="button" @onclick="() => PdfZoom(0.15)" aria-label="@L["editor.zoomIn"]"><Icon Name="zoom-in" /></button>
                     }
                     @if (viewer.Id != Guid.Empty)
                     {
-                        <a href="@($"/api/files/{viewer.Id}/download")" aria-label="Download"><Icon Name="download" /></a>
+                        <a href="@($"/api/files/{viewer.Id}/download")" aria-label="@L["editor.download"]"><Icon Name="download" /></a>
                     }
-                    <button type="button" @onclick="CloseViewer" aria-label="Close"><Icon Name="x" /></button>
+                    <button type="button" @onclick="CloseViewer" aria-label="@L["common.close"]"><Icon Name="x" /></button>
                 </div>
             </div>
             <div class="nv-viewer-stage" data-view-host @ref="viewHost"></div>
@@ -196,7 +196,7 @@ else if (note is not null)
     private bool loading = true;
     private string title = "";
     private string content = "<p></p>";
-    private string savedLabel = "Saved";
+    private string savedLabel = "";
     private string? saveError;
     private int words;
     private int chars;
@@ -314,7 +314,7 @@ else if (note is not null)
         content = string.IsNullOrWhiteSpace(note.Content) ? "<p></p>" : note.Content;
         words = CountWords(content);
         chars = NoteValut.Application.Common.NoteHtml.PlainText(content).Length;
-        savedLabel = "Saved " + note.UpdatedAt.ToLocalTime().ToString("HH:mm");
+        savedLabel = L.T("editor.savedAt", note.UpdatedAt.ToLocalTime().ToString("HH:mm"));
         dirty = false;
         if (mountedId != Guid.Empty && mountedId != Id)
         {
@@ -327,7 +327,7 @@ else if (note is not null)
     private void MarkDirty()
     {
         dirty = true;
-        savedLabel = "Saving…";
+        savedLabel = L["editor.saving"];
     }
 
     [JSInvokable]
@@ -337,7 +337,7 @@ else if (note is not null)
         words = wordCount;
         chars = charCount;
         dirty = true;
-        savedLabel = "Saving…";
+        savedLabel = L["editor.saving"];
         return InvokeAsync(async () =>
         {
             StateHasChanged();
@@ -361,20 +361,20 @@ else if (note is not null)
             {
                 missing = true;
                 note = null;
-                saveError = "This page is gone.";
+                saveError = L["editor.gone"];
                 await UiToast.Error(JS, saveError);
                 return;
             }
 
             note = saved;
-            savedLabel = "Saved " + DateTime.Now.ToString("HH:mm");
+            savedLabel = L.T("editor.savedAt", DateTime.Now.ToString("HH:mm"));
             saveError = null;
             lastSaveToast = null;
             dirty = false;
         }
         catch (Exception ex)
         {
-            savedLabel = "Could not save";
+            savedLabel = L["editor.failed"];
             saveError = UiError.From(ex);
             if (saveError != lastSaveToast)
             {
@@ -405,8 +405,8 @@ else if (note is not null)
             }
 
             var html = await JS.InvokeAsync<string>("noteValutEditor.html");
-            await JS.InvokeVoidAsync("noteValutFiles.exportPdf", string.IsNullOrWhiteSpace(title) ? "Untitled" : title, html);
-            await UiToast.Success(JS, "PDF downloaded", string.IsNullOrWhiteSpace(title) ? "Untitled" : title);
+            await JS.InvokeVoidAsync("noteValutFiles.exportPdf", string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title, html);
+            await UiToast.Success(JS, L["toast.pdf"], string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title);
         }
         catch (Exception ex)
         {
@@ -445,7 +445,7 @@ else if (note is not null)
             }
 
             files = (await FilesApi.ListAsync(userId, Id)).ToList();
-            await UiToast.Success(JS, uploads.Count == 1 ? "File attached" : "Files attached");
+            await UiToast.Success(JS, uploads.Count == 1 ? L["toast.fileAttached"] : L["toast.filesAttached"]);
         }
         catch (Exception ex)
         {
@@ -468,7 +468,7 @@ else if (note is not null)
     [JSInvokable]
     public Task OpenImage(string src, string alt)
     {
-        viewer = new NoteFileDto(Guid.Empty, Id, string.IsNullOrWhiteSpace(alt) ? "Image" : alt, "image/*", 0, "image", DateTimeOffset.UtcNow);
+        viewer = new NoteFileDto(Guid.Empty, Id, string.IsNullOrWhiteSpace(alt) ? L["files.image"] : alt, "image/*", 0, "image", DateTimeOffset.UtcNow);
         viewerUrl = src;
         viewerDirty = true;
         return InvokeAsync(StateHasChanged);
@@ -513,15 +513,15 @@ else if (note is not null)
         }
 
         var confirmed = await confirm.Ask(
-            "Remove this file?",
-            $"{file.FileName} leaves this page.",
-            "The viewer for this file closes with it.");
+            L["confirm.fileTitle"],
+            L.T("confirm.fileBody", file.FileName),
+            L["confirm.fileDetail"]);
         if (!confirmed)
         {
             return;
         }
 
-        confirm.SetBusy(true, "Removing…");
+        confirm.SetBusy(true, L["confirm.removing"]);
         try
         {
             var userId = await Auth.RequireUserIdAsync();
@@ -532,7 +532,7 @@ else if (note is not null)
                 await CloseViewer();
             }
 
-            await UiToast.Success(JS, "File removed");
+            await UiToast.Success(JS, L["toast.fileRemoved"]);
         }
         catch (Exception ex)
         {
@@ -544,16 +544,16 @@ else if (note is not null)
         }
     }
 
-    private static string KindLabel(string kind) => kind switch
+    private string KindLabel(string kind) => kind switch
     {
-        "image" => "Image",
-        "video" => "Video",
-        "pdf" => "PDF",
-        "sheet" => "Sheet",
+        "image" => L["files.image"],
+        "video" => L["files.video"],
+        "pdf" => L["files.pdf"],
+        "sheet" => L["files.sheet"],
         "csv" => "CSV",
         "xml" => "XML",
-        "text" => "Text",
-        _ => "File"
+        "text" => L["files.text"],
+        _ => L["files.file"]
     };
 
     private async Task AskDelete()
@@ -563,11 +563,11 @@ else if (note is not null)
             return;
         }
 
-        var name = string.IsNullOrWhiteSpace(title) ? "Untitled" : title;
+        var name = string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title;
         var confirmed = await confirm.Ask(
-            "Delete this page?",
-            $"{name} leaves the vault.",
-            "Attached files go with the page.");
+            L["confirm.pageTitle"],
+            L.T("confirm.pageBody", name),
+            L["confirm.pageDetail"]);
         if (!confirmed)
         {
             return;
@@ -578,7 +578,7 @@ else if (note is not null)
         {
             var userId = await Auth.RequireUserIdAsync();
             await NotesApi.DeleteAsync(userId, Id);
-            await UiToast.Success(JS, "Page deleted");
+            await UiToast.Success(JS, L["toast.pageDeleted"]);
             Nav.NavigateTo("/notes");
         }
         catch (Exception ex)

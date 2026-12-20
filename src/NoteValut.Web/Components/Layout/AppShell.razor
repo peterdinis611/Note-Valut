@@ -7,10 +7,10 @@
 @implements IDisposable
 
 <div class="nv-app @(navOpen ? "nav-open" : null) @(collapsed ? "side-collapsed" : null) @(sideReady ? "side-ready" : null) @(sideMotion ? "side-motion" : null)">
-    <button class="nv-menu" type="button" @onclick="() => navOpen = !navOpen" aria-label="Open sidebar">
+    <button class="nv-menu" type="button" @onclick="() => navOpen = !navOpen" aria-label="@L["nav.openSidebar"]">
         <Icon Name="menu" />
     </button>
-    <button class="nv-scrim" type="button" @onclick="CloseNav" aria-label="Close sidebar" tabindex="@(navOpen ? 0 : -1)" aria-hidden="@(navOpen ? "false" : "true")"></button>
+    <button class="nv-scrim" type="button" @onclick="CloseNav" aria-label="@L["nav.closeSidebar"]" tabindex="@(navOpen ? 0 : -1)" aria-hidden="@(navOpen ? "false" : "true")"></button>
     <aside class="nv-side">
         <div class="nv-brand">
             <div class="nv-mark" data-tip="Note-Valut" aria-hidden="true">
@@ -18,22 +18,22 @@
             </div>
             <div class="nv-brand-copy">
                 <strong>Note-Valut</strong>
-                <span>@(workspaceName)’s vault</span>
+                <span>@L.T("nav.vault", workspaceName)</span>
             </div>
-            <button class="nv-side-toggle" type="button" @onclick="ToggleSide" aria-label="@(collapsed ? "Expand sidebar" : "Collapse sidebar")">
+            <button class="nv-side-toggle" type="button" @onclick="ToggleSide" aria-label="@(collapsed ? L["nav.expandSidebar"] : L["nav.collapseSidebar"])">
                 <Icon Name="panel-left-close" />
             </button>
         </div>
 
         <div class="nv-side-scroll">
-        <button type="button" class="nv-search nv-side-search" @onclick="OpenSearch" data-tip="Search pages" aria-label="Search pages">
+        <button type="button" class="nv-search nv-side-search" @onclick="OpenSearch" data-tip="@L["nav.search"]" aria-label="@L["nav.search"]">
             <Icon Name="search" Class="nv-ico" />
-            <span class="nv-label">Search pages…</span>
+            <span class="nv-label">@L["nav.searchPlaceholder"]</span>
             <kbd>⌘K</kbd>
         </button>
-        <button type="button" class="nv-side-new" @onclick="NewPage" data-tip="New page" aria-label="New page">
+        <button type="button" class="nv-side-new" @onclick="NewPage" data-tip="@L["nav.newPage"]" aria-label="@L["nav.newPage"]">
             <Icon Name="plus" Class="nv-ico" />
-            <span class="nv-label">New page</span>
+            <span class="nv-label">@L["nav.newPage"]</span>
         </button>
         @if (!string.IsNullOrEmpty(sideError))
         {
@@ -41,52 +41,52 @@
         }
 
         <nav class="nv-nav">
-            <NavLink href="/dashboard" class="nv-link" ActiveClass="active" Match="NavLinkMatch.All" @onclick="CloseNav" data-tip="Dashboard">
+            <NavLink href="/dashboard" class="nv-link" ActiveClass="active" Match="NavLinkMatch.All" @onclick="CloseNav" data-tip="@L["nav.dashboard"]">
                 <Icon Name="house" Class="nv-ico" />
-                <span class="nv-label">Dashboard</span>
+                <span class="nv-label">@L["nav.dashboard"]</span>
             </NavLink>
-            <NavLink href="/today" class="nv-link" ActiveClass="active" Match="NavLinkMatch.All" @onclick="CloseNav" data-tip="Today">
+            <NavLink href="/today" class="nv-link" ActiveClass="active" Match="NavLinkMatch.All" @onclick="CloseNav" data-tip="@L["nav.today"]">
                 <Icon Name="sun" Class="nv-ico" />
-                <span class="nv-label">Today</span>
+                <span class="nv-label">@L["nav.today"]</span>
             </NavLink>
-            <NavLink href="/upcoming" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Upcoming">
+            <NavLink href="/upcoming" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.upcoming"]">
                 <Icon Name="clock" Class="nv-ico" />
-                <span class="nv-label">Upcoming</span>
+                <span class="nv-label">@L["nav.upcoming"]</span>
             </NavLink>
-            <NavLink href="/calendar" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Calendar">
+            <NavLink href="/calendar" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.calendar"]">
                 <Icon Name="calendar-days" Class="nv-ico" />
-                <span class="nv-label">Calendar</span>
+                <span class="nv-label">@L["nav.calendar"]</span>
             </NavLink>
-            <NavLink href="/notes" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Notes">
+            <NavLink href="/notes" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.notes"]">
                 <Icon Name="file-text" Class="nv-ico" />
-                <span class="nv-label">Notes</span>
+                <span class="nv-label">@L["nav.notes"]</span>
             </NavLink>
-            <NavLink href="/tasks" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Tasks">
+            <NavLink href="/tasks" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.tasks"]">
                 <Icon Name="square-check" Class="nv-ico" />
-                <span class="nv-label">Tasks</span>
+                <span class="nv-label">@L["nav.tasks"]</span>
             </NavLink>
-            <NavLink href="/events" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Events">
+            <NavLink href="/events" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.events"]">
                 <Icon Name="calendar" Class="nv-ico" />
-                <span class="nv-label">Events</span>
+                <span class="nv-label">@L["nav.events"]</span>
             </NavLink>
-            <NavLink href="/diagrams" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Diagrams">
+            <NavLink href="/diagrams" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.diagrams"]">
                 <Icon Name="workflow" Class="nv-ico" />
-                <span class="nv-label">Diagrams</span>
+                <span class="nv-label">@L["nav.diagrams"]</span>
             </NavLink>
-            <NavLink href="/settings" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Settings">
+            <NavLink href="/settings" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.settings"]">
                 <Icon Name="settings" Class="nv-ico" />
-                <span class="nv-label">Settings</span>
+                <span class="nv-label">@L["nav.settings"]</span>
             </NavLink>
-            <NavLink href="/logs" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Logs">
+            <NavLink href="/logs" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.logs"]">
                 <Icon Name="scroll-text" Class="nv-ico" />
-                <span class="nv-label">Logs</span>
+                <span class="nv-label">@L["nav.logs"]</span>
             </NavLink>
         </nav>
 
         <div class="nv-side-group">
             <div class="nv-side-group-inner">
             <button class="nv-section" type="button" @onclick="() => recentOpen = !recentOpen" aria-expanded="@(recentOpen ? "true" : "false")">
-                <span>Recent</span>
+                <span>@L["nav.recent"]</span>
                 <Icon Name="chevron-down" Class="@($"nv-chev {(recentOpen ? "open" : null)}")" />
             </button>
             @if (recentOpen)
@@ -101,7 +101,7 @@
                     }
                     @if (recent.Count == 0)
                     {
-                        <p class="nv-side-empty">No pages yet</p>
+                        <p class="nv-side-empty">@L["nav.noPages"]</p>
                     }
                 </div>
             }
@@ -112,10 +112,10 @@
             <div class="nv-side-group-inner">
             <div class="nv-section-row">
                 <button class="nv-section" type="button" @onclick="() => foldersOpen = !foldersOpen" aria-expanded="@(foldersOpen ? "true" : "false")">
-                    <span>Folders</span>
+                    <span>@L["nav.folders"]</span>
                     <Icon Name="chevron-down" Class="@($"nv-chev {(foldersOpen ? "open" : null)}")" />
                 </button>
-                <button class="nv-iconbtn" type="button" @onclick="BeginFolder" aria-label="New folder"><Icon Name="plus" /></button>
+                <button class="nv-iconbtn" type="button" @onclick="BeginFolder" aria-label="@L["nav.newFolder"]"><Icon Name="plus" /></button>
             </div>
             @if (foldersOpen)
             {
@@ -137,7 +137,7 @@
             <div class="nv-side-group">
                 <div class="nv-side-group-inner">
                 <button class="nv-section" type="button" @onclick="() => tagsOpen = !tagsOpen" aria-expanded="@(tagsOpen ? "true" : "false")">
-                    <span>Tags</span>
+                    <span>@L["nav.tags"]</span>
                     <Icon Name="chevron-down" Class="@($"nv-chev {(tagsOpen ? "open" : null)}")" />
                 </button>
                 @if (tagsOpen)
@@ -164,8 +164,8 @@
                     <span class="nv-label">@workspaceName</span>
                 </span>
                 <div class="nv-foot-tools">
-                    <button type="button" class="nv-foot-btn" @onclick="ToggleTheme" data-tip="@darkHint" aria-label="@darkHint">
-                        @if (darkHint == "Light mode")
+                    <button type="button" class="nv-foot-btn" @onclick="ToggleTheme" data-tip="@(dark ? L["nav.lightMode"] : L["nav.darkMode"])" aria-label="@(dark ? L["nav.lightMode"] : L["nav.darkMode"])">
+                        @if (dark)
                         {
                             <Icon Name="sun" Class="nv-ico" />
                         }
@@ -176,7 +176,7 @@
                     </button>
                     <form method="post" action="/account/logout">
                         <AntiforgeryToken />
-                        <button class="nv-foot-btn" type="submit" data-tip="Sign out" aria-label="Sign out">
+                        <button class="nv-foot-btn" type="submit" data-tip="@L["nav.signOut"]" aria-label="@L["nav.signOut"]">
                             <Icon Name="log-out" Class="nv-ico" />
                         </button>
                     </form>
@@ -188,12 +188,13 @@
     <div class="nv-stage">
         <div class="nv-route-load @(navigating ? "show" : null)" aria-hidden="true"></div>
         <header class="nv-top">
-            <button class="nv-side-open" type="button" @onclick="ToggleSide" data-tip="Expand sidebar" aria-label="Expand sidebar" tabindex="@(collapsed ? 0 : -1)" aria-hidden="@(collapsed ? "false" : "true")">
+            <button class="nv-side-open" type="button" @onclick="ToggleSide" data-tip="@L["nav.expandSidebar"]" aria-label="@L["nav.expandSidebar"]" tabindex="@(collapsed ? 0 : -1)" aria-hidden="@(collapsed ? "false" : "true")">
                 <Icon Name="panel-left-open" />
             </button>
             <p class="nv-crumb">@Crumb</p>
+            <LanguageSwitch Class="nv-lang-top" />
             <button type="button" class="nv-search nv-top-search" @onclick="OpenSearch">
-                <span>Search or create…</span>
+                <span>@L["nav.searchOrCreate"]</span>
                 <kbd>⌘K</kbd>
             </button>
         </header>
@@ -217,8 +218,8 @@
     private bool tagsOpen = true;
     private string Crumb => CrumbFor(Nav.ToBaseRelativePath(Nav.Uri));
     private string? sideError;
-    private string darkHint = "Light mode";
-    private string workspaceName = "Workspace";
+    private bool dark = true;
+    private string workspaceName = "";
     private string Initial => string.IsNullOrWhiteSpace(workspaceName) ? "N" : workspaceName[..1].ToUpperInvariant();
     private List<NoteListItemDto> recent = [];
     private List<FolderDto> folders = [];
@@ -231,7 +232,7 @@
         Nav.LocationChanged += OnLocationChanged;
         locationChanging = Nav.RegisterLocationChangingHandler(OnLocationChanging);
         var state = await Auth.GetAuthenticationStateAsync();
-        workspaceName = state.User.Identity?.Name ?? "Workspace";
+        workspaceName = state.User.Identity?.Name ?? L["nav.workspace"];
         await ReloadSidebar();
     }
 
@@ -239,8 +240,7 @@
     {
         if (firstRender)
         {
-            var dark = await JS.InvokeAsync<bool>("noteValut.isDark");
-            darkHint = dark ? "Light mode" : "Dark mode";
+            dark = await JS.InvokeAsync<bool>("noteValut.isDark");
             collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
             self = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("noteValut.bindPrefs", self);
@@ -294,7 +294,7 @@
             var userId = await Auth.RequireUserIdAsync();
             var created = await Notes.CreateAsync(userId, new CreateNoteRequest("Untitled", null));
             CloseNav();
-            await UiToast.Success(JS, "Page created");
+            await UiToast.Success(JS, L["toast.pageCreated"]);
             Nav.NavigateTo($"/notes/{created.Id}");
         }
         catch (Exception ex)
@@ -331,26 +331,26 @@
         Nav.NavigateTo($"/folders/{created.Id}");
     }
 
-    private static string CrumbFor(string path)
+    private string CrumbFor(string path)
     {
         path = path.Split('?', '#')[0].Trim('/');
-        if (path.StartsWith("notes/", StringComparison.OrdinalIgnoreCase)) return "Workspace / Page";
-        if (path.StartsWith("diagrams/", StringComparison.OrdinalIgnoreCase)) return "Workspace / Diagram";
-        if (path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase)) return "Workspace / Folder";
-        if (path.StartsWith("tags/", StringComparison.OrdinalIgnoreCase)) return "Workspace / Tag";
+        if (path.StartsWith("notes/", StringComparison.OrdinalIgnoreCase)) return L["crumb.page"];
+        if (path.StartsWith("diagrams/", StringComparison.OrdinalIgnoreCase)) return L["crumb.diagram"];
+        if (path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase)) return L["crumb.folder"];
+        if (path.StartsWith("tags/", StringComparison.OrdinalIgnoreCase)) return L["crumb.tag"];
         return path switch
         {
-            "dashboard" => "Workspace / Dashboard",
-            "today" => "Workspace / Today",
-            "upcoming" => "Workspace / Upcoming",
-            "calendar" => "Workspace / Calendar",
-            "notes" => "Workspace / Notes",
-            "tasks" => "Workspace / Tasks",
-            "events" => "Workspace / Events",
-            "diagrams" => "Workspace / Diagrams",
-            "settings" => "Workspace / Settings",
-            "logs" => "Workspace / Logs",
-            _ => "Workspace"
+            "dashboard" => L["crumb.dashboard"],
+            "today" => L["crumb.today"],
+            "upcoming" => L["crumb.upcoming"],
+            "calendar" => L["crumb.calendar"],
+            "notes" => L["crumb.notes"],
+            "tasks" => L["crumb.tasks"],
+            "events" => L["crumb.events"],
+            "diagrams" => L["crumb.diagrams"],
+            "settings" => L["crumb.settings"],
+            "logs" => L["crumb.logs"],
+            _ => L["crumb.workspace"]
         };
     }
 
@@ -363,8 +363,7 @@
     [JSInvokable]
     public async Task RefreshPrefs()
     {
-        var dark = await JS.InvokeAsync<bool>("noteValut.isDark");
-        darkHint = dark ? "Light mode" : "Dark mode";
+        dark = await JS.InvokeAsync<bool>("noteValut.isDark");
         collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
         await InvokeAsync(StateHasChanged);
     }

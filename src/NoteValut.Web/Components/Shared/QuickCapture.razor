@@ -9,8 +9,8 @@
     <div class="nv-palette" @onclick="Close">
         <div class="nv-palette-card" @onclick:stopPropagation="true">
             <div class="nv-palette-head">
-                <strong>Search, or create anything</strong>
-                <span class="nv-kicker">esc to close</span>
+                <strong>@L["capture.title"]</strong>
+                <span class="nv-kicker">@L["common.esc"]</span>
             </div>
             <div class="nv-modes">
                 @foreach (var mode in modes)
@@ -22,16 +22,16 @@
                 <input class="nv-input" placeholder="@Placeholder" maxlength="@(kind == "search" ? 120 : 200)" @bind="title" @bind:event="oninput" @bind:after="OnTitleChanged" @onkeydown="OnKey" />
                 @if (kind is "task" or "event")
                 {
-                    <textarea class="nv-area" placeholder="Optional description" maxlength="4000" @bind="description"></textarea>
+                    <textarea class="nv-area" placeholder="@L["capture.desc"]" maxlength="4000" @bind="description"></textarea>
                 }
                 @if (kind == "task")
                 {
                     <div class="nv-filters">
                         <input class="nv-input" type="date" @bind="due" />
                         <select class="nv-select" @bind="priority">
-                            <option value="@TaskPriority.Low">Low</option>
-                            <option value="@TaskPriority.Medium">Medium</option>
-                            <option value="@TaskPriority.High">High</option>
+                            <option value="@TaskPriority.Low">@L["priority.low"]</option>
+                            <option value="@TaskPriority.Medium">@L["priority.medium"]</option>
+                            <option value="@TaskPriority.High">@L["priority.high"]</option>
                         </select>
                     </div>
                 }
@@ -46,18 +46,18 @@
                 {
                     @if (!catalogReady && string.IsNullOrEmpty(error))
                     {
-                        <p class="nv-empty">Loading search…</p>
+                        <p class="nv-empty">@L["capture.loading"]</p>
                     }
                     @foreach (var hit in hits)
                     {
                         <button type="button" class="nv-hit" @onclick="() => OpenHit(hit)">
                             <span>@hit.Title</span>
-                            <span class="nv-kicker">@hit.Kind</span>
+                            <span class="nv-kicker">@HitKind(hit.Kind)</span>
                         </button>
                     }
                     @if (catalogReady && hits.Count == 0 && title.Length > 0 && string.IsNullOrEmpty(error))
                     {
-                        <p class="nv-empty">Nothing matched. Switch to Task, Event, or Page to create it.</p>
+                        <p class="nv-empty">@L["capture.none"]</p>
                     }
                 }
                 @if (!string.IsNullOrEmpty(error))
@@ -66,7 +66,7 @@
                 }
                 @if (kind != "search")
                 {
-                    <button type="button" class="nv-btn" @onclick="Submit">Create @Label(kind)</button>
+                    <button type="button" class="nv-btn" @onclick="Submit">@L.T("capture.create", Label(kind))</button>
                 }
             </div>
         </div>
@@ -92,10 +92,10 @@
 
     private string Placeholder => kind switch
     {
-        "search" => "Search pages, tasks, and events",
-        "event" => "Event title",
-        "note" => "Page title",
-        _ => "Task title"
+        "search" => L["capture.searchPh"],
+        "event" => L["capture.eventPh"],
+        "note" => L["capture.pagePh"],
+        _ => L["capture.taskPh"]
     };
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -166,9 +166,9 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             var catalog = (await Search.CatalogAsync(userId)).ToList();
-            catalog.Add(new SearchCatalogItemDto("settings", Guid.Empty, "Settings", "Vault name, theme, layout, and shortcuts", "settings account appearance workspace shortcuts connected apps"));
-            catalog.Add(new SearchCatalogItemDto("diagrams", Guid.Empty, "Diagrams", "Canvases for your own flows", "diagrams flow canvas xyflow"));
-            catalog.Add(new SearchCatalogItemDto("logs", Guid.Empty, "Logs", "Application requests, warnings, and errors", "logs application errors warnings"));
+            catalog.Add(new SearchCatalogItemDto("settings", Guid.Empty, L["nav.settings"], L["capture.settingsBody"], L["capture.settingsKeys"]));
+            catalog.Add(new SearchCatalogItemDto("diagrams", Guid.Empty, L["nav.diagrams"], L["capture.diagramsBody"], "diagrams flow canvas xyflow"));
+            catalog.Add(new SearchCatalogItemDto("logs", Guid.Empty, L["nav.logs"], L["capture.logsBody"], "logs application errors warnings"));
             await JS.InvokeVoidAsync("noteValut.setSearchIndex", catalog);
             catalogReady = true;
             error = null;
@@ -191,7 +191,7 @@
         if (title.Trim().Length > 120)
         {
             hits = [];
-            error = "Search can be at most 120 characters.";
+            error = L["error.searchMax"];
             return;
         }
 
@@ -240,9 +240,9 @@
             await OnCreated.InvokeAsync();
             await UiToast.Success(JS, created.Kind switch
             {
-                "event" => "Event created",
-                "note" => "Page created",
-                _ => "Task created"
+                "event" => L["toast.eventCreated"],
+                "note" => L["toast.pageCreated"],
+                _ => L["toast.taskCreated"]
             });
             Nav.NavigateTo(created.Kind switch
             {
@@ -262,22 +262,22 @@
     {
         if (string.IsNullOrWhiteSpace(title))
         {
-            return "Title is required.";
+            return L["error.titleRequired"];
         }
 
         if (title.Trim().Length > 200)
         {
-            return "Title can be at most 200 characters.";
+            return L["error.titleMax"];
         }
 
         if (!string.IsNullOrWhiteSpace(description) && description.Trim().Length > 4000)
         {
-            return "Description can be at most 4000 characters.";
+            return L["error.descMax"];
         }
 
         if (kind == "event" && endLocal <= startLocal)
         {
-            return "Event end must be after start.";
+            return L["error.eventEnd"];
         }
 
         return null;
@@ -298,12 +298,22 @@
         });
     }
 
-    private static string Label(string mode) => mode switch
+    private string Label(string mode) => mode switch
     {
-        "search" => "Search",
-        "note" => "Page",
-        "event" => "Event",
-        _ => "Task"
+        "search" => L["common.search"],
+        "note" => L["common.page"],
+        "event" => L["common.event"],
+        _ => L["common.task"]
+    };
+
+    private string HitKind(string value) => value switch
+    {
+        "note" => L["common.page"],
+        "event" => L["common.event"],
+        "settings" => L["nav.settings"],
+        "logs" => L["nav.logs"],
+        "diagrams" or "diagram" => L["nav.diagrams"],
+        _ => L["common.task"]
     };
 
     private static string ModeIcon(string mode) => mode switch
