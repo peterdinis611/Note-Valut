@@ -31,6 +31,7 @@ interface NoteValutFile {
 
 interface NoteValutFiles {
   render(host: HTMLElement, file: NoteValutFile): Promise<void>;
+  close(): void;
   pdfStep(delta: number): Promise<void>;
   pdfZoom(delta: number): Promise<void>;
   exportPdf(title: string, html: string): Promise<void>;

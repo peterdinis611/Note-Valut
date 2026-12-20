@@ -61,7 +61,7 @@ public static class FileApi
         }
 
         http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        var inline = !download && open.File.Kind is "image" or "pdf" or "text" or "csv" or "xml";
+        var inline = !download && open.File.Kind is "image" or "video" or "pdf" or "text" or "csv" or "xml" or "sheet";
         if (inline)
         {
             http.Response.Headers.ContentDisposition = $"inline; filename=\"{open.File.FileName.Replace("\"", "")}\"";

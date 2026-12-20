@@ -125,6 +125,7 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
     public static string KindOf(string extension) => extension.ToLowerInvariant() switch
     {
         ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" => "image",
+        ".mp4" or ".webm" or ".ogg" or ".ogv" or ".mov" or ".m4v" => "video",
         ".pdf" => "pdf",
         ".xlsx" or ".xls" => "sheet",
         ".csv" => "csv",
@@ -165,17 +166,16 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
 
     private static string SafeType(string? contentType, string extension)
     {
-        if (!string.IsNullOrWhiteSpace(contentType) && contentType.Length <= 120 && !contentType.Contains('\n'))
-        {
-            return contentType;
-        }
-
-        return extension.ToLowerInvariant() switch
+        var mapped = extension.ToLowerInvariant() switch
         {
             ".png" => "image/png",
             ".jpg" or ".jpeg" => "image/jpeg",
             ".gif" => "image/gif",
             ".webp" => "image/webp",
+            ".mp4" or ".m4v" => "video/mp4",
+            ".webm" => "video/webm",
+            ".ogg" or ".ogv" => "video/ogg",
+            ".mov" => "video/quicktime",
             ".pdf" => "application/pdf",
             ".csv" => "text/csv",
             ".xml" => "application/xml",
@@ -185,6 +185,18 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
             ".xls" => "application/vnd.ms-excel",
             _ => "application/octet-stream"
         };
+
+        if (mapped != "application/octet-stream")
+        {
+            return mapped;
+        }
+
+        if (!string.IsNullOrWhiteSpace(contentType) && contentType.Length <= 120 && !contentType.Contains('\n'))
+        {
+            return contentType;
+        }
+
+        return mapped;
     }
 
     private static void TryDelete(string path)

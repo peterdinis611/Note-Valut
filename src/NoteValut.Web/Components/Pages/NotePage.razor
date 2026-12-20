@@ -127,13 +127,13 @@ else if (note is not null)
                 <label class="nv-files-add">
                     <Icon Name="paperclip" />
                     Attach
-                    <InputFile OnChange="Attach" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.xlsx,.xls,.csv,.xml,.txt,.md,.json,.zip,.docx" />
+                    <InputFile OnChange="Attach" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.ogg,.ogv,.mov,.m4v,.pdf,.xlsx,.xls,.csv,.xml,.txt,.md,.json,.zip,.docx" />
                 </label>
                 <InputFile class="nv-files-image" data-image-input OnChange="AttachImage" accept="image/png,image/jpeg,image/gif,image/webp" />
             </div>
             @if (files.Count == 0)
             {
-                <p class="nv-files-empty">Drop an image, PDF, spreadsheet, CSV, or XML onto the page. Each file opens in its own viewer.</p>
+                <p class="nv-files-empty">Drop an image, video, PDF, spreadsheet, CSV, XML, or text file onto the page. Each file opens in its own viewer.</p>
             }
             else
             {
@@ -463,11 +463,24 @@ else if (note is not null)
         viewerDirty = true;
     }
 
-    private void CloseViewer()
+    [JSInvokable]
+    public async Task CloseViewer()
     {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutFiles.close");
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+
         viewer = null;
         viewerUrl = null;
         viewerDirty = false;
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task PdfStep(int delta) => await JS.InvokeVoidAsync("noteValutFiles.pdfStep", delta);
@@ -489,7 +502,7 @@ else if (note is not null)
             files = (await FilesApi.ListAsync(userId, Id)).ToList();
             if (viewer?.Id == file.Id)
             {
-                CloseViewer();
+                await CloseViewer();
             }
         }
         catch (Exception ex)
@@ -501,6 +514,7 @@ else if (note is not null)
     private static string KindLabel(string kind) => kind switch
     {
         "image" => "Image",
+        "video" => "Video",
         "pdf" => "PDF",
         "sheet" => "Sheet",
         "csv" => "CSV",
@@ -512,6 +526,7 @@ else if (note is not null)
     private static string KindIcon(string kind) => kind switch
     {
         "image" => "image",
+        "video" => "film",
         "pdf" => "file-text",
         "sheet" => "file-spreadsheet",
         "csv" => "file-spreadsheet",

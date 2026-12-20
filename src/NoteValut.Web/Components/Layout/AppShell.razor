@@ -109,14 +109,6 @@
                 </button>
                 <button class="nv-iconbtn" type="button" @onclick="BeginFolder" aria-label="New folder"><Icon Name="plus" /></button>
             </div>
-            @if (addingFolder)
-            {
-                <input class="nv-input nv-side-input" placeholder="Folder name" maxlength="80" @bind="folderName" @bind:event="oninput" @onkeydown="CreateFolder" />
-                @if (!string.IsNullOrEmpty(folderError))
-                {
-                    <p class="nv-error nv-side-error" role="alert">@folderError</p>
-                }
-            }
             @if (foldersOpen)
             {
                 <div class="nv-list">
@@ -201,6 +193,7 @@
     </div>
 </div>
 <QuickCapture OnCreated="ReloadSidebar" />
+<FolderDialog @ref="folderDialog" OnCreated="OnFolderCreated" />
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
@@ -209,15 +202,12 @@
     private bool collapsed;
     private bool sideReady;
     private bool sideMotion;
-    private bool addingFolder;
     private bool recentOpen = true;
     private bool navigating;
     private IDisposable? locationChanging;
     private bool foldersOpen = true;
     private bool tagsOpen = true;
     private string Crumb => CrumbFor(Nav.ToBaseRelativePath(Nav.Uri));
-    private string folderName = "";
-    private string? folderError;
     private string? sideError;
     private string darkHint = "Light mode";
     private string workspaceName = "Workspace";
@@ -226,6 +216,7 @@
     private List<FolderDto> folders = [];
     private List<TagDto> tags = [];
     private DotNetObjectReference<AppShell>? self;
+    private FolderDialog? folderDialog;
 
     protected override async Task OnInitializedAsync()
     {
@@ -282,8 +273,8 @@
         }
         catch (Exception ex)
         {
-            folderError = UiError.From(ex);
-            await UiToast.Error(JS, folderError);
+            sideError = UiError.From(ex);
+            await UiToast.Error(JS, sideError);
         }
     }
 
@@ -317,15 +308,19 @@
 
     private async Task BeginFolder()
     {
-        if (collapsed)
-        {
-            collapsed = false;
-            await JS.InvokeVoidAsync("noteValut.setSideCollapsed", false);
-        }
-
+        navOpen = false;
         foldersOpen = true;
-        addingFolder = !addingFolder;
-        folderError = null;
+        if (folderDialog is not null)
+        {
+            await folderDialog.Open();
+        }
+    }
+
+    private async Task OnFolderCreated(FolderDto created)
+    {
+        await ReloadSidebar();
+        CloseNav();
+        Nav.NavigateTo($"/folders/{created.Id}");
     }
 
     private static string CrumbFor(string path)
@@ -361,45 +356,6 @@
         darkHint = dark ? "Light mode" : "Dark mode";
         collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
         await InvokeAsync(StateHasChanged);
-    }
-
-    private async Task CreateFolder(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape")
-        {
-            addingFolder = false;
-            folderName = "";
-            folderError = null;
-            return;
-        }
-
-        if (e.Key != "Enter")
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(folderName))
-        {
-            folderError = "Folder name is required.";
-            return;
-        }
-
-        try
-        {
-            var userId = await Auth.RequireUserIdAsync();
-            var created = await Folders.CreateAsync(userId, new CreateFolderRequest(folderName, null, FolderKind.Mixed));
-            folderName = "";
-            folderError = null;
-            addingFolder = false;
-            await ReloadSidebar();
-            await UiToast.Success(JS, "Folder created");
-            Nav.NavigateTo($"/folders/{created.Id}");
-        }
-        catch (Exception ex)
-        {
-            folderError = UiError.From(ex);
-            await UiToast.Error(JS, folderError);
-        }
     }
 
     public void Dispose()

@@ -2,29 +2,52 @@
 @implements IAsyncDisposable
 
 <section class="nv-connected" aria-labelledby="nv-connected-title">
-    <div class="nv-connected-stage" aria-hidden="true">
-        <svg class="nv-connected-svg" viewBox="0 0 640 200" fill="none" preserveAspectRatio="xMidYMid meet">
-            <path class="nv-connected-line" d="M96 100 H200" />
-            <path class="nv-connected-line" d="M200 100 C290 100 290 50 520 50" />
-            <path class="nv-connected-line" d="M200 100 H520" />
-            <path class="nv-connected-line" d="M200 100 C290 100 290 150 520 150" />
-            <circle class="nv-connected-pulse" r="3.5" cx="96" cy="100" />
-        </svg>
-        <div class="nv-connected-vault">
-            <Icon Name="vault" />
+    <div class="nv-connected-panel">
+        <div class="nv-connected-copy">
+            <div>
+                <h2 id="nv-connected-title">Connected apps</h2>
+                <p>To be added later</p>
+            </div>
+            <span>Nothing linked</span>
         </div>
-        <div class="nv-connected-slot" style="--slot: 0">
-            <Icon Name="plug" />
-        </div>
-        <div class="nv-connected-slot" style="--slot: 1">
-            <Icon Name="plug" />
-        </div>
-        <div class="nv-connected-slot" style="--slot: 2">
-            <Icon Name="plug" />
+        <div class="nv-connected-stage" aria-hidden="true">
+            <svg class="nv-connected-svg" viewBox="0 0 640 248" fill="none" preserveAspectRatio="none">
+                <path class="nv-connected-line" d="M108 124 H220" />
+                <path class="nv-connected-line" d="M220 124 C320 124 320 52 500 52" />
+                <path class="nv-connected-line is-main" d="M220 124 H500" />
+                <path class="nv-connected-line" d="M220 124 C320 124 320 196 500 196" />
+                <circle class="nv-connected-hub" r="5" cx="220" cy="124" />
+                <circle class="nv-connected-pulse" r="3.5" cx="108" cy="124" />
+            </svg>
+            <div class="nv-connected-vault">
+                <span class="nv-connected-mark">
+                    <Icon Name="vault" />
+                </span>
+                <span>Vault</span>
+            </div>
+            <div class="nv-connected-slot" style="--slot: 0">
+                <span class="nv-connected-socket"><Icon Name="calendar" /></span>
+                <span class="nv-connected-slot-copy">
+                    <span>Calendar</span>
+                    <small>Not linked</small>
+                </span>
+            </div>
+            <div class="nv-connected-slot" style="--slot: 1">
+                <span class="nv-connected-socket"><Icon Name="file-text" /></span>
+                <span class="nv-connected-slot-copy">
+                    <span>Pages</span>
+                    <small>Not linked</small>
+                </span>
+            </div>
+            <div class="nv-connected-slot" style="--slot: 2">
+                <span class="nv-connected-socket"><Icon Name="paperclip" /></span>
+                <span class="nv-connected-slot-copy">
+                    <span>Files</span>
+                    <small>Not linked</small>
+                </span>
+            </div>
         </div>
     </div>
-    <h2 id="nv-connected-title">Connected apps</h2>
-    <p>To be added later</p>
 </section>
 
 @code {

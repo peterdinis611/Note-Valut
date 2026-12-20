@@ -62,7 +62,14 @@ const names = [
   "trash-2",
   "pin",
   "settings",
-  "plug"
+  "plug",
+  "play",
+  "pause",
+  "volume-2",
+  "volume-x",
+  "maximize",
+  "rotate-cw",
+  "film"
 ];
 
 type LucideNode = [string, SVGProps?, LucideNode[]?];

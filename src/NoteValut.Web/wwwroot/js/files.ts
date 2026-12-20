@@ -19,6 +19,8 @@ const state: {
   pdf: null
 };
 
+let escapeHandler: ((event: KeyboardEvent) => void) | null = null;
+
 function fileUrl(id: string, download = false) {
   return download ? `/api/files/${id}/download` : `/api/files/${id}`;
 }
@@ -36,6 +38,12 @@ async function fetchText(id: string) {
 }
 
 function clear(host: HTMLElement) {
+  host.querySelectorAll("video").forEach((node) => {
+    if (!(node instanceof HTMLVideoElement)) return;
+    node.pause();
+    node.removeAttribute("src");
+    node.load();
+  });
   host.replaceChildren();
 }
 
@@ -44,6 +52,23 @@ function message(host: HTMLElement, text: string) {
   p.className = "nv-view-empty";
   p.textContent = text;
   host.append(p);
+}
+
+function iconButton(label: string, icon: string, onClick: () => void) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.innerHTML = window.noteValutIcons?.svg(icon) || label;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function toolButton(label: string, onClick: () => void) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
 }
 
 function parseCsv(text: string) {
@@ -84,20 +109,47 @@ function parseCsv(text: string) {
   return rows;
 }
 
-function renderTable(host: HTMLElement, rows: string[][]) {
+function columnName(index: number) {
+  let name = "";
+  let value = index + 1;
+  while (value > 0) {
+    const rest = (value - 1) % 26;
+    name = String.fromCharCode(65 + rest) + name;
+    value = Math.floor((value - 1) / 26);
+  }
+  return name;
+}
+
+function renderTable(host: HTMLElement, rows: string[][], query = "") {
+  host.replaceChildren();
+  const needle = query.trim().toLowerCase();
+  const header = rows[0] || [];
+  const bodyRows = rows.slice(1).filter((row) => !needle || row.some((cell) => cell.toLowerCase().includes(needle)) || header.some((cell) => cell.toLowerCase().includes(needle)));
+  const visible = needle && header.some((cell) => cell.toLowerCase().includes(needle)) ? rows.slice(1) : bodyRows;
+  const width = Math.max(header.length, ...visible.map((row) => row.length), 1);
   const wrap = document.createElement("div");
   wrap.className = "nv-sheet-wrap";
   const table = document.createElement("table");
   table.className = "nv-sheet-grid";
-  const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
-  rows.slice(0, 400).forEach((row, index) => {
+  const head = document.createElement("tr");
+  const corner = document.createElement("th");
+  corner.className = "nv-sheet-index";
+  corner.textContent = "";
+  head.append(corner);
+  for (let col = 0; col < width; col += 1) {
+    const cell = document.createElement("th");
+    cell.textContent = header[col] || columnName(col);
+    head.append(cell);
+  }
+  table.append(head);
+  visible.slice(0, 400).forEach((row, index) => {
     const tr = document.createElement("tr");
-    const head = document.createElement(index === 0 ? "th" : "td");
-    head.className = "nv-sheet-index";
-    head.textContent = String(index + 1);
-    tr.append(head);
+    const mark = document.createElement("th");
+    mark.className = "nv-sheet-index";
+    mark.textContent = String(index + 1);
+    tr.append(mark);
     for (let col = 0; col < width; col += 1) {
-      const cell = document.createElement(index === 0 ? "th" : "td");
+      const cell = document.createElement("td");
       cell.textContent = row[col] ?? "";
       tr.append(cell);
     }
@@ -105,9 +157,35 @@ function renderTable(host: HTMLElement, rows: string[][]) {
   });
   wrap.append(table);
   host.append(wrap);
-  if (rows.length > 400) {
-    message(host, `Showing the first 400 of ${rows.length} rows.`);
+  const note = document.createElement("p");
+  note.className = "nv-view-meta";
+  const shown = Math.min(visible.length, 400);
+  note.textContent = needle
+    ? `${shown} matching row${shown === 1 ? "" : "s"}`
+    : `${rows.length} row${rows.length === 1 ? "" : "s"} · ${width} column${width === 1 ? "" : "s"}`;
+  host.append(note);
+  if (visible.length > 400) {
+    message(host, `Showing the first 400 of ${visible.length} rows.`);
   }
+  if (!rows.length) message(host, "This sheet is empty.");
+}
+
+function renderSheet(host: HTMLElement, rows: string[][]) {
+  const shell = document.createElement("div");
+  shell.className = "nv-sheet-view";
+  const bar = document.createElement("div");
+  bar.className = "nv-view-tools";
+  const search = document.createElement("input");
+  search.type = "search";
+  search.placeholder = "Filter rows";
+  search.setAttribute("aria-label", "Filter rows");
+  const body = document.createElement("div");
+  const draw = () => renderTable(body, rows, search.value);
+  search.addEventListener("input", draw);
+  bar.append(search);
+  shell.append(bar, body);
+  host.append(shell);
+  draw();
 }
 
 function renderXmlNode(node: Node, depth: number): HTMLElement | null {
@@ -149,6 +227,140 @@ function renderXmlNode(node: Node, depth: number): HTMLElement | null {
   return item;
 }
 
+function renderText(host: HTMLElement, text: string) {
+  const shell = document.createElement("div");
+  shell.className = "nv-text-view";
+  const bar = document.createElement("div");
+  bar.className = "nv-view-tools";
+  const lines = text.replace(/\n$/, "").split("\n");
+  const meta = document.createElement("span");
+  meta.textContent = `${lines.length} line${lines.length === 1 ? "" : "s"}`;
+  const wrap = toolButton("Wrap lines", () => {
+    shell.classList.toggle("is-wrap");
+    wrap.classList.toggle("on", shell.classList.contains("is-wrap"));
+  });
+  wrap.classList.add("on");
+  shell.classList.add("is-wrap");
+  bar.append(meta, wrap);
+  const body = document.createElement("div");
+  body.className = "nv-text-body";
+  const gutter = document.createElement("pre");
+  gutter.className = "nv-text-gutter";
+  gutter.textContent = lines.map((_, index) => String(index + 1)).join("\n");
+  const pre = document.createElement("pre");
+  pre.className = "nv-view-source";
+  pre.textContent = text;
+  body.append(gutter, pre);
+  shell.append(bar, body);
+  host.append(shell);
+}
+
+function renderImage(host: HTMLElement, file: NoteValutFile) {
+  const shell = document.createElement("div");
+  shell.className = "nv-image-view";
+  const bar = document.createElement("div");
+  bar.className = "nv-view-tools";
+  const frame = document.createElement("div");
+  frame.className = "nv-image-frame";
+  const img = document.createElement("img");
+  img.className = "nv-view-image";
+  img.alt = file.fileName;
+  img.src = file.url || fileUrl(file.id);
+  let zoom = 1;
+  let turn = 0;
+  const apply = () => {
+    img.style.transform = `scale(${zoom}) rotate(${turn}deg)`;
+  };
+  bar.append(
+    iconButton("Zoom out", "zoom-out", () => {
+      zoom = Math.max(0.4, +(zoom - 0.2).toFixed(2));
+      apply();
+    }),
+    iconButton("Zoom in", "zoom-in", () => {
+      zoom = Math.min(3, +(zoom + 0.2).toFixed(2));
+      apply();
+    }),
+    iconButton("Rotate", "rotate-cw", () => {
+      turn = (turn + 90) % 360;
+      apply();
+    }),
+    toolButton("Fit", () => {
+      zoom = 1;
+      turn = 0;
+      apply();
+    })
+  );
+  frame.append(img);
+  shell.append(bar, frame);
+  host.append(shell);
+}
+
+function formatTime(value: number) {
+  if (!Number.isFinite(value)) return "0:00";
+  const total = Math.max(0, Math.floor(value));
+  const minutes = Math.floor(total / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function renderVideo(host: HTMLElement, file: NoteValutFile) {
+  const shell = document.createElement("div");
+  shell.className = "nv-video";
+  const video = document.createElement("video");
+  video.playsInline = true;
+  video.preload = "metadata";
+  video.src = file.url || fileUrl(file.id);
+  const bar = document.createElement("div");
+  bar.className = "nv-video-bar";
+  const play = iconButton("Play", "play", () => {
+    if (video.paused) void video.play();
+    else video.pause();
+  });
+  const seek = document.createElement("input");
+  seek.type = "range";
+  seek.min = "0";
+  seek.max = "0";
+  seek.step = "0.1";
+  seek.value = "0";
+  seek.setAttribute("aria-label", "Seek");
+  const time = document.createElement("span");
+  time.className = "nv-video-time";
+  time.textContent = "0:00 / 0:00";
+  const mute = iconButton("Mute", "volume-2", () => {
+    video.muted = !video.muted;
+    mute.innerHTML = window.noteValutIcons?.svg(video.muted ? "volume-x" : "volume-2") || "";
+    mute.setAttribute("aria-label", video.muted ? "Unmute" : "Mute");
+  });
+  const full = iconButton("Full screen", "maximize", () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void shell.requestFullscreen();
+  });
+  const sync = () => {
+    play.innerHTML = window.noteValutIcons?.svg(video.paused ? "play" : "pause") || "";
+    play.setAttribute("aria-label", video.paused ? "Play" : "Pause");
+    seek.max = String(video.duration || 0);
+    seek.value = String(video.currentTime || 0);
+    time.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+  };
+  video.addEventListener("play", sync);
+  video.addEventListener("pause", sync);
+  video.addEventListener("timeupdate", sync);
+  video.addEventListener("loadedmetadata", sync);
+  video.addEventListener("error", () => {
+    message(shell, "This video cannot play in the browser. Download it to open it in another app.");
+  });
+  seek.addEventListener("input", () => {
+    video.currentTime = Number(seek.value);
+  });
+  video.addEventListener("click", () => {
+    if (video.paused) void video.play();
+    else video.pause();
+  });
+  bar.append(play, seek, time, mute, full);
+  shell.append(video, bar);
+  host.append(shell);
+}
+
 async function renderPdf(host: HTMLElement) {
   if (!state.pdf) return;
   clear(host);
@@ -166,19 +378,34 @@ async function renderPdf(host: HTMLElement) {
   if (label) label.textContent = `${state.page} / ${state.pages}`;
 }
 
+function bindEscape() {
+  if (escapeHandler) document.removeEventListener("keydown", escapeHandler);
+  escapeHandler = (event) => {
+    if (event.key !== "Escape") return;
+    if (!document.querySelector("[data-file-viewer]")) return;
+    event.preventDefault();
+    void window.__nvFilePage?.invokeMethodAsync("CloseViewer");
+  };
+  document.addEventListener("keydown", escapeHandler);
+}
+
 async function render(host: HTMLElement, file: NoteValutFile) {
   state.root = host.closest("[data-file-viewer]") || host;
   state.page = 1;
   state.zoom = 1;
   state.pdf = null;
   clear(host);
+  bindEscape();
+  message(host, "Opening file");
   try {
     if (file.kind === "image") {
-      const img = document.createElement("img");
-      img.className = "nv-view-image";
-      img.alt = file.fileName;
-      img.src = file.url || fileUrl(file.id);
-      host.append(img);
+      clear(host);
+      renderImage(host, file);
+      return;
+    }
+    if (file.kind === "video") {
+      clear(host);
+      renderVideo(host, file);
       return;
     }
     if (file.kind === "pdf") {
@@ -189,18 +416,21 @@ async function render(host: HTMLElement, file: NoteValutFile) {
       return;
     }
     if (file.kind === "csv") {
-      renderTable(host, parseCsv(await fetchText(file.id)));
+      const rows = parseCsv(await fetchText(file.id));
+      clear(host);
+      renderSheet(host, rows);
       return;
     }
     if (file.kind === "sheet") {
       const workbook = XLSX.read(await fetchBuffer(file.id), { type: "array" });
+      clear(host);
       const tabs = document.createElement("div");
       tabs.className = "nv-sheet-tabs";
       const body = document.createElement("div");
       const show = (name: string) => {
         body.replaceChildren();
-        const rows = XLSX.utils.sheet_to_json<string[]>(workbook.Sheets[name], { header: 1, raw: false });
-        renderTable(body, rows.length ? rows : [[]]);
+        const rows = XLSX.utils.sheet_to_json<string[]>(workbook.Sheets[name], { header: 1, raw: false, defval: "" });
+        renderSheet(body, rows.length ? rows : [[]]);
         tabs.querySelectorAll("button").forEach((button) => button.classList.toggle("on", button.textContent === name));
       };
       workbook.SheetNames.forEach((name, index) => {
@@ -216,32 +446,63 @@ async function render(host: HTMLElement, file: NoteValutFile) {
     }
     if (file.kind === "xml") {
       const text = await fetchText(file.id);
+      clear(host);
+      const shell = document.createElement("div");
+      shell.className = "nv-xml-view";
+      const bar = document.createElement("div");
+      bar.className = "nv-view-tools";
+      const treeButton = toolButton("Tree", () => show("tree"));
+      const sourceButton = toolButton("Source", () => show("source"));
+      const body = document.createElement("div");
       const xml = new DOMParser().parseFromString(text, "application/xml");
-      if (xml.querySelector("parsererror")) {
-        const pre = document.createElement("pre");
-        pre.className = "nv-view-source";
-        pre.textContent = text;
-        host.append(pre);
-        return;
-      }
-      const tree = document.createElement("div");
-      tree.className = "nv-xml-tree";
-      const root = renderXmlNode(xml.documentElement, 0);
-      if (root) tree.append(root);
-      host.append(tree);
+      const broken = Boolean(xml.querySelector("parsererror"));
+      const show = (mode: "tree" | "source") => {
+        body.replaceChildren();
+        treeButton.classList.toggle("on", mode === "tree");
+        sourceButton.classList.toggle("on", mode === "source");
+        if (mode === "source" || broken) {
+          const pre = document.createElement("pre");
+          pre.className = "nv-view-source";
+          pre.textContent = text;
+          body.append(pre);
+          if (broken) message(body, "This XML could not be parsed, so the source is shown.");
+          return;
+        }
+        const tree = document.createElement("div");
+        tree.className = "nv-xml-tree";
+        const root = renderXmlNode(xml.documentElement, 0);
+        if (root) tree.append(root);
+        body.append(tree);
+      };
+      bar.append(treeButton, sourceButton);
+      shell.append(bar, body);
+      host.append(shell);
+      show(broken ? "source" : "tree");
       return;
     }
     if (file.kind === "text") {
-      const pre = document.createElement("pre");
-      pre.className = "nv-view-source";
-      pre.textContent = await fetchText(file.id);
-      host.append(pre);
+      const text = await fetchText(file.id);
+      clear(host);
+      renderText(host, text);
       return;
     }
+    clear(host);
     message(host, "This file has no inline preview. Download it to open it in another app.");
   } catch (error) {
+    clear(host);
     message(host, error instanceof Error ? error.message : "That file could not be opened.");
   }
+}
+
+function close() {
+  const host = document.querySelector("[data-view-host]");
+  if (host instanceof HTMLElement) clear(host);
+  if (escapeHandler) {
+    document.removeEventListener("keydown", escapeHandler);
+    escapeHandler = null;
+  }
+  state.pdf = null;
+  state.root = null;
 }
 
 async function pdfStep(delta: number) {
@@ -346,6 +607,7 @@ function previewImage(src: string, alt?: string) {
 
 window.noteValutFiles = {
   render,
+  close,
   pdfStep,
   pdfZoom,
   exportPdf,

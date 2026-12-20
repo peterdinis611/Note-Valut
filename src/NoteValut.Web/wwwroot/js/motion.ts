@@ -346,11 +346,13 @@ function stopConnectedApps() {
 function layoutConnectedApps(root: Element) {
   const stage = root.querySelector(".nv-connected-stage");
   const svg = root.querySelector(".nv-connected-svg");
-  const vault = root.querySelector(".nv-connected-vault");
+  const vault = root.querySelector(".nv-connected-mark");
   const slots = [...root.querySelectorAll(".nv-connected-slot")];
+  const sockets = [...root.querySelectorAll(".nv-connected-socket")];
   const lines = [...root.querySelectorAll(".nv-connected-line")];
   const pulse = root.querySelector(".nv-connected-pulse");
-  if (!stage || !svg || !vault || slots.length < 3 || lines.length < 4 || !pulse) return null;
+  const hub = root.querySelector(".nv-connected-hub");
+  if (!stage || !svg || !vault || slots.length < 3 || sockets.length < 3 || lines.length < 4 || !pulse) return null;
 
   const box = stage.getBoundingClientRect();
   const width = Math.max(1, box.width);
@@ -360,11 +362,12 @@ function layoutConnectedApps(root: Element) {
   const vaultBox = vault.getBoundingClientRect();
   const startX = vaultBox.right - box.left;
   const startY = vaultBox.top - box.top + vaultBox.height / 2;
-  const ends = slots.map((slot) => {
+  const ends = slots.map((slot, index) => {
     const slotBox = slot.getBoundingClientRect();
+    const socketBox = sockets[index].getBoundingClientRect();
     return {
       x: slotBox.left - box.left,
-      y: slotBox.top - box.top + slotBox.height / 2
+      y: socketBox.top - box.top + socketBox.height / 2
     };
   });
   const branchX = startX + Math.max(36, (ends[1].x - startX) * 0.28);
@@ -376,6 +379,8 @@ function layoutConnectedApps(root: Element) {
   lines[3].setAttribute("d", `M${branchX} ${startY} C${branchX + bend} ${startY} ${ends[2].x - bend} ${ends[2].y} ${ends[2].x} ${ends[2].y}`);
   pulse.setAttribute("cx", String(startX));
   pulse.setAttribute("cy", String(startY));
+  hub?.setAttribute("cx", String(branchX));
+  hub?.setAttribute("cy", String(startY));
   return { startX, endX: ends[1].x, startY };
 }
 
@@ -387,8 +392,9 @@ function connectedApps() {
   const vault = root.querySelector(".nv-connected-vault");
   const slots = [...root.querySelectorAll(".nv-connected-slot")];
   const pulse = root.querySelector(".nv-connected-pulse");
-  const copy = [...root.querySelectorAll("h2, p")];
-  const nodes = [vault, pulse, ...slots, ...copy].filter(Boolean);
+  const hub = root.querySelector(".nv-connected-hub");
+  const copy = [...root.querySelectorAll(".nv-connected-copy")];
+  const nodes = [vault, pulse, hub, ...slots, ...copy].filter(Boolean);
   const layout = layoutConnectedApps(root);
   const onResize = () => layoutConnectedApps(root);
   window.addEventListener("resize", onResize);
@@ -427,6 +433,7 @@ function connectedApps() {
     .add(slots, { opacity: [0, 1], y: [8, 0], duration: 380, delay: stagger(90) }, 280)
     .add(copy, { opacity: [0, 1], y: [6, 0], duration: 360, delay: stagger(70) }, 520)
     .add(pulse, { opacity: [0, 1], duration: 220 }, 760);
+  if (hub) timeline.add(hub, { opacity: [0, 1], duration: 220 }, 420);
 
   const travel = animate(pulse as Element, {
     cx: [layout.startX, layout.endX],
@@ -446,7 +453,7 @@ function connectedApps() {
     window.removeEventListener("resize", onResize);
     timeline.pause();
     travel.pause();
-    remove(root.querySelectorAll(".nv-connected-line, .nv-connected-vault, .nv-connected-slot, .nv-connected-pulse, h2, p"));
+    remove(root.querySelectorAll(".nv-connected-line, .nv-connected-vault, .nv-connected-slot, .nv-connected-pulse, .nv-connected-hub, .nv-connected-copy"));
   };
 }
 
