@@ -23,7 +23,7 @@
     }
 
     <div class="nv-board-bar">
-        <p>Drag a widget onto another to swap them, or into empty space. Esc cancels.</p>
+        <p>Drag to rearrange. Stretch an edge or corner to resize. Maximize opens the widget. Esc cancels.</p>
         <button type="button" class="nv-board-reset" @onclick="ResetBoard">Reset layout</button>
     </div>
 
@@ -35,8 +35,13 @@
                 <Icon Name="grip-vertical" />
             </button>
             <h2>Recently visited</h2>
+            <button type="button" class="nv-widget-max" aria-label="Maximize Recently visited" aria-pressed="false">
+                <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+                <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+            </button>
             <a href="/notes">All pages</a>
         </div>
+        <div class="nv-widget-body">
         @if (notes.Count == 0)
         {
             <p class="nv-home-empty">No pages yet. Capture one with ⌘K.</p>
@@ -57,7 +62,10 @@
                 }
             </div>
         }
-        <button type="button" class="nv-widget-resize" aria-label="Resize Recently visited"></button>
+        </div>
+        <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="Resize Recently visited width"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="Resize Recently visited height"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="Resize Recently visited"></button>
     </section>
 
     <section class="nv-home-block nv-widget" data-widget="tasks">
@@ -66,8 +74,13 @@
                 <Icon Name="grip-vertical" />
             </button>
             <h2>My tasks</h2>
+            <button type="button" class="nv-widget-max" aria-label="Maximize My tasks" aria-pressed="false">
+                <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+                <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+            </button>
             <a href="/tasks">All tasks</a>
         </div>
+        <div class="nv-widget-body">
         @if (openTasks.Count == 0)
         {
             <p class="nv-home-empty">No open tasks. Capture one with ⌘K.</p>
@@ -75,7 +88,7 @@
         else
         {
             <div class="nv-home-tasks" role="table" aria-label="Open tasks">
-                @foreach (var task in openTasks.Take(6))
+                @foreach (var task in openTasks)
                 {
                     <div @key="task.Id" class="nv-home-task @(leavingId == task.Id ? "leaving" : null)" role="row">
                         <button type="button" class="nv-check @(leavingId == task.Id ? "on pop" : null)" @onclick="() => Complete(task)" aria-label="@($"Complete {task.Title}")"></button>
@@ -87,7 +100,10 @@
                 }
             </div>
         }
-        <button type="button" class="nv-widget-resize" aria-label="Resize My tasks"></button>
+        </div>
+        <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="Resize My tasks width"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="Resize My tasks height"></button>
+        <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="Resize My tasks"></button>
     </section>
 
     <section class="nv-home-block nv-widget" data-widget="today">
@@ -96,15 +112,20 @@
                     <Icon Name="grip-vertical" />
                 </button>
                 <h2>On today</h2>
+                <button type="button" class="nv-widget-max" aria-label="Maximize On today" aria-pressed="false">
+                    <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+                    <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+                </button>
                 <a href="/today">Open Today</a>
             </div>
+            <div class="nv-widget-body">
             @if (todayItems.Count == 0)
             {
                 <p class="nv-home-empty">Nothing on today. Capture something with ⌘K.</p>
             }
             else
             {
-                @foreach (var item in todayItems.Take(6))
+                @foreach (var item in todayItems)
                 {
                     <div @key="@($"{item.Kind}-{item.Id}")" class="nv-home-line @(item.Done ? "done" : null)">
                         @if (item.Kind == "event")
@@ -120,7 +141,10 @@
                     </div>
                 }
             }
-            <button type="button" class="nv-widget-resize" aria-label="Resize On today"></button>
+            </div>
+            <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="Resize On today width"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="Resize On today height"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="Resize On today"></button>
         </section>
 
         <section class="nv-home-block nv-widget" data-widget="upcoming">
@@ -129,8 +153,13 @@
                     <Icon Name="grip-vertical" />
                 </button>
                 <h2>Coming up</h2>
+                <button type="button" class="nv-widget-max" aria-label="Maximize Coming up" aria-pressed="false">
+                    <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+                    <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+                </button>
                 <a href="/upcoming">See the week</a>
             </div>
+            <div class="nv-widget-body">
             @if (upcoming.Count == 0)
             {
                 <p class="nv-home-empty">The next few days are clear.</p>
@@ -146,7 +175,10 @@
                     </a>
                 }
             }
-            <button type="button" class="nv-widget-resize" aria-label="Resize Coming up"></button>
+            </div>
+            <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="Resize Coming up width"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="Resize Coming up height"></button>
+            <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="Resize Coming up"></button>
         </section>
     </div>
 </div>

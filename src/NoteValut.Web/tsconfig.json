@@ -12,7 +12,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": false,
-    "types": ["node", "toastify-js"]
+    "types": ["node"]
   },
   "include": [
     "Scripts/**/*.ts",

@@ -54,22 +54,29 @@
         <div class="nv-notes-list">
             @foreach (var note in Visible)
             {
-                <a class="nv-note-row" href="@($"/notes/{note.Id}")">
-                    <span class="nv-note-mark" aria-hidden="true">
-                        <Icon Name="file-text" />
-                    </span>
-                    <span class="nv-note-copy">
-                        <strong>@note.Title</strong>
-                        <span>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</span>
-                    </span>
-                    <span class="nv-note-meta">
-                        <em>@(note.FolderName ?? "Unfiled")</em>
-                        <small>@When(note.UpdatedAt)</small>
-                    </span>
-                </a>
+                <div class="nv-note-item">
+                    <a class="nv-note-row" href="@($"/notes/{note.Id}")">
+                        <span class="nv-note-mark" aria-hidden="true">
+                            <Icon Name="file-text" />
+                        </span>
+                        <span class="nv-note-copy">
+                            <strong>@note.Title</strong>
+                            <span>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</span>
+                        </span>
+                        <span class="nv-note-meta">
+                            <em>@(note.FolderName ?? "Unfiled")</em>
+                            <small>@When(note.UpdatedAt)</small>
+                        </span>
+                    </a>
+                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(note)" aria-label="@($"Delete {note.Title}")">
+                        <Icon Name="trash-2" />
+                    </button>
+                </div>
             }
         </div>
     }
+
+    <ConfirmDialog @ref="confirm" />
 </div>
 
 @code {
@@ -79,6 +86,7 @@
     private string? error;
     private Guid? folderId;
     private bool loading = true;
+    private ConfirmDialog? confirm;
 
     private List<NoteListItemDto> Visible => folderId == Guid.Empty
         ? notes.Where(n => n.FolderId is null).ToList()
@@ -147,6 +155,36 @@
             var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", folderId is { } id && id != Guid.Empty ? id : null));
             await UiToast.Success(JS, "Page created");
             Nav.NavigateTo($"/notes/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task AskDelete(NoteListItemDto note)
+    {
+        if (confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            "Delete this page?",
+            $"{note.Title} leaves the vault.",
+            "Attached files go with the page.");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await NotesApi.DeleteAsync(userId, note.Id);
+            await UiToast.Success(JS, "Page deleted");
+            await Load();
         }
         catch (Exception ex)
         {

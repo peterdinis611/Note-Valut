@@ -1,0 +1,124 @@
+@if (open)
+{
+    <div class="nv-palette nv-confirm-layer" @onclick="Cancel">
+        <div class="nv-palette-card nv-confirm" role="alertdialog" aria-modal="true" aria-labelledby="@titleId" aria-describedby="@bodyId" @onclick:stopPropagation="true" @onkeydown="OnKey">
+            <div class="nv-palette-head">
+                <strong id="@titleId">@title</strong>
+                <span class="nv-kicker">esc to close</span>
+            </div>
+            <div class="nv-confirm-body">
+                <p id="@bodyId">@body</p>
+                @if (!string.IsNullOrWhiteSpace(detail))
+                {
+                    <p class="nv-confirm-detail">@detail</p>
+                }
+                <div class="nv-confirm-actions">
+                    <button type="button" class="nv-ghost" @ref="cancelButton" disabled="@busy" @onclick="Cancel">@cancelLabel</button>
+                    <button type="button" class="nv-btn-danger" disabled="@busy" @onclick="Accept">@(busy ? busyLabel : confirmLabel)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly string titleId = "nv-confirm-title-" + Guid.NewGuid().ToString("N");
+    private readonly string bodyId = "nv-confirm-body-" + Guid.NewGuid().ToString("N");
+    private bool open;
+    private bool busy;
+    private bool focusPending;
+    private string title = "Delete";
+    private string body = "";
+    private string? detail;
+    private string confirmLabel = "Delete";
+    private string cancelLabel = "Keep";
+    private string busyLabel = "Deleting…";
+    private TaskCompletionSource<bool>? pending;
+    private ElementReference cancelButton;
+
+    public async Task<bool> Ask(
+        string nextTitle,
+        string nextBody,
+        string? nextDetail = null,
+        string nextConfirm = "Delete",
+        string nextCancel = "Keep")
+    {
+        pending?.TrySetResult(false);
+        title = nextTitle;
+        body = nextBody;
+        detail = nextDetail;
+        confirmLabel = nextConfirm;
+        cancelLabel = nextCancel;
+        busy = false;
+        open = true;
+        focusPending = true;
+        pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await InvokeAsync(StateHasChanged);
+        return await pending.Task;
+    }
+
+    public void SetBusy(bool value, string? label = null)
+    {
+        busy = value;
+        if (!string.IsNullOrWhiteSpace(label))
+        {
+            busyLabel = label;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusPending || !open)
+        {
+            return;
+        }
+
+        focusPending = false;
+        try
+        {
+            await cancelButton.FocusAsync();
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            Cancel();
+        }
+    }
+
+    private void Cancel()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        Close(false);
+    }
+
+    private void Accept()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        Close(true);
+    }
+
+    private void Close(bool accepted)
+    {
+        open = false;
+        busy = false;
+        var wait = pending;
+        pending = null;
+        wait?.TrySetResult(accepted);
+    }
+}

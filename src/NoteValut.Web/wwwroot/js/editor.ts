@@ -83,8 +83,6 @@ const state: {
   toolbar: Element | null;
   tableBar: HTMLElement | null;
   palette: HTMLElement | null;
-  more: HTMLElement | null;
-  moreToggle: HTMLElement | null;
   chromeAbort: AbortController | null;
 } = {
   editor: null,
@@ -97,8 +95,6 @@ const state: {
   toolbar: null,
   tableBar: null,
   palette: null,
-  more: null,
-  moreToggle: null,
   chromeAbort: null
 };
 
@@ -169,6 +165,36 @@ function renderToolbar() {
   });
 
   if (state.tableBar) state.tableBar.hidden = !editor.isActive("table");
+
+  const style = state.root?.querySelector("[data-style-label]");
+  if (style) {
+    style.textContent = editor.isActive("heading", { level: 1 })
+      ? "Heading 1"
+      : editor.isActive("heading", { level: 2 })
+        ? "Heading 2"
+        : editor.isActive("heading", { level: 3 })
+          ? "Heading 3"
+          : "Text";
+  }
+
+  const alignIcon = state.root?.querySelector("[data-align-icon]");
+  if (alignIcon) {
+    const name = align === "center" ? "align-center" : align === "right" ? "align-right" : align === "justify" ? "align-justify" : "align-left";
+    alignIcon.innerHTML = window.noteValutIcons?.svg(name) || "";
+  }
+}
+
+async function runEditorCommand(cmd: string | null, level: string | null, value: string | null) {
+  if (cmd === "table-del" || cmd === "row-del" || cmd === "col-del") {
+    const copy = cmd === "table-del"
+      ? { title: "Delete this table?", body: "The rows and cells leave the page.", detail: "You can undo this from the editor." }
+      : cmd === "row-del"
+        ? { title: "Remove this row?", body: "The selected row leaves the table.", detail: "You can undo this from the editor." }
+        : { title: "Remove this column?", body: "The selected column leaves the table.", detail: "You can undo this from the editor." };
+    const ok = await window.noteValut.confirm({ ...copy, confirmLabel: cmd === "table-del" ? "Delete" : "Remove" });
+    if (!ok) return;
+  }
+  runCommand(cmd, level, value);
 }
 
 function runCommand(cmd: string | null, level: string | null, value: string | null) {
@@ -215,7 +241,7 @@ function runCommand(cmd: string | null, level: string | null, value: string | nu
   else if (cmd === "redo") chain.redo().run();
   else if (cmd === "link") setLink();
   if (cmd !== "color" && cmd !== "highlight") hidePalette();
-  if (cmd !== "color" && cmd !== "highlight") hideMore();
+  hideMenus();
   renderToolbar();
 }
 
@@ -231,7 +257,7 @@ function setLink() {
     return;
   }
   if (!/^(https?:|mailto:)/i.test(href)) {
-    window.noteValutToast?.error("Use an http, https, or mailto link.");
+    window.noteValutToast?.warning("Use an http, https, or mailto link.");
     return;
   }
   editor.chain().focus().extendMarkRange("link").setLink({ href, target: "_blank", rel: "noopener noreferrer" }).run();
@@ -253,7 +279,7 @@ function setImage() {
   if (next === null) return;
   const src = next.trim();
   if (!/^https?:\/\//i.test(src)) {
-    window.noteValutToast?.error("Use an http or https image URL.");
+    window.noteValutToast?.warning("Use an http or https image URL.");
     return;
   }
   editor.chain().focus().setImage({ src, alt: "Image" }).run();
@@ -364,17 +390,40 @@ function hidePalette() {
   state.palette = null;
 }
 
-function hideMore() {
-  if (state.more) state.more.hidden = true;
-  state.moreToggle?.setAttribute("aria-expanded", "false");
+function hideMenus() {
+  state.root?.querySelectorAll("[data-editor-menu]").forEach((menu) => {
+    const panel = menu.querySelector("[data-editor-menu-panel]") as HTMLElement | null;
+    const toggle = menu.querySelector("[data-editor-menu-toggle]");
+    if (panel) panel.hidden = true;
+    toggle?.setAttribute("aria-expanded", "false");
+  });
 }
 
-function toggleMore() {
-  if (!state.more || !state.moreToggle) return;
-  const open = state.more.hidden;
+function toggleMenu(toggle: Element) {
+  const menu = toggle.closest("[data-editor-menu]");
+  const panel = menu?.querySelector("[data-editor-menu-panel]") as HTMLElement | null;
+  if (!panel) return;
+  const open = panel.hidden;
   hidePalette();
-  state.more.hidden = !open;
-  state.moreToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  hideMenus();
+  if (!open) return;
+  panel.hidden = false;
+  toggle.setAttribute("aria-expanded", "true");
+  placeMenu(toggle, panel);
+}
+
+function placeMenu(toggle: Element, panel: HTMLElement) {
+  const box = toggle.getBoundingClientRect();
+  const end = Boolean(toggle.closest(".nv-editor-menu-end"));
+  panel.style.position = "fixed";
+  panel.style.top = `${Math.min(box.bottom + 6, window.innerHeight - panel.offsetHeight - 8)}px`;
+  if (end) {
+    panel.style.left = "auto";
+    panel.style.right = `${Math.max(8, window.innerWidth - box.right)}px`;
+  } else {
+    panel.style.right = "auto";
+    panel.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - panel.offsetWidth - 8))}px`;
+  }
 }
 
 function togglePalette(kind: "color" | "highlight") {
@@ -437,29 +486,28 @@ function bindChrome(root: Element) {
   state.toolbar = root.querySelector("[data-editor-toolbar]");
   state.bubble = root.querySelector("[data-editor-bubble]") as HTMLElement | null;
   state.tableBar = root.querySelector("[data-table-bar]") as HTMLElement | null;
-  state.more = root.querySelector("[data-editor-more]") as HTMLElement | null;
-  state.moreToggle = root.querySelector("[data-editor-more-toggle]") as HTMLElement | null;
   fillPalette(root.querySelector("[data-color-menu]"), textColors, "color");
   fillPalette(root.querySelector("[data-highlight-menu]"), highlights, "highlight");
   const signal = state.chromeAbort?.signal;
-  state.moreToggle?.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
-  state.moreToggle?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    toggleMore();
-  }, { signal });
+  root.querySelectorAll("[data-editor-menu-toggle]").forEach((toggle) => {
+    toggle.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
+    toggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleMenu(toggle);
+    }, { signal });
+  });
   root.querySelectorAll("[data-cmd]").forEach((button) => {
     button.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
     button.addEventListener("click", () => {
-      runCommand(button.getAttribute("data-cmd"), button.getAttribute("data-level"), button.getAttribute("data-value"));
+      void runEditorCommand(button.getAttribute("data-cmd"), button.getAttribute("data-level"), button.getAttribute("data-value"));
     }, { signal });
   });
 }
 
 function onDocPointer(event: MouseEvent) {
   const target = event.target as Node | null;
-  if (state.more && !state.more.hidden) {
-    if (!state.more.contains(target) && !state.moreToggle?.contains(target)) hideMore();
-  }
+  const openMenu = state.root?.querySelector("[data-editor-menu-panel]:not([hidden])");
+  if (openMenu && target && !openMenu.parentElement?.contains(target)) hideMenus();
   if (!state.palette) return;
   if (state.palette.contains(target)) return;
   if ((event.target as Element | null)?.closest?.("[data-cmd='color'], [data-cmd='highlight']")) return;
@@ -557,7 +605,7 @@ function onKey(event: Event) {
   const keyEvent = event as KeyboardEvent;
   if (keyEvent.key === "Escape") {
     hidePalette();
-    hideMore();
+    hideMenus();
     hideSlash();
     return;
   }
@@ -594,7 +642,7 @@ function unmountEditor() {
   window.clearTimeout(state.timer);
   hideSlash();
   hidePalette();
-  hideMore();
+  hideMenus();
   state.chromeAbort?.abort();
   state.chromeAbort = null;
   state.editor?.destroy();
@@ -605,8 +653,6 @@ function unmountEditor() {
   state.toolbar = null;
   state.bubble = null;
   state.tableBar = null;
-  state.more = null;
-  state.moreToggle = null;
 }
 
 window.noteValutEditor = {

@@ -220,7 +220,7 @@ function dashboard(home: Element | null = document.querySelector(".nv-home")) {
 function notes(page: Element | null = document.querySelector(".nv-notes")) {
   if (!page) return;
   const head = page.querySelector(".nv-notes-head");
-  const rows = page.querySelectorAll(".nv-note-row");
+  const rows = page.querySelectorAll(".nv-note-item");
 
   if (once(page)) {
     if (reduced()) {

@@ -262,7 +262,10 @@
       const updated = Boolean(state.draft?.id);
       state.draft = null;
       await loadEvents();
-      window.noteValutToast?.success(updated ? "Event updated" : "Event saved");
+      window.noteValutToast?.success({
+        message: updated ? "Event updated" : "Event saved",
+        detail: title
+      });
     } catch (error) {
       state.error = error instanceof Error ? error.message : "The calendar could not save that.";
       window.noteValutToast?.error(state.error);
@@ -271,10 +274,16 @@
   }
 
   async function deleteDraft() {
-    if (!state.draft?.id) return;
-    if (!window.confirm("Delete this event?")) return;
+    const id = state.draft?.id;
+    if (!id) return;
+    const ok = await window.noteValut.confirm({
+      title: "Delete this event?",
+      body: `${state.draft?.title || "This event"} leaves the calendar.`,
+      detail: "Tagged links to this event go with it."
+    });
+    if (!ok) return;
     try {
-      await api(`/api/events/${state.draft.id}`, { method: "DELETE" });
+      await api(`/api/events/${id}`, { method: "DELETE" });
       state.draft = null;
       await loadEvents();
       window.noteValutToast?.success("Event deleted");

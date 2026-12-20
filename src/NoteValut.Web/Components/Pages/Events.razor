@@ -134,17 +134,7 @@
                 <div class="nv-cal-panel-actions">
                     @if (draft.Id is not null)
                     {
-                        @if (confirmDelete)
-                        {
-                            <span class="nv-events-confirm">
-                                <button type="button" class="nv-cal-danger" @onclick="DeleteDraft">Delete</button>
-                                <button type="button" class="nv-ghost" @onclick="() => confirmDelete = false">Keep</button>
-                            </span>
-                        }
-                        else
-                        {
-                            <button type="button" class="nv-cal-danger" @onclick="() => confirmDelete = true">Delete</button>
-                        }
+                        <button type="button" class="nv-cal-danger" @onclick="AskDelete">Delete</button>
                     }
                     else
                     {
@@ -155,6 +145,8 @@
             </div>
         </aside>
     }
+
+    <ConfirmDialog @ref="confirm" />
 </div>
 
 @code {
@@ -170,7 +162,7 @@
     private string? formError;
     private bool loading = true;
     private bool saving;
-    private bool confirmDelete;
+    private ConfirmDialog? confirm;
     private string newTag = "";
     private Draft? draft;
     private Guid? appliedTag;
@@ -309,7 +301,6 @@
                 : []
         };
         formError = null;
-        confirmDelete = false;
         newTag = "";
     }
 
@@ -328,7 +319,6 @@
             Tags = ev.Tags.Select(tag => tag.Name).ToList()
         };
         formError = null;
-        confirmDelete = false;
         newTag = "";
     }
 
@@ -336,7 +326,6 @@
     {
         draft = null;
         formError = null;
-        confirmDelete = false;
     }
 
     private void ToggleDraftTag(string name)
@@ -439,12 +428,12 @@
                     return;
                 }
 
-                await UiToast.Success(JS, "Event updated");
+                await UiToast.Success(JS, "Event updated", title);
             }
             else
             {
                 await EventsApi.CreateAsync(userId, new CreateEventRequest(title, start, end, description, null, null, draft.Tags));
-                await UiToast.Success(JS, "Event saved");
+                await UiToast.Success(JS, "Event saved", title);
             }
 
             draft = null;
@@ -459,6 +448,26 @@
         {
             saving = false;
         }
+    }
+
+    private async Task AskDelete()
+    {
+        if (confirm is null || draft?.Id is null)
+        {
+            return;
+        }
+
+        var name = string.IsNullOrWhiteSpace(draft.Title) ? "This event" : draft.Title;
+        var confirmed = await confirm.Ask(
+            "Delete this event?",
+            $"{name} leaves the calendar.",
+            "Tagged links to this event go with it.");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        await DeleteDraft();
     }
 
     private async Task DeleteDraft()

@@ -4,17 +4,40 @@ namespace NoteValut.Web;
 
 public static class UiToast
 {
-    public static Task Success(IJSRuntime js, string message) => Show(js, "success", message);
+    public static Task Success(IJSRuntime js, string message, string? detail = null) =>
+        Show(js, "success", message, detail);
 
-    public static Task Error(IJSRuntime js, string message) => Show(js, "error", message);
+    public static Task Error(IJSRuntime js, string message, string? detail = null) =>
+        Show(js, "error", message, detail);
 
-    public static Task Info(IJSRuntime js, string message) => Show(js, "info", message);
+    public static Task Info(IJSRuntime js, string message, string? detail = null) =>
+        Show(js, "info", message, detail);
 
-    private static async Task Show(IJSRuntime js, string kind, string message)
+    public static Task Warning(IJSRuntime js, string message, string? detail = null) =>
+        Show(js, "warning", message, detail);
+
+    public static Task Dismiss(IJSRuntime js) => Invoke(js, "noteValutToast.dismiss");
+
+    private static Task Show(IJSRuntime js, string kind, string message, string? detail)
+    {
+        if (string.IsNullOrWhiteSpace(detail))
+        {
+            return Invoke(js, "noteValutToast.show", kind, message);
+        }
+
+        return Invoke(js, "noteValutToast.show", new
+        {
+            kind,
+            message,
+            detail
+        });
+    }
+
+    private static async Task Invoke(IJSRuntime js, string method, params object?[] args)
     {
         try
         {
-            await js.InvokeVoidAsync("noteValutToast.show", kind, message);
+            await js.InvokeVoidAsync(method, args);
         }
         catch (JSDisconnectedException)
         {

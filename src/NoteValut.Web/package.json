@@ -5,7 +5,7 @@
   "scripts": {
     "css": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css",
     "css:watch": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css --watch",
-    "copy:toast": "mkdir -p wwwroot/css wwwroot/build && cp node_modules/toastify-js/src/toastify.css wwwroot/css/toastify.css && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs wwwroot/build/pdf.worker.min.mjs",
+    "copy:toast": "mkdir -p wwwroot/build && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs wwwroot/build/pdf.worker.min.mjs",
     "typecheck": "tsc --noEmit",
     "editor": "esbuild wwwroot/js/editor.ts --bundle --format=iife --outfile=wwwroot/build/editor.js",
     "motion": "esbuild wwwroot/js/motion.ts --bundle --format=iife --outfile=wwwroot/build/motion.js",
@@ -18,7 +18,6 @@
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",
     "@types/node": "^26.6.12",
-    "@types/toastify-js": "^1.12.4",
     "tailwindcss": "^4.1.11",
     "typescript": "^7.1.2"
   },
@@ -47,7 +46,6 @@
     "html2pdf.js": "^0.14.0",
     "lucide": "^1.94.0",
     "pdfjs-dist": "^6.5.438",
-    "toastify-js": "^1.12.0",
     "xlsx": "^0.18.5"
   }
 }

@@ -1,0 +1,93 @@
+<section class="nv-files" aria-label="Page files">
+    <div class="nv-files-head">
+        <div>
+            <p class="nv-kicker">Files</p>
+            <h2>Attached to this page</h2>
+        </div>
+        <span class="nv-files-count">@(Files.Count == 1 ? "1 file" : $"{Files.Count} files")</span>
+    </div>
+
+    <div class="nv-uploader @(Busy ? "is-busy" : null)" data-uploader>
+        <label class="nv-uploader-well">
+            <span class="nv-uploader-mark" aria-hidden="true"><Icon Name="upload" /></span>
+            <strong>@(Busy ? "Attaching files" : "Drop files here")</strong>
+            <span>or browse from this computer. Each file opens in its own viewer.</span>
+            <span class="nv-uploader-kinds">
+                <em>Images</em>
+                <em>Video</em>
+                <em>PDF</em>
+                <em>Sheets</em>
+                <em>CSV</em>
+                <em>XML</em>
+                <em>Text</em>
+            </span>
+            <small>Up to 12 MB each</small>
+            <InputFile OnChange="OnBrowse" multiple disabled="@Busy" accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.ogg,.ogv,.mov,.m4v,.pdf,.xlsx,.xls,.csv,.xml,.txt,.md,.json,.zip,.docx" />
+        </label>
+        <div class="nv-upload-queue" data-upload-queue hidden></div>
+    </div>
+
+    <InputFile class="nv-files-image" data-image-input OnChange="OnImage" accept="image/png,image/jpeg,image/gif,image/webp" />
+
+    @if (Files.Count == 0)
+    {
+        <p class="nv-files-empty">Nothing attached yet. Drop a file onto the page or into the tray above.</p>
+    }
+    else
+    {
+        <ul class="nv-files-list">
+            @foreach (var file in Files)
+            {
+                <li>
+                    <button type="button" class="nv-file-chip" @onclick="() => OnOpen.InvokeAsync(file)">
+                        <span class="nv-file-kind"><Icon Name="@KindIcon(file.Kind)" /></span>
+                        <span class="nv-file-copy">
+                            <strong>@file.FileName</strong>
+                            <small>@KindLabel(file.Kind) · @FormatSize(file.Size)</small>
+                        </span>
+                    </button>
+                    <button type="button" class="nv-file-remove" @onclick="() => OnRemove.InvokeAsync(file)" aria-label="@($"Remove {file.FileName}")"><Icon Name="trash-2" /></button>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter] public IReadOnlyList<NoteFileDto> Files { get; set; } = [];
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> OnBrowse { get; set; }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> OnImage { get; set; }
+    [Parameter] public EventCallback<NoteFileDto> OnOpen { get; set; }
+    [Parameter] public EventCallback<NoteFileDto> OnRemove { get; set; }
+
+    private static string KindLabel(string kind) => kind switch
+    {
+        "image" => "Image",
+        "video" => "Video",
+        "pdf" => "PDF",
+        "sheet" => "Sheet",
+        "csv" => "CSV",
+        "xml" => "XML",
+        "text" => "Text",
+        _ => "File"
+    };
+
+    private static string KindIcon(string kind) => kind switch
+    {
+        "image" => "image",
+        "video" => "film",
+        "pdf" => "file-text",
+        "sheet" => "file-spreadsheet",
+        "csv" => "file-spreadsheet",
+        "xml" => "file-code",
+        "text" => "file-text",
+        _ => "file"
+    };
+
+    private static string FormatSize(long size) => size < 1024
+        ? $"{size} B"
+        : size < 1024 * 1024
+            ? $"{size / 1024.0:0.#} KB"
+            : $"{size / (1024.0 * 1024.0):0.#} MB";
+}

@@ -22,7 +22,7 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
-  <Target Name="BuildTailwind" BeforeTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)/node_modules')">
+  <Target Name="BuildTailwind" BeforeTargets="CoreCompile" Condition="Exists('$(MSBuildProjectDirectory)/node_modules')">
     <Exec Command="npm run copy:toast &amp;&amp; npm run js &amp;&amp; npm run css" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 

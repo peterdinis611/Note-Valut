@@ -68,6 +68,9 @@
                                             @onclick:stopPropagation="true"
                                             aria-label="@($"Toggle {task.Title}")"></button>
                                     <h3>@task.Title</h3>
+                                    <button type="button" class="nv-kanban-delete" @onclick="() => AskDelete(task)" @onclick:stopPropagation="true" aria-label="@($"Delete {task.Title}")">
+                                        <Icon Name="trash-2" />
+                                    </button>
                                     <Icon Name="grip-vertical" Class="nv-kanban-grip" />
                                 </div>
                                 <div class="nv-meta">
@@ -97,6 +100,8 @@
             <p class="nv-kicker nv-tasks-more">Showing the first @result.Items.Count of @result.TotalCount tasks.</p>
         }
     }
+
+    <ConfirmDialog @ref="confirm" />
 </div>
 
 @code {
@@ -115,6 +120,7 @@
     private string? error;
     private bool loading = true;
     private DotNetObjectReference<Tasks>? self;
+    private ConfirmDialog? confirm;
 
     protected override async Task OnParametersSetAsync() => await Reload();
 
@@ -210,6 +216,43 @@
                 return;
             }
 
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task AskDelete(TaskDto task)
+    {
+        if (confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            "Delete this task?",
+            $"{task.Title} leaves the board.",
+            "This cannot be undone.");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            if (!await TaskApi.DeleteAsync(userId, task.Id))
+            {
+                error = "That task is gone.";
+                await UiToast.Error(JS, error);
+                await Reload();
+                return;
+            }
+
+            await UiToast.Success(JS, "Task deleted");
             await Reload();
         }
         catch (Exception ex)

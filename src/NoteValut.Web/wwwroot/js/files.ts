@@ -548,19 +548,105 @@ async function exportPdf(title: string, html: string) {
   }
 }
 
-async function upload(noteId: string, file: File) {
-  const body = new FormData();
-  body.append("file", file, file.name);
-  const response = await fetch(`/api/notes/${noteId}/files`, {
-    method: "POST",
-    body,
-    credentials: "same-origin"
+const maxUpload = 12 * 1024 * 1024;
+
+function upload(noteId: string, file: File, onProgress?: (ratio: number) => void) {
+  return new Promise<{ id: string; fileName: string; kind: string }>((resolve, reject) => {
+    const body = new FormData();
+    body.append("file", file, file.name);
+    const request = new XMLHttpRequest();
+    request.open("POST", `/api/notes/${noteId}/files`);
+    request.withCredentials = true;
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total);
+    };
+    request.onload = () => {
+      let payload: { error?: string; id: string; fileName: string; kind: string } = { id: "", fileName: file.name, kind: "file" };
+      try {
+        payload = JSON.parse(request.responseText || "{}") as typeof payload;
+      } catch {
+        payload = { id: "", fileName: file.name, kind: "file" };
+      }
+      if (request.status < 200 || request.status >= 300) {
+        reject(new Error(payload.error || "The file could not be attached."));
+        return;
+      }
+      onProgress?.(1);
+      resolve(payload);
+    };
+    request.onerror = () => reject(new Error("The file could not be attached."));
+    request.send(body);
   });
-  const payload = await response.json().catch(() => ({})) as { error?: string; id: string; fileName: string; kind: string };
-  if (!response.ok) {
-    throw new Error(payload.error || "The file could not be attached.");
+}
+
+function queueHost() {
+  return document.querySelector("[data-upload-queue]");
+}
+
+function queueRow(file: File) {
+  const host = queueHost();
+  if (!(host instanceof HTMLElement)) return null;
+  host.hidden = false;
+  const row = document.createElement("div");
+  row.className = "nv-upload-row";
+  row.innerHTML = `<strong></strong><span>0%</span><i></i>`;
+  const name = row.querySelector("strong");
+  if (name) name.textContent = file.name;
+  host.append(row);
+  return row;
+}
+
+function setQueue(row: HTMLElement | null, ratio: number, label?: string) {
+  if (!row) return;
+  const pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
+  const text = row.querySelector("span");
+  const bar = row.querySelector("i");
+  if (text) text.textContent = label || `${pct}%`;
+  if (bar instanceof HTMLElement) bar.style.width = `${pct}%`;
+  if (label) row.classList.add("is-error");
+}
+
+function clearQueueSoon() {
+  const host = queueHost();
+  if (!(host instanceof HTMLElement)) return;
+  window.setTimeout(() => {
+    if (host.querySelector(".nv-upload-row:not(.is-error)")) {
+      host.querySelectorAll(".nv-upload-row:not(.is-error)").forEach((row) => row.remove());
+    }
+    host.hidden = host.childElementCount === 0;
+  }, 700);
+}
+
+async function attachFiles(noteId: string, files: File[], dotNet: DotNetRef, insertImages: boolean) {
+  const batch = files.slice(0, 8);
+  if (!batch.length) return;
+  let attached = 0;
+  for (const file of batch) {
+    const row = queueRow(file);
+    if (file.size <= 0 || file.size > maxUpload) {
+      setQueue(row, 1, "Too large");
+      window.noteValutToast?.warning({
+        message: `${file.name} is over 12 MB.`,
+        detail: "Choose a smaller file and try again."
+      });
+      continue;
+    }
+    try {
+      const saved = await upload(noteId, file, (ratio) => setQueue(row, ratio));
+      if (insertImages && saved.kind === "image") {
+        window.noteValutEditor?.insertImage(`/api/files/${saved.id}`, saved.fileName);
+      }
+      attached += 1;
+    } catch (error) {
+      setQueue(row, 1, "Failed");
+      window.noteValutToast?.error(error instanceof Error ? error.message : "The file could not be attached.");
+    }
   }
-  return payload;
+  if (attached) {
+    await dotNet.invokeMethodAsync("OnFilesChanged");
+    window.noteValutToast?.success(attached === 1 ? "File attached" : "Files attached");
+  }
+  clearQueueSoon();
 }
 
 function bindDrop(root: HTMLElement, noteId: string, dotNet: DotNetRef) {
@@ -580,20 +666,33 @@ function bindDrop(root: HTMLElement, noteId: string, dotNet: DotNetRef) {
   root.addEventListener("drop", async (event) => {
     stop(event);
     root.classList.remove("is-drop");
+    if ((event.target as Element | null)?.closest("[data-uploader]")) return;
     const files = [...(event.dataTransfer?.files || [])];
-    if (!files.length) return;
-    try {
-      for (const file of files) {
-        const saved = await upload(noteId, file);
-        if (saved.kind === "image") {
-          window.noteValutEditor?.insertImage(`/api/files/${saved.id}`, saved.fileName);
-        }
-      }
-      await dotNet.invokeMethodAsync("OnFilesChanged");
-      window.noteValutToast?.success(files.length === 1 ? "File attached" : "Files attached");
-    } catch (error) {
-      window.noteValutToast?.error(error instanceof Error ? error.message : "The file could not be attached.");
-    }
+    await attachFiles(noteId, files, dotNet, true);
+  });
+}
+
+function bindUploader(noteId: string, dotNet: DotNetRef) {
+  const zone = document.querySelector("[data-uploader]");
+  if (!(zone instanceof HTMLElement) || zone.dataset.ready === "1") return;
+  zone.dataset.ready = "1";
+  const stop = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  zone.addEventListener("dragover", (event) => {
+    stop(event);
+    zone.classList.add("is-over");
+  });
+  zone.addEventListener("dragleave", (event) => {
+    if (!zone.contains(event.relatedTarget as Node | null)) zone.classList.remove("is-over");
+  });
+  zone.addEventListener("drop", async (event) => {
+    stop(event);
+    zone.classList.remove("is-over");
+    document.querySelector(".nv-editor")?.classList.remove("is-drop");
+    const files = [...(event.dataTransfer?.files || [])];
+    await attachFiles(noteId, files, dotNet, false);
   });
 }
 
@@ -613,6 +712,7 @@ window.noteValutFiles = {
   exportPdf,
   upload,
   bindDrop,
+  bindUploader,
   bindPage,
   previewImage
 };

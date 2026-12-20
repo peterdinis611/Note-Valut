@@ -133,7 +133,7 @@
             open = false;
             name = "";
             busy = false;
-            await UiToast.Success(JS, "Folder created");
+            await UiToast.Success(JS, "Folder created", trimmed);
             await OnCreated.InvokeAsync(created);
         }
         catch (Exception ex)

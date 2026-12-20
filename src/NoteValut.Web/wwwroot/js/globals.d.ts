@@ -6,11 +6,23 @@ interface NoteValutIcons {
   svg(name: string, className?: string): string;
 }
 
+interface NoteValutToastOptions {
+  kind?: string;
+  title?: string;
+  message?: string;
+  detail?: string;
+  duration?: number;
+  action?: { label: string; run?: () => void };
+}
+
 interface NoteValutToast {
   show(kind: string, message: string): void;
-  success(message: string): void;
-  error(message: string): void;
-  info(message: string): void;
+  show(options: NoteValutToastOptions): void;
+  success(message: string | NoteValutToastOptions): void;
+  error(message: string | NoteValutToastOptions): void;
+  info(message: string | NoteValutToastOptions): void;
+  warning(message: string | NoteValutToastOptions): void;
+  dismiss(): void;
 }
 
 interface NoteValutEditor {
@@ -37,6 +49,7 @@ interface NoteValutFiles {
   exportPdf(title: string, html: string): Promise<void>;
   upload(noteId: string, file: File): Promise<{ id: string; fileName: string; kind: string }>;
   bindDrop(root: HTMLElement, noteId: string, dotNet: DotNetRef): void;
+  bindUploader(noteId: string, dotNet: DotNetRef): void;
   bindPage(dotNet: DotNetRef): void;
   previewImage(src: string, alt?: string): void;
 }
@@ -77,7 +90,8 @@ interface DashPos {
 
 interface DashLayout {
   __board?: number;
-  [id: string]: DashPos | number | undefined;
+  __max?: string;
+  [id: string]: DashPos | number | string | undefined;
 }
 
 interface SearchItem {
@@ -113,6 +127,11 @@ interface NoteValutApi {
   resetDashboard(): void;
   readDashboard(): DashLayout | null;
   saveDashboard(board: HTMLElement): void;
+  readRestore(widget: HTMLElement): DashPos | null;
+  syncMaximize(board: HTMLElement): void;
+  clearMaximize(board: HTMLElement): void;
+  applyMaximize(board: HTMLElement, id: string): void;
+  toggleMaximize(board: HTMLElement, widget: HTMLElement): void;
   layoutDashboard(board: HTMLElement): void;
   scaleDashboard(saved: DashLayout | null, width: number): DashLayout | null;
   pushDashboard(board: HTMLElement, pinned: HTMLElement): void;
@@ -136,6 +155,7 @@ interface NoteValutApi {
   watchTheme(): void;
   autosize(el: HTMLTextAreaElement | HTMLElement | null): void;
   landInit(): void;
+  confirm(options: { title: string; body: string; detail?: string; confirmLabel?: string; cancelLabel?: string }): Promise<boolean>;
   mountCalendar?: () => boolean;
   unmountCalendar?: () => void;
 }
