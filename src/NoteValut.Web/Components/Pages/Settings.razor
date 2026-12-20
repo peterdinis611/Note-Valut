@@ -9,11 +9,12 @@
 <PageTitle>Settings · Note-Valut</PageTitle>
 
 <div class="nv-main nv-settings">
+    <ConfirmDialog @ref="confirm" />
     <header class="nv-settings-head">
         <Icon Name="settings" Class="nv-page-icon" />
         <p class="nv-kicker">@(user?.DisplayName ?? "Vault")</p>
         <h1 class="nv-title">Settings</h1>
-        <p class="nv-kicker">Name, look, and what this vault is holding</p>
+        <p class="nv-kicker">Account, look, vault contents, and shortcuts</p>
     </header>
 
     @if (!string.IsNullOrEmpty(banner))
@@ -41,20 +42,24 @@
                 <div>
                     <strong>@user.DisplayName</strong>
                     <span>@user.Email</span>
+                    @if (demo)
+                    {
+                        <small>Demo vault</small>
+                    }
                 </div>
             </div>
             <dl class="nv-vault-counts">
                 <div>
                     <dt>Pages</dt>
-                    <dd>@vault.Notes</dd>
+                    <dd><a href="/notes">@vault.Notes</a></dd>
                 </div>
                 <div>
                     <dt>Open tasks</dt>
-                    <dd>@vault.OpenTasks <small>of @vault.Tasks</small></dd>
+                    <dd><a href="/tasks">@vault.OpenTasks <small>of @vault.Tasks</small></a></dd>
                 </div>
                 <div>
                     <dt>Events</dt>
-                    <dd>@vault.Events</dd>
+                    <dd><a href="/events">@vault.Events</a></dd>
                 </div>
                 <div>
                     <dt>Folders</dt>
@@ -66,17 +71,33 @@
                 </div>
                 <div>
                     <dt>Files</dt>
-                    <dd>@vault.Files</dd>
+                    <dd><a href="/notes">@vault.Files</a></dd>
                 </div>
             </dl>
         </section>
 
         <div class="nv-settings-layout">
             <nav class="nv-settings-nav" aria-label="Settings areas">
-                <button type="button" class="@(area == "account" ? "on" : null)" @onclick='() => SetArea("account")'>Account</button>
-                <button type="button" class="@(area == "appearance" ? "on" : null)" @onclick='() => SetArea("appearance")'>Appearance</button>
-                <button type="button" class="@(area == "workspace" ? "on" : null)" @onclick='() => SetArea("workspace")'>Workspace</button>
-                <button type="button" class="@(area == "apps" ? "on" : null)" @onclick='() => SetArea("apps")'>Connected apps</button>
+                <button type="button" class="@(area == "account" ? "on" : null)" @onclick='() => SetArea("account")'>
+                    <Icon Name="settings" />
+                    <span>Account</span>
+                </button>
+                <button type="button" class="@(area == "appearance" ? "on" : null)" @onclick='() => SetArea("appearance")'>
+                    <Icon Name="sun" />
+                    <span>Appearance</span>
+                </button>
+                <button type="button" class="@(area == "workspace" ? "on" : null)" @onclick='() => SetArea("workspace")'>
+                    <Icon Name="house" />
+                    <span>Workspace</span>
+                </button>
+                <button type="button" class="@(area == "shortcuts" ? "on" : null)" @onclick='() => SetArea("shortcuts")'>
+                    <Icon Name="search" />
+                    <span>Shortcuts</span>
+                </button>
+                <button type="button" class="@(area == "apps" ? "on" : null)" @onclick='() => SetArea("apps")'>
+                    <Icon Name="plug" />
+                    <span>Connected apps</span>
+                </button>
             </nav>
 
             <div class="nv-settings-panel">
@@ -126,6 +147,15 @@
                             </form>
                         }
                     </section>
+
+                    <section>
+                        <h2>Session</h2>
+                        <p>Signing out leaves the vault on this device until the next sign-in.</p>
+                        <form method="post" action="/account/logout">
+                            <AntiforgeryToken />
+                            <button class="nv-ghost" type="submit">Sign out</button>
+                        </form>
+                    </section>
                 }
                 else if (area == "appearance")
                 {
@@ -163,47 +193,158 @@
                             <button type="button" class="nv-chip @(calendarView == "week" ? "hot" : null)" @onclick='() => SetCalendar("week")'>Week</button>
                         </div>
                     </section>
+
+                    <section>
+                        <h2>On this browser</h2>
+                        <p>These choices stay here. They do not travel with the account.</p>
+                        <dl class="nv-settings-facts">
+                            <div>
+                                <dt>Theme</dt>
+                                <dd>@(dark ? "Dark" : "Light")</dd>
+                            </div>
+                            <div>
+                                <dt>Sidebar</dt>
+                                <dd>@(collapsed ? "Collapsed" : "Expanded")</dd>
+                            </div>
+                            <div>
+                                <dt>Calendar</dt>
+                                <dd>@(calendarView == "week" ? "Week" : "Month")</dd>
+                            </div>
+                        </dl>
+                    </section>
                 }
                 else if (area == "apps")
                 {
                     <ConnectedApps />
                 }
+                else if (area == "shortcuts")
+                {
+                    <section>
+                        <h2>Keyboard</h2>
+                        <p>These work from anywhere in the vault.</p>
+                        <dl class="nv-settings-keys">
+                            <div>
+                                <dt><kbd>⌘K</kbd></dt>
+                                <dd>Search or create a page, task, or event</dd>
+                            </div>
+                            <div>
+                                <dt><kbd>Esc</kbd></dt>
+                                <dd>Close a dialog, menu, or maximized widget</dd>
+                            </div>
+                            <div>
+                                <dt><kbd>/</kbd></dt>
+                                <dd>Open editor commands inside a page</dd>
+                            </div>
+                        </dl>
+                    </section>
+
+                    <section>
+                        <h2>Dashboard</h2>
+                        <p>Widgets stay on this browser.</p>
+                        <dl class="nv-settings-keys">
+                            <div>
+                                <dt>Drag</dt>
+                                <dd>Move a widget, or drop it onto another to swap</dd>
+                            </div>
+                            <div>
+                                <dt>Stretch</dt>
+                                <dd>Pull an edge or the corner to resize</dd>
+                            </div>
+                            <div>
+                                <dt>Maximize</dt>
+                                <dd>Open one widget across the board</dd>
+                            </div>
+                        </dl>
+                    </section>
+                }
                 else
                 {
                     <section>
                         <h2>Inside the vault</h2>
-                        <p>@vault.Habits habit@(vault.Habits == 1 ? "" : "s") · @vault.OpenTasks open of @vault.Tasks tasks</p>
-                        <div class="nv-settings-links">
-                            <a href="/notes">Pages</a>
-                            <a href="/tasks">Tasks</a>
-                            <a href="/events">Events</a>
-                            <a href="/calendar">Calendar</a>
+                        <p>@vault.Habits habit@(vault.Habits == 1 ? "" : "s") · @vault.OpenTasks open of @vault.Tasks tasks · @vault.Tags tag@(vault.Tags == 1 ? "" : "s")</p>
+                        <div class="nv-settings-rows">
+                            <a href="/dashboard">
+                                <Icon Name="house" />
+                                <span>
+                                    <strong>Dashboard</strong>
+                                    <small>Widgets for today, tasks, and recent pages</small>
+                                </span>
+                            </a>
+                            <a href="/today">
+                                <Icon Name="clock" />
+                                <span>
+                                    <strong>Today</strong>
+                                    <small>Tasks, habits, and events due today</small>
+                                </span>
+                            </a>
+                            <a href="/notes">
+                                <Icon Name="file-text" />
+                                <span>
+                                    <strong>Pages</strong>
+                                    <small>@vault.Notes pages · @vault.Files files, up to 12 MB each</small>
+                                </span>
+                            </a>
+                            <a href="/tasks">
+                                <Icon Name="square-check" />
+                                <span>
+                                    <strong>Tasks</strong>
+                                    <small>@vault.OpenTasks open of @vault.Tasks</small>
+                                </span>
+                            </a>
+                            <a href="/events">
+                                <Icon Name="calendar" />
+                                <span>
+                                    <strong>Events</strong>
+                                    <small>@vault.Events events</small>
+                                </span>
+                            </a>
+                            <a href="/calendar">
+                                <Icon Name="calendar-days" />
+                                <span>
+                                    <strong>Calendar</strong>
+                                    <small>Week and month, with the events written there</small>
+                                </span>
+                            </a>
+                            <a href="/upcoming">
+                                <Icon Name="clock" />
+                                <span>
+                                    <strong>Upcoming</strong>
+                                    <small>The next few days from the calendar</small>
+                                </span>
+                            </a>
+                            <a href="/logs">
+                                <Icon Name="scroll-text" />
+                                <span>
+                                    <strong>Logs</strong>
+                                    <small>Requests, warnings, and errors from this vault</small>
+                                </span>
+                            </a>
                         </div>
+                    </section>
+
+                    <section>
+                        <h2>Folders and tags</h2>
+                        <p>Folders and tags live in the sidebar. Open one to see what it holds.</p>
+                        <dl class="nv-settings-facts">
+                            <div>
+                                <dt>Folders</dt>
+                                <dd>@vault.Folders</dd>
+                            </div>
+                            <div>
+                                <dt>Tags</dt>
+                                <dd>@vault.Tags</dd>
+                            </div>
+                            <div>
+                                <dt>Files</dt>
+                                <dd>@vault.Files</dd>
+                            </div>
+                        </dl>
                     </section>
 
                     <section>
                         <h2>Dashboard layout</h2>
                         <p>Widgets go back to the starting arrangement on this browser.</p>
-                        @if (confirmReset)
-                        {
-                            <div class="nv-settings-confirm">
-                                <button type="button" class="nv-ghost" @onclick="ResetDashboard">Reset layout</button>
-                                <button type="button" class="nv-ghost" @onclick="() => confirmReset = false">Keep layout</button>
-                            </div>
-                        }
-                        else
-                        {
-                            <button type="button" class="nv-ghost" @onclick="() => confirmReset = true">Reset dashboard layout</button>
-                        }
-                    </section>
-
-                    <section>
-                        <h2>Session</h2>
-                        <p>Signing out leaves the vault on this device until the next sign-in.</p>
-                        <form method="post" action="/account/logout">
-                            <AntiforgeryToken />
-                            <button class="nv-ghost" type="submit">Sign out</button>
-                        </form>
+                        <button type="button" class="nv-ghost" @onclick="ResetDashboard">Reset dashboard layout</button>
                     </section>
                 }
             </div>
@@ -220,19 +361,19 @@
     private bool demo;
     private bool dark = true;
     private bool collapsed;
-    private bool confirmReset;
     private string area = "account";
     private string calendarView = "month";
     private string? banner;
     private string? saved;
     private AuthUserDto? user;
     private VaultSummaryDto? vault;
+    private ConfirmDialog? confirm;
 
     private string Initial => string.IsNullOrWhiteSpace(user?.DisplayName) ? "N" : user.DisplayName[..1].ToUpperInvariant();
 
     protected override async Task OnParametersSetAsync()
     {
-        area = Area is "appearance" or "workspace" or "apps" ? Area : "account";
+        area = Area is "appearance" or "workspace" or "apps" or "shortcuts" ? Area : "account";
         banner = Error switch
         {
             "name" => "Enter a name of at most 80 characters.",
@@ -294,7 +435,6 @@
     private void SetArea(string next)
     {
         area = next;
-        confirmReset = false;
         Nav.NavigateTo($"/settings?area={next}", replace: true);
     }
 
@@ -318,8 +458,15 @@
 
     private async Task ResetDashboard()
     {
+        if (confirm is null) return;
+        var ok = await confirm.Ask(
+            "Reset dashboard layout?",
+            "Widgets go back to the starting arrangement on this browser.",
+            null,
+            "Reset layout",
+            "Keep layout");
+        if (!ok) return;
         await JS.InvokeVoidAsync("noteValut.resetDashboard");
-        confirmReset = false;
         await UiToast.Success(JS, "Dashboard layout reset");
     }
 }

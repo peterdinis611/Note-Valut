@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NoteValut.Application\NoteValut.Application.csproj" />
     <ProjectReference Include="..\NoteValut.Infrastructure\NoteValut.Infrastructure.csproj" />
+    <ProjectReference Include="..\NoteValut.Logs\NoteValut.Logs.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -3,6 +3,7 @@
     <Project Path="src/NoteValut.Application/NoteValut.Application.csproj" />
     <Project Path="src/NoteValut.Domain/NoteValut.Domain.csproj" />
     <Project Path="src/NoteValut.Infrastructure/NoteValut.Infrastructure.csproj" />
+    <Project Path="src/NoteValut.Logs/NoteValut.Logs.csproj" />
     <Project Path="src/NoteValut.Web/NoteValut.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">

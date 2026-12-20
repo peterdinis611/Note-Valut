@@ -73,6 +73,10 @@
                 <Icon Name="settings" Class="nv-ico" />
                 <span class="nv-label">Settings</span>
             </NavLink>
+            <NavLink href="/logs" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Logs">
+                <Icon Name="scroll-text" Class="nv-ico" />
+                <span class="nv-label">Logs</span>
+            </NavLink>
         </nav>
 
         <div class="nv-side-group">
@@ -339,6 +343,7 @@
             "tasks" => "Workspace / Tasks",
             "events" => "Workspace / Events",
             "settings" => "Workspace / Settings",
+            "logs" => "Workspace / Logs",
             _ => "Workspace"
         };
     }

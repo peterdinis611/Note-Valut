@@ -83,7 +83,8 @@ const names = [
   "maximize",
   "minimize",
   "rotate-cw",
-  "film"
+  "film",
+  "scroll-text"
 ];
 
 type LucideNode = [string, SVGProps?, LucideNode[]?];

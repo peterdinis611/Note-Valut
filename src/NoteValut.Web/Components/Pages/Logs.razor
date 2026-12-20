@@ -1,0 +1,158 @@
+@page "/logs"
+@attribute [Authorize]
+@inject IAppLogStore LogsStore
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+
+<PageTitle>Logs · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-logs">
+    <ConfirmDialog @ref="confirm" />
+    <header class="nv-logs-head">
+        <div>
+            <Icon Name="scroll-text" Class="nv-page-icon" />
+            <p class="nv-kicker">Application</p>
+            <h1 class="nv-title">Logs</h1>
+            <p class="nv-kicker">@entries.Count shown · requests, warnings, and errors</p>
+        </div>
+        <div class="nv-logs-actions">
+            <button type="button" class="nv-ghost" @onclick="Reload">Refresh</button>
+            <button type="button" class="nv-ghost" @onclick="ClearMine">Clear my logs</button>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    <div class="nv-filters">
+        <input class="nv-input" placeholder="Filter logs" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
+        <div class="nv-logs-levels" role="tablist" aria-label="Log level">
+            <button type="button" class="nv-chip @(level is null ? "hot" : null)" @onclick="() => SetLevel(null)">All</button>
+            <button type="button" class="nv-chip @(level == "Information" ? "hot" : null)" @onclick='() => SetLevel("Information")'>Info</button>
+            <button type="button" class="nv-chip @(level == "Warning" ? "hot" : null)" @onclick='() => SetLevel("Warning")'>Warning</button>
+            <button type="button" class="nv-chip @(level == "Error" ? "hot" : null)" @onclick='() => SetLevel("Error")'>Error</button>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <PageReload Label="Opening logs" />
+    }
+    else if (entries.Count == 0)
+    {
+        <p class="nv-empty">No logs match this view.</p>
+    }
+    else
+    {
+        <ol class="nv-log-list">
+            @foreach (var entry in entries)
+            {
+                <li @key="entry.Id" class="nv-log @LevelClass(entry.Level)">
+                    <button type="button" class="nv-log-row" @onclick="() => Toggle(entry.Id)">
+                        <time datetime="@entry.At.ToString("O")">@entry.At.ToLocalTime().ToString("HH:mm:ss")</time>
+                        <span class="nv-log-level">@LevelLabel(entry.Level)</span>
+                        <span class="nv-log-copy">
+                            <strong>@entry.Message</strong>
+                            <small>@entry.Category</small>
+                        </span>
+                    </button>
+                    @if (openId == entry.Id)
+                    {
+                        <div class="nv-log-detail">
+                            <p>@entry.Message</p>
+                            <p>@entry.At.ToLocalTime().ToString("d MMM yyyy · HH:mm:ss")</p>
+                            @if (!string.IsNullOrWhiteSpace(entry.Path))
+                            {
+                                <p>@entry.Path</p>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(entry.Exception))
+                            {
+                                <pre>@entry.Exception</pre>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    private ConfirmDialog? confirm;
+    private bool loading = true;
+    private string? error;
+    private string search = "";
+    private string? level;
+    private long? openId;
+    private List<AppLogEntry> entries = [];
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    private async Task Reload()
+    {
+        loading = entries.Count == 0;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            entries = LogsStore.Query(new AppLogQuery(userId, level, search)).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SetLevel(string? next)
+    {
+        level = next;
+        await Reload();
+    }
+
+    private void Toggle(long id) => openId = openId == id ? null : id;
+
+    private async Task ClearMine()
+    {
+        if (confirm is null) return;
+        var ok = await confirm.Ask(
+            "Clear your logs?",
+            "This removes log entries tied to this account. System entries stay.",
+            null,
+            "Clear logs",
+            "Keep logs");
+        if (!ok) return;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var removed = LogsStore.Clear(userId);
+            await Reload();
+            await UiToast.Success(JS, removed == 1 ? "1 log cleared" : $"{removed} logs cleared");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private static string LevelLabel(string value) => value switch
+    {
+        "Warning" => "Warning",
+        "Error" or "Critical" => "Error",
+        _ => "Info"
+    };
+
+    private static string LevelClass(string value) => value switch
+    {
+        "Warning" => "is-warn",
+        "Error" or "Critical" => "is-error",
+        _ => "is-info"
+    };
+}

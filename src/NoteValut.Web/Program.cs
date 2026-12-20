@@ -7,6 +7,7 @@ using NoteValut.Infrastructure;
 using NoteValut.Infrastructure.Data;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
+using NoteValut.Logs;
 using NoteValut.Web.Api;
 using NoteValut.Web.Auth;
 using NoteValut.Web.Components;
@@ -14,6 +15,7 @@ using NoteValut.Web.Components;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddAppLogs(builder.Configuration.GetConnectionString("Logs") ?? "Data Source=notevalut-logs.db");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddScoped<JwtTokenService>();
@@ -90,6 +92,17 @@ builder.Services.AddRazorComponents()
 var app = builder.Build();
 
 await DatabaseSeeder.SeedAsync(app.Services);
+app.Services.GetRequiredService<IAppLogStore>().Write(new AppLogEntry(
+    0,
+    DateTimeOffset.UtcNow,
+    "Information",
+    "NoteValut.Logs",
+    "Note-Valut started",
+    null,
+    null,
+    null,
+    null,
+    null));
 
 if (!app.Environment.IsDevelopment())
 {
@@ -126,6 +139,7 @@ app.Use(async (http, next) =>
 });
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAppLogs();
 app.UseAntiforgery();
 
 app.MapAuthEndpoints();

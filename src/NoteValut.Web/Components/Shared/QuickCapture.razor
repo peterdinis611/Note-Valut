@@ -166,7 +166,8 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             var catalog = (await Search.CatalogAsync(userId)).ToList();
-            catalog.Add(new SearchCatalogItemDto("settings", Guid.Empty, "Settings", "Vault name, theme, and layout", "settings account appearance workspace connected apps"));
+            catalog.Add(new SearchCatalogItemDto("settings", Guid.Empty, "Settings", "Vault name, theme, layout, and shortcuts", "settings account appearance workspace shortcuts connected apps"));
+            catalog.Add(new SearchCatalogItemDto("logs", Guid.Empty, "Logs", "Application requests, warnings, and errors", "logs application errors warnings"));
             await JS.InvokeVoidAsync("noteValut.setSearchIndex", catalog);
             catalogReady = true;
             error = null;
@@ -289,6 +290,7 @@
             "note" => $"/notes/{hit.Id}",
             "event" => "/events",
             "settings" => "/settings",
+            "logs" => "/logs",
             _ => "/tasks"
         });
     }
