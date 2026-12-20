@@ -56,6 +56,9 @@ window.noteValut = {
       window.__nvCaptureRef.invokeMethodAsync("OpenCapture");
     }
   },
+  hideBoot() {
+    document.documentElement.classList.remove("nv-booting");
+  },
   isDark() {
     return document.documentElement.classList.contains("dark");
   },

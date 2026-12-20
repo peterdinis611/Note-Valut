@@ -63,6 +63,29 @@ public sealed class EventService(NoteValutDbContext db) : IEventService
         return Map(entity);
     }
 
+    public async Task<EventDto?> UpdateAsync(string userId, Guid id, UpdateEventRequest request, CancellationToken ct = default)
+    {
+        var errors = new List<string>();
+        var title = PlannerRules.RequireTitle(request.Title, "Title", errors);
+        var description = PlannerRules.OptionalDescription(request.Description, errors);
+        PlannerRules.ValidateEventTimes(request.Start, request.End, errors);
+        PlannerRules.Ensure(errors);
+
+        var entity = await db.Events.FirstOrDefaultAsync(e => e.UserId == userId && e.Id == id, ct);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        entity.Title = title;
+        entity.Start = request.Start;
+        entity.End = request.End;
+        entity.Description = description;
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Map(entity);
+    }
+
     public async Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default)
     {
         var entity = await db.Events.FirstOrDefaultAsync(e => e.UserId == userId && e.Id == id, ct);

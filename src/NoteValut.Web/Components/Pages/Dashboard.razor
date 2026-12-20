@@ -254,7 +254,8 @@
         notes = (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 6 })).ToList();
         folderNames = (await Folders.ListAsync(userId)).ToDictionary(f => f.Id, f => f.Name);
 
-        var start = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue));
+        var localStart = today.ToDateTime(TimeOnly.MinValue);
+        var start = new DateTimeOffset(localStart, TimeZoneInfo.Local.GetUtcOffset(localStart));
         todayEvents = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = start, To = start.AddDays(1) })).ToList();
         weekEvents = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = start.AddDays(1), To = start.AddDays(8) })).ToList();
 

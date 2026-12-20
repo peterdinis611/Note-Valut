@@ -72,6 +72,12 @@ public sealed record CreateEventRequest(
     Guid? TaskId,
     Guid? NoteId);
 
+public sealed record UpdateEventRequest(
+    string Title,
+    DateTimeOffset Start,
+    DateTimeOffset End,
+    string? Description);
+
 public sealed record CreateNoteRequest(string Title, Guid? FolderId);
 
 public sealed record SaveNoteBlockRequest(Guid? Id, NoteBlockKind Kind, string Text, bool IsChecked, int SortOrder);

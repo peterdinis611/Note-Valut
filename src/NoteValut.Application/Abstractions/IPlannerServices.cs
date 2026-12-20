@@ -23,6 +23,7 @@ public interface IEventService
 {
     Task<IReadOnlyList<EventDto>> ListRangeAsync(string userId, EventRangeQuery query, CancellationToken ct = default);
     Task<EventDto> CreateAsync(string userId, CreateEventRequest request, CancellationToken ct = default);
+    Task<EventDto?> UpdateAsync(string userId, Guid id, UpdateEventRequest request, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
 }
 

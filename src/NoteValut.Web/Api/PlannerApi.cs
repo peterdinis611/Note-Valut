@@ -33,6 +33,15 @@ public static class PlannerApi
         api.MapPost("/events", async (ICurrentUser user, IEventService events, CreateEventRequest request) =>
             Results.Ok(await events.CreateAsync(user.UserId, request)));
 
+        api.MapPut("/events/{id:guid}", async (Guid id, ICurrentUser user, IEventService events, UpdateEventRequest request) =>
+        {
+            var updated = await events.UpdateAsync(user.UserId, id, request);
+            return updated is null ? Results.NotFound(new { error = "That event is gone." }) : Results.Ok(updated);
+        });
+
+        api.MapDelete("/events/{id:guid}", async (Guid id, ICurrentUser user, IEventService events) =>
+            await events.DeleteAsync(user.UserId, id) ? Results.NoContent() : Results.NotFound(new { error = "That event is gone." }));
+
         api.MapGet("/search", async (ICurrentUser user, ISearchService search, string q, int limit = 12) =>
             Results.Ok(await search.SearchAsync(user.UserId, new SearchQuery { Term = q, Limit = limit })));
 

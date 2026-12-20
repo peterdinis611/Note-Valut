@@ -4,6 +4,8 @@
 @inject IEventService Events
 @inject AuthenticationStateProvider Auth
 
+<PageTitle>Upcoming · Note-Valut</PageTitle>
+
 <div class="nv-main">
     <p class="nv-page-icon" aria-hidden="true">📅</p>
     <p class="nv-kicker">Next seven days</p>
@@ -13,38 +15,45 @@
         <p class="nv-error nv-banner" role="alert">@error</p>
     }
 
-    @for (var i = 0; i < 7; i++)
+    @if (loading)
     {
-        var day = today.AddDays(i);
-        var dayTasks = tasks.Where(t => t.DueDate == day).ToList();
-        var dayEvents = events.Where(e => DateOnly.FromDateTime(e.Start.LocalDateTime) == day).ToList();
-        <section style="margin-top:28px">
-            <p class="nv-kicker">@day.ToString("dddd, d MMM")</p>
-            @if (dayTasks.Count == 0 && dayEvents.Count == 0)
-            {
-                <p class="nv-empty">Clear.</p>
-            }
-            @foreach (var task in dayTasks)
-            {
-                <article class="nv-item @(task.Status == WorkStatus.Done ? "done" : null)">
-                    <span class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"></span>
-                    <div>
-                        <h3>@task.Title</h3>
-                        <div class="nv-meta"><span>Task</span></div>
-                    </div>
-                </article>
-            }
-            @foreach (var ev in dayEvents)
-            {
-                <article class="nv-item">
-                    <span class="nv-dot"></span>
-                    <div>
-                        <h3>@ev.Title</h3>
-                        <div class="nv-meta"><span>@ev.Start.ToLocalTime().ToString("HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</span></div>
-                    </div>
-                </article>
-            }
-        </section>
+        <PageReload Label="Loading the week from the calendar" />
+    }
+    else
+    {
+        @for (var i = 0; i < 7; i++)
+        {
+            var day = today.AddDays(i);
+            var dayTasks = tasks.Where(t => t.DueDate == day).ToList();
+            var dayEvents = EventsOn(day);
+            <section style="margin-top:28px">
+                <p class="nv-kicker">@day.ToString("dddd, d MMM")</p>
+                @if (dayTasks.Count == 0 && dayEvents.Count == 0)
+                {
+                    <p class="nv-empty">Clear.</p>
+                }
+                @foreach (var task in dayTasks)
+                {
+                    <article class="nv-item @(task.Status == WorkStatus.Done ? "done" : null)">
+                        <span class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"></span>
+                        <div>
+                            <h3>@task.Title</h3>
+                            <div class="nv-meta"><span>Task</span></div>
+                        </div>
+                    </article>
+                }
+                @foreach (var ev in dayEvents)
+                {
+                    <article class="nv-item">
+                        <span class="nv-dot"></span>
+                        <div>
+                            <h3><a href="/calendar">@ev.Title</a></h3>
+                            <div class="nv-meta"><span>@ev.Start.ToLocalTime().ToString("HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</span></div>
+                        </div>
+                    </article>
+                }
+            </section>
+        }
     }
 </div>
 
@@ -53,6 +62,7 @@
     private List<TaskDto> tasks = [];
     private List<EventDto> events = [];
     private string? error;
+    private bool loading = true;
 
     protected override async Task OnInitializedAsync()
     {
@@ -66,12 +76,32 @@
                 DueTo = today.AddDays(6)
             })).Items.ToList();
 
-            var from = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue));
+            var from = LocalDayStart(today);
             events = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(7) })).ToList();
         }
         catch (Exception ex)
         {
             error = UiError.From(ex);
         }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private List<EventDto> EventsOn(DateOnly day)
+    {
+        var start = LocalDayStart(day);
+        var end = start.AddDays(1);
+        return events
+            .Where(e => e.Start < end && e.End > start)
+            .OrderBy(e => e.Start)
+            .ToList();
+    }
+
+    private static DateTimeOffset LocalDayStart(DateOnly day)
+    {
+        var local = day.ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
     }
 }

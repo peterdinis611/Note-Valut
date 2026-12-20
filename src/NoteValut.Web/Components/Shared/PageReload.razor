@@ -1,0 +1,16 @@
+<div class="nv-reload" role="status" aria-live="polite">
+    <div class="nv-reload-mark" aria-hidden="true">
+        <span></span>
+        <span></span>
+    </div>
+    <p>@Label</p>
+    <div class="nv-reload-lines" aria-hidden="true">
+        <i></i>
+        <i></i>
+        <i></i>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Opening the page";
+}

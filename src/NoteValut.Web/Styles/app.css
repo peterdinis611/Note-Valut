@@ -87,6 +87,132 @@ html.dark:has(.nv-land-shell) body {
 
 #blazor-error-ui { display: none; }
 
+.nv-boot { display: none; }
+
+html.nv-booting .nv-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+html.nv-booting body { overflow: hidden; }
+
+.nv-reload {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(280px, 100%);
+  padding: 28px 16px;
+  text-align: center;
+}
+
+.nv-reload p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.nv-reload-mark {
+  position: relative;
+  width: 42px;
+  height: 42px;
+}
+
+.nv-reload-mark span {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  animation: nv-reload-pulse 1.4s ease-in-out infinite;
+}
+
+.nv-reload-mark span:last-child {
+  inset: 8px;
+  border-color: var(--accent);
+  border-radius: 8px;
+  animation-delay: 0.18s;
+}
+
+.nv-reload-lines {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+}
+
+.nv-reload-lines i {
+  display: block;
+  height: 8px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--bg-soft), var(--bg-hover), var(--bg-soft));
+  background-size: 200% 100%;
+  animation: nv-reload-sheen 1.3s linear infinite;
+}
+
+.nv-reload-lines i:nth-child(2) { width: 82%; justify-self: center; animation-delay: 0.12s; }
+.nv-reload-lines i:nth-child(3) { width: 64%; justify-self: center; animation-delay: 0.24s; }
+
+.nv-route-load {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  height: 2px;
+  margin-bottom: -2px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.nv-route-load.show { opacity: 1; }
+
+.nv-route-load.show::after {
+  content: "";
+  display: block;
+  width: 36%;
+  height: 100%;
+  background: var(--accent);
+  animation: nv-route-slide 0.9s ease-in-out infinite;
+}
+
+.nv-cal-page { position: relative; }
+
+.nv-cal-page > .nv-reload {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  place-content: center;
+  background: var(--bg);
+}
+
+.nv-cal-page:has(.nv-cal-bar) > .nv-reload { display: none; }
+
+.nv-item h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nv-empty a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+@keyframes nv-reload-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(0.92); opacity: 1; }
+}
+
+@keyframes nv-reload-sheen {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@keyframes nv-route-slide {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(280%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-reload-mark span,
+  .nv-reload-lines i,
+  .nv-route-load.show::after { animation: none; }
+}
+
 * { box-sizing: border-box; }
 
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -1373,6 +1499,380 @@ html.dark .nv-btn { background: #e3e2e0; color: #191919; }
 
 .nv-event p { margin: 0; }
 .nv-event small { color: var(--mute); }
+
+.nv-stage:has(.nv-cal-page) { overflow: hidden; }
+
+.nv-cal-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 8px 16px 16px;
+}
+
+.nv-cal {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nv-cal-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nv-cal-kicker {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-cal-bar h1 {
+  margin: 2px 0 0;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+.nv-cal-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.nv-cal-tools button,
+.nv-cal-switch button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.nv-cal-switch {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-side);
+}
+
+.nv-cal-switch button {
+  border: 0;
+  background: transparent;
+}
+
+.nv-cal-switch button[aria-selected="true"] {
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.nv-cal-new,
+.nv-cal-save {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.nv-cal-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.nv-cal-board.is-loading { opacity: 0.72; }
+
+.nv-cal-dow,
+.nv-cal-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.nv-cal-dow {
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-side);
+}
+
+.nv-cal-dow span {
+  padding: 8px 10px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.nv-cal-month {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+
+.nv-cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nv-cal-day:nth-child(7n) { border-right: 0; }
+.nv-cal-day:hover { background: var(--bg-hover); }
+.nv-cal-day.is-outside { color: var(--faint); background: color-mix(in srgb, var(--bg-side) 55%, var(--bg)); }
+.nv-cal-day.is-today .nv-cal-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.nv-cal-num {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.nv-cal-events {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.nv-cal-chip,
+.nv-cal-block {
+  display: block;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nv-cal-chip {
+  padding: 3px 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nv-cal-chip:hover,
+.nv-cal-block:hover { filter: brightness(1.08); }
+
+.nv-cal-chip small,
+.nv-cal-block small {
+  margin-right: 6px;
+  color: var(--mute);
+}
+
+.nv-cal-more {
+  color: var(--mute);
+  font-size: 11px;
+}
+
+.nv-cal-week {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nv-cal-week-head,
+.nv-cal-week-body {
+  display: grid;
+  grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+}
+
+.nv-cal-week-head {
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-side);
+}
+
+.nv-cal-week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nv-cal-week-day small { color: var(--mute); }
+.nv-cal-week-day.is-today strong {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.nv-cal-week-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.nv-cal-hours,
+.nv-cal-col {
+  position: relative;
+}
+
+.nv-cal-hours span {
+  display: block;
+  height: 48px;
+  padding-right: 8px;
+  color: var(--faint);
+  font-size: 11px;
+  text-align: right;
+}
+
+.nv-cal-col { border-left: 1px solid var(--line); }
+
+.nv-cal-slot {
+  display: block;
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  cursor: pointer;
+}
+
+.nv-cal-slot:hover { background: var(--bg-hover); }
+
+.nv-cal-block {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+}
+
+.nv-cal-block small {
+  margin-right: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nv-cal-block strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.nv-cal-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  width: min(360px, 100%);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-float);
+}
+
+.nv-cal-panel form,
+.nv-cal-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nv-cal-panel form { gap: 12px; height: 100%; }
+
+.nv-cal-panel-head,
+.nv-cal-panel-actions,
+.nv-cal-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nv-cal-panel h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.nv-cal-panel label {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-cal-panel input,
+.nv-cal-panel textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  padding: 8px 10px;
+}
+
+.nv-cal-times label { flex: 1; }
+
+.nv-cal-icon,
+.nv-cal-danger {
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+
+.nv-cal-danger { color: #c4554d; }
+
+.nv-cal-save {
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .nv-cal-bar { flex-direction: column; align-items: stretch; }
+  .nv-cal-tools { justify-content: flex-start; }
+  .nv-cal-chip small { display: none; }
+  .nv-cal-page { padding: 8px; }
+}
 
 .nv-note-card {
   display: block;

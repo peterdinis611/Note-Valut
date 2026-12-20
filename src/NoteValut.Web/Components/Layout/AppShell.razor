@@ -186,6 +186,7 @@
     </aside>
 
     <div class="nv-stage">
+        <div class="nv-route-load @(navigating ? "show" : null)" aria-hidden="true"></div>
         <header class="nv-top">
             <button class="nv-side-open" type="button" @onclick="ToggleSide" data-tip="Expand sidebar" aria-label="Expand sidebar" tabindex="@(collapsed ? 0 : -1)" aria-hidden="@(collapsed ? "false" : "true")">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 6l6 6-6 6"/></svg>
@@ -210,6 +211,8 @@
     private bool sideMotion;
     private bool addingFolder;
     private bool recentOpen = true;
+    private bool navigating;
+    private IDisposable? locationChanging;
     private bool foldersOpen = true;
     private bool tagsOpen = true;
     private string Crumb => CrumbFor(Nav.ToBaseRelativePath(Nav.Uri));
@@ -226,6 +229,7 @@
     protected override async Task OnInitializedAsync()
     {
         Nav.LocationChanged += OnLocationChanged;
+        locationChanging = Nav.RegisterLocationChangingHandler(OnLocationChanging);
         var state = await Auth.GetAuthenticationStateAsync();
         workspaceName = state.User.Identity?.Name ?? "Workspace";
         await ReloadSidebar();
@@ -250,9 +254,16 @@
         }
     }
 
+    private async ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        navigating = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
     private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         navOpen = false;
+        navigating = false;
         await ReloadSidebar();
         await InvokeAsync(StateHasChanged);
     }
@@ -374,5 +385,9 @@
         }
     }
 
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        locationChanging?.Dispose();
+    }
 }

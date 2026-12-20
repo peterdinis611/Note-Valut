@@ -20,15 +20,25 @@
             document.documentElement.classList.toggle('dark', dark);
             document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
             document.documentElement.classList.toggle('nv-side-pre', localStorage.getItem('nv-side') === 'collapsed');
+            document.documentElement.classList.add('nv-booting');
+            window.setTimeout(function () { document.documentElement.classList.remove('nv-booting'); }, 8000);
         })();
     </script>
 </head>
 
 <body>
+    <div id="nv-boot" class="nv-boot" role="status" aria-live="polite">
+        <div class="nv-reload">
+            <div class="nv-reload-mark" aria-hidden="true"><span></span><span></span></div>
+            <p>Opening the vault</p>
+            <div class="nv-reload-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+    </div>
     <Routes @rendermode="InteractiveServer" />
     <ReconnectModal />
+    <script src="js/notevalut.js?v=21"></script>
+    <script src="js/calendar.js?v=2"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script src="js/notevalut.js?v=20"></script>
     <script>window.noteValut && window.noteValut.watchTheme(); window.noteValut && window.noteValut.bindSideTips();</script>
 </body>
 

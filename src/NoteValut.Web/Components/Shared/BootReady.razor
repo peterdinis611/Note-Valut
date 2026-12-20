@@ -1,0 +1,25 @@
+@inject IJSRuntime JS
+
+@code {
+    private bool hidden;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || hidden)
+        {
+            return;
+        }
+
+        hidden = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.hideBoot");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+}

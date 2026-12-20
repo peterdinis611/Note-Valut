@@ -19,62 +19,40 @@
     display: block;
 }
 
-
 #components-reconnect-modal {
-    background-color: #ffffff;
-    color: #37352f;
-    width: 20rem;
-    margin: 20vh auto;
-    padding: 2rem;
-    border: 1px solid rgba(55, 53, 47, 0.16);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(15, 15, 15, 0.08), 0 1px 2px rgba(15, 15, 15, 0.06);
+    width: min(22rem, calc(100vw - 32px));
+    margin: 18vh auto;
+    padding: 28px 24px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--bg-elev);
+    color: var(--text);
+    box-shadow: var(--shadow-float);
     opacity: 0;
     transition: display 0.18s allow-discrete, overlay 0.18s allow-discrete;
     animation: components-reconnect-modal-fadeOutOpacity 0.18s both;
-    &[open]
+}
 
-{
+#components-reconnect-modal[open] {
     animation: components-reconnect-modal-fadeInOpacity 0.18s ease;
     animation-fill-mode: both;
 }
 
-}
-
 #components-reconnect-modal::backdrop {
-    background-color: rgba(15, 15, 15, 0.28);
+    background-color: color-mix(in srgb, var(--bg) 35%, rgba(15, 15, 15, 0.45));
+    backdrop-filter: blur(8px);
     animation: components-reconnect-modal-fadeInOpacity 0.18s ease;
     opacity: 1;
 }
 
-@keyframes components-reconnect-modal-slideUp {
-    0% {
-        transform: translateY(30px) scale(0.95);
-    }
-
-    100% {
-        transform: translateY(0);
-    }
-}
-
 @keyframes components-reconnect-modal-fadeInOpacity {
-    0% {
-        opacity: 0;
-    }
-
-    100% {
-        opacity: 1;
-    }
+    0% { opacity: 0; }
+    100% { opacity: 1; }
 }
 
 @keyframes components-reconnect-modal-fadeOutOpacity {
-    0% {
-        opacity: 1;
-    }
-
-    100% {
-        opacity: 0;
-    }
+    0% { opacity: 1; }
+    100% { opacity: 0; }
 }
 
 .components-reconnect-container {
@@ -86,74 +64,64 @@
 
 #components-reconnect-modal p {
     margin: 0;
+    color: var(--mute);
     text-align: center;
 }
 
 #components-reconnect-modal button {
     border: 0;
-    background-color: #37352f;
-    color: white;
+    background-color: var(--text);
+    color: var(--bg);
     min-height: 32px;
     padding: 6px 12px;
-    border-radius: 4px;
+    border-radius: 6px;
+    cursor: pointer;
 }
 
-    #components-reconnect-modal button:hover {
-        background-color: #2c2b28;
-    }
-
-    #components-reconnect-modal button:active {
-        background-color: #37352f;
-    }
+#components-reconnect-modal button:hover {
+    filter: brightness(1.08);
+}
 
 .components-rejoining-animation {
     position: relative;
-    width: 80px;
-    height: 80px;
+    width: 42px;
+    height: 42px;
 }
 
-    .components-rejoining-animation div {
-        position: absolute;
-        border: 1.5px solid rgba(55, 53, 47, 0.28);
-        opacity: 1;
-        border-radius: 50%;
-        animation: components-rejoining-animation 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
-    }
+.components-rejoining-animation div {
+    position: absolute;
+    border: 1.5px solid var(--accent);
+    opacity: 1;
+    border-radius: 12px;
+    animation: components-rejoining-animation 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
 
-        .components-rejoining-animation div:nth-child(2) {
-            animation-delay: -0.5s;
-        }
+.components-rejoining-animation div:nth-child(2) {
+    animation-delay: -0.5s;
+}
 
 @keyframes components-rejoining-animation {
     0% {
-        top: 40px;
-        left: 40px;
-        width: 0;
-        height: 0;
-        opacity: 0;
-    }
-
-    4.9% {
-        top: 40px;
-        left: 40px;
+        top: 21px;
+        left: 21px;
         width: 0;
         height: 0;
         opacity: 0;
     }
 
     5% {
-        top: 40px;
-        left: 40px;
+        top: 21px;
+        left: 21px;
         width: 0;
         height: 0;
         opacity: 1;
     }
 
     100% {
-        top: 0px;
-        left: 0px;
-        width: 80px;
-        height: 80px;
+        top: 0;
+        left: 0;
+        width: 42px;
+        height: 42px;
         opacity: 0;
     }
 }
