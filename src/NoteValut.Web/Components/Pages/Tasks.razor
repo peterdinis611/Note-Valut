@@ -1,0 +1,139 @@
+@page "/tasks"
+@attribute [Authorize]
+@inject ITaskService TaskApi
+@inject AuthenticationStateProvider Auth
+
+<div class="nv-main">
+    <p class="nv-page-icon" aria-hidden="true">☑️</p>
+    <p class="nv-kicker">Tasks</p>
+    <h1 class="nv-title">Open work</h1>
+    <p class="nv-kicker">@result.TotalCount in this view</p>
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    <div class="nv-filters">
+        <input class="nv-input" placeholder="Filter by title" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
+        <select class="nv-select" @bind="statusFilter" @bind:after="Reload">
+            <option value="">Any status</option>
+            <option value="Todo">Todo</option>
+            <option value="InProgress">In progress</option>
+            <option value="Done">Done</option>
+        </select>
+        <select class="nv-select" @bind="priorityFilter" @bind:after="Reload">
+            <option value="">Any priority</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+        </select>
+    </div>
+
+    @if (result.Items.Count == 0)
+    {
+        <p class="nv-empty">No tasks match. Capture one with ⌘K.</p>
+    }
+    @foreach (var task in result.Items)
+    {
+        <article class="nv-item @(task.Status == WorkStatus.Done ? "done" : null)">
+            <button type="button" class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)" @onclick="() => Toggle(task)"></button>
+            <div>
+                <h3>@task.Title</h3>
+                <div class="nv-meta">
+                    <span>@(task.DueDate?.ToString("ddd, MMM d") ?? "No due date")</span>
+                    <span>@Label(task.Status)</span>
+                    @if (task.Priority == TaskPriority.High)
+                    {
+                        <span class="nv-tag work">High</span>
+                    }
+                    @foreach (var tag in task.Tags)
+                    {
+                        <span class="nv-tag @(tag == "Health" ? "health" : tag == "Work" ? "work" : "plain")">@tag</span>
+                    }
+                </div>
+            </div>
+        </article>
+    }
+
+    <div class="nv-toolbar">
+        <span class="nv-kicker">Page @result.Page of @Math.Max(result.TotalPages, 1)</span>
+        <button class="nv-ghost" disabled="@(page <= 1)" @onclick="Prev">Previous</button>
+        <button class="nv-ghost" disabled="@(page >= result.TotalPages)" @onclick="Next">Next</button>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public Guid? Tag { get; set; }
+
+    private PagedResult<TaskDto> result = new() { Items = [], Page = 1, PageSize = 20, TotalCount = 0 };
+    private int page = 1;
+    private string search = "";
+    private string statusFilter = "";
+    private string priorityFilter = "";
+    private string? error;
+
+    protected override async Task OnParametersSetAsync() => await Reload();
+
+    private async Task Reload()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            result = await TaskApi.ListAsync(userId, new TaskQuery
+            {
+                Page = page,
+                PageSize = 20,
+                Search = string.IsNullOrWhiteSpace(search) ? null : search,
+                Status = Enum.TryParse<WorkStatus>(statusFilter, out var s) ? s : null,
+                Priority = Enum.TryParse<TaskPriority>(priorityFilter, out var p) ? p : null,
+                TagId = Tag
+            });
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Toggle(TaskDto task)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var next = task.Status == WorkStatus.Done ? WorkStatus.Todo : WorkStatus.Done;
+            var updated = await TaskApi.SetStatusAsync(userId, task.Id, next);
+            if (updated is null)
+            {
+                await Reload();
+                error = "That task is gone.";
+                return;
+            }
+
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Prev()
+    {
+        page = Math.Max(1, page - 1);
+        await Reload();
+    }
+
+    private async Task Next()
+    {
+        page++;
+        await Reload();
+    }
+
+    private static string Label(WorkStatus status) => status switch
+    {
+        WorkStatus.InProgress => "In progress",
+        WorkStatus.Done => "Done",
+        _ => "Todo"
+    };
+}

@@ -1,0 +1,45 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@layout Layout.LandingLayout
+
+<PageTitle>Sign in · Note-Valut</PageTitle>
+
+<div class="nv-auth">
+    <div class="nv-auth-bar">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <ThemeToggle />
+    </div>
+    <div class="nv-auth-card">
+        <AuthArt />
+        <p class="nv-kicker"><a href="/">Note-Valut</a></p>
+        <h1>Open the workspace</h1>
+        <p class="nv-kicker">Demo workspace: hannah.h@example.com · NoteValut1!</p>
+        @if (Error == "missing")
+        {
+            <p class="nv-error" role="alert">Enter an email and password.</p>
+        }
+        else if (Error == "email")
+        {
+            <p class="nv-error" role="alert">Enter a valid email.</p>
+        }
+        else if (Error == "1")
+        {
+            <p class="nv-error" role="alert">Email or password did not match.</p>
+        }
+        <DemoEntry Label="Continue as demo" ButtonClass="nv-btn" />
+        <form method="post" action="/account/login">
+            <AntiforgeryToken />
+            <input class="nv-input" name="email" type="email" placeholder="Email" value="hannah.h@example.com" required maxlength="256" />
+            <input class="nv-input" name="password" type="password" placeholder="Password" value="NoteValut1!" required />
+            <button class="nv-btn nv-btn-ghost" type="submit">Sign in</button>
+        </form>
+        <p class="nv-kicker" style="margin-top:16px">New here? <a href="/register">Create an account</a></p>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+}

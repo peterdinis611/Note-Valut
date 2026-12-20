@@ -1,0 +1,36 @@
+using NoteValut.Domain.Enums;
+
+namespace NoteValut.Application.Common;
+
+public sealed class TaskQuery
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+    public WorkStatus? Status { get; set; }
+    public TaskPriority? Priority { get; set; }
+    public Guid? FolderId { get; set; }
+    public Guid? TagId { get; set; }
+    public string? Search { get; set; }
+    public DateOnly? DueOn { get; set; }
+    public DateOnly? DueFrom { get; set; }
+    public DateOnly? DueTo { get; set; }
+}
+
+public sealed class EventRangeQuery
+{
+    public DateTimeOffset From { get; set; }
+    public DateTimeOffset To { get; set; }
+}
+
+public sealed class SearchQuery
+{
+    public string Term { get; set; } = string.Empty;
+    public int Limit { get; set; } = 12;
+}
+
+public sealed class NoteQuery
+{
+    public Guid? FolderId { get; set; }
+    public string? Search { get; set; }
+    public int Limit { get; set; } = 40;
+}

@@ -1,0 +1,48 @@
+# Note-Valut
+
+Personal daily workspace in a Notion-like shell: Today, pages, calendar, tasks, and quick capture.
+
+## Why Blazor Server
+
+Identity cookie auth stays on the server, the first milestone does not need a separate API client, and interactive pages (week grid, capture, task status) update without a WASM download. Minimal APIs are still exposed for a later mobile client.
+
+## Stack
+
+- .NET 10 (LTS)
+- Blazor Server
+- EF Core + SQLite (PostgreSQL-ready)
+- ASP.NET Identity
+- Tailwind CSS v4
+
+## Setup
+
+```bash
+cd Note-Valut/src/NoteValut.Web
+npm install
+npm run css
+
+cd ../..
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add InitialCreate --project src/NoteValut.Infrastructure --startup-project src/NoteValut.Web
+dotnet ef database update --project src/NoteValut.Infrastructure --startup-project src/NoteValut.Web
+dotnet test
+dotnet run --project src/NoteValut.Web
+```
+
+Open the URL from `launchSettings.json` (http://localhost:5269). The public landing page is `/`.
+
+Demo login: `hannah.h@example.com` / `NoteValut1!`. Use **Try demo** on the landing page or **Continue as demo** on `/login`.
+
+PostgreSQL: set `Database:Provider` to `Postgres` and point `ConnectionStrings:Default` at your server.
+
+## Solution
+
+| Project | Role |
+| --- | --- |
+| `NoteValut.Domain` | Entities and rules, no dependencies |
+| `NoteValut.Application` | DTOs, queries, service interfaces |
+| `NoteValut.Infrastructure` | EF Core, Identity, service implementations |
+| `NoteValut.Web` | Blazor UI, Tailwind, Minimal APIs |
+| `NoteValut.Domain.Tests` | Recurrence and task status tests |
+
+Later: Kanban, month view, nested pages, and slash commands.

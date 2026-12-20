@@ -1,0 +1,292 @@
+@inject ICaptureService Capture
+@inject ISearchService Search
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@if (open)
+{
+    <div class="nv-palette" @onclick="Close">
+        <div class="nv-palette-card" @onclick:stopPropagation="true">
+            <div class="nv-palette-head">
+                <strong>Search, or create anything</strong>
+                <span class="nv-kicker">esc to close</span>
+            </div>
+            <div class="nv-modes">
+                @foreach (var mode in modes)
+                {
+                    <button type="button" class="nv-mode @(kind == mode ? "on" : null)" @onclick="() => SetKind(mode)">@Label(mode)</button>
+                }
+            </div>
+            <div class="nv-palette-body">
+                <input class="nv-input" placeholder="@Placeholder" maxlength="@(kind == "search" ? 120 : 200)" @bind="title" @bind:event="oninput" @bind:after="OnTitleChanged" @onkeydown="OnKey" />
+                @if (kind is "task" or "event")
+                {
+                    <textarea class="nv-area" placeholder="Optional description" maxlength="4000" @bind="description"></textarea>
+                }
+                @if (kind == "task")
+                {
+                    <div class="nv-filters">
+                        <input class="nv-input" type="date" @bind="due" />
+                        <select class="nv-select" @bind="priority">
+                            <option value="@TaskPriority.Low">Low</option>
+                            <option value="@TaskPriority.Medium">Medium</option>
+                            <option value="@TaskPriority.High">High</option>
+                        </select>
+                    </div>
+                }
+                @if (kind == "event")
+                {
+                    <div class="nv-filters">
+                        <input class="nv-input" type="datetime-local" @bind="startLocal" />
+                        <input class="nv-input" type="datetime-local" @bind="endLocal" />
+                    </div>
+                }
+                @if (kind == "search")
+                {
+                    @if (!catalogReady && string.IsNullOrEmpty(error))
+                    {
+                        <p class="nv-empty">Loading search…</p>
+                    }
+                    @foreach (var hit in hits)
+                    {
+                        <button type="button" class="nv-hit" @onclick="() => OpenHit(hit)">
+                            <span>@hit.Title</span>
+                            <span class="nv-kicker">@hit.Kind</span>
+                        </button>
+                    }
+                    @if (catalogReady && hits.Count == 0 && title.Length > 0 && string.IsNullOrEmpty(error))
+                    {
+                        <p class="nv-empty">Nothing matched. Switch to Task, Event, or Page to create it.</p>
+                    }
+                }
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <p class="nv-error" role="alert">@error</p>
+                }
+                @if (kind != "search")
+                {
+                    <button type="button" class="nv-btn" @onclick="Submit">Create @Label(kind)</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback OnCreated { get; set; }
+
+    private readonly string[] modes = ["search", "task", "event", "note"];
+    private bool open;
+    private bool catalogReady;
+    private string kind = "search";
+    private string title = "";
+    private string? description;
+    private DateOnly? due = DateOnly.FromDateTime(DateTime.Today);
+    private TaskPriority priority = TaskPriority.Medium;
+    private DateTime startLocal = DateTime.Today.AddHours(9);
+    private DateTime endLocal = DateTime.Today.AddHours(10);
+    private string? error;
+    private List<SearchHitDto> hits = [];
+    private DotNetObjectReference<QuickCapture>? self;
+
+    private string Placeholder => kind switch
+    {
+        "search" => "Search pages, tasks, and events",
+        "event" => "Event title",
+        "note" => "Page title",
+        _ => "Task title"
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValut.bindCapture", self);
+        }
+    }
+
+    [JSInvokable]
+    public async Task OpenCapture()
+    {
+        open = true;
+        kind = "search";
+        error = null;
+        hits = [];
+        catalogReady = false;
+        await InvokeAsync(StateHasChanged);
+        await LoadCatalog();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public Task CloseCapture()
+    {
+        Close();
+        return InvokeAsync(StateHasChanged);
+    }
+
+    private void Close() => open = false;
+
+    private async Task SetKind(string mode)
+    {
+        kind = mode;
+        hits = [];
+        error = null;
+        if (kind == "search")
+        {
+            await RunSearch();
+        }
+    }
+
+    private async Task OnTitleChanged()
+    {
+        if (kind == "search")
+        {
+            await RunSearch();
+        }
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (kind == "search" && e.Key == "Enter" && hits.Count > 0)
+        {
+            OpenHit(hits[0]);
+        }
+        else if (kind != "search" && e.Key == "Enter")
+        {
+            await Submit();
+        }
+    }
+
+    private async Task LoadCatalog()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var catalog = await Search.CatalogAsync(userId);
+            await JS.InvokeVoidAsync("noteValut.setSearchIndex", catalog);
+            catalogReady = true;
+            error = null;
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                await RunSearch();
+            }
+        }
+        catch (Exception ex)
+        {
+            catalogReady = false;
+            hits = [];
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task RunSearch()
+    {
+        if (title.Trim().Length > 120)
+        {
+            hits = [];
+            error = "Search can be at most 120 characters.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            hits = [];
+            error = null;
+            return;
+        }
+
+        if (!catalogReady)
+        {
+            return;
+        }
+
+        try
+        {
+            hits = (await JS.InvokeAsync<List<SearchHitDto>>("noteValut.fuzzySearch", title, 12)).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            hits = [];
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Submit()
+    {
+        error = ClientError();
+        if (error is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            DateTimeOffset? start = kind == "event" ? new DateTimeOffset(startLocal) : null;
+            DateTimeOffset? end = kind == "event" ? new DateTimeOffset(endLocal) : null;
+            var created = await Capture.CaptureAsync(userId, new CaptureRequest(kind, title, description, due, start, end, priority));
+            title = "";
+            description = null;
+            open = false;
+            await OnCreated.InvokeAsync();
+            Nav.NavigateTo(created.Kind switch
+            {
+                "event" => "/calendar",
+                "note" => $"/notes/{created.Id}",
+                _ => "/tasks"
+            });
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private string? ClientError()
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return "Title is required.";
+        }
+
+        if (title.Trim().Length > 200)
+        {
+            return "Title can be at most 200 characters.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(description) && description.Trim().Length > 4000)
+        {
+            return "Description can be at most 4000 characters.";
+        }
+
+        if (kind == "event" && endLocal <= startLocal)
+        {
+            return "Event end must be after start.";
+        }
+
+        return null;
+    }
+
+    private void OpenHit(SearchHitDto hit)
+    {
+        open = false;
+        Nav.NavigateTo(hit.Kind switch
+        {
+            "note" => $"/notes/{hit.Id}",
+            "event" => "/events",
+            _ => "/tasks"
+        });
+    }
+
+    private static string Label(string mode) => mode switch
+    {
+        "search" => "Search",
+        "note" => "Page",
+        "event" => "Event",
+        _ => "Task"
+    };
+}

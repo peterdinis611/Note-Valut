@@ -1,0 +1,88 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using NoteValut.Domain.Entities;
+using NoteValut.Infrastructure.Identity;
+
+namespace NoteValut.Infrastructure.Data;
+
+public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
+    : IdentityDbContext<ApplicationUser>(options)
+{
+    public DbSet<Folder> Folders => Set<Folder>();
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<PlannerTask> Tasks => Set<PlannerTask>();
+    public DbSet<Subtask> Subtasks => Set<Subtask>();
+    public DbSet<TaskTag> TaskTags => Set<TaskTag>();
+    public DbSet<Habit> Habits => Set<Habit>();
+    public DbSet<HabitCheck> HabitChecks => Set<HabitCheck>();
+    public DbSet<CalendarEvent> Events => Set<CalendarEvent>();
+    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<NoteBlock> NoteBlocks => Set<NoteBlock>();
+    public DbSet<NoteTag> NoteTags => Set<NoteTag>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        builder.Entity<Folder>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.Name });
+            e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Tag>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.Name }).IsUnique();
+        });
+
+        builder.Entity<PlannerTask>(e =>
+        {
+            e.ToTable("Tasks");
+            e.HasIndex(x => new { x.UserId, x.Status, x.DueDate });
+            e.HasMany(x => x.Subtasks).WithOne(x => x.Task).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Note).WithMany().HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Habit).WithMany().HasForeignKey(x => x.HabitId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<TaskTag>(e =>
+        {
+            e.HasKey(x => new { x.TaskId, x.TagId });
+            e.HasOne(x => x.Task).WithMany(x => x.TaskTags).HasForeignKey(x => x.TaskId);
+            e.HasOne(x => x.Tag).WithMany(x => x.TaskTags).HasForeignKey(x => x.TagId);
+        });
+
+        builder.Entity<NoteTag>(e =>
+        {
+            e.HasKey(x => new { x.NoteId, x.TagId });
+            e.HasOne(x => x.Note).WithMany(x => x.NoteTags).HasForeignKey(x => x.NoteId);
+            e.HasOne(x => x.Tag).WithMany(x => x.NoteTags).HasForeignKey(x => x.TagId);
+        });
+
+        builder.Entity<HabitCheck>(e =>
+        {
+            e.HasIndex(x => new { x.HabitId, x.Date }).IsUnique();
+        });
+
+        builder.Entity<CalendarEvent>(e =>
+        {
+            e.ToTable("Events");
+            e.HasIndex(x => new { x.UserId, x.Start, x.End });
+            e.HasOne(x => x.Task).WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Note).WithMany().HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<NoteBlock>(e =>
+        {
+            e.HasIndex(x => new { x.NoteId, x.SortOrder });
+        });
+
+        builder.Entity<RefreshToken>(e =>
+        {
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.ExpiresAtUtc });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+        });
+    }
+}

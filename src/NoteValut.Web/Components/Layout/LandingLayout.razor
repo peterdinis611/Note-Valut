@@ -1,0 +1,20 @@
+@inherits LayoutComponentBase
+@inject IJSRuntime JS
+
+<div class="nv-land-shell">
+    @Body
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Something went wrong. Reload the page.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await JS.InvokeVoidAsync("noteValut.watchTheme");
+        await JS.InvokeVoidAsync("noteValut.landInit");
+    }
+}

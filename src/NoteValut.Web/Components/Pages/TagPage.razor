@@ -1,0 +1,59 @@
+@page "/tags/{Id:guid}"
+@attribute [Authorize]
+@inject ITagService Tags
+@inject ITaskService TaskApi
+@inject AuthenticationStateProvider Auth
+
+<div class="nv-main">
+    <p class="nv-page-icon" aria-hidden="true">🏷️</p>
+    <p class="nv-kicker">Tag</p>
+    <h1 class="nv-title">@(tag is null ? "Tag" : $"#{tag.Name}")</h1>
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+    else if (tag is null)
+    {
+        <p class="nv-empty">This tag is gone.</p>
+    }
+
+    @if (tag is not null && tasks.Count == 0)
+    {
+        <p class="nv-empty">Nothing tagged yet.</p>
+    }
+    @foreach (var task in tasks)
+    {
+        <article class="nv-item @(task.Status == WorkStatus.Done ? "done" : null)">
+            <span class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"></span>
+            <div>
+                <h3>@task.Title</h3>
+                <div class="nv-meta"><span>@(task.DueDate?.ToString("d MMM") ?? "No due date")</span></div>
+            </div>
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private TagDto? tag;
+    private List<TaskDto> tasks = [];
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            tag = (await Tags.ListAsync(userId)).FirstOrDefault(t => t.Id == Id);
+            tasks = tag is null
+                ? []
+                : (await TaskApi.ListAsync(userId, new TaskQuery { TagId = Id, PageSize = 50 })).Items.ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+}

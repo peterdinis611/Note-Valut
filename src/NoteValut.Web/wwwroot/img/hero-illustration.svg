@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 500" fill="none">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .bob { animation: bob 3.4s ease-in-out infinite; }
+      .bob2 { animation: bob 3.8s ease-in-out .4s infinite reverse; }
+      .blink { animation: blink 4.8s infinite; transform-box: fill-box; transform-origin: center; }
+      .spark { animation: twinkle 2.2s ease-in-out infinite; }
+      .pen { animation: write 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 70% 80%; }
+    }
+    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    @keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.08); } }
+    @keyframes twinkle { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+    @keyframes write { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+  </style>
+  <g class="spark" stroke="#111" stroke-width="2.6" stroke-linecap="round">
+    <path d="M86 72l10-16M108 58l14-6M72 92l-14 2"/>
+    <path d="M470 86l12-14M496 70l16 0M456 108l16 6"/>
+  </g>
+
+  <g class="bob" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="292" y="22" width="176" height="132" rx="16" fill="#fff"/>
+    <path d="M334 82c0-26 16-42 38-42 20 0 34 16 34 36v8h-10c-8-16-22-22-36-18-12 4-20 14-22 28h-4z" fill="#111"/>
+    <path d="M348 90c0 20 14 36 30 36s30-16 30-36-14-32-30-32-30 12-30 32z" fill="#fff"/>
+    <g class="blink">
+      <circle cx="368" cy="88" r="2.5" fill="#111" stroke="none"/>
+      <circle cx="390" cy="88" r="2.5" fill="#111" stroke="none"/>
+    </g>
+    <path d="M370 102c6 6 16 6 22 0"/>
+    <path d="M324 142c14-18 36-26 56-18 16 6 26 20 30 36"/>
+    <path d="M404 96c14-10 26 6 18 20"/>
+    <path d="M418 78c12 2 16 16 6 22"/>
+    <path d="M318 132h48" stroke="#f5c518" stroke-width="8"/>
+  </g>
+
+  <g class="bob2">
+    <rect x="348" y="116" width="190" height="148" rx="18" fill="#111"/>
+    <g stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M404 172c0-24 16-40 36-40 18 0 32 16 30 36v8h-10c-6-14-20-20-34-16-12 4-18 14-20 26h-2z" fill="#fff"/>
+      <path d="M416 180c0 18 14 32 28 32s28-14 28-32-12-30-28-30-28 12-28 30z" fill="#111"/>
+      <g class="blink">
+        <circle cx="434" cy="178" r="2.5" fill="#fff" stroke="none"/>
+        <circle cx="454" cy="178" r="2.5" fill="#fff" stroke="none"/>
+      </g>
+      <path d="M436 192c6 6 16 6 22 0"/>
+      <path d="M396 234c14-22 40-28 62-18"/>
+      <path d="M462 210l30-12"/>
+      <path d="M484 186l10 24"/>
+    </g>
+  </g>
+
+  <g stroke="#111" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M86 214c-6-40 24-74 62-70 22 2 38 16 44 36-24-10-52-2-68 20-8 10-12 24-10 36-12-2-22-10-28-22z" fill="#111"/>
+    <path d="M112 220c0 30 22 54 50 54s50-24 50-54-22-48-50-48-50 18-50 48z" fill="#fff"/>
+    <g class="blink">
+      <circle cx="144" cy="218" r="2.7" fill="#111" stroke="none"/>
+      <circle cx="176" cy="214" r="2.7" fill="#111" stroke="none"/>
+    </g>
+    <path d="M148 238c10 10 26 10 36 0"/>
+    <path d="M148 268h28v28h-28z" fill="#fff"/>
+    <path d="M78 292c-8 28 2 58 28 76h96c22-16 30-46 18-74-18 10-40 14-70 14s-54-6-72-16z" fill="#fff"/>
+    <path d="M92 318c-22 10-34 34-28 58"/>
+    <path d="M206 316c24 8 40 30 36 56"/>
+    <g class="pen">
+      <path d="M228 268c16-18 32-6 26 14-4 12-16 16-26 10"/>
+      <path d="M250 252c14-10 28 6 18 20"/>
+    </g>
+    <path d="M78 368h176v28H78z" fill="#fff"/>
+    <path d="M96 368v-78h140v78"/>
+    <path d="M118 318h96M118 338h72"/>
+    <path d="M62 396h208l16 28H46z" fill="#fff"/>
+    <path d="M214 418h70"/>
+    <path d="M226 434h46"/>
+  </g>
+
+  <path d="M322 344h176l-20 112H302z" fill="#111"/>
+  <path d="M354 388h92M354 410h66" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

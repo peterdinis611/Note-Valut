@@ -1,0 +1,77 @@
+@page "/notes"
+@attribute [Authorize]
+@inject INoteService NotesApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+
+<div class="nv-main">
+    <div class="nv-toolbar" style="justify-content:space-between">
+        <div>
+            <p class="nv-page-icon" aria-hidden="true">📄</p>
+            <p class="nv-kicker">Pages</p>
+            <h1 class="nv-title">Notes</h1>
+        </div>
+        <button class="nv-btn" type="button" @onclick="Create">New page</button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    <div class="nv-filters">
+        <input class="nv-input" placeholder="Filter pages" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
+    </div>
+
+    @if (notes.Count == 0)
+    {
+        <p class="nv-empty">No pages yet. Create one, or press ⌘K.</p>
+    }
+    @foreach (var note in notes)
+    {
+        <a class="nv-note-card" href="@($"/notes/{note.Id}")">
+            <strong>@note.Title</strong>
+            <span>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</span>
+        </a>
+    }
+</div>
+
+@code {
+    private List<NoteListItemDto> notes = [];
+    private string search = "";
+    private string? error;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            notes = (await NotesApi.ListAsync(userId, new NoteQuery
+            {
+                Search = string.IsNullOrWhiteSpace(search) ? null : search,
+                Limit = 60
+            })).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Create()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", null));
+            Nav.NavigateTo($"/notes/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+}

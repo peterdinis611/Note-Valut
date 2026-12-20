@@ -1,0 +1,90 @@
+using NoteValut.Domain.Enums;
+
+namespace NoteValut.Application.Dtos;
+
+public sealed record SubtaskDto(Guid Id, string Title, bool IsDone, int SortOrder);
+
+public sealed record TagDto(Guid Id, string Name, string Color);
+
+public sealed record FolderDto(Guid Id, string Name, Guid? ParentId, FolderKind Kind);
+
+public sealed record TaskDto(
+    Guid Id,
+    string Title,
+    string? Description,
+    DateOnly? DueDate,
+    TaskPriority Priority,
+    WorkStatus Status,
+    Guid? FolderId,
+    Guid? NoteId,
+    IReadOnlyList<string> Tags,
+    IReadOnlyList<SubtaskDto> Subtasks);
+
+public sealed record EventDto(
+    Guid Id,
+    string Title,
+    DateTimeOffset Start,
+    DateTimeOffset End,
+    string? Description,
+    Guid? TaskId,
+    Guid? NoteId);
+
+public sealed record NoteBlockDto(Guid Id, NoteBlockKind Kind, string Text, bool IsChecked, int SortOrder);
+
+public sealed record NoteDto(
+    Guid Id,
+    string Title,
+    Guid? FolderId,
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<NoteBlockDto> Blocks);
+
+public sealed record NoteListItemDto(
+    Guid Id,
+    string Title,
+    Guid? FolderId,
+    DateTimeOffset UpdatedAt,
+    string? Preview);
+
+public sealed record HabitTodayDto(
+    Guid Id,
+    string Title,
+    TaskPriority Priority,
+    RecurrenceKind Recurrence,
+    bool Done);
+
+public sealed record SearchHitDto(string Kind, Guid Id, string Title, string? Detail);
+
+public sealed record SearchCatalogItemDto(string Kind, Guid Id, string Title, string? Detail, string? Body);
+
+public sealed record CreateTaskRequest(
+    string Title,
+    string? Description,
+    DateOnly? DueDate,
+    TaskPriority Priority,
+    Guid? FolderId,
+    IReadOnlyList<string>? Tags);
+
+public sealed record CreateEventRequest(
+    string Title,
+    DateTimeOffset Start,
+    DateTimeOffset End,
+    string? Description,
+    Guid? TaskId,
+    Guid? NoteId);
+
+public sealed record CreateNoteRequest(string Title, Guid? FolderId);
+
+public sealed record SaveNoteBlockRequest(Guid? Id, NoteBlockKind Kind, string Text, bool IsChecked, int SortOrder);
+
+public sealed record SaveNoteRequest(string Title, Guid? FolderId, IReadOnlyList<SaveNoteBlockRequest> Blocks);
+
+public sealed record CreateFolderRequest(string Name, Guid? ParentId, FolderKind Kind);
+
+public sealed record CaptureRequest(
+    string Kind,
+    string Title,
+    string? Description,
+    DateOnly? DueDate,
+    DateTimeOffset? Start,
+    DateTimeOffset? End,
+    TaskPriority Priority);

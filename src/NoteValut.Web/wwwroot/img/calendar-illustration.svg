@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 260" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .blink { animation: blink 4.7s infinite; transform-box: fill-box; transform-origin: center; }
+      .day { animation: pulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .spark { animation: twinkle 2.1s ease-in-out infinite; }
+    }
+    @keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.08); } }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    @keyframes twinkle { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+  </style>
+  <path d="M70 90c-2-30 18-52 42-52 22 0 38 18 36 40v8h-10c-6-14-18-20-32-16-12 4-18 14-20 26h-6z" fill="#111"/>
+  <path d="M84 96c0 22 16 40 36 40s36-18 36-40-16-36-36-36-36 14-36 36z" fill="#fff"/>
+  <g class="blink">
+    <circle cx="110" cy="94" r="2.3" fill="#111" stroke="none"/>
+    <circle cx="134" cy="94" r="2.3" fill="#111" stroke="none"/>
+  </g>
+  <path d="M114 110c6 6 16 6 22 0"/>
+  <path d="M66 152c14-24 42-32 68-18 10 16 8 32-4 44H74c-10-8-14-18-8-26z" fill="#fff"/>
+  <rect x="156" y="54" width="128" height="148" rx="14" fill="#fff"/>
+  <path d="M156 86h128"/>
+  <path d="M184 42v24M256 42v24"/>
+  <path d="M176 112h20M212 112h20M248 112h20M176 140h20M248 140h20M176 168h20M212 168h20"/>
+  <rect class="day" x="208" y="132" width="28" height="24" rx="4" fill="#111" stroke="#111"/>
+  <path d="M168 76h48" stroke="#f5c518" stroke-width="7"/>
+  <g class="spark">
+    <path d="M148 78l10-14 10 14"/>
+  </g>
+</svg>

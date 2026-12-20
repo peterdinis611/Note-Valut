@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 200" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .blink { animation: blink 4.4s infinite; transform-box: fill-box; transform-origin: center; }
+      .door { animation: swing 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: left center; }
+      .spark { animation: twinkle 2s ease-in-out infinite; }
+    }
+    @keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.08); } }
+    @keyframes swing { 0%,100% { transform: perspective(80px) rotateY(0deg); } 50% { transform: perspective(80px) rotateY(-18deg); } }
+    @keyframes twinkle { 0%,100% { opacity: .2; } 50% { opacity: 1; } }
+  </style>
+  <path d="M78 78c-2-28 16-48 38-48 20 0 34 16 32 36v8h-10c-6-12-16-18-28-14-12 4-16 12-18 24h-6z" fill="#111"/>
+  <path d="M90 84c0 20 14 36 32 36s32-16 32-36-14-32-32-32-32 12-32 32z" fill="#fff"/>
+  <g class="blink">
+    <circle cx="114" cy="82" r="2.2" fill="#111" stroke="none"/>
+    <circle cx="136" cy="82" r="2.2" fill="#111" stroke="none"/>
+  </g>
+  <path d="M118 96c6 6 14 6 20 0"/>
+  <path d="M74 132c12-20 36-28 58-14 8 14 6 28-4 38H82c-8-6-12-16-8-24z" fill="#fff"/>
+  <path d="M168 58h72v104h-72z" fill="#fff"/>
+  <g class="door">
+    <path d="M204 58v104"/>
+    <circle cx="214" cy="112" r="3.5" fill="#111" stroke="none"/>
+  </g>
+  <path d="M48 168h196"/>
+  <path d="M176 50h28" stroke="#f5c518" stroke-width="7"/>
+  <g class="spark">
+    <path d="M188 46l8-12 8 12"/>
+  </g>
+</svg>

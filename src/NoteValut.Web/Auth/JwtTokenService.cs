@@ -1,0 +1,251 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using NoteValut.Application.Validation;
+using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Identity;
+
+namespace NoteValut.Web.Auth;
+
+public sealed class JwtTokenService(
+    UserManager<ApplicationUser> users,
+    NoteValutDbContext db,
+    IOptions<JwtOptions> options)
+{
+    private readonly JwtOptions _jwt = options.Value;
+
+    public async Task<AuthResponse?> LoginAsync(string email, string password, CancellationToken ct = default)
+    {
+        var user = await FindUserAsync(email.Trim());
+        if (user is null || !await users.CheckPasswordAsync(user, password))
+        {
+            return null;
+        }
+
+        return await IssueAsync(user, ct);
+    }
+
+    public async Task<(AuthResponse? Auth, IReadOnlyList<string> Errors)> RegisterAsync(string email, string password, string? displayName, CancellationToken ct = default)
+    {
+        var errors = AuthRules.ValidateRegister(email, password, displayName);
+        if (errors.Count > 0)
+        {
+            return (null, errors);
+        }
+
+        var normalizedEmail = email.Trim();
+        var user = new ApplicationUser
+        {
+            UserName = normalizedEmail,
+            Email = normalizedEmail,
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? normalizedEmail : displayName.Trim()
+        };
+        var created = await users.CreateAsync(user, password);
+        if (!created.Succeeded)
+        {
+            var descriptions = created.Errors.Select(error => error.Description).ToList();
+            if (descriptions.Any(error =>
+                    error.Contains("already taken", StringComparison.OrdinalIgnoreCase)
+                    || error.Contains("already", StringComparison.OrdinalIgnoreCase)))
+            {
+                return (null, ["That email already has a workspace."]);
+            }
+
+            return (null, descriptions);
+        }
+
+        return (await IssueAsync(user, ct), []);
+    }
+
+    public async Task<AuthResponse?> RefreshAsync(string refreshToken, CancellationToken ct = default)
+    {
+        var hash = Hash(refreshToken);
+        var stored = await db.RefreshTokens.Include(x => x.User).FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
+        if (stored is null || stored.User is null)
+        {
+            return null;
+        }
+
+        if (stored.RevokedAtUtc is not null)
+        {
+            await RevokeAllAsync(stored.UserId, ct);
+            return null;
+        }
+
+        if (stored.ExpiresAtUtc <= DateTime.UtcNow)
+        {
+            stored.RevokedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
+
+        stored.RevokedAtUtc = DateTime.UtcNow;
+        var issued = await IssueAsync(stored.User, ct, persist: false);
+        var replacement = db.RefreshTokens.Local.First(x => x.TokenHash == Hash(issued.RefreshToken));
+        stored.ReplacedById = replacement.Id;
+        await db.SaveChangesAsync(ct);
+        return issued;
+    }
+
+    public async Task RevokeAsync(string? refreshToken, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return;
+        }
+
+        var hash = Hash(refreshToken);
+        var stored = await db.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
+        if (stored is null || stored.RevokedAtUtc is not null)
+        {
+            return;
+        }
+
+        stored.RevokedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task TryRefreshIfNeededAsync(HttpContext http, CancellationToken ct = default)
+    {
+        if (ShouldSkipRefresh(http.Request.Path))
+        {
+            return;
+        }
+
+        if (http.Request.Cookies.TryGetValue(AuthCookies.Access, out var access) && AccessStillValid(access))
+        {
+            return;
+        }
+
+        if (!http.Request.Cookies.TryGetValue(AuthCookies.Refresh, out var refresh) || string.IsNullOrWhiteSpace(refresh))
+        {
+            return;
+        }
+
+        var issued = await RefreshAsync(refresh, ct);
+        if (issued is null)
+        {
+            ClearCookies(http);
+            return;
+        }
+
+        WriteCookies(http, issued);
+        http.Items[AuthCookies.AccessItem] = issued.AccessToken;
+    }
+
+    public void WriteCookies(HttpContext http, AuthResponse auth)
+    {
+        http.Response.Cookies.Append(AuthCookies.Access, auth.AccessToken, Cookie(http, auth.AccessExpiresAt));
+        http.Response.Cookies.Append(AuthCookies.Refresh, auth.RefreshToken, Cookie(http, auth.RefreshExpiresAt));
+    }
+
+    public void ClearCookies(HttpContext http)
+    {
+        http.Response.Cookies.Delete(AuthCookies.Access, Cookie(http, DateTimeOffset.UtcNow));
+        http.Response.Cookies.Delete(AuthCookies.Refresh, Cookie(http, DateTimeOffset.UtcNow));
+    }
+
+    public async Task<AuthUserDto?> GetUserAsync(string userId)
+    {
+        var user = await users.FindByIdAsync(userId);
+        return user is null ? null : ToDto(user);
+    }
+
+    private async Task<AuthResponse> IssueAsync(ApplicationUser user, CancellationToken ct, bool persist = true)
+    {
+        var accessExpires = DateTimeOffset.UtcNow.AddMinutes(_jwt.AccessTokenMinutes);
+        var refreshExpires = DateTimeOffset.UtcNow.AddDays(_jwt.RefreshTokenDays);
+        var access = CreateAccessToken(user, accessExpires);
+        var refresh = CreateRefreshToken();
+
+        db.RefreshTokens.Add(new RefreshToken
+        {
+            UserId = user.Id,
+            TokenHash = Hash(refresh),
+            ExpiresAtUtc = refreshExpires.UtcDateTime
+        });
+        if (persist)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        return new AuthResponse(access, refresh, accessExpires, refreshExpires, ToDto(user));
+    }
+
+    private string CreateAccessToken(ApplicationUser user, DateTimeOffset expires)
+    {
+        var claims = new[]
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.Id),
+            new Claim(ClaimTypes.NameIdentifier, user.Id),
+            new Claim(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
+            new Claim(ClaimTypes.Email, user.Email ?? string.Empty),
+            new Claim(ClaimTypes.Name, user.DisplayName),
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+        };
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Key));
+        var token = new JwtSecurityToken(
+            _jwt.Issuer,
+            _jwt.Audience,
+            claims,
+            expires: expires.UtcDateTime,
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private bool AccessStillValid(string token)
+    {
+        try
+        {
+            var jwt = new JwtSecurityTokenHandler().ReadJwtToken(token);
+            return jwt.ValidTo > DateTime.UtcNow.AddMinutes(1);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private async Task RevokeAllAsync(string userId, CancellationToken ct)
+    {
+        var active = await db.RefreshTokens
+            .Where(x => x.UserId == userId && x.RevokedAtUtc == null)
+            .ToListAsync(ct);
+        var now = DateTime.UtcNow;
+        foreach (var token in active)
+        {
+            token.RevokedAtUtc = now;
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task<ApplicationUser?> FindUserAsync(string email)
+    {
+        return await users.FindByEmailAsync(email) ?? await users.FindByNameAsync(email);
+    }
+
+    private static bool ShouldSkipRefresh(PathString path) =>
+        path.StartsWithSegments("/account") || path.StartsWithSegments("/api/auth");
+
+    private static CookieOptions Cookie(HttpContext http, DateTimeOffset expires) => new()
+    {
+        HttpOnly = true,
+        Secure = http.Request.IsHttps,
+        SameSite = SameSiteMode.Lax,
+        Path = "/",
+        Expires = expires,
+        IsEssential = true
+    };
+
+    private static AuthUserDto ToDto(ApplicationUser user) =>
+        new(user.Id, user.Email ?? string.Empty, user.DisplayName);
+
+    private static string CreateRefreshToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+
+    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+}

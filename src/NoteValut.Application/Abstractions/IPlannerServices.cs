@@ -1,0 +1,64 @@
+using NoteValut.Application.Common;
+using NoteValut.Application.Dtos;
+using NoteValut.Domain.Enums;
+
+namespace NoteValut.Application.Abstractions;
+
+public interface ICurrentUser
+{
+    string UserId { get; }
+    bool IsAuthenticated { get; }
+}
+
+public interface ITaskService
+{
+    Task<PagedResult<TaskDto>> ListAsync(string userId, TaskQuery query, CancellationToken ct = default);
+    Task<TaskDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<TaskDto> CreateAsync(string userId, CreateTaskRequest request, CancellationToken ct = default);
+    Task<TaskDto?> SetStatusAsync(string userId, Guid id, WorkStatus status, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+}
+
+public interface IEventService
+{
+    Task<IReadOnlyList<EventDto>> ListRangeAsync(string userId, EventRangeQuery query, CancellationToken ct = default);
+    Task<EventDto> CreateAsync(string userId, CreateEventRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+}
+
+public interface INoteService
+{
+    Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default);
+    Task<NoteDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<NoteDto> CreateAsync(string userId, CreateNoteRequest request, CancellationToken ct = default);
+    Task<NoteDto?> SaveAsync(string userId, Guid id, SaveNoteRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+}
+
+public interface IFolderService
+{
+    Task<IReadOnlyList<FolderDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<FolderDto> CreateAsync(string userId, CreateFolderRequest request, CancellationToken ct = default);
+}
+
+public interface ITagService
+{
+    Task<IReadOnlyList<TagDto>> ListAsync(string userId, CancellationToken ct = default);
+}
+
+public interface IHabitService
+{
+    Task<IReadOnlyList<HabitTodayDto>> ListForDateAsync(string userId, DateOnly date, CancellationToken ct = default);
+    Task<HabitTodayDto?> ToggleAsync(string userId, Guid habitId, DateOnly date, CancellationToken ct = default);
+}
+
+public interface ISearchService
+{
+    Task<IReadOnlyList<SearchHitDto>> SearchAsync(string userId, SearchQuery query, CancellationToken ct = default);
+    Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, CancellationToken ct = default);
+}
+
+public interface ICaptureService
+{
+    Task<SearchHitDto> CaptureAsync(string userId, CaptureRequest request, CancellationToken ct = default);
+}

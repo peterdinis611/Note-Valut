@@ -1,0 +1,163 @@
+@page "/today"
+@attribute [Authorize]
+@inject ITaskService TaskApi
+@inject IEventService Events
+@inject IHabitService Habits
+@inject AuthenticationStateProvider Auth
+
+<div class="nv-main">
+    <p class="nv-page-icon" aria-hidden="true">☀️</p>
+    <p class="nv-kicker">@selected.ToString("yyyy. MMMM d.")</p>
+    <h1 class="nv-title">Today</h1>
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    <div class="nv-week">
+        @for (var i = 0; i < 8; i++)
+        {
+            var day = stripStart.AddDays(i);
+            var current = day;
+            <button type="button" class="nv-day @(day == selected ? "today" : null)" @onclick="() => Select(current)">
+                <strong>@day.Day</strong>
+                <span>@day.ToString("ddd")</span>
+            </button>
+        }
+    </div>
+
+    <div class="nv-summary">
+        <p>@Greeting, you have</p>
+        <span class="nv-chip hot">@events.Count events</span>
+        <span class="nv-chip">@habits.Count(h => !h.Done) daily habit@(habits.Count(h => !h.Done) == 1 ? "" : "s")</span>
+        <span class="nv-chip">@tasks.Count(t => t.Status != WorkStatus.Done) tasks</span>
+    </div>
+
+    @if (items.Count == 0)
+    {
+        <p class="nv-empty">Nothing on this day. Capture something with ⌘K.</p>
+    }
+
+    @foreach (var item in items)
+    {
+        <article class="nv-item @(item.Done ? "done" : null)">
+            @if (item.Kind == "event")
+            {
+                <span class="nv-dot"></span>
+            }
+            else
+            {
+                <button type="button" class="nv-check @(item.Done ? "on" : null)" @onclick="() => Toggle(item)" aria-label="Toggle"></button>
+            }
+            <div>
+                <h3>@item.Title</h3>
+                <div class="nv-meta">
+                    <span>@item.When</span>
+                    @if (!string.IsNullOrWhiteSpace(item.Tag))
+                    {
+                        <span class="nv-tag @TagClass(item.Tag)">@item.Tag</span>
+                    }
+                </div>
+            </div>
+        </article>
+    }
+</div>
+
+@code {
+    private DateOnly selected = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly stripStart = DateOnly.FromDateTime(DateTime.Today);
+    private List<TaskDto> tasks = [];
+    private List<EventDto> events = [];
+    private List<HabitTodayDto> habits = [];
+    private List<DayItem> items = [];
+    private string? error;
+
+    private string Greeting
+    {
+        get
+        {
+            var hour = DateTime.Now.Hour;
+            return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Select(DateOnly day)
+    {
+        selected = day;
+        await Load();
+    }
+
+    private async Task Load()
+    {
+        try
+        {
+            await LoadCore();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task LoadCore()
+    {
+        var userId = await Auth.RequireUserIdAsync();
+        tasks = (await TaskApi.ListAsync(userId, new TaskQuery { PageSize = 80, DueOn = selected })).Items.ToList();
+        var from = new DateTimeOffset(selected.ToDateTime(TimeOnly.MinValue));
+        events = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(1) })).ToList();
+        habits = (await Habits.ListForDateAsync(userId, selected)).ToList();
+
+        items = [];
+        items.AddRange(tasks.Select(t => new DayItem("task", t.Id, t.Title, t.Status == WorkStatus.Done,
+            $"{selected:ddd, MMM d}{(t.DueDate is null ? "" : "")}", t.Tags.FirstOrDefault())));
+        items.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, $"{selected:ddd, MMM d} · habit", "Health")));
+        items.AddRange(events.Select(e => new DayItem("event", e.Id, e.Title, false,
+            $"{selected:ddd, MMM d} {e.Start.ToLocalTime():HH:mm}", null)));
+        items = items
+            .OrderBy(i => i.Kind == "event" ? 1 : 0)
+            .ThenBy(i => i.Done)
+            .ToList();
+    }
+
+    private async Task Toggle(DayItem item)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            if (item.Kind == "habit")
+            {
+                var habit = await Habits.ToggleAsync(userId, item.Id, selected);
+                if (habit is null)
+                {
+                    error = "That habit is not available on this day.";
+                    return;
+                }
+            }
+            else if (item.Kind == "task")
+            {
+                var task = tasks.First(t => t.Id == item.Id);
+                var next = task.Status == WorkStatus.Done ? WorkStatus.Todo : WorkStatus.Done;
+                var updated = await TaskApi.SetStatusAsync(userId, task.Id, next);
+                if (updated is null)
+                {
+                    error = "That task is gone.";
+                    return;
+                }
+            }
+
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private static string TagClass(string tag) => tag.Equals("Health", StringComparison.OrdinalIgnoreCase) ? "health"
+        : tag.Equals("Work", StringComparison.OrdinalIgnoreCase) ? "work" : "plain";
+
+    private sealed record DayItem(string Kind, Guid Id, string Title, bool Done, string When, string? Tag);
+}

@@ -1,0 +1,29 @@
+﻿@page "/Error"
+@layout Layout.LandingLayout
+@using System.Diagnostics
+
+<PageTitle>Error · Note-Valut</PageTitle>
+
+<div class="nv-auth">
+    <div class="nv-auth-card">
+        <p class="nv-kicker"><a href="/">Note-Valut</a></p>
+        <h1>Something went wrong</h1>
+        <p class="nv-error" role="alert">The request could not be finished. Try again, or go back to the workspace.</p>
+        @if (ShowRequestId)
+        {
+            <p class="nv-kicker">Request ID: <code>@RequestId</code></p>
+        }
+        <p class="nv-kicker" style="margin-top:16px"><a href="/dashboard">Open workspace</a></p>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

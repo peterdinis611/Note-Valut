@@ -1,0 +1,98 @@
+@page "/folders/{Id:guid}"
+@attribute [Authorize]
+@inject IFolderService Folders
+@inject INoteService NotesApi
+@inject ITaskService TaskApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+
+<div class="nv-main">
+    <p class="nv-page-icon" aria-hidden="true">📁</p>
+    <p class="nv-kicker">Folder</p>
+    <h1 class="nv-title">@(folder?.Name ?? "Folder")</h1>
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+    else if (folder is null)
+    {
+        <p class="nv-empty">This folder is gone.</p>
+    }
+    @if (folder is not null)
+    {
+    <div class="nv-toolbar">
+        <button class="nv-btn" type="button" @onclick="NewPage">New page</button>
+    </div>
+
+    <div class="nv-section"><span>Pages</span></div>
+    @if (notes.Count == 0)
+    {
+        <p class="nv-empty">No pages in this folder.</p>
+    }
+    @foreach (var note in notes)
+    {
+        <a class="nv-note-card" href="@($"/notes/{note.Id}")">
+            <strong>@note.Title</strong>
+            <span>@(note.Preview ?? "Empty page")</span>
+        </a>
+    }
+
+    <div class="nv-section" style="margin-top:24px"><span>Tasks</span></div>
+    @foreach (var task in tasks)
+    {
+        <article class="nv-item @(task.Status == WorkStatus.Done ? "done" : null)">
+            <span class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"></span>
+            <div>
+                <h3>@task.Title</h3>
+                <div class="nv-meta"><span>@(task.DueDate?.ToString("d MMM") ?? "No due date")</span></div>
+            </div>
+        </article>
+    }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private FolderDto? folder;
+    private List<NoteListItemDto> notes = [];
+    private List<TaskDto> tasks = [];
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            folder = (await Folders.ListAsync(userId)).FirstOrDefault(f => f.Id == Id);
+            if (folder is null)
+            {
+                notes = [];
+                tasks = [];
+                return;
+            }
+
+            notes = (await NotesApi.ListAsync(userId, new NoteQuery { FolderId = Id, Limit = 60 })).ToList();
+            tasks = (await TaskApi.ListAsync(userId, new TaskQuery { FolderId = Id, PageSize = 50 })).Items.ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task NewPage()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", Id));
+            Nav.NavigateTo($"/notes/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+}

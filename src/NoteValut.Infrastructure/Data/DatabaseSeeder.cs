@@ -1,0 +1,268 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NoteValut.Domain.Entities;
+using NoteValut.Domain.Enums;
+using NoteValut.Infrastructure.Identity;
+
+namespace NoteValut.Infrastructure.Data;
+
+public static class DatabaseSeeder
+{
+    public const string DemoEmail = "hannah.h@example.com";
+    public const string DemoPassword = "NoteValut1!";
+
+    public static async Task SeedAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<NoteValutDbContext>();
+        await db.Database.MigrateAsync();
+
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var demo = await users.FindByEmailAsync(DemoEmail);
+        if (demo is null)
+        {
+            demo = new ApplicationUser
+            {
+                UserName = DemoEmail,
+                Email = DemoEmail,
+                EmailConfirmed = true,
+                DisplayName = "Demo"
+            };
+            var created = await users.CreateAsync(demo, DemoPassword);
+            if (!created.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join("; ", created.Errors.Select(e => e.Description)));
+            }
+        }
+        else
+        {
+            demo.EmailConfirmed = true;
+            demo.DisplayName = "Demo";
+            await users.SetLockoutEndDateAsync(demo, null);
+            await users.ResetAccessFailedCountAsync(demo);
+            if (!await users.CheckPasswordAsync(demo, DemoPassword))
+            {
+                var token = await users.GeneratePasswordResetTokenAsync(demo);
+                var reset = await users.ResetPasswordAsync(demo, token, DemoPassword);
+                if (!reset.Succeeded)
+                {
+                    throw new InvalidOperationException(string.Join("; ", reset.Errors.Select(e => e.Description)));
+                }
+            }
+
+            await users.UpdateAsync(demo);
+        }
+
+        if (!await db.Tasks.AnyAsync(t => t.UserId == demo.Id))
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+
+            db.Tasks.AddRange(
+                new PlannerTask { UserId = demo.Id, Title = "Review week's notes", DueDate = today, Priority = TaskPriority.High, Status = WorkStatus.Todo },
+                new PlannerTask { UserId = demo.Id, Title = "Draft Friday recap", DueDate = today.AddDays(2), Priority = TaskPriority.Medium, Status = WorkStatus.InProgress },
+                new PlannerTask { UserId = demo.Id, Title = "File receipts", DueDate = today.AddDays(-1), Priority = TaskPriority.Low, Status = WorkStatus.Done }
+            );
+
+            var startMorning = new DateTimeOffset(monday.ToDateTime(new TimeOnly(9, 30)), DateTimeOffset.Now.Offset);
+            db.Events.AddRange(
+                new CalendarEvent
+                {
+                    UserId = demo.Id,
+                    Title = "Week kickoff",
+                    Start = startMorning,
+                    End = startMorning.AddHours(1),
+                    Description = "Plan the week"
+                },
+                new CalendarEvent
+                {
+                    UserId = demo.Id,
+                    Title = "Focus block",
+                    Start = new DateTimeOffset(today.ToDateTime(new TimeOnly(14, 0)), DateTimeOffset.Now.Offset),
+                    End = new DateTimeOffset(today.ToDateTime(new TimeOnly(16, 0)), DateTimeOffset.Now.Offset)
+                }
+            );
+
+            await db.SaveChangesAsync();
+        }
+
+        if (!await db.Notes.AnyAsync(n => n.UserId == demo.Id))
+        {
+            await SeedWorkspaceAsync(db, demo.Id);
+        }
+
+        await RefreshDemoCalendarAsync(db, demo.Id);
+    }
+
+    private static async Task SeedWorkspaceAsync(NoteValutDbContext db, string userId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var work = new Folder { UserId = userId, Name = "Work", Kind = FolderKind.Mixed };
+        var personal = new Folder { UserId = userId, Name = "Personal", Kind = FolderKind.Mixed };
+        db.Folders.AddRange(work, personal);
+
+        var tagWork = new Tag { UserId = userId, Name = "Work", Color = "#5b8def" };
+        var tagHealth = new Tag { UserId = userId, Name = "Health", Color = "#3dba7a" };
+        db.Tags.AddRange(tagWork, tagHealth);
+
+        db.Habits.Add(new Habit
+        {
+            UserId = userId,
+            Title = "Pushups ×100",
+            Recurrence = RecurrenceKind.Daily,
+            Priority = TaskPriority.Medium
+        });
+
+        var review = new PlannerTask
+        {
+            UserId = userId,
+            Title = "Review Mark's pull request",
+            DueDate = today,
+            Priority = TaskPriority.High,
+            Status = WorkStatus.InProgress,
+            FolderId = work.Id
+        };
+        review.TaskTags.Add(new TaskTag { Tag = tagWork, Task = review });
+
+        var reply = new PlannerTask
+        {
+            UserId = userId,
+            Title = "Reply to Anna about the kickoff",
+            DueDate = today,
+            Priority = TaskPriority.Medium,
+            Status = WorkStatus.Todo,
+            FolderId = work.Id
+        };
+        reply.TaskTags.Add(new TaskTag { Tag = tagWork, Task = reply });
+
+        db.Tasks.AddRange(review, reply);
+
+        db.Events.AddRange(
+            new CalendarEvent
+            {
+                UserId = userId,
+                Title = "Dinner with Pete",
+                Start = new DateTimeOffset(today.ToDateTime(new TimeOnly(19, 0)), DateTimeOffset.Now.Offset),
+                End = new DateTimeOffset(today.ToDateTime(new TimeOnly(21, 0)), DateTimeOffset.Now.Offset)
+            },
+            new CalendarEvent
+            {
+                UserId = userId,
+                Title = "Design review · Anna",
+                Start = new DateTimeOffset(today.ToDateTime(new TimeOnly(10, 0)), DateTimeOffset.Now.Offset),
+                End = new DateTimeOffset(today.ToDateTime(new TimeOnly(11, 0)), DateTimeOffset.Now.Offset)
+            }
+        );
+
+        db.Notes.AddRange(
+            Page(userId, work.Id, "Product launch plan",
+                Heading("Launch week"),
+                Para("Ship the vault, then walk the first customers through Today."),
+                Check("Write the announcement", true),
+                Check("Prep the demo workspace", false)),
+            Page(userId, personal.Id, "Weekend in Lisbon",
+                Heading("Saturday"),
+                Para("Tram 28 before the crowds, then pasteis in Belém."),
+                Bullet("Miradouro at sunset")),
+            Page(userId, null, "App ideas",
+                Para("A daily page that gathers notes, tasks, and events the way a paper planner would."),
+                Bullet("Slash commands later"),
+                Bullet("Nested pages")),
+            Page(userId, work.Id, "Welcome to Note-Valut",
+                Heading("Start here"),
+                Para("Use ⌘K to capture a task, event, or page. Open a note and write in blocks."),
+                Check("Open Today", true),
+                Check("Create a page", false))
+        );
+
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task RefreshDemoCalendarAsync(NoteValutDbContext db, string userId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var tasks = await db.Tasks.Where(t => t.UserId == userId).ToListAsync();
+        foreach (var task in tasks)
+        {
+            task.DueDate = task.Title switch
+            {
+                "File receipts" => today.AddDays(-2),
+                "Pack the week" => today.AddDays(-1),
+                "Review week's notes" => today,
+                "Review Mark's pull request" => today,
+                "Reply to Anna about the kickoff" => today,
+                "Draft Friday recap" => today.AddDays(2),
+                _ => task.DueDate
+            };
+
+            if (task.Title is "Review Mark's pull request")
+            {
+                task.Status = WorkStatus.InProgress;
+            }
+            else if (task.Title is "Reply to Anna about the kickoff")
+            {
+                task.Status = WorkStatus.Todo;
+            }
+        }
+
+        var events = await db.Events.Where(e => e.UserId == userId).ToListAsync();
+        foreach (var item in events)
+        {
+            (item.Start, item.End) = item.Title switch
+            {
+                "Week kickoff" => Span(today.AddDays(1), 9, 30, 1),
+                "Design review · Anna" => Span(today, 10, 0, 1),
+                "Focus block" => Span(today, 14, 0, 2),
+                "Dinner with Pete" => Span(today, 19, 0, 2),
+                _ => (item.Start, item.End)
+            };
+        }
+
+        if (events.All(e => e.Title != "Week planning"))
+        {
+            var (start, end) = Span(today.AddDays(3), 11, 0, 1);
+            db.Events.Add(new CalendarEvent
+            {
+                UserId = userId,
+                Title = "Week planning",
+                Start = start,
+                End = end,
+                Description = "Set the next three days"
+            });
+        }
+
+        var welcome = await db.Notes.FirstOrDefaultAsync(n => n.UserId == userId && n.Title == "Welcome to Note-Valut");
+        if (welcome is not null)
+        {
+            welcome.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    private static (DateTimeOffset Start, DateTimeOffset End) Span(DateOnly day, int hour, int minute, int hours)
+    {
+        var start = new DateTimeOffset(day.ToDateTime(new TimeOnly(hour, minute)), DateTimeOffset.Now.Offset);
+        return (start, start.AddHours(hours));
+    }
+
+    private static Note Page(string userId, Guid? folderId, string title, params NoteBlock[] blocks)
+    {
+        var note = new Note { UserId = userId, FolderId = folderId, Title = title };
+        var order = 0;
+        foreach (var block in blocks)
+        {
+            block.Note = note;
+            block.SortOrder = order++;
+            note.Blocks.Add(block);
+        }
+
+        return note;
+    }
+
+    private static NoteBlock Heading(string text) => new() { Kind = NoteBlockKind.Heading, Text = text };
+    private static NoteBlock Para(string text) => new() { Kind = NoteBlockKind.Paragraph, Text = text };
+    private static NoteBlock Bullet(string text) => new() { Kind = NoteBlockKind.Bullet, Text = text };
+    private static NoteBlock Check(string text, bool done) => new() { Kind = NoteBlockKind.Checklist, Text = text, IsChecked = done };
+}

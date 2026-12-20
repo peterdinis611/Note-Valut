@@ -1,0 +1,92 @@
+@page "/calendar"
+@attribute [Authorize]
+@inject IEventService Events
+@inject AuthenticationStateProvider Auth
+
+<div class="nv-main wide">
+    <div class="nv-toolbar" style="justify-content:space-between">
+        <div>
+            <p class="nv-page-icon" aria-hidden="true">🗓️</p>
+            <p class="nv-kicker">Calendar</p>
+            <h1 class="nv-title">Week of @weekStart.ToString("d MMM")</h1>
+        </div>
+        <div class="nv-filters">
+            <button class="nv-ghost" @onclick="Prev">Previous</button>
+            <button class="nv-ghost" @onclick="GoToday">Today</button>
+            <button class="nv-ghost" @onclick="Next">Next</button>
+        </div>
+    </div>
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    <div class="nv-weekgrid">
+        @for (var i = 0; i < 7; i++)
+        {
+            var day = weekStart.AddDays(i);
+            var isToday = day == DateOnly.FromDateTime(DateTime.Today);
+            <section class="nv-col @(isToday ? "now" : null)">
+                <p class="nv-kicker">@day.ToString("ddd")</p>
+                <h2 class="nv-title" style="font-size:28px">@day.Day</h2>
+                @foreach (var ev in EventsOn(day))
+                {
+                    <article class="nv-event">
+                        <small>@ev.Start.ToLocalTime().ToString("HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</small>
+                        <p>@ev.Title</p>
+                    </article>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    private DateOnly weekStart = StartOfWeek(DateOnly.FromDateTime(DateTime.Today));
+    private List<EventDto> events = [];
+    private string? error;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var from = new DateTimeOffset(weekStart.ToDateTime(TimeOnly.MinValue));
+            events = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(7) })).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private IEnumerable<EventDto> EventsOn(DateOnly day) =>
+        events.Where(e => DateOnly.FromDateTime(e.Start.LocalDateTime) == day);
+
+    private async Task Prev()
+    {
+        weekStart = weekStart.AddDays(-7);
+        await Load();
+    }
+
+    private async Task Next()
+    {
+        weekStart = weekStart.AddDays(7);
+        await Load();
+    }
+
+    private async Task GoToday()
+    {
+        weekStart = StartOfWeek(DateOnly.FromDateTime(DateTime.Today));
+        await Load();
+    }
+
+    private static DateOnly StartOfWeek(DateOnly day)
+    {
+        var delta = ((int)day.DayOfWeek + 6) % 7;
+        return day.AddDays(-delta);
+    }
+}

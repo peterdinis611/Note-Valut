@@ -1,0 +1,54 @@
+@page "/events"
+@attribute [Authorize]
+@inject IEventService EventsApi
+@inject AuthenticationStateProvider Auth
+
+<div class="nv-main">
+    <p class="nv-page-icon" aria-hidden="true">📌</p>
+    <p class="nv-kicker">Next 30 days</p>
+    <h1 class="nv-title">Events</h1>
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    @if (events.Count == 0)
+    {
+        <p class="nv-empty">No events on the books. Capture one with ⌘K.</p>
+    }
+    @foreach (var ev in events)
+    {
+        <article class="nv-item">
+            <span class="nv-dot"></span>
+            <div>
+                <h3>@ev.Title</h3>
+                <div class="nv-meta">
+                    <span>@ev.Start.ToLocalTime().ToString("ddd, d MMM · HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</span>
+                    @if (!string.IsNullOrWhiteSpace(ev.Description))
+                    {
+                        <span>@ev.Description</span>
+                    }
+                </div>
+            </div>
+        </article>
+    }
+</div>
+
+@code {
+    private List<EventDto> events = [];
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var from = new DateTimeOffset(DateTime.Today);
+            events = (await EventsApi.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(30) })).ToList();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+}

@@ -1,0 +1,335 @@
+﻿@page "/"
+@attribute [AllowAnonymous]
+@layout Layout.LandingLayout
+
+<PageTitle>Note-Valut · A vault for the day</PageTitle>
+
+<div class="nv-land">
+    <header class="nv-land-nav @(menuOpen ? "open" : null)">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <nav class="nv-land-links">
+            <a href="#today" @onclick="CloseMenu">Today</a>
+            <a href="#pages" @onclick="CloseMenu">Pages</a>
+            <a href="#capture" @onclick="CloseMenu">Capture</a>
+            <a href="#calendar" @onclick="CloseMenu">Calendar</a>
+        </nav>
+        <div class="nv-land-end">
+            <ThemeToggle Class="nv-land-theme" />
+            <div class="nv-land-actions">
+                <AuthorizeView>
+                    <Authorized>
+                        <a class="nv-land-btn" href="/dashboard">Open workspace</a>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="nv-land-text" href="/login">Log in</a>
+                        <DemoEntry Label="Try demo" ButtonClass="nv-land-text" />
+                        <a class="nv-land-btn" href="/register">Start building</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+            <button class="nv-land-menu" type="button" @onclick="() => menuOpen = !menuOpen" aria-expanded="@menuOpen" aria-label="Open menu">Menu</button>
+        </div>
+    </header>
+
+    <section class="nv-land-hero" data-reveal>
+        <div class="nv-land-hero-copy">
+            <p class="nv-land-kicker">Saturday morning, one page</p>
+            <h1>Notes, tasks and calendar on <span>one page</span></h1>
+            <p class="nv-land-lead">Open Today, tick what is done, and leave the rest of the day in view. Pages, habits and events stay in the same vault.</p>
+            <div class="nv-land-hero-actions">
+                <AuthorizeView>
+                    <Authorized>
+                        <a class="nv-land-btn nv-land-btn-lg" href="/dashboard">Open workspace</a>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="nv-land-btn nv-land-btn-lg" href="/register">Get it now</a>
+                        <DemoEntry Label="Try demo" ButtonClass="nv-land-ghost" />
+                    </NotAuthorized>
+                </AuthorizeView>
+                <a class="nv-land-ghost" href="#today">See Today first</a>
+            </div>
+        </div>
+
+        <div class="nv-desk" aria-hidden="true">
+            <span class="nv-desk-mark">19</span>
+            <article class="nv-sheet nv-sheet-note">
+                <p class="nv-sheet-kicker">Personal · this morning</p>
+                <h3>Weekend in Lisbon</h3>
+                <p>Tram 28 before the crowds.</p>
+                <p>Pasteis in Belém after lunch.</p>
+                <p class="nv-sheet-rule"></p>
+            </article>
+            <article class="nv-sheet nv-sheet-today">
+                <p class="nv-sheet-kicker">Saturday 19 December</p>
+                <h3>Today</h3>
+                <ul>
+                    <li class="done"><i></i><span>Make pasta for dinner</span></li>
+                    <li><i></i><span>Review Mark’s pull request</span></li>
+                    <li><i></i><span>Pushups ×100</span></li>
+                </ul>
+            </article>
+            <p class="nv-stamp">19:00 · Dinner with Pete</p>
+            <svg class="nv-doodle" viewBox="0 0 120 80" fill="none">
+                <path d="M8 52c18-28 36-34 54-22 10 7 14 20 8 30" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                <path d="M78 18l8-10 6 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </div>
+    </section>
+
+    <section class="nv-land-check" id="today" data-reveal>
+        <div class="nv-paper">
+            <div class="nv-paper-margin" aria-hidden="true"></div>
+            <div class="nv-land-check-copy">
+                <p class="nv-land-kicker">The morning page</p>
+                <h2>Today checklist</h2>
+                <p>Tasks, one habit and the evening plan sit in the same list. Tick a line and the rest stays put.</p>
+                <ul>
+                    <li>
+                        <button type="button" class="@(items[0].Done ? "on" : null)" @onclick="() => Toggle(items[0])" aria-label="Toggle Review Mark’s pull request"></button>
+                        <span>Review Mark’s pull request</span>
+                        <em>17:00</em>
+                    </li>
+                    <li>
+                        <button type="button" class="@(habitDone ? "on" : null)" @onclick="ToggleHabit" aria-label="Toggle Pushups"></button>
+                        <span>Pushups ×100</span>
+                        <em>habit</em>
+                    </li>
+                    <li>
+                        <span class="mark">◷</span>
+                        <span>Dinner with Pete</span>
+                        <em>19:00</em>
+                    </li>
+                </ul>
+                <a class="nv-land-next" href="#pages">See the rest of the workspace <span>→</span></a>
+            </div>
+            <aside class="nv-paper-side" aria-hidden="true">
+                <strong>Still open</strong>
+                <p>@(items.Count(i => !i.Done && i.Kind != "event") + 1) lines on this page</p>
+                <div class="nv-inkbar"><i style="width: @(items[0].Done && habitDone ? "100%" : items[0].Done || habitDone ? "62%" : "28%")"></i></div>
+            </aside>
+        </div>
+    </section>
+
+    <section class="nv-land-product" data-reveal>
+        <div class="nv-land-product-head">
+            <p class="nv-land-kicker">A working page, not a screenshot</p>
+            <h2>Click a day. Tick a line. The vault answers.</h2>
+        </div>
+        <div class="nv-land-frame">
+            <div class="nv-land-shot">
+                <aside class="nv-land-rail">
+                    <strong>Note-Valut</strong>
+                    <span>Search or create…</span>
+                    <span class="on">Today</span>
+                    <span>Notes</span>
+                    <span>Tasks</span>
+                    <span>Calendar</span>
+                    <em>Recent</em>
+                    <span>Welcome to Note-Valut</span>
+                    <span>Weekend in Lisbon</span>
+                    <span>Product launch plan</span>
+                    <em>Folders</em>
+                    <span>Work</span>
+                    <span>Personal</span>
+                </aside>
+                <div class="nv-land-day">
+                    <p class="date">@DayLabel</p>
+                    <h2>Today</h2>
+                    <div class="nv-land-week">
+                        @foreach (var day in Week)
+                        {
+                            <button type="button" class="@(day.Num == selectedDay ? "on" : null)" @onclick="() => selectedDay = day.Num">
+                                <strong>@day.Num</strong>
+                                <span>@day.Name</span>
+                            </button>
+                        }
+                    </div>
+                    <p class="nv-land-sum">@Greeting, you have @OpenCount open</p>
+                    @if (selectedDay != 19)
+                    {
+                        <p class="nv-land-empty">Nothing on this day yet. Capture a task and it lands on Today.</p>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (var item in items)
+                            {
+                                <li class="@(item.Done ? "done" : null)">
+                                    @if (item.Kind == "event")
+                                    {
+                                        <span class="dot"></span>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="@(item.Done ? "on" : null)" @onclick="() => Toggle(item)" aria-label="@($"Toggle {item.Title}")"></button>
+                                    }
+                                    <div>
+                                        <strong>@item.Title</strong>
+                                        <span>@item.Meta</span>
+                                    </div>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="nv-land-feature" id="pages" data-reveal>
+        <div class="nv-land-copy">
+            <p class="nv-land-kicker">Pages</p>
+            <h2>Pages stay where you left them</h2>
+            <p>Write in blocks, file a page in Work or Personal, and open it again from the sidebar.</p>
+        </div>
+        <div class="nv-scene nv-scene-pages">
+            <article class="nv-sheet nv-sheet-back">
+                <p class="nv-sheet-kicker">Work</p>
+                <h3>Product launch plan</h3>
+            </article>
+            <article class="nv-sheet nv-sheet-front">
+                <p class="nv-sheet-kicker">Personal</p>
+                <h3>Weekend in Lisbon</h3>
+                <p>Tram 28 before the crowds.</p>
+                <p>Keep the notes with the trip.</p>
+                <span class="nv-tab">Personal</span>
+            </article>
+        </div>
+    </section>
+
+    <section class="nv-land-feature alt flip" id="capture" data-reveal>
+        <div class="nv-land-copy">
+            <p class="nv-land-kicker">Capture</p>
+            <h2>Capture before the thought leaves</h2>
+            <p>Press Command-K to make a page, a task or an event. Search finds the page by its title.</p>
+        </div>
+        <div class="nv-scene nv-scene-capture">
+            <div class="nv-palette-demo">
+                <p class="nv-palette-query"><span>lis</span><i></i></p>
+                <ul>
+                    <li class="on">Weekend in Lisbon</li>
+                    <li>New page</li>
+                    <li>New task</li>
+                    <li>New event</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section class="nv-land-feature" id="calendar" data-reveal>
+        <div class="nv-land-copy">
+            <p class="nv-land-kicker">Calendar</p>
+            <h2>The week stays next to the notes</h2>
+            <p>Put dinner, a review or a focus block on the calendar. Today picks up what belongs to this date.</p>
+        </div>
+        <div class="nv-scene nv-scene-cal">
+            <div class="nv-cal-card">
+                <p>December 2026</p>
+                <div class="nv-cal-grid">
+                    <span>15</span><span>16</span><span>17</span><span>18</span><span class="on">19</span><span>20</span><span>21</span>
+                </div>
+                <ul>
+                    <li><b>17:00</b> Review Mark’s pull request</li>
+                    <li><b>19:00</b> Dinner with Pete</li>
+                    <li><b>habit</b> Pushups ×100</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section class="nv-land-cta" data-reveal>
+        <p class="nv-land-kicker">The vault is ready</p>
+        <AuthorizeView>
+            <Authorized>
+                <h2>Open the morning page</h2>
+                <p>Today is waiting with the pages you already keep.</p>
+                <a class="nv-land-btn nv-land-btn-lg" href="/dashboard">Open workspace</a>
+            </Authorized>
+            <NotAuthorized>
+                <h2>Start with one page</h2>
+                <p>Create an account, then open Today. The demo workspace is ready if you want to look around first.</p>
+                <div class="nv-land-cta-actions">
+                    <DemoEntry Label="Try demo" ButtonClass="nv-land-btn nv-land-btn-lg" />
+                    <a class="nv-land-ghost" href="/register">Create an account</a>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+    </section>
+
+    <footer class="nv-land-foot">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <nav>
+            <a href="#today">Today</a>
+            <a href="#pages">Pages</a>
+            <a href="#capture">Capture</a>
+            <a href="#calendar">Calendar</a>
+            <a href="/login">Log in</a>
+        </nav>
+        <p>© 2026 Note-Valut</p>
+    </footer>
+</div>
+
+@code {
+    private bool menuOpen;
+    private int selectedDay = 19;
+    private bool habitDone;
+    private readonly DayChip[] Week =
+    [
+        new(19, "Sat"), new(20, "Sun"), new(21, "Mon"), new(22, "Tue"), new(23, "Wed")
+    ];
+    private readonly List<DayRow> items =
+    [
+        new("task", "Review Mark’s pull request", "17:00 · Work", false),
+        new("habit", "Pushups ×100", "habit · Health", false),
+        new("event", "Dinner with Pete", "19:00", false),
+        new("task", "Make pasta for dinner", "Sat 19 Dec", true)
+    ];
+
+    private string Greeting
+    {
+        get
+        {
+            var hour = DateTime.Now.Hour;
+            return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+        }
+    }
+    private string DayLabel => selectedDay switch
+    {
+        19 => "Saturday 19 December",
+        20 => "Sunday 20 December",
+        21 => "Monday 21 December",
+        22 => "Tuesday 22 December",
+        _ => "Wednesday 23 December"
+    };
+    private int OpenCount => selectedDay == 19 ? items.Count(i => !i.Done && i.Kind != "event") + items.Count(i => i.Kind == "event") : 0;
+
+    private void CloseMenu() => menuOpen = false;
+
+    private void Toggle(DayRow item)
+    {
+        item.Done = !item.Done;
+        if (item.Kind == "habit") habitDone = item.Done;
+    }
+
+    private void ToggleHabit()
+    {
+        habitDone = !habitDone;
+        items.First(i => i.Kind == "habit").Done = habitDone;
+    }
+
+    private sealed class DayRow(string kind, string title, string meta, bool done)
+    {
+        public string Kind { get; } = kind;
+        public string Title { get; } = title;
+        public string Meta { get; } = meta;
+        public bool Done { get; set; } = done;
+    }
+
+    private sealed record DayChip(int Num, string Name);
+}

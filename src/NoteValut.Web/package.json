@@ -1,0 +1,16 @@
+{
+  "name": "notevalut-web",
+  "private": true,
+  "scripts": {
+    "css": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css",
+    "css:watch": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css --watch",
+    "copy:fuse": "cp node_modules/fuse.js/dist/fuse.basic.min.mjs wwwroot/js/fuse.min.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.11",
+    "tailwindcss": "^4.1.11"
+  },
+  "dependencies": {
+    "fuse.js": "^7.5.0"
+  }
+}

@@ -1,0 +1,380 @@
+@page "/dashboard"
+@attribute [Authorize]
+@implements IDisposable
+@inject ITaskService TaskApi
+@inject IEventService Events
+@inject IHabitService Habits
+@inject INoteService NotesApi
+@inject IFolderService Folders
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+
+<PageTitle>Dashboard · Note-Valut</PageTitle>
+
+<div class="nv-main nv-home @(settled ? "settled" : null)">
+    <header class="nv-home-hero">
+        <p class="nv-home-date">@today.ToString("dddd, d MMMM yyyy", Ui)</p>
+        <h1>@Greeting@(string.IsNullOrWhiteSpace(displayName) ? "" : $", {displayName}")</h1>
+        <p class="nv-home-find">@Finding</p>
+    </header>
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    <div class="nv-board-bar">
+        <p>Drag a widget by its handle. The layout stays on this browser.</p>
+        <button type="button" class="nv-board-reset" @onclick="ResetBoard">Reset layout</button>
+    </div>
+
+    <div class="nv-board">
+    <section class="nv-home-block nv-widget" data-widget="recent">
+        <div class="nv-home-head nv-widget-bar">
+            <button type="button" class="nv-widget-grip" aria-label="Move Recently visited">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="1.3"/><circle cx="15" cy="7" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="17" r="1.3"/><circle cx="15" cy="17" r="1.3"/></svg>
+            </button>
+            <h2>Recently visited</h2>
+            <a href="/notes">All pages</a>
+        </div>
+        @if (notes.Count == 0)
+        {
+            <p class="nv-home-empty">No pages yet. Capture one with ⌘K.</p>
+        }
+        else
+        {
+            <div class="nv-home-recent">
+                @foreach (var note in notes)
+                {
+                    <a @key="note.Id" class="nv-home-card" href="@($"/notes/{note.Id}")">
+                        <div class="nv-home-sheet">
+                            <span>@FolderName(note.FolderId)</span>
+                            <p>@(string.IsNullOrWhiteSpace(note.Preview) ? "Empty page" : note.Preview)</p>
+                        </div>
+                        <strong>@note.Title</strong>
+                        <small>@Visited(note.UpdatedAt)</small>
+                    </a>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="nv-home-block nv-widget" data-widget="tasks">
+        <div class="nv-home-head nv-widget-bar">
+            <button type="button" class="nv-widget-grip" aria-label="Move My tasks">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="1.3"/><circle cx="15" cy="7" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="17" r="1.3"/><circle cx="15" cy="17" r="1.3"/></svg>
+            </button>
+            <h2>My tasks</h2>
+            <a href="/tasks">All tasks</a>
+        </div>
+        @if (openTasks.Count == 0)
+        {
+            <p class="nv-home-empty">No open tasks. Capture one with ⌘K.</p>
+        }
+        else
+        {
+            <div class="nv-home-tasks" role="table" aria-label="Open tasks">
+                @foreach (var task in openTasks.Take(6))
+                {
+                    <div @key="task.Id" class="nv-home-task @(leavingId == task.Id ? "leaving" : null)" role="row">
+                        <button type="button" class="nv-check @(leavingId == task.Id ? "on pop" : null)" @onclick="() => Complete(task)" aria-label="@($"Complete {task.Title}")"></button>
+                        <span class="nv-home-task-title">@task.Title</span>
+                        <span class="nv-home-task-due @(IsOverdue(task) ? "late" : null)">@DueLabel(task.DueDate)</span>
+                        <span class="nv-home-pill @StatusClass(task.Status)">@StatusLabel(task.Status)</span>
+                        <span class="nv-home-task-src">@FolderName(task.FolderId)</span>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="nv-home-block nv-widget" data-widget="today">
+            <div class="nv-home-head nv-widget-bar">
+                <button type="button" class="nv-widget-grip" aria-label="Move On today">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="1.3"/><circle cx="15" cy="7" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="17" r="1.3"/><circle cx="15" cy="17" r="1.3"/></svg>
+                </button>
+                <h2>On today</h2>
+                <a href="/today">Open Today</a>
+            </div>
+            @if (todayItems.Count == 0)
+            {
+                <p class="nv-home-empty">Nothing on today. Capture something with ⌘K.</p>
+            }
+            else
+            {
+                @foreach (var item in todayItems.Take(6))
+                {
+                    <div @key="@($"{item.Kind}-{item.Id}")" class="nv-home-line @(item.Done ? "done" : null)">
+                        @if (item.Kind == "event")
+                        {
+                            <span class="nv-dot"></span>
+                        }
+                        else
+                        {
+                            <button type="button" class="nv-check @(item.Done ? "on" : null) @(popKey == $"{item.Kind}-{item.Id}" ? "pop" : null)" @onclick="() => Toggle(item)" aria-label="@($"Toggle {item.Title}")"></button>
+                        }
+                        <span>@item.Title</span>
+                        <small>@item.When</small>
+                    </div>
+                }
+            }
+        </section>
+
+        <section class="nv-home-block nv-widget" data-widget="upcoming">
+            <div class="nv-home-head nv-widget-bar">
+                <button type="button" class="nv-widget-grip" aria-label="Move Coming up">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="7" r="1.3"/><circle cx="15" cy="7" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="17" r="1.3"/><circle cx="15" cy="17" r="1.3"/></svg>
+                </button>
+                <h2>Coming up</h2>
+                <a href="/upcoming">See the week</a>
+            </div>
+            @if (upcoming.Count == 0)
+            {
+                <p class="nv-home-empty">The next few days are clear.</p>
+            }
+            else
+            {
+                @foreach (var item in upcoming)
+                {
+                    <a @key="item.Title" class="nv-home-line" href="@item.Href">
+                        <span class="nv-dot"></span>
+                        <span>@item.Title</span>
+                        <small>@item.When</small>
+                    </a>
+                }
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private static readonly CultureInfo Ui = CultureInfo.GetCultureInfo("en-GB");
+    private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+    private string displayName = "";
+    private bool settled;
+    private Guid? leavingId;
+    private string? popKey;
+    private CancellationTokenSource? settleCts;
+    private List<TaskDto> todayTasks = [];
+    private List<TaskDto> openTasks = [];
+    private List<EventDto> todayEvents = [];
+    private List<EventDto> weekEvents = [];
+    private List<HabitTodayDto> habits = [];
+    private List<NoteListItemDto> notes = [];
+    private List<DayItem> todayItems = [];
+    private List<UpcomingItem> upcoming = [];
+    private Dictionary<Guid, string> folderNames = [];
+
+    private int openToday => todayItems.Count(i => !i.Done);
+
+    private string Greeting
+    {
+        get
+        {
+            var hour = DateTime.Now.Hour;
+            return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+        }
+    }
+
+    private string Finding
+    {
+        get
+        {
+            if (openToday == 0 && openTasks.Count == 0)
+            {
+                return "The vault is quiet. Today is clear.";
+            }
+
+            var todayBit = openToday == 1 ? "1 open on today" : $"{openToday} open on today";
+            var taskBit = openTasks.Count == 1 ? "1 task still open" : $"{openTasks.Count} tasks still open";
+            return $"{todayBit} · {taskBit}";
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.applyDashboard");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+
+        if (!firstRender) return;
+        settleCts = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(1300, settleCts.Token);
+            settled = true;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task ResetBoard()
+    {
+        await JS.InvokeVoidAsync("noteValut.resetDashboard");
+    }
+
+    private string? error;
+
+    private async Task Load()
+    {
+        try
+        {
+            await LoadCore();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task LoadCore()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        displayName = state.User.Identity?.Name ?? "";
+        var userId = await Auth.RequireUserIdAsync();
+
+        todayTasks = (await TaskApi.ListAsync(userId, new TaskQuery { PageSize = 40, DueOn = today })).Items.ToList();
+        openTasks = (await TaskApi.ListAsync(userId, new TaskQuery { PageSize = 100 }))
+            .Items.Where(t => t.Status != WorkStatus.Done)
+            .ToList();
+        habits = (await Habits.ListForDateAsync(userId, today)).ToList();
+        notes = (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 6 })).ToList();
+        folderNames = (await Folders.ListAsync(userId)).ToDictionary(f => f.Id, f => f.Name);
+
+        var start = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue));
+        todayEvents = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = start, To = start.AddDays(1) })).ToList();
+        weekEvents = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = start.AddDays(1), To = start.AddDays(8) })).ToList();
+
+        todayItems = [];
+        todayItems.AddRange(todayTasks.Select(t => new DayItem("task", t.Id, t.Title, t.Status == WorkStatus.Done, "Task")));
+        todayItems.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, "Habit")));
+        todayItems.AddRange(todayEvents.Select(e => new DayItem("event", e.Id, e.Title, false, e.Start.ToLocalTime().ToString("HH:mm"))));
+        todayItems = todayItems.OrderBy(i => i.Kind == "event" ? 1 : 0).ThenBy(i => i.Done).ToList();
+
+        var weekTasks = openTasks
+            .Where(t => t.DueDate is { } due && due > today && due <= today.AddDays(7))
+            .Select(t => new UpcomingItem(t.Title, DueLabel(t.DueDate), "/tasks", t.DueDate!.Value.ToDateTime(TimeOnly.MinValue)));
+        var weekMeetings = weekEvents
+            .Select(e => new UpcomingItem(e.Title, e.Start.ToLocalTime().ToString("ddd d MMM · HH:mm", Ui), "/calendar", e.Start.LocalDateTime));
+        upcoming = weekTasks.Concat(weekMeetings).OrderBy(i => i.Sort).Take(6).ToList();
+    }
+
+    private async Task Toggle(DayItem item)
+    {
+        try
+        {
+            popKey = $"{item.Kind}-{item.Id}";
+            StateHasChanged();
+            var userId = await Auth.RequireUserIdAsync();
+            if (item.Kind == "habit")
+            {
+                var habit = await Habits.ToggleAsync(userId, item.Id, today);
+                if (habit is null)
+                {
+                    error = "That habit is not available today.";
+                    popKey = null;
+                    return;
+                }
+            }
+            else if (item.Kind == "task")
+            {
+                var task = todayTasks.First(t => t.Id == item.Id);
+                var next = task.Status == WorkStatus.Done ? WorkStatus.Todo : WorkStatus.Done;
+                var updated = await TaskApi.SetStatusAsync(userId, task.Id, next);
+                if (updated is null)
+                {
+                    error = "That task is gone.";
+                    popKey = null;
+                    return;
+                }
+            }
+
+            await Load();
+            await Task.Delay(180);
+            popKey = null;
+        }
+        catch (Exception ex)
+        {
+            popKey = null;
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Complete(TaskDto task)
+    {
+        if (leavingId is not null) return;
+        settled = true;
+        leavingId = task.Id;
+        StateHasChanged();
+        await Task.Delay(240);
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await TaskApi.SetStatusAsync(userId, task.Id, WorkStatus.Done);
+            leavingId = null;
+            await Load();
+            if (updated is null)
+            {
+                error = "That task is gone.";
+            }
+        }
+        catch (Exception ex)
+        {
+            leavingId = null;
+            var message = UiError.From(ex);
+            await Load();
+            error = message;
+        }
+    }
+
+    public void Dispose() => settleCts?.Cancel();
+
+    private string FolderName(Guid? id) =>
+        id is { } folderId && folderNames.TryGetValue(folderId, out var name) ? name : "Vault";
+
+    private string Visited(DateTimeOffset at)
+    {
+        var local = at.ToLocalTime();
+        var age = DateTimeOffset.Now - local;
+        if (age.TotalMinutes < 2) return "Just now";
+        if (local.Date == DateTime.Today) return "Today";
+        if (local.Date == DateTime.Today.AddDays(-1)) return "Yesterday";
+        return local.ToString("d MMM", Ui);
+    }
+
+    private string DueLabel(DateOnly? due)
+    {
+        if (due is null) return "—";
+        if (due == today) return "Today";
+        if (due == today.AddDays(1)) return "Tomorrow";
+        if (due == today.AddDays(-1)) return "Yesterday";
+        return due.Value.ToString("ddd d MMM", Ui);
+    }
+
+    private bool IsOverdue(TaskDto task) => task.DueDate is { } due && due < today;
+
+    private static string StatusLabel(WorkStatus status) => status switch
+    {
+        WorkStatus.InProgress => "In progress",
+        WorkStatus.Done => "Done",
+        _ => "Not started"
+    };
+
+    private static string StatusClass(WorkStatus status) => status switch
+    {
+        WorkStatus.InProgress => "doing",
+        WorkStatus.Done => "done",
+        _ => "todo"
+    };
+
+    private sealed record DayItem(string Kind, Guid Id, string Title, bool Done, string When);
+    private sealed record UpcomingItem(string Title, string When, string Href, DateTime Sort);
+}

@@ -1,0 +1,49 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using NoteValut.Application.Abstractions;
+using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Identity;
+using NoteValut.Infrastructure.Services;
+
+namespace NoteValut.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
+    {
+        var provider = config["Database:Provider"] ?? "Sqlite";
+        var connection = config.GetConnectionString("Default")
+                         ?? "Data Source=notevalut.db";
+
+        services.AddDbContext<NoteValutDbContext>(options =>
+        {
+            if (string.Equals(provider, "Postgres", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(provider, "PostgreSQL", StringComparison.OrdinalIgnoreCase))
+            {
+                options.UseNpgsql(connection);
+            }
+            else
+            {
+                options.UseSqlite(connection);
+            }
+        });
+
+        services.AddIdentity<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole>(options =>
+            {
+                options.Password.RequiredLength = 8;
+                options.User.RequireUniqueEmail = true;
+            })
+            .AddEntityFrameworkStores<NoteValutDbContext>();
+
+        services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IEventService, EventService>();
+        services.AddScoped<INoteService, NoteService>();
+        services.AddScoped<IFolderService, FolderService>();
+        services.AddScoped<ITagService, TagService>();
+        services.AddScoped<IHabitService, HabitService>();
+        services.AddScoped<ISearchService, SearchService>();
+        services.AddScoped<ICaptureService, CaptureService>();
+        return services;
+    }
+}

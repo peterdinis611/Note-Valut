@@ -1,0 +1,10 @@
+<form method="post" action="/account/demo" class="nv-demo-form @Class">
+    <AntiforgeryToken />
+    <button class="@ButtonClass" type="submit">@Label</button>
+</form>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Try demo";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string ButtonClass { get; set; } = "nv-land-btn";
+}
