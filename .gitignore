@@ -5,4 +5,5 @@ node_modules/
 *.db-shm
 *.db-wal
 **/App_Data/
+**/wwwroot/build/
 .vs/

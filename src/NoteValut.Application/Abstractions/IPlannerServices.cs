@@ -80,3 +80,8 @@ public interface ICaptureService
 {
     Task<SearchHitDto> CaptureAsync(string userId, CaptureRequest request, CancellationToken ct = default);
 }
+
+public interface IVaultService
+{
+    Task<VaultSummaryDto> GetSummaryAsync(string userId, CancellationToken ct = default);
+}

@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IHabitService, HabitService>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ICaptureService, CaptureService>();
+        services.AddScoped<IVaultService, VaultService>();
         return services;
     }
 }

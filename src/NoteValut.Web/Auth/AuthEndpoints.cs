@@ -71,6 +71,70 @@ public static class AuthEndpoints
             return Results.Redirect("/");
         });
 
+        app.MapPost("/account/profile", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            ICurrentUser current,
+            [FromForm] string? displayName) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Redirect("/login");
+            }
+
+            var errors = await tokens.UpdateDisplayNameAsync(current.UserId, displayName);
+            if (errors.Count > 0)
+            {
+                return Results.Redirect("/settings?area=account&error=name");
+            }
+
+            http.Request.Cookies.TryGetValue(AuthCookies.Refresh, out var refresh);
+            var auth = await tokens.ReissueAsync(current.UserId, refresh);
+            if (auth is null)
+            {
+                tokens.ClearCookies(http);
+                return Results.Redirect("/login");
+            }
+
+            tokens.WriteCookies(http, auth);
+            return Results.Redirect("/settings?area=account&saved=name");
+        }).RequireAuthorization();
+
+        app.MapPost("/account/password", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            ICurrentUser current,
+            [FromForm] string? currentPassword,
+            [FromForm] string? newPassword,
+            [FromForm] string? confirmPassword) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Redirect("/login");
+            }
+
+            var errors = await tokens.ChangePasswordAsync(current.UserId, currentPassword, newPassword, confirmPassword);
+            if (errors.Count > 0)
+            {
+                var code = errors.Any(error => error.Contains("demo", StringComparison.OrdinalIgnoreCase)) ? "demo"
+                    : errors.Any(error => error.Contains("did not match", StringComparison.OrdinalIgnoreCase)) ? "current"
+                    : errors.Any(error => error.Contains("do not match", StringComparison.OrdinalIgnoreCase)) ? "mismatch"
+                    : "password";
+                return Results.Redirect($"/settings?area=account&error={code}");
+            }
+
+            http.Request.Cookies.TryGetValue(AuthCookies.Refresh, out var refresh);
+            var auth = await tokens.ReissueAsync(current.UserId, refresh);
+            if (auth is null)
+            {
+                tokens.ClearCookies(http);
+                return Results.Redirect("/login");
+            }
+
+            tokens.WriteCookies(http, auth);
+            return Results.Redirect("/settings?area=account&saved=password");
+        }).RequireAuthorization();
+
         var api = app.MapGroup("/api/auth");
 
         api.MapPost("/login", async (HttpContext http, JwtTokenService tokens, LoginRequest request) =>

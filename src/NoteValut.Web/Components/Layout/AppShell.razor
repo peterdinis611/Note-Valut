@@ -69,6 +69,10 @@
                 <Icon Name="calendar" Class="nv-ico" />
                 <span class="nv-label">Events</span>
             </NavLink>
+            <NavLink href="/settings" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Settings">
+                <Icon Name="settings" Class="nv-ico" />
+                <span class="nv-label">Settings</span>
+            </NavLink>
         </nav>
 
         <div class="nv-side-group">
@@ -221,6 +225,7 @@
     private List<NoteListItemDto> recent = [];
     private List<FolderDto> folders = [];
     private List<TagDto> tags = [];
+    private DotNetObjectReference<AppShell>? self;
 
     protected override async Task OnInitializedAsync()
     {
@@ -238,6 +243,8 @@
             var dark = await JS.InvokeAsync<bool>("noteValut.isDark");
             darkHint = dark ? "Light mode" : "Dark mode";
             collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValut.bindPrefs", self);
             sideReady = true;
             StateHasChanged();
             return;
@@ -336,6 +343,7 @@
             "notes" => "Workspace / Notes",
             "tasks" => "Workspace / Tasks",
             "events" => "Workspace / Events",
+            "settings" => "Workspace / Settings",
             _ => "Workspace"
         };
     }
@@ -343,8 +351,16 @@
     private async Task ToggleTheme()
     {
         await JS.InvokeVoidAsync("noteValut.toggleTheme");
+        await RefreshPrefs();
+    }
+
+    [JSInvokable]
+    public async Task RefreshPrefs()
+    {
         var dark = await JS.InvokeAsync<bool>("noteValut.isDark");
         darkHint = dark ? "Light mode" : "Dark mode";
+        collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task CreateFolder(KeyboardEventArgs e)
@@ -390,5 +406,6 @@
     {
         Nav.LocationChanged -= OnLocationChanged;
         locationChanging?.Dispose();
+        self?.Dispose();
     }
 }

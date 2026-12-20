@@ -1,60 +1,288 @@
 @page "/events"
 @attribute [Authorize]
 @inject IEventService EventsApi
+@inject ITagService TagsApi
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
-<div class="nv-main">
-    <Icon Name="pin" Class="nv-page-icon" />
-    <p class="nv-kicker">Next 30 days</p>
-    <h1 class="nv-title">Events</h1>
+<PageTitle>Events · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-events">
+    <header class="nv-events-head">
+        <div>
+            <Icon Name="pin" Class="nv-page-icon" />
+            <p class="nv-kicker">@RangeLabel</p>
+            <h1 class="nv-title">Events</h1>
+            <p class="nv-kicker">@Visible.Count in this view · grouped by day</p>
+        </div>
+        <button type="button" class="nv-btn" @onclick="OpenNew">New event</button>
+    </header>
+
     @if (!string.IsNullOrEmpty(error))
     {
         <p class="nv-error nv-banner" role="alert">@error</p>
     }
 
+    <div class="nv-filters">
+        <input class="nv-input" placeholder="Filter by title" maxlength="120" @bind="search" @bind:event="oninput" />
+        <div class="nv-events-ranges" role="tablist" aria-label="Event range">
+            <button type="button" class="nv-chip @(range == "today" ? "hot" : null)" @onclick='() => SetRange("today")'>Today</button>
+            <button type="button" class="nv-chip @(range == "week" ? "hot" : null)" @onclick='() => SetRange("week")'>7 days</button>
+            <button type="button" class="nv-chip @(range == "month" ? "hot" : null)" @onclick='() => SetRange("month")'>30 days</button>
+        </div>
+    </div>
+
+    <div class="nv-events-tags" role="group" aria-label="Filter by tag">
+        <button type="button" class="nv-chip @(tagFilter is null && !untaggedOnly ? "hot" : null)" @onclick="ClearTag">All tags</button>
+        @foreach (var tag in tags)
+        {
+            <button type="button" class="nv-chip @(tagFilter == tag.Id ? "hot" : null)" @onclick="() => SetTag(tag.Id)">
+                <span class="nv-tagdot" style="background:@tag.Color"></span>
+                @tag.Name
+            </button>
+        }
+        <button type="button" class="nv-chip @(untaggedOnly ? "hot" : null)" @onclick="ShowUntagged">Untagged</button>
+    </div>
+
     @if (loading)
     {
         <PageReload Label="Loading events from the calendar" />
     }
-    else if (events.Count == 0)
+    else if (Visible.Count == 0)
     {
-        <p class="nv-empty">No events on the books. Add one on the <a href="/calendar">calendar</a>.</p>
+        <p class="nv-empty">No events match this view. Add one here or on the <a href="/calendar">calendar</a>.</p>
     }
     else
     {
-        @foreach (var ev in events)
-        {
-            <article class="nv-item">
-                <span class="nv-dot"></span>
-                <div>
-                    <h3><a href="/calendar">@ev.Title</a></h3>
-                    <div class="nv-meta">
-                        <span>@ev.Start.ToLocalTime().ToString("ddd, d MMM · HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</span>
-                        @if (!string.IsNullOrWhiteSpace(ev.Description))
+        <div class="nv-agenda">
+            @foreach (var day in Days)
+            {
+                <section class="nv-agenda-day">
+                    <header class="nv-agenda-date">
+                        <strong>@day.Day.Day</strong>
+                        <span>@DayLabel(day.Day)</span>
+                    </header>
+                    <div class="nv-agenda-list">
+                        @foreach (var ev in day.Items)
                         {
-                            <span>@ev.Description</span>
+                            <button type="button" class="nv-agenda-event" @onclick="() => OpenEdit(ev)">
+                                <span class="nv-agenda-time">@ev.Start.ToLocalTime().ToString("HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</span>
+                                <span class="nv-agenda-copy">
+                                    <strong>@ev.Title</strong>
+                                    @if (!string.IsNullOrWhiteSpace(ev.Description))
+                                    {
+                                        <small>@ev.Description</small>
+                                    }
+                                </span>
+                                <span class="nv-agenda-tags">
+                                    @if (ev.Tags.Count == 0)
+                                    {
+                                        <span class="nv-tag plain">Untagged</span>
+                                    }
+                                    @foreach (var tag in ev.Tags)
+                                    {
+                                        <span class="nv-tag @TagClass(tag.Name)">@tag.Name</span>
+                                    }
+                                </span>
+                            </button>
                         }
                     </div>
+                </section>
+            }
+        </div>
+    }
+
+    @if (draft is not null)
+    {
+        <div class="nv-events-scrim" @onclick="CloseDraft"></div>
+        <aside class="nv-events-panel" role="dialog" aria-label="@(draft.Id is null ? "New event" : "Edit event")">
+            <div class="nv-events-form">
+                <div class="nv-cal-panel-head">
+                    <h2>@(draft.Id is null ? "New event" : "Edit event")</h2>
+                    <button type="button" class="nv-cal-icon" @onclick="CloseDraft" aria-label="Close">
+                        <Icon Name="x" />
+                    </button>
                 </div>
-            </article>
-        }
+                @if (!string.IsNullOrEmpty(formError))
+                {
+                    <p class="nv-error" role="alert">@formError</p>
+                }
+                <label>Title<input class="nv-input" maxlength="200" @bind="draft.Title" placeholder="Write a title" /></label>
+                <label>Date<input class="nv-input" type="date" @bind="draft.Date" /></label>
+                <div class="nv-cal-times">
+                    <label>Start<input class="nv-input" type="time" @bind="draft.Start" /></label>
+                    <label>End<input class="nv-input" type="time" @bind="draft.End" /></label>
+                </div>
+                <label>Notes<textarea class="nv-area" rows="4" maxlength="4000" @bind="draft.Description" placeholder="Add details"></textarea></label>
+                <div class="nv-events-tagpick">
+                    <span>Tags</span>
+                    <div class="nv-events-tags">
+                        @foreach (var tag in tags)
+                        {
+                            <button type="button" class="nv-chip @(draft.Tags.Contains(tag.Name) ? "hot" : null)" @onclick="() => ToggleDraftTag(tag.Name)">
+                                <span class="nv-tagdot" style="background:@tag.Color"></span>
+                                @tag.Name
+                            </button>
+                        }
+                    </div>
+                    <div class="nv-events-newtag">
+                        <input class="nv-input" maxlength="40" placeholder="New tag" @bind="newTag" @bind:event="oninput" @onkeydown="OnTagKey" />
+                        <button type="button" class="nv-ghost" @onclick="AddDraftTag">Add</button>
+                    </div>
+                </div>
+                <div class="nv-cal-panel-actions">
+                    @if (draft.Id is not null)
+                    {
+                        @if (confirmDelete)
+                        {
+                            <span class="nv-events-confirm">
+                                <button type="button" class="nv-cal-danger" @onclick="DeleteDraft">Delete</button>
+                                <button type="button" class="nv-ghost" @onclick="() => confirmDelete = false">Keep</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <button type="button" class="nv-cal-danger" @onclick="() => confirmDelete = true">Delete</button>
+                        }
+                    }
+                    else
+                    {
+                        <span></span>
+                    }
+                    <button type="button" class="nv-btn" disabled="@saving" @onclick="SaveDraft">@(saving ? "Saving" : "Save")</button>
+                </div>
+            </div>
+        </aside>
     }
 </div>
 
 @code {
-    private List<EventDto> events = [];
-    private string? error;
-    private bool loading = true;
+    [SupplyParameterFromQuery] public Guid? Tag { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    private List<EventDto> events = [];
+    private List<TagDto> tags = [];
+    private string search = "";
+    private string range = "month";
+    private Guid? tagFilter;
+    private bool untaggedOnly;
+    private string? error;
+    private string? formError;
+    private bool loading = true;
+    private bool saving;
+    private bool confirmDelete;
+    private string newTag = "";
+    private Draft? draft;
+    private Guid? appliedTag;
+    private bool tagsReady;
+
+    private List<EventDto> Visible => events.Where(Matches).ToList();
+
+    private IEnumerable<(DateOnly Day, List<EventDto> Items)> Days =>
+        Visible
+            .GroupBy(ev => DateOnly.FromDateTime(ev.Start.ToLocalTime().DateTime))
+            .OrderBy(group => group.Key)
+            .Select(group => (group.Key, group.OrderBy(ev => ev.Start).ToList()));
+
+    private string RangeLabel => range switch
     {
+        "today" => "Today",
+        "week" => "Next 7 days",
+        _ => "Next 30 days"
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!tagsReady || appliedTag != Tag)
+        {
+            tagFilter = Tag;
+            untaggedOnly = false;
+            appliedTag = Tag;
+            tagsReady = true;
+        }
+
+        await Reload();
+    }
+
+    private async Task SetRange(string next)
+    {
+        if (range == next)
+        {
+            return;
+        }
+
+        range = next;
+        await Reload();
+    }
+
+    private void SetTag(Guid id)
+    {
+        tagFilter = id;
+        untaggedOnly = false;
+        Nav.NavigateTo($"/events?Tag={id}", replace: true);
+    }
+
+    private void ClearTag()
+    {
+        tagFilter = null;
+        untaggedOnly = false;
+        if (Tag is not null)
+        {
+            appliedTag = null;
+            Nav.NavigateTo("/events", replace: true);
+        }
+    }
+
+    private void ShowUntagged()
+    {
+        tagFilter = null;
+        untaggedOnly = true;
+        if (Tag is not null)
+        {
+            appliedTag = null;
+            Nav.NavigateTo("/events", replace: true);
+        }
+    }
+
+    private bool Matches(EventDto ev)
+    {
+        if (untaggedOnly && ev.Tags.Count > 0)
+        {
+            return false;
+        }
+
+        if (tagFilter is { } id && ev.Tags.All(tag => tag.Id != id))
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return true;
+        }
+
+        return ev.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || (ev.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+            || ev.Tags.Any(tag => tag.Name.Contains(search, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task Reload()
+    {
+        loading = true;
         try
         {
             var userId = await Auth.RequireUserIdAsync();
+            tags = (await TagsApi.ListAsync(userId)).ToList();
             var local = DateTime.Today;
             var from = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
-            events = (await EventsApi.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(30) })).ToList();
+            var days = range switch
+            {
+                "today" => 1,
+                "week" => 7,
+                _ => 30
+            };
+            events = (await EventsApi.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(days) })).ToList();
+            error = null;
         }
         catch (Exception ex)
         {
@@ -65,5 +293,222 @@
         {
             loading = false;
         }
+    }
+
+    private void OpenNew()
+    {
+        var start = DateTime.Now;
+        var rounded = new DateTime(start.Year, start.Month, start.Day, start.Hour, 0, 0).AddHours(1);
+        draft = new Draft
+        {
+            Date = DateOnly.FromDateTime(rounded),
+            Start = TimeOnly.FromDateTime(rounded),
+            End = TimeOnly.FromDateTime(rounded.AddHours(1)),
+            Tags = tagFilter is { } id && tags.FirstOrDefault(tag => tag.Id == id) is { } tag
+                ? [tag.Name]
+                : []
+        };
+        formError = null;
+        confirmDelete = false;
+        newTag = "";
+    }
+
+    private void OpenEdit(EventDto ev)
+    {
+        var start = ev.Start.ToLocalTime();
+        var end = ev.End.ToLocalTime();
+        draft = new Draft
+        {
+            Id = ev.Id,
+            Title = ev.Title,
+            Date = DateOnly.FromDateTime(start.DateTime),
+            Start = TimeOnly.FromDateTime(start.DateTime),
+            End = TimeOnly.FromDateTime(end.DateTime),
+            Description = ev.Description ?? "",
+            Tags = ev.Tags.Select(tag => tag.Name).ToList()
+        };
+        formError = null;
+        confirmDelete = false;
+        newTag = "";
+    }
+
+    private void CloseDraft()
+    {
+        draft = null;
+        formError = null;
+        confirmDelete = false;
+    }
+
+    private void ToggleDraftTag(string name)
+    {
+        if (draft is null)
+        {
+            return;
+        }
+
+        if (!draft.Tags.Remove(name))
+        {
+            draft.Tags.Add(name);
+        }
+    }
+
+    private void AddDraftTag()
+    {
+        if (draft is null)
+        {
+            return;
+        }
+
+        var name = newTag.Trim();
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        if (name.Length > 40)
+        {
+            formError = "Tag can be at most 40 characters.";
+            return;
+        }
+
+        if (draft.Tags.Count >= 12 && !draft.Tags.Contains(name, StringComparer.OrdinalIgnoreCase))
+        {
+            formError = "You can add at most 12 tags.";
+            return;
+        }
+
+        if (!draft.Tags.Contains(name, StringComparer.OrdinalIgnoreCase))
+        {
+            draft.Tags.Add(name);
+        }
+
+        if (!tags.Any(tag => tag.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            tags.Add(new TagDto(Guid.Empty, name, "#9a3412"));
+            tags = tags.OrderBy(tag => tag.Name).ToList();
+        }
+
+        newTag = "";
+        formError = null;
+    }
+
+    private void OnTagKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            AddDraftTag();
+        }
+    }
+
+    private async Task SaveDraft()
+    {
+        if (draft is null || saving)
+        {
+            return;
+        }
+
+        var title = draft.Title.Trim();
+        if (title.Length == 0)
+        {
+            formError = "Title is required.";
+            return;
+        }
+
+        var startLocal = draft.Date.ToDateTime(draft.Start);
+        var endLocal = draft.Date.ToDateTime(draft.End);
+        if (endLocal <= startLocal)
+        {
+            formError = "End time must be after start.";
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var start = new DateTimeOffset(startLocal, TimeZoneInfo.Local.GetUtcOffset(startLocal));
+            var end = new DateTimeOffset(endLocal, TimeZoneInfo.Local.GetUtcOffset(endLocal));
+            var description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description.Trim();
+            if (draft.Id is { } id)
+            {
+                var updated = await EventsApi.UpdateAsync(userId, id, new UpdateEventRequest(title, start, end, description, draft.Tags));
+                if (updated is null)
+                {
+                    formError = "That event is gone.";
+                    await UiToast.Error(JS, formError);
+                    return;
+                }
+
+                await UiToast.Success(JS, "Event updated");
+            }
+            else
+            {
+                await EventsApi.CreateAsync(userId, new CreateEventRequest(title, start, end, description, null, null, draft.Tags));
+                await UiToast.Success(JS, "Event saved");
+            }
+
+            draft = null;
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteDraft()
+    {
+        if (draft?.Id is not { } id)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            if (!await EventsApi.DeleteAsync(userId, id))
+            {
+                formError = "That event is gone.";
+                await UiToast.Error(JS, formError);
+                return;
+            }
+
+            draft = null;
+            await UiToast.Success(JS, "Event deleted");
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+    }
+
+    private static string DayLabel(DateOnly day)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (day == today) return "Today";
+        if (day == today.AddDays(1)) return "Tomorrow";
+        return day.ToString("dddd");
+    }
+
+    private static string TagClass(string tag) => tag.Equals("Health", StringComparison.OrdinalIgnoreCase) ? "health"
+        : tag.Equals("Work", StringComparison.OrdinalIgnoreCase) ? "work"
+        : "plain";
+
+    private sealed class Draft
+    {
+        public Guid? Id { get; set; }
+        public string Title { get; set; } = "";
+        public DateOnly Date { get; set; }
+        public TimeOnly Start { get; set; }
+        public TimeOnly End { get; set; }
+        public string Description { get; set; } = "";
+        public List<string> Tags { get; set; } = [];
     }
 }

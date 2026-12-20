@@ -1,0 +1,72 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="nv-connected" aria-labelledby="nv-connected-title">
+    <div class="nv-connected-stage" aria-hidden="true">
+        <svg class="nv-connected-svg" viewBox="0 0 640 200" fill="none" preserveAspectRatio="xMidYMid meet">
+            <path class="nv-connected-line" d="M96 100 H200" />
+            <path class="nv-connected-line" d="M200 100 C290 100 290 50 520 50" />
+            <path class="nv-connected-line" d="M200 100 H520" />
+            <path class="nv-connected-line" d="M200 100 C290 100 290 150 520 150" />
+            <circle class="nv-connected-pulse" r="3.5" cx="96" cy="100" />
+        </svg>
+        <div class="nv-connected-vault">
+            <Icon Name="vault" />
+        </div>
+        <div class="nv-connected-slot" style="--slot: 0">
+            <Icon Name="plug" />
+        </div>
+        <div class="nv-connected-slot" style="--slot: 1">
+            <Icon Name="plug" />
+        </div>
+        <div class="nv-connected-slot" style="--slot: 2">
+            <Icon Name="plug" />
+        </div>
+    </div>
+    <h2 id="nv-connected-title">Connected apps</h2>
+    <p>To be added later</p>
+</section>
+
+@code {
+    private bool started;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || started)
+        {
+            return;
+        }
+
+        started = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutMotion.connectedApps");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutMotion.stopConnectedApps");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+}

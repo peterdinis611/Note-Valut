@@ -27,7 +27,8 @@ public sealed record EventDto(
     DateTimeOffset End,
     string? Description,
     Guid? TaskId,
-    Guid? NoteId);
+    Guid? NoteId,
+    IReadOnlyList<TagDto> Tags);
 
 public sealed record NoteBlockDto(Guid Id, NoteBlockKind Kind, string Text, bool IsChecked, int SortOrder);
 
@@ -81,13 +82,15 @@ public sealed record CreateEventRequest(
     DateTimeOffset End,
     string? Description,
     Guid? TaskId,
-    Guid? NoteId);
+    Guid? NoteId,
+    IReadOnlyList<string>? Tags = null);
 
 public sealed record UpdateEventRequest(
     string Title,
     DateTimeOffset Start,
     DateTimeOffset End,
-    string? Description);
+    string? Description,
+    IReadOnlyList<string>? Tags = null);
 
 public sealed record CreateNoteRequest(string Title, Guid? FolderId);
 

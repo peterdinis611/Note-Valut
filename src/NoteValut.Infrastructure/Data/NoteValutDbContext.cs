@@ -16,6 +16,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<Habit> Habits => Set<Habit>();
     public DbSet<HabitCheck> HabitChecks => Set<HabitCheck>();
     public DbSet<CalendarEvent> Events => Set<CalendarEvent>();
+    public DbSet<EventTag> EventTags => Set<EventTag>();
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<NoteBlock> NoteBlocks => Set<NoteBlock>();
     public DbSet<NoteTag> NoteTags => Set<NoteTag>();
@@ -58,6 +59,13 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasKey(x => new { x.NoteId, x.TagId });
             e.HasOne(x => x.Note).WithMany(x => x.NoteTags).HasForeignKey(x => x.NoteId);
             e.HasOne(x => x.Tag).WithMany(x => x.NoteTags).HasForeignKey(x => x.TagId);
+        });
+
+        builder.Entity<EventTag>(e =>
+        {
+            e.HasKey(x => new { x.EventId, x.TagId });
+            e.HasOne(x => x.Event).WithMany(x => x.EventTags).HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Tag).WithMany(x => x.EventTags).HasForeignKey(x => x.TagId);
         });
 
         builder.Entity<HabitCheck>(e =>

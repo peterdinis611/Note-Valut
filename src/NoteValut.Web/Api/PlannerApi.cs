@@ -27,8 +27,18 @@ public static class PlannerApi
         api.MapPost("/tasks", async (ICurrentUser user, ITaskService tasks, CreateTaskRequest request) =>
             Results.Ok(await tasks.CreateAsync(user.UserId, request)));
 
-        api.MapGet("/events", async (ICurrentUser user, IEventService events, DateTimeOffset from, DateTimeOffset to) =>
-            Results.Ok(await events.ListRangeAsync(user.UserId, new EventRangeQuery { From = from, To = to })));
+        api.MapGet("/events", async (ICurrentUser user, IEventService events, DateTimeOffset from, DateTimeOffset to, Guid? tagId = null, bool untagged = false, string? search = null) =>
+            Results.Ok(await events.ListRangeAsync(user.UserId, new EventRangeQuery
+            {
+                From = from,
+                To = to,
+                TagId = tagId,
+                Untagged = untagged,
+                Search = search
+            })));
+
+        api.MapGet("/tags", async (ICurrentUser user, ITagService tags) =>
+            Results.Ok(await tags.ListAsync(user.UserId)));
 
         api.MapPost("/events", async (ICurrentUser user, IEventService events, CreateEventRequest request) =>
             Results.Ok(await events.CreateAsync(user.UserId, request)));

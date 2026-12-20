@@ -45,6 +45,50 @@ public static class AuthRules
         return errors;
     }
 
+    public static List<string> ValidateDisplayName(string? displayName)
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            errors.Add("Enter a name for this vault.");
+            return errors;
+        }
+
+        if (displayName.Trim().Length > DisplayNameMax)
+        {
+            errors.Add($"Name can be at most {DisplayNameMax} characters.");
+        }
+
+        return errors;
+    }
+
+    public static List<string> ValidatePasswordChange(string? current, string? next, string? confirm)
+    {
+        var errors = new List<string>();
+        if (string.IsNullOrWhiteSpace(current) || string.IsNullOrWhiteSpace(next) || string.IsNullOrWhiteSpace(confirm))
+        {
+            errors.Add("Enter the current password and the new one twice.");
+            return errors;
+        }
+
+        if (next.Length < PasswordMin)
+        {
+            errors.Add($"Password must be at least {PasswordMin} characters.");
+        }
+
+        if (!string.Equals(next, confirm, StringComparison.Ordinal))
+        {
+            errors.Add("The new passwords do not match.");
+        }
+
+        if (string.Equals(current, next, StringComparison.Ordinal))
+        {
+            errors.Add("Choose a password that is different from the current one.");
+        }
+
+        return errors;
+    }
+
     public static string RegisterErrorCode(IEnumerable<string> errors)
     {
         var text = string.Join(" ", errors);

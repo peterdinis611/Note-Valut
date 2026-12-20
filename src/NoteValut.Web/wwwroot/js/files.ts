@@ -1,10 +1,17 @@
 import html2pdf from "html2pdf.js";
 import * as pdfjs from "pdfjs-dist";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as XLSX from "xlsx";
 
-pdfjs.GlobalWorkerOptions.workerSrc = "/js/pdf.worker.min.mjs";
+pdfjs.GlobalWorkerOptions.workerSrc = "/build/pdf.worker.min.mjs";
 
-const state = {
+const state: {
+  root: Element | null;
+  page: number;
+  pages: number;
+  zoom: number;
+  pdf: PDFDocumentProxy | null;
+} = {
   root: null,
   page: 1,
   pages: 1,
@@ -12,36 +19,36 @@ const state = {
   pdf: null
 };
 
-function fileUrl(id, download = false) {
+function fileUrl(id: string, download = false) {
   return download ? `/api/files/${id}/download` : `/api/files/${id}`;
 }
 
-async function fetchBuffer(id) {
+async function fetchBuffer(id: string) {
   const response = await fetch(fileUrl(id), { credentials: "same-origin" });
   if (!response.ok) throw new Error("That file could not be opened.");
   return response.arrayBuffer();
 }
 
-async function fetchText(id) {
+async function fetchText(id: string) {
   const response = await fetch(fileUrl(id), { credentials: "same-origin" });
   if (!response.ok) throw new Error("That file could not be opened.");
   return response.text();
 }
 
-function clear(host) {
+function clear(host: HTMLElement) {
   host.replaceChildren();
 }
 
-function message(host, text) {
+function message(host: HTMLElement, text: string) {
   const p = document.createElement("p");
   p.className = "nv-view-empty";
   p.textContent = text;
   host.append(p);
 }
 
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
+function parseCsv(text: string) {
+  const rows: string[][] = [];
+  let row: string[] = [];
   let cell = "";
   let quoted = false;
   for (let i = 0; i < text.length; i += 1) {
@@ -77,7 +84,7 @@ function parseCsv(text) {
   return rows;
 }
 
-function renderTable(host, rows) {
+function renderTable(host: HTMLElement, rows: string[][]) {
   const wrap = document.createElement("div");
   wrap.className = "nv-sheet-wrap";
   const table = document.createElement("table");
@@ -103,9 +110,9 @@ function renderTable(host, rows) {
   }
 }
 
-function renderXmlNode(node, depth) {
+function renderXmlNode(node: Node, depth: number): HTMLElement | null {
   if (node.nodeType === Node.TEXT_NODE) {
-    const text = node.textContent.trim();
+    const text = node.textContent?.trim();
     if (!text) return null;
     const span = document.createElement("span");
     span.className = "nv-xml-text";
@@ -113,22 +120,23 @@ function renderXmlNode(node, depth) {
     return span;
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
+  const element = node as Element;
   const item = document.createElement("div");
   item.className = "nv-xml-node";
   item.style.setProperty("--depth", String(depth));
   const name = document.createElement("button");
   name.type = "button";
   name.className = "nv-xml-tag";
-  name.textContent = `<${node.tagName}>`;
+  name.textContent = `<${element.tagName}>`;
   const kids = document.createElement("div");
   kids.className = "nv-xml-kids";
-  [...node.attributes].forEach((attr) => {
+  [...element.attributes].forEach((attr) => {
     const line = document.createElement("div");
     line.className = "nv-xml-attr";
     line.textContent = `${attr.name}="${attr.value}"`;
     kids.append(line);
   });
-  [...node.childNodes].forEach((child) => {
+  [...element.childNodes].forEach((child) => {
     const rendered = renderXmlNode(child, depth + 1);
     if (rendered) kids.append(rendered);
   });
@@ -141,7 +149,7 @@ function renderXmlNode(node, depth) {
   return item;
 }
 
-async function renderPdf(host) {
+async function renderPdf(host: HTMLElement) {
   if (!state.pdf) return;
   clear(host);
   const page = await state.pdf.getPage(state.page);
@@ -151,12 +159,14 @@ async function renderPdf(host) {
   canvas.height = viewport.height;
   canvas.className = "nv-pdf-page";
   host.append(canvas);
-  await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+  const canvasContext = canvas.getContext("2d");
+  if (!canvasContext) throw new Error("That file could not be opened.");
+  await page.render({ canvas, canvasContext, viewport }).promise;
   const label = state.root?.querySelector("[data-view-page]");
   if (label) label.textContent = `${state.page} / ${state.pages}`;
 }
 
-async function render(host, file) {
+async function render(host: HTMLElement, file: NoteValutFile) {
   state.root = host.closest("[data-file-viewer]") || host;
   state.page = 1;
   state.zoom = 1;
@@ -187,9 +197,9 @@ async function render(host, file) {
       const tabs = document.createElement("div");
       tabs.className = "nv-sheet-tabs";
       const body = document.createElement("div");
-      const show = (name) => {
+      const show = (name: string) => {
         body.replaceChildren();
-        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false });
+        const rows = XLSX.utils.sheet_to_json<string[]>(workbook.Sheets[name], { header: 1, raw: false });
         renderTable(body, rows.length ? rows : [[]]);
         tabs.querySelectorAll("button").forEach((button) => button.classList.toggle("on", button.textContent === name));
       };
@@ -230,27 +240,27 @@ async function render(host, file) {
     }
     message(host, "This file has no inline preview. Download it to open it in another app.");
   } catch (error) {
-    message(host, error?.message || "That file could not be opened.");
+    message(host, error instanceof Error ? error.message : "That file could not be opened.");
   }
 }
 
-async function pdfStep(delta) {
+async function pdfStep(delta: number) {
   if (!state.pdf) return;
   const next = Math.min(state.pages, Math.max(1, state.page + delta));
   if (next === state.page) return;
   state.page = next;
   const host = state.root?.querySelector("[data-view-host]");
-  if (host) await renderPdf(host);
+  if (host instanceof HTMLElement) await renderPdf(host);
 }
 
-async function pdfZoom(delta) {
+async function pdfZoom(delta: number) {
   if (!state.pdf) return;
   state.zoom = Math.min(2.4, Math.max(0.6, +(state.zoom + delta).toFixed(2)));
   const host = state.root?.querySelector("[data-view-host]");
-  if (host) await renderPdf(host);
+  if (host instanceof HTMLElement) await renderPdf(host);
 }
 
-async function exportPdf(title, html) {
+async function exportPdf(title: string, html: string) {
   const sheet = document.createElement("article");
   sheet.className = "nv-pdf-export";
   const heading = document.createElement("h1");
@@ -261,7 +271,10 @@ async function exportPdf(title, html) {
   document.body.append(sheet);
   const safe = (title || "page").replace(/[\\/:*?"<>|]+/g, " ").trim() || "page";
   try {
-    await html2pdf().set({
+    const worker = html2pdf() as unknown as {
+      set(options: Record<string, unknown>): { from(src: HTMLElement): { save(): Promise<void> } };
+    };
+    await worker.set({
       margin: [14, 14, 16, 14],
       filename: `${safe}.pdf`,
       image: { type: "jpeg", quality: 0.96 },
@@ -274,7 +287,7 @@ async function exportPdf(title, html) {
   }
 }
 
-async function upload(noteId, file) {
+async function upload(noteId: string, file: File) {
   const body = new FormData();
   body.append("file", file, file.name);
   const response = await fetch(`/api/notes/${noteId}/files`, {
@@ -282,17 +295,17 @@ async function upload(noteId, file) {
     body,
     credentials: "same-origin"
   });
-  const payload = await response.json().catch(() => ({}));
+  const payload = await response.json().catch(() => ({})) as { error?: string; id: string; fileName: string; kind: string };
   if (!response.ok) {
     throw new Error(payload.error || "The file could not be attached.");
   }
   return payload;
 }
 
-function bindDrop(root, noteId, dotNet) {
+function bindDrop(root: HTMLElement, noteId: string, dotNet: DotNetRef) {
   if (!root || root.dataset.dropReady === "1") return;
   root.dataset.dropReady = "1";
-  const stop = (event) => {
+  const stop = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();
   };
@@ -301,7 +314,7 @@ function bindDrop(root, noteId, dotNet) {
     root.classList.add("is-drop");
   });
   root.addEventListener("dragleave", (event) => {
-    if (!root.contains(event.relatedTarget)) root.classList.remove("is-drop");
+    if (!root.contains(event.relatedTarget as Node | null)) root.classList.remove("is-drop");
   });
   root.addEventListener("drop", async (event) => {
     stop(event);
@@ -318,17 +331,17 @@ function bindDrop(root, noteId, dotNet) {
       await dotNet.invokeMethodAsync("OnFilesChanged");
       window.noteValutToast?.success(files.length === 1 ? "File attached" : "Files attached");
     } catch (error) {
-      window.noteValutToast?.error(error.message || "The file could not be attached.");
+      window.noteValutToast?.error(error instanceof Error ? error.message : "The file could not be attached.");
     }
   });
 }
 
-function bindPage(dotNet) {
+function bindPage(dotNet: DotNetRef) {
   window.__nvFilePage = dotNet;
 }
 
-function previewImage(src, alt) {
-  window.__nvFilePage?.invokeMethodAsync("OpenImage", src, alt || "Image");
+function previewImage(src: string, alt?: string) {
+  void window.__nvFilePage?.invokeMethodAsync("OpenImage", src, alt || "Image");
 }
 
 window.noteValutFiles = {

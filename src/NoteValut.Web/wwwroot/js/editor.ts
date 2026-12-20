@@ -35,7 +35,15 @@ const highlights = [
   { label: "Orange", value: "rgba(217, 115, 13, 0.32)" }
 ];
 
-const slashItems = [
+type SlashItem = {
+  id: string;
+  icon: string;
+  label: string;
+  hint: string;
+  run: (editor: Editor) => void;
+};
+
+const slashItems: SlashItem[] = [
   { id: "h1", icon: "heading-1", label: "Heading 1", hint: "Large title", run: (editor) => editor.chain().focus().toggleHeading({ level: 1 }).run() },
   { id: "h2", icon: "heading-2", label: "Heading 2", hint: "Section title", run: (editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
   { id: "h3", icon: "heading-3", label: "Heading 3", hint: "Small title", run: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run() },
@@ -49,7 +57,21 @@ const slashItems = [
   { id: "rule", icon: "minus", label: "Divider", hint: "Horizontal line", run: (editor) => editor.chain().focus().setHorizontalRule().run() }
 ];
 
-const state = {
+const state: {
+  editor: Editor | null;
+  host: Element | null;
+  root: Element | null;
+  dotNet: DotNetRef | null;
+  timer: number;
+  slash: HTMLElement | null;
+  bubble: HTMLElement | null;
+  toolbar: Element | null;
+  tableBar: HTMLElement | null;
+  palette: HTMLElement | null;
+  more: HTMLElement | null;
+  moreToggle: HTMLElement | null;
+  chromeAbort: AbortController | null;
+} = {
   editor: null,
   host: null,
   root: null,
@@ -65,25 +87,26 @@ const state = {
   chromeAbort: null
 };
 
-function wordCount(editor) {
+function wordCount(editor: Editor) {
   const text = editor.getText().trim();
   if (!text) return 0;
   return text.split(/\s+/).length;
 }
 
-function charCount(editor) {
-  return editor.storage.characterCount?.characters?.() ?? editor.getText().length;
+function charCount(editor: Editor) {
+  const characters = (editor.storage as { characterCount?: { characters?: () => number } }).characterCount?.characters;
+  return characters?.() ?? editor.getText().length;
 }
 
 function notify() {
   if (!state.editor || !state.dotNet) return;
   window.clearTimeout(state.timer);
   state.timer = window.setTimeout(() => {
-    state.dotNet.invokeMethodAsync(
+    void state.dotNet?.invokeMethodAsync(
       "OnEditorChanged",
-      state.editor.getHTML(),
-      wordCount(state.editor),
-      charCount(state.editor)
+      state.editor?.getHTML(),
+      state.editor ? wordCount(state.editor) : 0,
+      state.editor ? charCount(state.editor) : 0
     );
   }, 280);
 }
@@ -130,7 +153,7 @@ function renderToolbar() {
   if (state.tableBar) state.tableBar.hidden = !editor.isActive("table");
 }
 
-function runCommand(cmd, level, value) {
+function runCommand(cmd: string | null, level: string | null, value: string | null) {
   const editor = state.editor;
   if (!editor) return;
   const chain = editor.chain().focus();
@@ -140,7 +163,7 @@ function runCommand(cmd, level, value) {
   else if (cmd === "strike") chain.toggleStrike().run();
   else if (cmd === "highlight") togglePalette("highlight");
   else if (cmd === "color") togglePalette("color");
-  else if (cmd === "heading") chain.toggleHeading({ level: Number(level) }).run();
+  else if (cmd === "heading") chain.toggleHeading({ level: Number(level) as 1 | 2 | 3 }).run();
   else if (cmd === "size") {
     if (!value || editor.getAttributes("textStyle").fontSize === value) chain.unsetFontSize().run();
     else chain.setFontSize(value).run();
@@ -192,7 +215,7 @@ function setLink() {
 }
 
 function pickImage() {
-  const input = state.root?.querySelector("[data-image-input]");
+  const input = state.root?.querySelector("[data-image-input]") as HTMLInputElement | null;
   if (input) {
     input.click();
     return;
@@ -213,7 +236,7 @@ function setImage() {
   editor.chain().focus().setImage({ src, alt: "Image" }).run();
 }
 
-function insertImage(src, alt) {
+function insertImage(src: string, alt?: string) {
   const editor = state.editor;
   if (!editor || !src) return;
   editor.chain().focus().setImage({ src, alt: alt || "Image" }).run();
@@ -238,7 +261,7 @@ function slashQuery() {
 function showSlash() {
   hideSlash();
   const found = slashQuery();
-  if (!found || !state.root) return;
+  if (!found || !state.root || !state.editor) return;
   const items = slashItems.filter((item) =>
     item.label.toLowerCase().includes(found.query) ||
     item.id.includes(found.query) ||
@@ -274,7 +297,7 @@ function showSlash() {
   state.slash = menu;
 }
 
-function applySlash(item, found) {
+function applySlash(item: SlashItem, found: { from: number; to: number }) {
   const editor = state.editor;
   if (!editor) return;
   editor.chain().focus().deleteRange({ from: found.from, to: found.to }).run();
@@ -304,7 +327,7 @@ function showBubble() {
   bubble.style.left = `${Math.max(8, Math.min(left, box.width - bubble.offsetWidth - 8))}px`;
   bubble.style.top = `${Math.max(8, start.top - box.top - bubble.offsetHeight - 8)}px`;
   bubble.querySelectorAll("[data-cmd]").forEach((button) => {
-    const cmd = button.getAttribute("data-cmd");
+    const cmd = button.getAttribute("data-cmd") || "";
     const on =
       cmd === "highlight" ? editor.isActive("highlight") :
       cmd === "color" ? Boolean(editor.getAttributes("textStyle").color) :
@@ -331,8 +354,8 @@ function toggleMore() {
   state.moreToggle.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
-function togglePalette(kind) {
-  const menu = state.root?.querySelector(kind === "color" ? "[data-color-menu]" : "[data-highlight-menu]");
+function togglePalette(kind: "color" | "highlight") {
+  const menu = state.root?.querySelector(kind === "color" ? "[data-color-menu]" : "[data-highlight-menu]") as HTMLElement | null;
   if (!menu) return;
   const open = state.palette === menu && !menu.hidden;
   hidePalette();
@@ -356,7 +379,7 @@ function togglePalette(kind) {
   });
 }
 
-function applySwatch(kind, value) {
+function applySwatch(kind: "color" | "highlight", value: string) {
   const editor = state.editor;
   if (!editor) return;
   if (kind === "color") {
@@ -371,7 +394,7 @@ function applySwatch(kind, value) {
   renderToolbar();
 }
 
-function fillPalette(menu, items, kind) {
+function fillPalette(menu: Element | null, items: { label: string; value: string }[], kind: "color" | "highlight") {
   if (!menu || menu.childElementCount) return;
   items.forEach((item) => {
     const button = document.createElement("button");
@@ -387,12 +410,12 @@ function fillPalette(menu, items, kind) {
   });
 }
 
-function bindChrome(root) {
+function bindChrome(root: Element) {
   state.toolbar = root.querySelector("[data-editor-toolbar]");
-  state.bubble = root.querySelector("[data-editor-bubble]");
-  state.tableBar = root.querySelector("[data-table-bar]");
-  state.more = root.querySelector("[data-editor-more]");
-  state.moreToggle = root.querySelector("[data-editor-more-toggle]");
+  state.bubble = root.querySelector("[data-editor-bubble]") as HTMLElement | null;
+  state.tableBar = root.querySelector("[data-table-bar]") as HTMLElement | null;
+  state.more = root.querySelector("[data-editor-more]") as HTMLElement | null;
+  state.moreToggle = root.querySelector("[data-editor-more-toggle]") as HTMLElement | null;
   fillPalette(root.querySelector("[data-color-menu]"), textColors, "color");
   fillPalette(root.querySelector("[data-highlight-menu]"), highlights, "highlight");
   const signal = state.chromeAbort?.signal;
@@ -409,17 +432,18 @@ function bindChrome(root) {
   });
 }
 
-function onDocPointer(event) {
+function onDocPointer(event: MouseEvent) {
+  const target = event.target as Node | null;
   if (state.more && !state.more.hidden) {
-    if (!state.more.contains(event.target) && !state.moreToggle?.contains(event.target)) hideMore();
+    if (!state.more.contains(target) && !state.moreToggle?.contains(target)) hideMore();
   }
   if (!state.palette) return;
-  if (state.palette.contains(event.target)) return;
-  if (event.target.closest?.("[data-cmd='color'], [data-cmd='highlight']")) return;
+  if (state.palette.contains(target)) return;
+  if ((event.target as Element | null)?.closest?.("[data-cmd='color'], [data-cmd='highlight']")) return;
   hidePalette();
 }
 
-function mountEditor(selector, html, dotNet) {
+function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef) {
   unmountEditor();
   const root = typeof selector === "string" ? document.querySelector(selector) : selector;
   if (!root) return;
@@ -435,8 +459,8 @@ function mountEditor(selector, html, dotNet) {
 
   root.querySelector(".nv-editor-sheet")?.addEventListener("mousedown", onSheetPointer, { signal: state.chromeAbort.signal });
   host.addEventListener("click", (event) => {
-    const image = event.target.closest?.("img");
-    if (!image?.src) return;
+    const image = (event.target as Element | null)?.closest?.("img");
+    if (!(image instanceof HTMLImageElement) || !image.src) return;
     event.preventDefault();
     window.noteValutFiles?.previewImage(image.src, image.alt || "Image");
   }, { signal: state.chromeAbort.signal });
@@ -499,14 +523,16 @@ function mountEditor(selector, html, dotNet) {
   renderToolbar();
 }
 
-function onSheetPointer(event) {
-  if (event.target.closest("input, button, a, .nv-bubble, .ProseMirror")) return;
+function onSheetPointer(event: Event) {
+  const mouse = event as MouseEvent;
+  if ((mouse.target as Element | null)?.closest("input, button, a, .nv-bubble, .ProseMirror")) return;
   event.preventDefault();
   state.editor?.chain().focus("end").run();
 }
 
-function onKey(event) {
-  if (event.key === "Escape") {
+function onKey(event: Event) {
+  const keyEvent = event as KeyboardEvent;
+  if (keyEvent.key === "Escape") {
     hidePalette();
     hideMore();
     hideSlash();
@@ -515,25 +541,25 @@ function onKey(event) {
   if (!state.slash) return;
   const buttons = [...state.slash.querySelectorAll("button")];
   const current = buttons.findIndex((button) => button.classList.contains("on"));
-  if (event.key === "ArrowDown") {
-    event.preventDefault();
+  if (keyEvent.key === "ArrowDown") {
+    keyEvent.preventDefault();
     buttons[current]?.classList.remove("on");
     const next = buttons[(current + 1) % buttons.length];
     next?.classList.add("on");
     next?.scrollIntoView({ block: "nearest" });
-  } else if (event.key === "ArrowUp") {
-    event.preventDefault();
+  } else if (keyEvent.key === "ArrowUp") {
+    keyEvent.preventDefault();
     buttons[current]?.classList.remove("on");
     const next = buttons[(current - 1 + buttons.length) % buttons.length];
     next?.classList.add("on");
     next?.scrollIntoView({ block: "nearest" });
-  } else if (event.key === "Enter") {
-    event.preventDefault();
+  } else if (keyEvent.key === "Enter") {
+    keyEvent.preventDefault();
     buttons[Math.max(current, 0)]?.dispatchEvent(new Event("mousedown"));
   }
 }
 
-function setEditorContent(html) {
+function setEditorContent(html: string) {
   if (!state.editor) return;
   const next = html || "<p></p>";
   if (state.editor.getHTML() === next) return;

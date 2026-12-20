@@ -1,19 +1,18 @@
-window.noteValut = {
+import Fuse from "fuse.js";
+
+const noteValut: NoteValutApi = {
   fuse: null,
   fuseReady: null,
+  dashGap: 16,
   async ensureFuse() {
     if (this.fuse) return this.fuse;
-    if (!this.fuseReady) {
-      this.fuseReady = import("./fuse.min.mjs").then((mod) => {
-        this.fuse = mod.default;
-        return this.fuse;
-      });
-    }
-    return this.fuseReady;
+    this.fuse = Fuse;
+    this.fuseReady = Promise.resolve(Fuse);
+    return Fuse;
   },
   async setSearchIndex(items) {
-    const Fuse = await this.ensureFuse();
-    this.searchIndex = new Fuse(items || [], {
+    const FuseLib = await this.ensureFuse();
+    this.searchIndex = new FuseLib(items || [], {
       keys: [
         { name: "title", weight: 0.72 },
         { name: "body", weight: 0.2 },
@@ -31,7 +30,7 @@ window.noteValut = {
     if (!query || !this.searchIndex) return [];
     return this.searchIndex
       .search(query, { limit: Math.max(limit * 2, 12) })
-      .filter((result) => result.score <= 0.4)
+      .filter((result) => (result.score ?? 0) <= 0.4)
       .slice(0, limit)
       .map((result) => result.item);
   },
@@ -43,17 +42,17 @@ window.noteValut = {
     window.__nvCapture = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        dotNet.invokeMethodAsync("OpenCapture");
+        void dotNet.invokeMethodAsync("OpenCapture");
       }
       if (e.key === "Escape") {
-        dotNet.invokeMethodAsync("CloseCapture");
+        void dotNet.invokeMethodAsync("CloseCapture");
       }
     };
     window.addEventListener("keydown", window.__nvCapture);
   },
   openCapture() {
     if (window.__nvCaptureRef) {
-      window.__nvCaptureRef.invokeMethodAsync("OpenCapture");
+      void window.__nvCaptureRef.invokeMethodAsync("OpenCapture");
     }
   },
   hideBoot() {
@@ -70,18 +69,40 @@ window.noteValut = {
   isSideCollapsed() {
     return localStorage.getItem("nv-side") === "collapsed";
   },
+  calendarView() {
+    return localStorage.getItem("nv-cal-view") === "week" ? "week" : "month";
+  },
+  setCalendarView(view) {
+    localStorage.setItem("nv-cal-view", view === "week" ? "week" : "month");
+  },
+  notifyPrefs() {
+    window.dispatchEvent(new Event("nv-prefs"));
+  },
   setSideCollapsed(collapsed) {
     localStorage.setItem("nv-side", collapsed ? "collapsed" : "open");
     document.documentElement.classList.toggle("nv-side-pre", collapsed);
+    this.notifyPrefs();
   },
   applyTheme(dark) {
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
   },
-  toggleTheme() {
-    const dark = !document.documentElement.classList.contains("dark");
-    this.applyTheme(dark);
+  setTheme(dark) {
+    this.applyTheme(!!dark);
     localStorage.setItem("nv-theme", dark ? "dark" : "light");
+    this.notifyPrefs();
+  },
+  toggleTheme() {
+    this.setTheme(!document.documentElement.classList.contains("dark"));
+  },
+  bindPrefs(dotNet) {
+    if (window.__nvPrefs) {
+      window.removeEventListener("nv-prefs", window.__nvPrefs);
+    }
+    window.__nvPrefs = () => {
+      void dotNet.invokeMethodAsync("RefreshPrefs");
+    };
+    window.addEventListener("nv-prefs", window.__nvPrefs);
   },
   bindSideTips() {
     if (window.__nvSideTips) return;
@@ -90,13 +111,13 @@ window.noteValut = {
     tip.className = "nv-tip";
     tip.setAttribute("role", "tooltip");
     document.body.appendChild(tip);
-    let current = null;
+    let current: Element | null = null;
     const hide = () => {
       tip.classList.remove("show");
       current = null;
     };
-    const tipTarget = (node) => node?.closest?.("[data-tip]");
-    const show = (el) => {
+    const tipTarget = (node: EventTarget | null) => (node as Element | null)?.closest?.("[data-tip]") ?? null;
+    const show = (el: Element | null) => {
       const app = document.querySelector(".nv-app");
       const text = el?.getAttribute("data-tip");
       if (!el || !text || !app?.classList.contains("side-collapsed") || window.innerWidth < 901) {
@@ -130,7 +151,7 @@ window.noteValut = {
     window.addEventListener("resize", hide);
   },
   applyDashboard() {
-    const board = document.querySelector(".nv-board");
+    const board = document.querySelector(".nv-board") as HTMLElement | null;
     if (!board) return;
     this.layoutDashboard(board);
     this.bindDashboard(board);
@@ -140,38 +161,41 @@ window.noteValut = {
     if (!window.__nvDashResize) {
       window.__nvDashResize = true;
       window.addEventListener("resize", () => {
-        const current = document.querySelector(".nv-board");
+        const current = document.querySelector(".nv-board") as HTMLElement | null;
         if (current) this.layoutDashboard(current);
       });
     }
   },
   resetDashboard() {
     localStorage.removeItem("nv-dash");
-    const board = document.querySelector(".nv-board");
+    const board = document.querySelector(".nv-board") as HTMLElement | null;
     if (board) this.layoutDashboard(board);
   },
   readDashboard() {
     try {
-      return JSON.parse(localStorage.getItem("nv-dash") || "null");
+      return JSON.parse(localStorage.getItem("nv-dash") || "null") as DashLayout | null;
     } catch {
       return null;
     }
   },
   saveDashboard(board) {
-    const layout = {};
+    const layout: DashLayout = {};
     layout.__board = Math.round(board.clientWidth);
     board.querySelectorAll(".nv-widget").forEach((widget) => {
-      layout[widget.dataset.widget] = {
-        x: Math.round(parseFloat(widget.style.left) || 0),
-        y: Math.round(parseFloat(widget.style.top) || 0),
-        w: Math.round(widget.offsetWidth)
+      const el = widget as HTMLElement;
+      const id = el.dataset.widget;
+      if (!id) return;
+      layout[id] = {
+        x: Math.round(parseFloat(el.style.left) || 0),
+        y: Math.round(parseFloat(el.style.top) || 0),
+        w: Math.round(el.offsetWidth)
       };
     });
     localStorage.setItem("nv-dash", JSON.stringify(layout));
   },
   layoutDashboard(board) {
     if (board.querySelector(".nv-widget.dragging, .nv-widget.resizing")) return;
-    const widgets = [...board.querySelectorAll(".nv-widget")];
+    const widgets = [...board.querySelectorAll(".nv-widget")] as HTMLElement[];
     const stacked = window.innerWidth < 901;
     board.classList.toggle("is-stacked", stacked);
     if (stacked) {
@@ -190,19 +214,19 @@ window.noteValut = {
     const half = Math.max(240, (width - gap) / 2);
     const minW = Math.min(280, width);
     const stored = this.readDashboard();
-    const estimatedBoard = stored?.__board || Math.max(0, ...Object.values(stored || {}).filter((item) => item && typeof item === "object").map((item) => (item.x || 0) + (item.w || 0)));
+    const estimatedBoard = stored?.__board || Math.max(0, ...Object.values(stored || {}).filter((item): item is DashPos => Boolean(item) && typeof item === "object").map((item) => (item.x || 0) + (item.w || 0)));
     const saved = this.scaleDashboard(stored && !stored.__board && estimatedBoard ? { ...stored, __board: estimatedBoard } : stored, width);
-    const defaults = {};
-    const defaultWidth = (id) => (id === "today" || id === "upcoming" ? half : width);
+    const defaults: Record<string, { x: number; y: number; h: number }> = {};
+    const defaultWidth = (id: string | undefined) => (id === "today" || id === "upcoming" ? half : width);
     widgets.forEach((widget) => {
       const id = widget.dataset.widget;
-      const savedW = stored?.[id]?.w;
+      const savedW = id ? (stored?.[id] as DashPos | undefined)?.w : undefined;
       const prevBoard = stored?.__board;
       let w = defaultWidth(id);
       if (savedW && prevBoard) {
         if (Math.abs(savedW - prevBoard) < 8) w = width;
         else if (Math.abs(savedW * 2 + gap - prevBoard) < 20) w = half;
-        else w = saved?.[id]?.w || savedW;
+        else w = (id && (saved?.[id] as DashPos | undefined)?.w) || savedW;
       } else if (savedW && (id === "today" || id === "upcoming")) {
         w = half;
       } else if (savedW) {
@@ -212,7 +236,7 @@ window.noteValut = {
     });
 
     let y = 0;
-    const place = (id, x) => {
+    const place = (id: string, x: number) => {
       const widget = widgets.find((item) => item.dataset.widget === id);
       if (!widget) return 0;
       defaults[id] = { x, y, h: widget.offsetHeight };
@@ -230,9 +254,9 @@ window.noteValut = {
 
     let bottom = 0;
     widgets.forEach((widget) => {
-      const id = widget.dataset.widget;
+      const id = widget.dataset.widget || "";
       const fallback = defaults[id] || { x: 0, y: 0 };
-      const savedPos = saved?.[id];
+      const savedPos = saved?.[id] as DashPos | undefined;
       const w = widget.offsetWidth;
       const x = Math.max(0, Math.min(width - w, savedPos?.x ?? fallback.x));
       const top = Math.max(0, savedPos?.y ?? fallback.y);
@@ -247,17 +271,17 @@ window.noteValut = {
     this.sizeDashboard(board, bottom);
     this.saveDashboard(board);
   },
-  dashGap: 16,
   scaleDashboard(saved, width) {
     if (!saved || !saved.__board || Math.abs(saved.__board - width) < 2) return saved;
     const scale = width / saved.__board;
-    const next = { __board: width };
+    const next: DashLayout = { __board: width };
     Object.keys(saved).forEach((id) => {
-      if (id === "__board" || !saved[id] || typeof saved[id] !== "object") return;
+      const item = saved[id];
+      if (id === "__board" || !item || typeof item !== "object") return;
       next[id] = {
-        x: Math.round((saved[id].x || 0) * scale),
-        y: saved[id].y || 0,
-        w: Math.round((saved[id].w || width) * scale)
+        x: Math.round((item.x || 0) * scale),
+        y: item.y || 0,
+        w: Math.round((item.w || width) * scale)
       };
     });
     return next;
@@ -265,7 +289,7 @@ window.noteValut = {
   pushDashboard(board, pinned) {
     const gap = this.dashGap;
     const width = board.clientWidth;
-    const others = [...board.querySelectorAll(".nv-widget")].filter((widget) => widget !== pinned && !widget.classList.contains("dragging"));
+    const others = [...board.querySelectorAll(".nv-widget")].filter((widget) => widget !== pinned && !widget.classList.contains("dragging")) as HTMLElement[];
     for (let pass = 0; pass < 10; pass++) {
       let moved = false;
       const pin = this.widgetBox(pinned);
@@ -316,9 +340,9 @@ window.noteValut = {
     const gap = this.dashGap;
     if (x < 0 || y < 0 || x + w > board.clientWidth + 0.5) return false;
     const box = { x, y, w, h: widget.offsetHeight };
-      return [...board.querySelectorAll(".nv-widget")].every((other) => {
+    return [...board.querySelectorAll(".nv-widget")].every((other) => {
       if (other === widget || other.classList.contains("dragging")) return true;
-      return this.boxesClear(box, this.widgetBox(other), gap);
+      return this.boxesClear(box, this.widgetBox(other as HTMLElement), gap);
     });
   },
   constrainDashboard(board, widget, x, y, lastX, lastY) {
@@ -333,7 +357,7 @@ window.noteValut = {
   },
   separateDashboard(board) {
     const gap = this.dashGap;
-    const widgets = [...board.querySelectorAll(".nv-widget")];
+    const widgets = [...board.querySelectorAll(".nv-widget")] as HTMLElement[];
     let moved = false;
     for (let pass = 0; pass < 12; pass++) {
       let hit = false;
@@ -363,13 +387,16 @@ window.noteValut = {
     board.style.height = `${Math.max(visible, (bottom || 0) + runway)}px`;
   },
   snapshotDashboard(board) {
-    const layout = {};
+    const layout: Record<string, DashPos> = {};
     board.querySelectorAll(".nv-widget").forEach((widget) => {
-      layout[widget.dataset.widget] = {
-        x: parseFloat(widget.style.left) || 0,
-        y: parseFloat(widget.style.top) || 0,
-        w: widget.offsetWidth,
-        h: widget.offsetHeight
+      const el = widget as HTMLElement;
+      const id = el.dataset.widget;
+      if (!id) return;
+      layout[id] = {
+        x: parseFloat(el.style.left) || 0,
+        y: parseFloat(el.style.top) || 0,
+        w: el.offsetWidth,
+        h: el.offsetHeight
       };
     });
     return layout;
@@ -377,28 +404,30 @@ window.noteValut = {
   restoreDashboard(board, layout, except) {
     board.querySelectorAll(".nv-widget").forEach((widget) => {
       if (widget === except) return;
-      const pos = layout[widget.dataset.widget];
+      const el = widget as HTMLElement;
+      const pos = layout[el.dataset.widget || ""];
       if (!pos) return;
-      widget.style.left = `${pos.x}px`;
-      widget.style.top = `${pos.y}px`;
+      el.style.left = `${pos.x}px`;
+      el.style.top = `${pos.y}px`;
     });
   },
   dropTarget(board, dragged, layout) {
     const box = this.widgetBox(dragged);
     const cx = box.x + box.w / 2;
     const cy = box.y + box.h / 2;
-    let best = null;
+    let best: HTMLElement | null = null;
     let bestArea = 0;
     board.querySelectorAll(".nv-widget").forEach((other) => {
       if (other === dragged) return;
-      const slot = layout[other.dataset.widget];
+      const el = other as HTMLElement;
+      const slot = layout[el.dataset.widget || ""];
       if (!slot) return;
       const ox = Math.max(0, Math.min(box.x + box.w, slot.x + slot.w) - Math.max(box.x, slot.x));
-      const oy = Math.max(0, Math.min(box.y + box.h, slot.y + slot.h) - Math.max(box.y, slot.y));
+      const oy = Math.max(0, Math.min(box.y + box.h, slot.y + (slot.h || 0)) - Math.max(box.y, slot.y));
       const area = ox * oy;
-      const inside = cx >= slot.x && cx <= slot.x + slot.w && cy >= slot.y && cy <= slot.y + slot.h;
-      if ((inside || area > Math.min(box.w * box.h, slot.w * slot.h) * 0.42) && area > bestArea) {
-        best = other;
+      const inside = cx >= slot.x && cx <= slot.x + slot.w && cy >= slot.y && cy <= slot.y + (slot.h || 0);
+      if ((inside || area > Math.min(box.w * box.h, slot.w * (slot.h || 0)) * 0.42) && area > bestArea) {
+        best = el;
         bestArea = area;
       }
     });
@@ -408,25 +437,34 @@ window.noteValut = {
     if (board.dataset.dragReady === "1") return;
     board.dataset.dragReady = "1";
     const api = this;
-    let drag = null;
-    let pending = null;
-    let resize = null;
+    let drag: {
+      widget: HTMLElement;
+      dx: number;
+      dy: number;
+      x: number;
+      y: number;
+      start: Record<string, DashPos>;
+      target: HTMLElement | null;
+    } | null = null;
+    let pending: { widget: HTMLElement; dx: number; dy: number; x: number; y: number } | null = null;
+    let resize: { widget: HTMLElement; left: number; startX: number; startW: number; w: number } | null = null;
     let listening = false;
-    let pointer = null;
+    let pointer: PointerEvent | MouseEvent | null = null;
     let scrollTick = 0;
-    const stage = board.closest(".nv-stage");
-    const slot = board.querySelector(".nv-widget-slot");
+    const stage = board.closest(".nv-stage") as HTMLElement | null;
+    const slot = board.querySelector(".nv-widget-slot") as HTMLElement | null;
     if (!slot) return;
 
     const growBoard = () => {
       let bottom = 0;
       board.querySelectorAll(".nv-widget").forEach((widget) => {
-        bottom = Math.max(bottom, (parseFloat(widget.style.top) || 0) + widget.offsetHeight);
+        const el = widget as HTMLElement;
+        bottom = Math.max(bottom, (parseFloat(el.style.top) || 0) + el.offsetHeight);
       });
       api.sizeDashboard(board, bottom);
     };
 
-    const showSlot = (x, y, w, h) => {
+    const showSlot = (x: number, y: number, w: number, h: number) => {
       slot.hidden = false;
       slot.style.left = `${x}px`;
       slot.style.top = `${y}px`;
@@ -440,8 +478,8 @@ window.noteValut = {
       const target = api.dropTarget(board, drag.widget, drag.start);
       drag.target = target;
       if (target) {
-        const from = drag.start[drag.widget.dataset.widget];
-        const to = drag.start[target.dataset.widget];
+        const from = drag.start[drag.widget.dataset.widget || ""];
+        const to = drag.start[target.dataset.widget || ""];
         const maxX = Math.max(0, board.clientWidth - target.offsetWidth);
         target.style.left = `${Math.max(0, Math.min(maxX, from.x))}px`;
         target.style.top = `${from.y}px`;
@@ -456,7 +494,7 @@ window.noteValut = {
       growBoard();
     };
 
-    const placeDrag = (e) => {
+    const placeDrag = (e: PointerEvent | MouseEvent) => {
       if (!drag) return;
       const boardRect = board.getBoundingClientRect();
       const maxX = Math.max(0, board.clientWidth - drag.widget.offsetWidth);
@@ -499,7 +537,7 @@ window.noteValut = {
       window.removeEventListener("mouseup", onUp);
     };
 
-    const onMove = (e) => {
+    const onMove = (e: PointerEvent | MouseEvent) => {
       pointer = e;
       if (pending && !drag) {
         if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < 6) return;
@@ -528,7 +566,7 @@ window.noteValut = {
       if (!scrollTick) scrollTick = requestAnimationFrame(autoScroll);
     };
 
-    const finishDrag = (cancel) => {
+    const finishDrag = (cancel: boolean) => {
       if (!drag) return;
       const widget = drag.widget;
       widget.classList.remove("dragging");
@@ -537,10 +575,10 @@ window.noteValut = {
       slot.hidden = true;
       if (cancel) {
         api.restoreDashboard(board, drag.start);
-        widget.style.left = `${drag.start[widget.dataset.widget].x}px`;
-        widget.style.top = `${drag.start[widget.dataset.widget].y}px`;
+        widget.style.left = `${drag.start[widget.dataset.widget || ""].x}px`;
+        widget.style.top = `${drag.start[widget.dataset.widget || ""].y}px`;
       } else if (drag.target) {
-        const dest = drag.start[drag.target.dataset.widget];
+        const dest = drag.start[drag.target.dataset.widget || ""];
         const maxX = Math.max(0, board.clientWidth - widget.offsetWidth);
         widget.style.left = `${Math.max(0, Math.min(maxX, dest.x))}px`;
         widget.style.top = `${dest.y}px`;
@@ -575,7 +613,7 @@ window.noteValut = {
       unlisten();
     };
 
-    const onKey = (e) => {
+    const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || !drag) return;
       finishDrag(true);
       pending = null;
@@ -584,10 +622,9 @@ window.noteValut = {
       unlisten();
     };
 
-    const beginDrag = (e) => {
+    const beginDrag = (e: PointerEvent | MouseEvent) => {
       if (!pending || drag) return;
       const widget = pending.widget;
-      const rect = widget.getBoundingClientRect();
       drag = {
         widget,
         dx: pending.dx,
@@ -601,15 +638,16 @@ window.noteValut = {
       widget.classList.add("dragging");
       board.classList.add("is-reordering");
       document.body.classList.add("nv-dash-drag");
-      widget.setPointerCapture?.(e.pointerId);
+      if ("pointerId" in e) widget.setPointerCapture?.(e.pointerId);
       placeDrag(e);
     };
 
-    const start = (e) => {
+    const start = (e: PointerEvent | MouseEvent) => {
       if (drag || resize || pending || board.classList.contains("is-stacked") || e.button !== 0) return;
-      const widget = e.target.closest(".nv-widget");
+      const target = e.target as Element | null;
+      const widget = target?.closest(".nv-widget") as HTMLElement | null;
       if (!widget) return;
-      const handle = e.target.closest(".nv-widget-resize");
+      const handle = target?.closest(".nv-widget-resize");
       if (handle) {
         e.preventDefault();
         resize = {
@@ -623,9 +661,9 @@ window.noteValut = {
         listen();
         return;
       }
-      const grip = e.target.closest(".nv-widget-grip");
-      const bar = e.target.closest(".nv-widget-bar");
-      if (!grip && (!bar || e.target.closest("a, button"))) return;
+      const grip = target?.closest(".nv-widget-grip");
+      const bar = target?.closest(".nv-widget-bar");
+      if (!grip && (!bar || target?.closest("a, button"))) return;
       e.preventDefault();
       const rect = widget.getBoundingClientRect();
       pending = {
@@ -666,7 +704,7 @@ window.noteValut = {
     el.style.height = el.scrollHeight + "px";
   },
   landInit() {
-    const nav = document.querySelector(".nv-land-nav");
+    const nav = document.querySelector(".nv-land-nav") as HTMLElement | null;
     const root = document.querySelector(".nv-land");
     if (!nav) return;
     if (nav.dataset.ready === "1") {
@@ -701,13 +739,16 @@ window.noteValut = {
       root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
     }
 
-    const desk = root.querySelector(".nv-desk");
+    const desk = root.querySelector(".nv-desk") as HTMLElement | null;
     if (desk) {
       root.addEventListener("pointermove", (e) => {
-        const x = (e.clientX / window.innerWidth - 0.5) * 16;
-        const y = (e.clientY / window.innerHeight - 0.5) * 12;
+        const pointer = e as PointerEvent;
+        const x = (pointer.clientX / window.innerWidth - 0.5) * 16;
+        const y = (pointer.clientY / window.innerHeight - 0.5) * 12;
         desk.style.transform = `translate(${x}px, ${y}px)`;
       });
     }
   }
 };
+
+window.noteValut = noteValut;

@@ -12,4 +12,5 @@ public class CalendarEvent : Entity
     public Guid? NoteId { get; set; }
     public PlannerTask? Task { get; set; }
     public Note? Note { get; set; }
+    public ICollection<EventTag> EventTags { get; set; } = new List<EventTag>();
 }

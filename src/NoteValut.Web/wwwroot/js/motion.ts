@@ -1,34 +1,39 @@
 import { animate, createTimeline, remove, set, stagger } from "animejs";
 
-const seen = new WeakSet();
+const seen = new WeakSet<Element>();
 let scanning = false;
 let bootClosing = false;
+
+type MotionTargets = Element | NodeList | Element[] | Array<Element | null | undefined> | null | undefined;
+type PlayParams = Record<string, unknown> & {
+  onComplete?: (self?: unknown) => void;
+};
 
 function reduced() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function list(targets) {
+function list(targets: MotionTargets): Element[] {
   if (!targets) return [];
   if (targets instanceof Element) return [targets];
-  return [...targets].filter(Boolean);
+  return [...targets].filter((item): item is Element => Boolean(item));
 }
 
-function release(targets) {
+function release(targets: MotionTargets) {
   list(targets).forEach((el) => {
     ["opacity", "transform", "translate", "rotate", "scale"].forEach((prop) => {
-      el.style.removeProperty(prop);
+      (el as HTMLElement).style.removeProperty(prop);
     });
   });
 }
 
-function once(el) {
+function once(el: Element | null) {
   if (!el || seen.has(el)) return false;
   seen.add(el);
   return true;
 }
 
-function play(targets, params) {
+function play(targets: MotionTargets, params: PlayParams) {
   const nodes = list(targets);
   if (!nodes.length) return null;
   if (reduced()) {
@@ -38,14 +43,14 @@ function play(targets, params) {
   return animate(nodes, {
     ease: "outCubic",
     ...params,
-    onComplete: (self) => {
+    onComplete: (self: unknown) => {
       if (typeof params.onComplete === "function") params.onComplete(self);
       release(nodes);
     }
-  });
+  } as Parameters<typeof animate>[1]);
 }
 
-function bootOut(done) {
+function bootOut(done?: () => void) {
   const finish = typeof done === "function" ? done : () => {};
   const boot = document.getElementById("nv-boot");
   if (!boot || reduced() || bootClosing) {
@@ -64,7 +69,7 @@ function bootOut(done) {
   });
 }
 
-function revealSection(el) {
+function revealSection(el: Element) {
   if (!el || el.classList.contains("in")) return;
   if (el.classList.contains("nv-land-hero") || reduced()) {
     el.classList.add("in");
@@ -91,17 +96,17 @@ function revealSection(el) {
   }
 }
 
-function playHero(root) {
+function playHero(root: Element) {
   const copy = root.querySelectorAll(".nv-land-hero-copy > *");
   const note = root.querySelector(".nv-sheet-note");
   const today = root.querySelector(".nv-sheet-today");
   const stamp = root.querySelector(".nv-stamp");
   const doodle = root.querySelector(".nv-doodle");
-  const mark = root.querySelector(".nv-land-hero h1 span");
+  const mark = root.querySelector(".nv-land-hero h1 span") as HTMLElement | null;
   const checks = root.querySelectorAll(".nv-sheet-today .done i");
 
   if (reduced()) {
-    root.dataset.nvHero = "1";
+    (root as HTMLElement).dataset.nvHero = "1";
     if (mark) mark.style.setProperty("--nv-mark", "1");
     return;
   }
@@ -111,7 +116,7 @@ function playHero(root) {
   if (today) set(today, { opacity: 0, y: 32, rotate: 10 });
   if (stamp) set(stamp, { opacity: 0, scale: 1.16, rotate: -16 });
   if (doodle) set(doodle, { opacity: 0, y: 8 });
-  root.dataset.nvHero = "1";
+  (root as HTMLElement).dataset.nvHero = "1";
 
   const tl = createTimeline({
     defaults: { ease: "outCubic" },
@@ -140,11 +145,11 @@ function playHero(root) {
   }
 }
 
-function land(root = document.querySelector(".nv-land")) {
+function land(root: Element | null = document.querySelector(".nv-land")) {
   if (!root) return;
   if (reduced()) {
     root.querySelectorAll("[data-reveal]").forEach((el) => el.classList.add("in"));
-    root.dataset.nvHero = "1";
+    (root as HTMLElement).dataset.nvHero = "1";
     return;
   }
   if (!once(root)) return;
@@ -162,7 +167,7 @@ function land(root = document.querySelector(".nv-land")) {
   root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
 }
 
-function dashboard(home = document.querySelector(".nv-home")) {
+function dashboard(home: Element | null = document.querySelector(".nv-home")) {
   if (!home || !once(home)) return;
   const date = home.querySelector(".nv-home-date");
   const title = home.querySelector(".nv-home-hero h1");
@@ -173,12 +178,12 @@ function dashboard(home = document.querySelector(".nv-home")) {
   const targets = [date, title, find, ...widgets, ...cards, ...rows];
 
   if (reduced()) {
-    home.dataset.nvPlayed = "1";
+    (home as HTMLElement).dataset.nvPlayed = "1";
     return;
   }
 
   set(list(targets), { opacity: 0 });
-  home.dataset.nvPlayed = "1";
+  (home as HTMLElement).dataset.nvPlayed = "1";
 
   const settle = () => {
     remove(list(targets));
@@ -212,28 +217,28 @@ function dashboard(home = document.querySelector(".nv-home")) {
   }
 }
 
-function notes(page = document.querySelector(".nv-notes")) {
+function notes(page: Element | null = document.querySelector(".nv-notes")) {
   if (!page) return;
   const head = page.querySelector(".nv-notes-head");
   const rows = page.querySelectorAll(".nv-note-row");
 
   if (once(page)) {
     if (reduced()) {
-      page.dataset.nvPlayed = "1";
+      (page as HTMLElement).dataset.nvPlayed = "1";
     } else {
       if (head) set(head, { opacity: 0, y: 10 });
-      page.dataset.nvPlayed = "1";
+      (page as HTMLElement).dataset.nvPlayed = "1";
       if (head) play(head, { opacity: [0, 1], y: [10, 0], duration: 420 });
     }
   }
 
-  if (!rows.length || page.dataset.nvRows === "1") return;
+  if (!rows.length || (page as HTMLElement).dataset.nvRows === "1") return;
   if (reduced()) {
-    page.dataset.nvRows = "1";
+    (page as HTMLElement).dataset.nvRows = "1";
     return;
   }
   set(rows, { opacity: 0, y: 10 });
-  page.dataset.nvRows = "1";
+  (page as HTMLElement).dataset.nvRows = "1";
   play(rows, {
     opacity: [0, 1],
     y: [10, 0],
@@ -242,16 +247,16 @@ function notes(page = document.querySelector(".nv-notes")) {
   });
 }
 
-function editor(page = document.querySelector(".nv-editor")) {
+function editor(page: Element | null = document.querySelector(".nv-editor")) {
   if (!page || !once(page)) return;
   const sheet = page.querySelector(".nv-editor-sheet");
   const bar = page.querySelector(".nv-editor-bar");
   if (reduced() || !sheet) {
-    page.dataset.nvPlayed = "1";
+    (page as HTMLElement).dataset.nvPlayed = "1";
     return;
   }
   set([bar, sheet].filter(Boolean), { opacity: 0, y: 8 });
-  page.dataset.nvPlayed = "1";
+  (page as HTMLElement).dataset.nvPlayed = "1";
   play([bar, sheet].filter(Boolean), {
     opacity: [0, 1],
     y: [8, 0],
@@ -260,49 +265,49 @@ function editor(page = document.querySelector(".nv-editor")) {
   });
 }
 
-function calendar(page = document.querySelector(".nv-cal-page")) {
+function calendar(page: Element | null = document.querySelector(".nv-cal-page")) {
   if (!page || !page.querySelector(".nv-cal-bar") || !once(page)) return;
   if (reduced()) {
-    page.dataset.nvPlayed = "1";
+    (page as HTMLElement).dataset.nvPlayed = "1";
     return;
   }
   set(page, { opacity: 0, y: 8 });
-  page.dataset.nvPlayed = "1";
+  (page as HTMLElement).dataset.nvPlayed = "1";
   play(page, { opacity: [0, 1], y: [8, 0], duration: 420 });
 }
 
-function page(main) {
+function page(main: Element) {
   if (!main || main.classList.contains("nv-home") || main.classList.contains("nv-notes")) return;
   if (!once(main)) return;
   if (reduced()) {
-    main.dataset.nvPlayed = "1";
+    (main as HTMLElement).dataset.nvPlayed = "1";
     return;
   }
   set(main, { opacity: 0, y: 8 });
-  main.dataset.nvPlayed = "1";
+  (main as HTMLElement).dataset.nvPlayed = "1";
   play(main, { opacity: [0, 1], y: [8, 0], duration: 360 });
 }
 
-function palette(node = document.querySelector(".nv-palette")) {
+function palette(node: Element | null = document.querySelector(".nv-palette")) {
   if (!node || !once(node)) return;
   const card = node.querySelector(".nv-palette-card");
   if (reduced() || !card) {
-    node.dataset.nvPlayed = "1";
+    (node as HTMLElement).dataset.nvPlayed = "1";
     return;
   }
   set(card, { opacity: 0, y: 12, scale: 0.98 });
-  node.dataset.nvPlayed = "1";
+  (node as HTMLElement).dataset.nvPlayed = "1";
   play(card, { opacity: [0, 1], y: [12, 0], scale: [0.98, 1], duration: 280 });
 }
 
-function auth(card = document.querySelector(".nv-auth-card")) {
+function auth(card: Element | null = document.querySelector(".nv-auth-card")) {
   if (!card || !once(card)) return;
   if (reduced()) {
-    card.dataset.nvPlayed = "1";
+    (card as HTMLElement).dataset.nvPlayed = "1";
     return;
   }
   set(card, { opacity: 0, y: 12 });
-  card.dataset.nvPlayed = "1";
+  (card as HTMLElement).dataset.nvPlayed = "1";
   play(card, { opacity: [0, 1], y: [12, 0], duration: 460 });
 }
 
@@ -331,6 +336,120 @@ function start() {
   observer.observe(document.documentElement, { childList: true, subtree: true });
 }
 
+let connectedStop: (() => void) | null = null;
+
+function stopConnectedApps() {
+  if (typeof connectedStop === "function") connectedStop();
+  connectedStop = null;
+}
+
+function layoutConnectedApps(root: Element) {
+  const stage = root.querySelector(".nv-connected-stage");
+  const svg = root.querySelector(".nv-connected-svg");
+  const vault = root.querySelector(".nv-connected-vault");
+  const slots = [...root.querySelectorAll(".nv-connected-slot")];
+  const lines = [...root.querySelectorAll(".nv-connected-line")];
+  const pulse = root.querySelector(".nv-connected-pulse");
+  if (!stage || !svg || !vault || slots.length < 3 || lines.length < 4 || !pulse) return null;
+
+  const box = stage.getBoundingClientRect();
+  const width = Math.max(1, box.width);
+  const height = Math.max(1, box.height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+  const vaultBox = vault.getBoundingClientRect();
+  const startX = vaultBox.right - box.left;
+  const startY = vaultBox.top - box.top + vaultBox.height / 2;
+  const ends = slots.map((slot) => {
+    const slotBox = slot.getBoundingClientRect();
+    return {
+      x: slotBox.left - box.left,
+      y: slotBox.top - box.top + slotBox.height / 2
+    };
+  });
+  const branchX = startX + Math.max(36, (ends[1].x - startX) * 0.28);
+  const bend = Math.max(28, (ends[1].x - branchX) * 0.22);
+
+  lines[0].setAttribute("d", `M${startX} ${startY} H${branchX}`);
+  lines[1].setAttribute("d", `M${branchX} ${startY} C${branchX + bend} ${startY} ${ends[0].x - bend} ${ends[0].y} ${ends[0].x} ${ends[0].y}`);
+  lines[2].setAttribute("d", `M${branchX} ${startY} H${ends[1].x}`);
+  lines[3].setAttribute("d", `M${branchX} ${startY} C${branchX + bend} ${startY} ${ends[2].x - bend} ${ends[2].y} ${ends[2].x} ${ends[2].y}`);
+  pulse.setAttribute("cx", String(startX));
+  pulse.setAttribute("cy", String(startY));
+  return { startX, endX: ends[1].x, startY };
+}
+
+function connectedApps() {
+  stopConnectedApps();
+  const root = document.querySelector(".nv-connected");
+  if (!root) return;
+  const lines = [...root.querySelectorAll(".nv-connected-line")] as SVGGeometryElement[];
+  const vault = root.querySelector(".nv-connected-vault");
+  const slots = [...root.querySelectorAll(".nv-connected-slot")];
+  const pulse = root.querySelector(".nv-connected-pulse");
+  const copy = [...root.querySelectorAll("h2, p")];
+  const nodes = [vault, pulse, ...slots, ...copy].filter(Boolean);
+  const layout = layoutConnectedApps(root);
+  const onResize = () => layoutConnectedApps(root);
+  window.addEventListener("resize", onResize);
+
+  if (reduced() || !layout || !vault || !pulse) {
+    root.classList.add("is-still");
+    connectedStop = () => window.removeEventListener("resize", onResize);
+    return;
+  }
+
+  root.classList.add("is-playing");
+  lines.forEach((line) => {
+    const length = line.getTotalLength();
+    set(line, { strokeDasharray: length, strokeDashoffset: length });
+  });
+  set(nodes, { opacity: 0 });
+  set(vault, { scale: 0.92 });
+  set(slots, { y: 8 });
+
+  const timeline = createTimeline({
+    defaults: { ease: "outCubic" },
+    onComplete: () => {
+      lines.forEach((line) => {
+        line.style.removeProperty("stroke-dasharray");
+        line.style.removeProperty("stroke-dashoffset");
+        line.removeAttribute("stroke-dasharray");
+        line.removeAttribute("stroke-dashoffset");
+      });
+      release([vault, ...slots, ...copy]);
+      root.classList.add("is-live");
+    }
+  });
+  timeline
+    .add(vault, { opacity: [0, 1], scale: [0.92, 1], duration: 420 })
+    .add(lines, { strokeDashoffset: 0, duration: 640, delay: stagger(70) }, 120)
+    .add(slots, { opacity: [0, 1], y: [8, 0], duration: 380, delay: stagger(90) }, 280)
+    .add(copy, { opacity: [0, 1], y: [6, 0], duration: 360, delay: stagger(70) }, 520)
+    .add(pulse, { opacity: [0, 1], duration: 220 }, 760);
+
+  const travel = animate(pulse as Element, {
+    cx: [layout.startX, layout.endX],
+    cy: layout.startY,
+    duration: 2800,
+    ease: "inOutSine",
+    loop: true,
+    alternate: true,
+    autoplay: false
+  });
+  const startTravel = window.setTimeout(() => {
+    if (root.isConnected) travel.play();
+  }, 980);
+
+  connectedStop = () => {
+    window.clearTimeout(startTravel);
+    window.removeEventListener("resize", onResize);
+    timeline.pause();
+    travel.pause();
+    remove(root.querySelectorAll(".nv-connected-line, .nv-connected-vault, .nv-connected-slot, .nv-connected-pulse, h2, p"));
+  };
+}
+
 window.noteValutMotion = {
   ready: true,
   bootOut,
@@ -341,6 +460,8 @@ window.noteValutMotion = {
   calendar,
   palette,
   auth,
+  connectedApps,
+  stopConnectedApps,
   scan
 };
 

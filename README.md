@@ -13,12 +13,14 @@ Identity cookie auth stays on the server, the first milestone does not need a se
 - EF Core + SQLite (PostgreSQL-ready)
 - ASP.NET Identity
 - Tailwind CSS v4
+- TypeScript in `wwwroot/js` (compiled to `wwwroot/build` for the browser)
 
 ## Setup
 
 ```bash
 cd Note-Valut/src/NoteValut.Web
 npm install
+npm run js
 npm run css
 
 cd ../..

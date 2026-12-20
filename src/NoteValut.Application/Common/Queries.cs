@@ -20,6 +20,9 @@ public sealed class EventRangeQuery
 {
     public DateTimeOffset From { get; set; }
     public DateTimeOffset To { get; set; }
+    public Guid? TagId { get; set; }
+    public bool Untagged { get; set; }
+    public string? Search { get; set; }
 }
 
 public sealed class SearchQuery

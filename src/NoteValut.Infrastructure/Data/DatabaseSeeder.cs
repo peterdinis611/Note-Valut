@@ -232,6 +232,9 @@ public static class DatabaseSeeder
             });
         }
 
+        await db.SaveChangesAsync();
+        await TagDemoEventsAsync(db, userId);
+
         var welcome = await db.Notes.Include(n => n.Blocks).FirstOrDefaultAsync(n => n.UserId == userId && n.Title == "Welcome to Note-Valut");
         if (welcome is not null)
         {
@@ -252,6 +255,32 @@ public static class DatabaseSeeder
         }
 
         await db.SaveChangesAsync();
+    }
+
+    private static async Task TagDemoEventsAsync(NoteValutDbContext db, string userId)
+    {
+        var work = await db.Tags.FirstOrDefaultAsync(tag => tag.UserId == userId && tag.Name == "Work");
+        if (work is null)
+        {
+            return;
+        }
+
+        var titles = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "Design review · Anna",
+            "Focus block",
+            "Week kickoff",
+            "Week planning"
+        };
+        var events = await db.Events
+            .Include(item => item.EventTags)
+            .Where(item => item.UserId == userId)
+            .ToListAsync();
+
+        foreach (var item in events.Where(item => titles.Contains(item.Title) && item.EventTags.Count == 0))
+        {
+            item.EventTags.Add(new EventTag { EventId = item.Id, TagId = work.Id });
+        }
     }
 
     private static (DateTimeOffset Start, DateTimeOffset End) Span(DateOnly day, int hour, int minute, int hours)

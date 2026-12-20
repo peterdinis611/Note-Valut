@@ -156,6 +156,71 @@ public sealed class JwtTokenService(
         return user is null ? null : ToDto(user);
     }
 
+    public async Task<IReadOnlyList<string>> UpdateDisplayNameAsync(string userId, string? displayName)
+    {
+        var errors = AuthRules.ValidateDisplayName(displayName);
+        if (errors.Count > 0)
+        {
+            return errors;
+        }
+
+        var user = await users.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return ["Sign in again to change this vault."];
+        }
+
+        user.DisplayName = displayName!.Trim();
+        var updated = await users.UpdateAsync(user);
+        return updated.Succeeded ? [] : updated.Errors.Select(error => error.Description).ToList();
+    }
+
+    public async Task<IReadOnlyList<string>> ChangePasswordAsync(string userId, string? current, string? next, string? confirm)
+    {
+        var errors = AuthRules.ValidatePasswordChange(current, next, confirm);
+        if (errors.Count > 0)
+        {
+            return errors;
+        }
+
+        var user = await users.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return ["Sign in again to change this vault."];
+        }
+
+        if (string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            return ["The demo password stays fixed."];
+        }
+
+        var changed = await users.ChangePasswordAsync(user, current!, next!);
+        if (!changed.Succeeded)
+        {
+            if (changed.Errors.Any(error => error.Code.Contains("PasswordMismatch", StringComparison.OrdinalIgnoreCase)))
+            {
+                return ["The current password did not match."];
+            }
+
+            return changed.Errors.Select(error => error.Description).ToList();
+        }
+
+        await RevokeAllAsync(user.Id, CancellationToken.None);
+        return [];
+    }
+
+    public async Task<AuthResponse?> ReissueAsync(string userId, string? refreshToken, CancellationToken ct = default)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return null;
+        }
+
+        await RevokeAsync(refreshToken, ct);
+        return await IssueAsync(user, ct);
+    }
+
     private async Task<AuthResponse> IssueAsync(ApplicationUser user, CancellationToken ct, bool persist = true)
     {
         var accessExpires = DateTimeOffset.UtcNow.AddMinutes(_jwt.AccessTokenMinutes);

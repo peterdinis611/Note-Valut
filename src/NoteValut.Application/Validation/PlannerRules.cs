@@ -89,7 +89,7 @@ public static class PlannerRules
 
         if (names.Count > TagCountMax)
         {
-            errors.Add($"A task can have at most {TagCountMax} tags.");
+            errors.Add($"You can add at most {TagCountMax} tags.");
         }
 
         foreach (var name in names)

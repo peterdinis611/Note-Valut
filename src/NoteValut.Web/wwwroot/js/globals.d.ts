@@ -1,0 +1,164 @@
+interface DotNetRef {
+  invokeMethodAsync<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
+}
+
+interface NoteValutIcons {
+  svg(name: string, className?: string): string;
+}
+
+interface NoteValutToast {
+  show(kind: string, message: string): void;
+  success(message: string): void;
+  error(message: string): void;
+  info(message: string): void;
+}
+
+interface NoteValutEditor {
+  mount(selector: string | Element, html: string, dotNet: DotNetRef): void;
+  setContent(html: string): void;
+  unmount(): void;
+  html(): string;
+  words(): number;
+  insertImage(src: string, alt?: string): void;
+}
+
+interface NoteValutFile {
+  id: string;
+  fileName: string;
+  kind: string;
+  url?: string;
+}
+
+interface NoteValutFiles {
+  render(host: HTMLElement, file: NoteValutFile): Promise<void>;
+  pdfStep(delta: number): Promise<void>;
+  pdfZoom(delta: number): Promise<void>;
+  exportPdf(title: string, html: string): Promise<void>;
+  upload(noteId: string, file: File): Promise<{ id: string; fileName: string; kind: string }>;
+  bindDrop(root: HTMLElement, noteId: string, dotNet: DotNetRef): void;
+  bindPage(dotNet: DotNetRef): void;
+  previewImage(src: string, alt?: string): void;
+}
+
+interface NoteValutMotion {
+  ready: boolean;
+  bootOut(done?: () => void): void;
+  land(root?: Element | null): void;
+  dashboard(home?: Element | null): void;
+  notes(page?: Element | null): void;
+  editor(page?: Element | null): void;
+  calendar(page?: Element | null): void;
+  palette(node?: Element | null): void;
+  auth(card?: Element | null): void;
+  connectedApps(): void;
+  stopConnectedApps(): void;
+  scan(): void;
+}
+
+interface NoteValutTasks {
+  bind(ref: DotNetRef): void;
+  unbind(): void;
+}
+
+interface DashBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface DashPos {
+  x: number;
+  y: number;
+  w: number;
+  h?: number;
+}
+
+interface DashLayout {
+  __board?: number;
+  [id: string]: DashPos | number | undefined;
+}
+
+interface SearchItem {
+  title?: string;
+  body?: string;
+  detail?: string;
+  [key: string]: unknown;
+}
+
+interface NoteValutApi {
+  fuse: typeof import("fuse.js").default | null;
+  fuseReady: Promise<typeof import("fuse.js").default> | null;
+  searchIndex?: import("fuse.js").default<SearchItem>;
+  dashGap: number;
+  ensureFuse(): Promise<typeof import("fuse.js").default>;
+  setSearchIndex(items: SearchItem[] | null | undefined): Promise<void>;
+  fuzzySearch(term: string, limit?: number): Promise<SearchItem[]>;
+  bindCapture(dotNet: DotNetRef): void;
+  openCapture(): void;
+  hideBoot(): void;
+  isDark(): boolean;
+  isSideCollapsed(): boolean;
+  calendarView(): "week" | "month";
+  setCalendarView(view: string): void;
+  notifyPrefs(): void;
+  setSideCollapsed(collapsed: boolean): void;
+  applyTheme(dark: boolean): void;
+  setTheme(dark: boolean): void;
+  toggleTheme(): void;
+  bindPrefs(dotNet: DotNetRef): void;
+  bindSideTips(): void;
+  applyDashboard(): void;
+  resetDashboard(): void;
+  readDashboard(): DashLayout | null;
+  saveDashboard(board: HTMLElement): void;
+  layoutDashboard(board: HTMLElement): void;
+  scaleDashboard(saved: DashLayout | null, width: number): DashLayout | null;
+  pushDashboard(board: HTMLElement, pinned: HTMLElement): void;
+  widgetBox(widget: HTMLElement): DashBox;
+  boxesClear(a: DashBox, b: DashBox, gap: number): boolean;
+  fitsDashboard(board: HTMLElement, widget: HTMLElement, x: number, y: number, w: number): boolean;
+  constrainDashboard(
+    board: HTMLElement,
+    widget: HTMLElement,
+    x: number,
+    y: number,
+    lastX: number,
+    lastY: number
+  ): { x: number; y: number };
+  separateDashboard(board: HTMLElement): boolean;
+  sizeDashboard(board: HTMLElement, bottom: number): void;
+  snapshotDashboard(board: HTMLElement): Record<string, DashPos>;
+  restoreDashboard(board: HTMLElement, layout: Record<string, DashPos>, except?: HTMLElement | null): void;
+  dropTarget(board: HTMLElement, dragged: HTMLElement, layout: Record<string, DashPos>): HTMLElement | null;
+  bindDashboard(board: HTMLElement): void;
+  watchTheme(): void;
+  autosize(el: HTMLTextAreaElement | HTMLElement | null): void;
+  landInit(): void;
+  mountCalendar?: () => boolean;
+  unmountCalendar?: () => void;
+}
+
+interface BlazorApi {
+  reconnect(): Promise<boolean>;
+  resumeCircuit(): Promise<boolean>;
+}
+
+interface Window {
+  noteValut: NoteValutApi;
+  noteValutEditor?: NoteValutEditor;
+  noteValutFiles?: NoteValutFiles;
+  noteValutMotion?: NoteValutMotion;
+  noteValutToast?: NoteValutToast;
+  noteValutIcons?: NoteValutIcons;
+  noteValutTasks?: NoteValutTasks;
+  __nvCaptureRef?: DotNetRef;
+  __nvCapture?: (event: KeyboardEvent) => void;
+  __nvPrefs?: () => void;
+  __nvSideTips?: boolean;
+  __nvDashResize?: boolean;
+  __nvThemeWatch?: boolean;
+  __nvFilePage?: DotNetRef;
+}
+
+declare const Blazor: BlazorApi;

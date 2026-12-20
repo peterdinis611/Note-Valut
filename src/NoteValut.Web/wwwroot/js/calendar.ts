@@ -3,56 +3,109 @@
   const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const hourHeight = 48;
 
-  const state = {
+  type CalView = "week" | "month";
+
+  type CalTag = { id?: string; name: string };
+
+  type CalEvent = {
+    id: string;
+    title: string;
+    start: string;
+    end: string;
+    description?: string | null;
+    tags?: CalTag[];
+  };
+
+  type CalDraft = {
+    id: string | null;
+    title: string;
+    date: string;
+    start: string;
+    end: string;
+    description: string;
+    tags: string[];
+    newTag: string;
+  };
+
+  type DraftPartial = {
+    id?: string | null;
+    title?: string;
+    date: string;
+    start?: string;
+    end?: string;
+    description?: string;
+    tags?: string[];
+  };
+
+  type CalForm = HTMLFormElement & {
+    title: HTMLInputElement;
+    date: HTMLInputElement;
+    start: HTMLInputElement;
+    end: HTMLInputElement;
+    description: HTMLTextAreaElement;
+    newTag?: HTMLInputElement;
+  };
+
+  const state: {
+    host: HTMLElement | null;
+    view: CalView;
+    cursor: Date;
+    events: CalEvent[];
+    tags: CalTag[];
+    draft: CalDraft | null;
+    error: string;
+    loading: boolean;
+  } = {
     host: null,
     view: localStorage.getItem("nv-cal-view") === "week" ? "week" : "month",
     cursor: startOfDay(new Date()),
     events: [],
+    tags: [],
     draft: null,
     error: "",
     loading: false
   };
 
-  function ico(name, className) {
+  function ico(name: string, className?: string) {
     return window.noteValutIcons?.svg(name, className) || "";
   }
 
-  function startOfDay(date) {
+  function startOfDay(date: Date) {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate());
   }
 
-  function addDays(date, days) {
+  function addDays(date: Date, days: number) {
     const next = new Date(date);
     next.setDate(next.getDate() + days);
     return next;
   }
 
-  function startOfWeek(date) {
+  function startOfWeek(date: Date) {
     const day = (date.getDay() + 6) % 7;
     return addDays(startOfDay(date), -day);
   }
 
-  function startOfMonth(date) {
+  function startOfMonth(date: Date) {
     return new Date(date.getFullYear(), date.getMonth(), 1);
   }
 
-  function sameDay(a, b) {
+  function sameDay(a: Date, b: Date) {
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
 
-  function pad(value) {
+  function pad(value: number) {
     return String(value).padStart(2, "0");
   }
 
-  function dateKey(date) {
+  function dateKey(date: Date) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   }
 
-  function timeKey(date) {
+  function timeKey(date: Date) {
     return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
-  function parseLocal(dateStr, timeStr) {
+  function parseLocal(dateStr: string, timeStr: string) {
     return new Date(`${dateStr}T${timeStr}:00`);
   }
 
@@ -65,15 +118,15 @@
     return { from, to: addDays(from, 42) };
   }
 
-  function eventsOn(day) {
+  function eventsOn(day: Date) {
     const start = startOfDay(day).getTime();
     const end = addDays(day, 1).getTime();
     return state.events
       .filter((event) => new Date(event.start).getTime() < end && new Date(event.end).getTime() > start)
-      .sort((a, b) => new Date(a.start) - new Date(b.start));
+      .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
   }
 
-  async function api(path, options) {
+  async function api(path: string, options?: RequestInit) {
     const response = await fetch(path, {
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...(options?.headers || {}) },
@@ -81,7 +134,7 @@
     });
     if (response.status === 204) return null;
     const text = await response.text();
-    const data = text ? JSON.parse(text) : null;
+    const data = text ? JSON.parse(text) as { errors?: string[]; error?: string } : null;
     if (!response.ok) {
       const message = data?.errors?.[0] || data?.error || "The calendar could not save that.";
       throw new Error(message);
@@ -98,10 +151,15 @@
         from: range.from.toISOString(),
         to: range.to.toISOString()
       });
-      state.events = await api(`/api/events?${query}`);
+      const [events, tags] = await Promise.all([
+        api(`/api/events?${query}`) as Promise<CalEvent[]>,
+        api("/api/tags") as Promise<CalTag[] | null>
+      ]);
+      state.events = events;
+      state.tags = tags || [];
       state.error = "";
     } catch (error) {
-      state.error = error.message || "The calendar could not load.";
+      state.error = error instanceof Error ? error.message : "The calendar could not load.";
       window.noteValutToast?.error(state.error);
     } finally {
       state.loading = false;
@@ -121,30 +179,33 @@
     return `${monthNames[state.cursor.getMonth()]} ${state.cursor.getFullYear()}`;
   }
 
-  function openDraft(partial) {
+  function openDraft(partial: DraftPartial) {
     state.draft = {
       id: partial.id || null,
       title: partial.title || "",
       date: partial.date,
       start: partial.start || "09:00",
       end: partial.end || "10:00",
-      description: partial.description || ""
+      description: partial.description || "",
+      tags: [...(partial.tags || [])],
+      newTag: ""
     };
     state.error = "";
     render();
-    state.host?.querySelector("[data-cal-title]")?.focus();
+    (state.host?.querySelector("[data-cal-title]") as HTMLInputElement | null)?.focus();
   }
 
-  function syncDraft(form) {
+  function syncDraft(form: CalForm | null) {
     if (!state.draft || !form) return;
     state.draft.title = form.title.value;
     state.draft.date = form.date.value;
     state.draft.start = form.start.value;
     state.draft.end = form.end.value;
     state.draft.description = form.description.value;
+    if (form.newTag) state.draft.newTag = form.newTag.value;
   }
 
-  function draftFromEvent(event) {
+  function draftFromEvent(event: CalEvent) {
     const start = new Date(event.start);
     const end = new Date(event.end);
     openDraft({
@@ -153,7 +214,8 @@
       date: dateKey(start),
       start: timeKey(start),
       end: timeKey(end),
-      description: event.description || ""
+      description: event.description || "",
+      tags: (event.tags || []).map((tag) => tag.name)
     });
   }
 
@@ -163,7 +225,7 @@
     render();
   }
 
-  async function saveDraft(form) {
+  async function saveDraft(form: CalForm) {
     syncDraft(form);
     const title = form.title.value.trim();
     const date = form.date.value;
@@ -188,7 +250,8 @@
       title,
       start: startAt.toISOString(),
       end: endAt.toISOString(),
-      description: description || null
+      description: description || null,
+      tags: [...(state.draft?.tags || [])]
     };
     try {
       if (state.draft?.id) {
@@ -201,7 +264,7 @@
       await loadEvents();
       window.noteValutToast?.success(updated ? "Event updated" : "Event saved");
     } catch (error) {
-      state.error = error.message;
+      state.error = error instanceof Error ? error.message : "The calendar could not save that.";
       window.noteValutToast?.error(state.error);
       render();
     }
@@ -216,16 +279,16 @@
       await loadEvents();
       window.noteValutToast?.success("Event deleted");
     } catch (error) {
-      state.error = error.message;
+      state.error = error instanceof Error ? error.message : "The calendar could not save that.";
       window.noteValutToast?.error(state.error);
       render();
     }
   }
 
-  function shift(step) {
+  function shift(step: number) {
     if (state.view === "week") state.cursor = addDays(state.cursor, step * 7);
     else state.cursor = new Date(state.cursor.getFullYear(), state.cursor.getMonth() + step, 1);
-    loadEvents();
+    void loadEvents();
   }
 
   function renderMonth() {
@@ -270,8 +333,8 @@
         const from = new Date(event.start);
         const to = new Date(event.end);
         const dayStart = startOfDay(day);
-        const topMin = Math.max(0, (from - dayStart) / 60000);
-        const endMin = Math.min(24 * 60, (to - dayStart) / 60000);
+        const topMin = Math.max(0, (from.getTime() - dayStart.getTime()) / 60000);
+        const endMin = Math.min(24 * 60, (to.getTime() - dayStart.getTime()) / 60000);
         const top = (topMin / 60) * hourHeight;
         const height = Math.max(22, ((endMin - topMin) / 60) * hourHeight - 2);
         body += `<button type="button" class="nv-cal-block" data-cal-event="${event.id}" style="top:${top}px;height:${height}px"><small>${timeKey(from)}–${timeKey(to)}</small><strong>${escapeHtml(event.title)}</strong></button>`;
@@ -299,6 +362,14 @@
           <label>End<input name="end" type="time" value="${escapeAttr(state.draft.end)}"></label>
         </div>
         <label>Notes<textarea name="description" rows="5" maxlength="4000" placeholder="Add details">${escapeHtml(state.draft.description)}</textarea></label>
+        <div class="nv-cal-tagpick">
+          <span>Tags</span>
+          <div class="nv-cal-tags">${renderTagChoices()}</div>
+          <div class="nv-cal-times">
+            <input name="newTag" maxlength="40" placeholder="New tag" value="${escapeAttr(state.draft.newTag || "")}">
+            <button type="button" data-cal-add-tag>Add</button>
+          </div>
+        </div>
         <div class="nv-cal-panel-actions">
           ${editing ? `<button type="button" class="nv-cal-danger" data-cal-delete>Delete</button>` : `<span></span>`}
           <button type="submit" class="nv-cal-save">Save</button>
@@ -307,17 +378,62 @@
     </aside>`;
   }
 
-  function escapeHtml(value) {
+  function renderTagChoices() {
+    const selected = new Set((state.draft?.tags || []).map((name) => name.toLowerCase()));
+    const names = [...state.tags.map((tag) => tag.name)];
+    (state.draft?.tags || []).forEach((name) => {
+      if (!names.some((item) => item.toLowerCase() === name.toLowerCase())) names.push(name);
+    });
+    if (names.length === 0) return `<span class="nv-cal-kicker">No tags yet</span>`;
+    return names.map((name) => `<button type="button" class="${selected.has(name.toLowerCase()) ? "on" : ""}" data-cal-tag="${escapeAttr(name)}">${escapeHtml(name)}</button>`).join("");
+  }
+
+  function toggleDraftTag(name: string) {
+    if (!state.draft) return;
+    const index = state.draft.tags.findIndex((item) => item.toLowerCase() === name.toLowerCase());
+    if (index >= 0) state.draft.tags.splice(index, 1);
+    else if (state.draft.tags.length < 12) state.draft.tags.push(name);
+    render();
+    (state.host?.querySelector("[data-cal-title]") as HTMLInputElement | null)?.focus();
+  }
+
+  function addDraftTag() {
+    if (!state.draft) return;
+    const form = state.host?.querySelector("[data-cal-form]") as CalForm | null;
+    syncDraft(form);
+    const name = (state.draft.newTag || "").trim();
+    if (!name) return;
+    if (name.length > 40) {
+      state.error = "Tag can be at most 40 characters.";
+      window.noteValutToast?.error(state.error);
+      render();
+      return;
+    }
+    if (!state.draft.tags.some((item) => item.toLowerCase() === name.toLowerCase())) {
+      if (state.draft.tags.length >= 12) {
+        state.error = "You can add at most 12 tags.";
+        window.noteValutToast?.error(state.error);
+        render();
+        return;
+      }
+      state.draft.tags.push(name);
+    }
+    state.draft.newTag = "";
+    state.error = "";
+    render();
+  }
+
+  function escapeHtml(value: string) {
     return String(value || "").replace(/[&<>"']/g, (char) => ({
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
       '"': "&quot;",
       "'": "&#39;"
-    }[char]));
+    }[char] || char));
   }
 
-  function escapeAttr(value) {
+  function escapeAttr(value: string) {
     return escapeHtml(value);
   }
 
@@ -353,26 +469,29 @@
     }
   }
 
-  function onClick(event) {
-    const target = event.target.closest("button, [data-cal-event]");
+  function onClick(event: Event) {
+    const mouse = event as MouseEvent;
+    const target = (mouse.target as Element | null)?.closest("button, [data-cal-event]") as HTMLElement | null;
     if (!target || !state.host?.contains(target)) return;
     if (target.matches("[data-cal-prev]")) return shift(-1);
     if (target.matches("[data-cal-next]")) return shift(1);
     if (target.matches("[data-cal-today]")) {
       state.cursor = startOfDay(new Date());
-      return loadEvents();
+      return void loadEvents();
     }
     if (target.dataset.calView) {
-      state.view = target.dataset.calView;
+      state.view = target.dataset.calView === "week" ? "week" : "month";
       localStorage.setItem("nv-cal-view", state.view);
-      return loadEvents();
+      return void loadEvents();
     }
     if (target.matches("[data-cal-new]")) {
       return openDraft({ date: dateKey(state.cursor) });
     }
     if (target.matches("[data-cal-close]")) return closeDraft();
-    if (target.matches("[data-cal-delete]")) return deleteDraft();
-    const eventId = target.dataset.calEvent || target.closest("[data-cal-event]")?.dataset.calEvent;
+    if (target.matches("[data-cal-delete]")) return void deleteDraft();
+    if (target.dataset.calTag) return toggleDraftTag(target.dataset.calTag);
+    if (target.matches("[data-cal-add-tag]")) return addDraftTag();
+    const eventId = target.dataset.calEvent || target.closest("[data-cal-event]")?.getAttribute("data-cal-event");
     if (eventId) {
       event.stopPropagation();
       const found = state.events.find((item) => item.id === eventId);
@@ -389,22 +508,24 @@
     }
   }
 
-  function onSubmit(event) {
-    if (!event.target.matches("[data-cal-form]")) return;
+  function onSubmit(event: Event) {
+    const form = event.target as HTMLElement;
+    if (!form.matches("[data-cal-form]")) return;
     event.preventDefault();
-    saveDraft(event.target);
+    void saveDraft(form as CalForm);
   }
 
-  function onInput(event) {
-    if (event.target.closest("[data-cal-form]")) syncDraft(event.target.closest("[data-cal-form]"));
+  function onInput(event: Event) {
+    const form = (event.target as Element | null)?.closest("[data-cal-form]") as CalForm | null;
+    if (form) syncDraft(form);
   }
 
-  function onKey(event) {
+  function onKey(event: KeyboardEvent) {
     if (event.key === "Escape" && state.draft) closeDraft();
   }
 
   function mountCalendar() {
-    const host = document.querySelector("[data-calendar]");
+    const host = document.querySelector("[data-calendar]") as HTMLElement | null;
     if (!host) return false;
     if (state.host !== host) {
       unmountCalendar();
@@ -416,7 +537,7 @@
     }
     if (host.querySelector(".nv-cal-bar")) return true;
     render();
-    loadEvents();
+    void loadEvents();
     return true;
   }
 
@@ -431,7 +552,7 @@
     state.draft = null;
   }
 
-  window.noteValut = window.noteValut || {};
+  window.noteValut = window.noteValut || ({} as NoteValutApi);
   window.noteValut.mountCalendar = mountCalendar;
   window.noteValut.unmountCalendar = unmountCalendar;
 

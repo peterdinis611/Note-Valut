@@ -191,6 +191,21 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.ToTable("Events", (string)null);
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.EventTag", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TagId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("EventId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("EventTags");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.Folder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -707,6 +722,25 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Navigation("Task");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.EventTag", b =>
+                {
+                    b.HasOne("NoteValut.Domain.Entities.CalendarEvent", "Event")
+                        .WithMany("EventTags")
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NoteValut.Domain.Entities.Tag", "Tag")
+                        .WithMany("EventTags")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Event");
+
+                    b.Navigation("Tag");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.Folder", b =>
                 {
                     b.HasOne("NoteValut.Domain.Entities.Folder", "Parent")
@@ -842,6 +876,11 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.CalendarEvent", b =>
+                {
+                    b.Navigation("EventTags");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.Folder", b =>
                 {
                     b.Navigation("Children");
@@ -870,6 +909,8 @@ namespace NoteValut.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("NoteValut.Domain.Entities.Tag", b =>
                 {
+                    b.Navigation("EventTags");
+
                     b.Navigation("NoteTags");
 
                     b.Navigation("TaskTags");

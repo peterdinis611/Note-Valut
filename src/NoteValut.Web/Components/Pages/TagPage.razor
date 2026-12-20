@@ -2,8 +2,11 @@
 @attribute [Authorize]
 @inject ITagService Tags
 @inject ITaskService TaskApi
+@inject IEventService EventsApi
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
+
+<PageTitle>Tag · Note-Valut</PageTitle>
 
 <div class="nv-main">
     <Icon Name="tag" Class="nv-page-icon" />
@@ -17,18 +20,45 @@
     {
         <p class="nv-empty">This tag is gone.</p>
     }
+    else
+    {
+        <p class="nv-kicker">@tasks.Count tasks · @events.Count events</p>
+        <p><a href="@($"/events?Tag={tag.Id}")">Open tagged events</a></p>
+    }
 
-    @if (tag is not null && tasks.Count == 0)
+    @if (tag is not null && tasks.Count == 0 && events.Count == 0)
     {
         <p class="nv-empty">Nothing tagged yet.</p>
+    }
+
+    @if (tasks.Count > 0)
+    {
+        <p class="nv-kicker" style="margin-top:24px">Tasks</p>
     }
     @foreach (var task in tasks)
     {
         <article class="nv-item @(task.Status == WorkStatus.Done ? "done" : null)">
             <span class="nv-check @(task.Status == WorkStatus.Done ? "on" : null)"></span>
             <div>
-                <h3>@task.Title</h3>
+                <h3><a href="/tasks">@task.Title</a></h3>
                 <div class="nv-meta"><span>@(task.DueDate?.ToString("d MMM") ?? "No due date")</span></div>
+            </div>
+        </article>
+    }
+
+    @if (events.Count > 0)
+    {
+        <p class="nv-kicker" style="margin-top:24px">Events</p>
+    }
+    @foreach (var ev in events)
+    {
+        <article class="nv-item">
+            <span class="nv-dot"></span>
+            <div>
+                <h3><a href="@($"/events?Tag={Id}")">@ev.Title</a></h3>
+                <div class="nv-meta">
+                    <span>@ev.Start.ToLocalTime().ToString("ddd, d MMM · HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</span>
+                </div>
             </div>
         </article>
     }
@@ -39,6 +69,7 @@
 
     private TagDto? tag;
     private List<TaskDto> tasks = [];
+    private List<EventDto> events = [];
     private string? error;
 
     protected override async Task OnParametersSetAsync()
@@ -47,9 +78,24 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             tag = (await Tags.ListAsync(userId)).FirstOrDefault(t => t.Id == Id);
-            tasks = tag is null
-                ? []
-                : (await TaskApi.ListAsync(userId, new TaskQuery { TagId = Id, PageSize = 50 })).Items.ToList();
+            if (tag is null)
+            {
+                tasks = [];
+                events = [];
+            }
+            else
+            {
+                tasks = (await TaskApi.ListAsync(userId, new TaskQuery { TagId = Id, PageSize = 50 })).Items.ToList();
+                var local = DateTime.Today;
+                var from = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+                events = (await EventsApi.ListRangeAsync(userId, new EventRangeQuery
+                {
+                    From = from,
+                    To = from.AddDays(30),
+                    TagId = Id
+                })).ToList();
+            }
+
             error = null;
         }
         catch (Exception ex)

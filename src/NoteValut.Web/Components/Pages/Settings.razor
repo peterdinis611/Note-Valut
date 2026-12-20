@@ -1,0 +1,325 @@
+@page "/settings"
+@attribute [Authorize]
+@inject IVaultService Vault
+@inject JwtTokenService Tokens
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>Settings · Note-Valut</PageTitle>
+
+<div class="nv-main nv-settings">
+    <header class="nv-settings-head">
+        <Icon Name="settings" Class="nv-page-icon" />
+        <p class="nv-kicker">@(user?.DisplayName ?? "Vault")</p>
+        <h1 class="nv-title">Settings</h1>
+        <p class="nv-kicker">Name, look, and what this vault is holding</p>
+    </header>
+
+    @if (!string.IsNullOrEmpty(banner))
+    {
+        <p class="nv-error nv-banner" role="alert">@banner</p>
+    }
+    else if (!string.IsNullOrEmpty(saved))
+    {
+        <p class="nv-settings-saved" role="status">@saved</p>
+    }
+
+    @if (loading)
+    {
+        <PageReload Label="Opening settings" />
+    }
+    else if (user is null || vault is null)
+    {
+        <p class="nv-empty">This vault could not be opened. Sign in again.</p>
+    }
+    else
+    {
+        <section class="nv-vault-plate" aria-label="Vault contents">
+            <div class="nv-vault-id">
+                <span class="nv-avatar" aria-hidden="true">@Initial</span>
+                <div>
+                    <strong>@user.DisplayName</strong>
+                    <span>@user.Email</span>
+                </div>
+            </div>
+            <dl class="nv-vault-counts">
+                <div>
+                    <dt>Pages</dt>
+                    <dd>@vault.Notes</dd>
+                </div>
+                <div>
+                    <dt>Open tasks</dt>
+                    <dd>@vault.OpenTasks <small>of @vault.Tasks</small></dd>
+                </div>
+                <div>
+                    <dt>Events</dt>
+                    <dd>@vault.Events</dd>
+                </div>
+                <div>
+                    <dt>Folders</dt>
+                    <dd>@vault.Folders</dd>
+                </div>
+                <div>
+                    <dt>Tags</dt>
+                    <dd>@vault.Tags</dd>
+                </div>
+                <div>
+                    <dt>Files</dt>
+                    <dd>@vault.Files</dd>
+                </div>
+            </dl>
+        </section>
+
+        <div class="nv-settings-layout">
+            <nav class="nv-settings-nav" aria-label="Settings areas">
+                <button type="button" class="@(area == "account" ? "on" : null)" @onclick='() => SetArea("account")'>Account</button>
+                <button type="button" class="@(area == "appearance" ? "on" : null)" @onclick='() => SetArea("appearance")'>Appearance</button>
+                <button type="button" class="@(area == "workspace" ? "on" : null)" @onclick='() => SetArea("workspace")'>Workspace</button>
+                <button type="button" class="@(area == "apps" ? "on" : null)" @onclick='() => SetArea("apps")'>Connected apps</button>
+            </nav>
+
+            <div class="nv-settings-panel">
+                @if (area == "account")
+                {
+                    <section>
+                        <h2>Name on the vault</h2>
+                        <p>This is the name in the sidebar and on Today.</p>
+                        <form method="post" action="/account/profile" class="nv-settings-form">
+                            <AntiforgeryToken />
+                            <label>
+                                Display name
+                                <input class="nv-input" name="displayName" maxlength="80" value="@user.DisplayName" autocomplete="nickname" />
+                            </label>
+                            <label>
+                                Email
+                                <input class="nv-input" value="@user.Email" readonly />
+                            </label>
+                            <button class="nv-btn" type="submit">Save name</button>
+                        </form>
+                    </section>
+
+                    <section>
+                        <h2>Password</h2>
+                        @if (demo)
+                        {
+                            <p>The demo password stays fixed, so this vault can be opened again after a restart.</p>
+                        }
+                        else
+                        {
+                            <p>A new password signs out the other sessions on this account.</p>
+                            <form method="post" action="/account/password" class="nv-settings-form">
+                                <AntiforgeryToken />
+                                <label>
+                                    Current password
+                                    <input class="nv-input" type="password" name="currentPassword" autocomplete="current-password" />
+                                </label>
+                                <label>
+                                    New password
+                                    <input class="nv-input" type="password" name="newPassword" autocomplete="new-password" />
+                                </label>
+                                <label>
+                                    Repeat new password
+                                    <input class="nv-input" type="password" name="confirmPassword" autocomplete="new-password" />
+                                </label>
+                                <button class="nv-btn" type="submit">Change password</button>
+                            </form>
+                        }
+                    </section>
+                }
+                else if (area == "appearance")
+                {
+                    <section>
+                        <h2>Theme</h2>
+                        <p>The vault keeps the theme you choose on this browser.</p>
+                        <div class="nv-theme-picks" role="group" aria-label="Theme">
+                            <button type="button" class="nv-theme-pick @(!dark ? "on" : null)" @onclick="() => SetTheme(false)">
+                                <span class="nv-theme-swatch light" aria-hidden="true"></span>
+                                <strong>Light</strong>
+                                <small>Paper and ink</small>
+                            </button>
+                            <button type="button" class="nv-theme-pick @(dark ? "on" : null)" @onclick="() => SetTheme(true)">
+                                <span class="nv-theme-swatch dark" aria-hidden="true"></span>
+                                <strong>Dark</strong>
+                                <small>Night vault</small>
+                            </button>
+                        </div>
+                    </section>
+
+                    <section>
+                        <h2>Sidebar</h2>
+                        <p>Collapsed, the sidebar keeps only the icons.</p>
+                        <div class="nv-settings-choices" role="group" aria-label="Sidebar">
+                            <button type="button" class="nv-chip @(!collapsed ? "hot" : null)" @onclick="() => SetSidebar(false)">Expanded</button>
+                            <button type="button" class="nv-chip @(collapsed ? "hot" : null)" @onclick="() => SetSidebar(true)">Collapsed</button>
+                        </div>
+                    </section>
+
+                    <section>
+                        <h2>Calendar</h2>
+                        <p>The calendar opens on this view next time.</p>
+                        <div class="nv-settings-choices" role="group" aria-label="Calendar view">
+                            <button type="button" class="nv-chip @(calendarView == "month" ? "hot" : null)" @onclick='() => SetCalendar("month")'>Month</button>
+                            <button type="button" class="nv-chip @(calendarView == "week" ? "hot" : null)" @onclick='() => SetCalendar("week")'>Week</button>
+                        </div>
+                    </section>
+                }
+                else if (area == "apps")
+                {
+                    <ConnectedApps />
+                }
+                else
+                {
+                    <section>
+                        <h2>Inside the vault</h2>
+                        <p>@vault.Habits habit@(vault.Habits == 1 ? "" : "s") · @vault.OpenTasks open of @vault.Tasks tasks</p>
+                        <div class="nv-settings-links">
+                            <a href="/notes">Pages</a>
+                            <a href="/tasks">Tasks</a>
+                            <a href="/events">Events</a>
+                            <a href="/calendar">Calendar</a>
+                        </div>
+                    </section>
+
+                    <section>
+                        <h2>Dashboard layout</h2>
+                        <p>Widgets go back to the starting arrangement on this browser.</p>
+                        @if (confirmReset)
+                        {
+                            <div class="nv-settings-confirm">
+                                <button type="button" class="nv-ghost" @onclick="ResetDashboard">Reset layout</button>
+                                <button type="button" class="nv-ghost" @onclick="() => confirmReset = false">Keep layout</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button type="button" class="nv-ghost" @onclick="() => confirmReset = true">Reset dashboard layout</button>
+                        }
+                    </section>
+
+                    <section>
+                        <h2>Session</h2>
+                        <p>Signing out leaves the vault on this device until the next sign-in.</p>
+                        <form method="post" action="/account/logout">
+                            <AntiforgeryToken />
+                            <button class="nv-ghost" type="submit">Sign out</button>
+                        </form>
+                    </section>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Area { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "saved")] public string? SavedFlag { get; set; }
+
+    private bool loading = true;
+    private bool demo;
+    private bool dark = true;
+    private bool collapsed;
+    private bool confirmReset;
+    private string area = "account";
+    private string calendarView = "month";
+    private string? banner;
+    private string? saved;
+    private AuthUserDto? user;
+    private VaultSummaryDto? vault;
+
+    private string Initial => string.IsNullOrWhiteSpace(user?.DisplayName) ? "N" : user.DisplayName[..1].ToUpperInvariant();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        area = Area is "appearance" or "workspace" or "apps" ? Area : "account";
+        banner = Error switch
+        {
+            "name" => "Enter a name of at most 80 characters.",
+            "demo" => "The demo password stays fixed.",
+            "current" => "The current password did not match.",
+            "mismatch" => "The new passwords do not match.",
+            "password" => "Enter the current password and a new one of at least 8 characters.",
+            _ => null
+        };
+        saved = SavedFlag switch
+        {
+            "name" => "Name saved.",
+            "password" => "Password saved.",
+            _ => null
+        };
+
+        if (user is not null)
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        dark = await JS.InvokeAsync<bool>("noteValut.isDark");
+        collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
+        calendarView = await JS.InvokeAsync<string>("noteValut.calendarView");
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            user = await Tokens.GetUserAsync(userId);
+            vault = await Vault.GetSummaryAsync(userId);
+            demo = string.Equals(user?.Email, NoteValut.Infrastructure.Data.DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void SetArea(string next)
+    {
+        area = next;
+        confirmReset = false;
+        Nav.NavigateTo($"/settings?area={next}", replace: true);
+    }
+
+    private async Task SetTheme(bool next)
+    {
+        dark = next;
+        await JS.InvokeVoidAsync("noteValut.setTheme", next);
+    }
+
+    private async Task SetSidebar(bool next)
+    {
+        collapsed = next;
+        await JS.InvokeVoidAsync("noteValut.setSideCollapsed", next);
+    }
+
+    private async Task SetCalendar(string next)
+    {
+        calendarView = next;
+        await JS.InvokeVoidAsync("noteValut.setCalendarView", next);
+    }
+
+    private async Task ResetDashboard()
+    {
+        await JS.InvokeVoidAsync("noteValut.resetDashboard");
+        confirmReset = false;
+        await UiToast.Success(JS, "Dashboard layout reset");
+    }
+}
