@@ -37,3 +37,9 @@ public sealed class NoteQuery
     public string? Search { get; set; }
     public int Limit { get; set; } = 40;
 }
+
+public sealed class DiagramQuery
+{
+    public string? Search { get; set; }
+    public int Limit { get; set; } = 40;
+}

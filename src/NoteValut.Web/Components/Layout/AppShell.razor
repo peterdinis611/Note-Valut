@@ -69,6 +69,10 @@
                 <Icon Name="calendar" Class="nv-ico" />
                 <span class="nv-label">Events</span>
             </NavLink>
+            <NavLink href="/diagrams" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Diagrams">
+                <Icon Name="workflow" Class="nv-ico" />
+                <span class="nv-label">Diagrams</span>
+            </NavLink>
             <NavLink href="/settings" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="Settings">
                 <Icon Name="settings" Class="nv-ico" />
                 <span class="nv-label">Settings</span>
@@ -331,6 +335,7 @@
     {
         path = path.Split('?', '#')[0].Trim('/');
         if (path.StartsWith("notes/", StringComparison.OrdinalIgnoreCase)) return "Workspace / Page";
+        if (path.StartsWith("diagrams/", StringComparison.OrdinalIgnoreCase)) return "Workspace / Diagram";
         if (path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase)) return "Workspace / Folder";
         if (path.StartsWith("tags/", StringComparison.OrdinalIgnoreCase)) return "Workspace / Tag";
         return path switch
@@ -342,6 +347,7 @@
             "notes" => "Workspace / Notes",
             "tasks" => "Workspace / Tasks",
             "events" => "Workspace / Events",
+            "diagrams" => "Workspace / Diagrams",
             "settings" => "Workspace / Settings",
             "logs" => "Workspace / Logs",
             _ => "Workspace"

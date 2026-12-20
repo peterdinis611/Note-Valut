@@ -18,7 +18,8 @@ public sealed class VaultService(NoteValutDbContext db) : IVaultService
         var tags = await db.Tags.CountAsync(t => t.UserId == userId, ct);
         var habits = await db.Habits.CountAsync(h => h.UserId == userId, ct);
         var files = await db.NoteFiles.CountAsync(f => f.Note != null && f.Note.UserId == userId, ct);
+        var diagrams = await db.Diagrams.CountAsync(d => d.UserId == userId, ct);
 
-        return new VaultSummaryDto(notes, tasks, openTasks, events, folders, tags, habits, files);
+        return new VaultSummaryDto(notes, tasks, openTasks, events, folders, tags, habits, files, diagrams);
     }
 }

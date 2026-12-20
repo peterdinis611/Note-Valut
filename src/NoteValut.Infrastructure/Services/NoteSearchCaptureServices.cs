@@ -303,7 +303,17 @@ public sealed class SearchService(NoteValutDbContext db) : ISearchService
             .Select(n => new SearchHitDto("note", n.Id, n.Title, NoteHtml.Preview(NoteHtml.Resolve(n.Content, n.Blocks))))
             .ToList();
 
-        return tasks.Concat(events).Concat(notes).Take(limit).ToList();
+        var diagrams = await db.Diagrams.AsNoTracking()
+            .Where(d => d.UserId == userId)
+            .ToListAsync(ct);
+        var diagramHits = diagrams
+            .Where(d => d.Title.Contains(query.Term, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(d => d.Title)
+            .Take(limit)
+            .Select(d => new SearchHitDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph)))
+            .ToList();
+
+        return tasks.Concat(events).Concat(notes).Concat(diagramHits).Take(limit).ToList();
     }
 
     public async Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, CancellationToken ct = default)
@@ -331,7 +341,12 @@ public sealed class SearchService(NoteValutDbContext db) : ISearchService
             return new SearchCatalogItemDto("note", n.Id, n.Title, preview, NoteHtml.PlainText(html));
         });
 
-        return tasks.Concat(events).Concat(noteItems).ToList();
+        var diagrams = await db.Diagrams.AsNoTracking()
+            .Where(d => d.UserId == userId)
+            .ToListAsync(ct);
+        var diagramItems = diagrams.Select(d => new SearchCatalogItemDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph), d.Title));
+
+        return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).ToList();
     }
 }
 

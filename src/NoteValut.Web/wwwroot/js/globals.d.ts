@@ -155,9 +155,12 @@ interface NoteValutApi {
   watchTheme(): void;
   autosize(el: HTMLTextAreaElement | HTMLElement | null): void;
   landInit(): void;
+  copyText(text: string): Promise<void>;
   confirm(options: { title: string; body: string; detail?: string; confirmLabel?: string; cancelLabel?: string }): Promise<boolean>;
   mountCalendar?: () => boolean;
   unmountCalendar?: () => void;
+  mountDiagram?: () => boolean;
+  unmountDiagram?: () => void;
 }
 
 interface BlazorApi {

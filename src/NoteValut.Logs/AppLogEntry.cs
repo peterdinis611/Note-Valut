@@ -10,10 +10,16 @@ public sealed record AppLogEntry(
     string? UserId,
     string? Path,
     int? Status,
-    int? DurationMs);
+    int? DurationMs,
+    string? Method = null,
+    string? Query = null,
+    int? EventId = null);
 
 public sealed record AppLogQuery(
     string? UserId,
     string? Level,
     string? Search,
+    string? Source = null,
     int Limit = 200);
+
+public sealed record AppLogSummary(int Total, int Info, int Warning, int Error);

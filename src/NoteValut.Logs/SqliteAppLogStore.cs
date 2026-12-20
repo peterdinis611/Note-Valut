@@ -22,8 +22,8 @@ public sealed class SqliteAppLogStore : IAppLogStore
             using var command = connection.CreateCommand();
             command.CommandText =
                 """
-                INSERT INTO Logs (At, Level, Category, Message, Exception, UserId, Path, Status, DurationMs)
-                VALUES ($at, $level, $category, $message, $exception, $userId, $path, $status, $duration);
+                INSERT INTO Logs (At, Level, Category, Message, Exception, UserId, Path, Status, DurationMs, Method, Query, EventId)
+                VALUES ($at, $level, $category, $message, $exception, $userId, $path, $status, $duration, $method, $query, $eventId);
                 """;
             command.Parameters.AddWithValue("$at", entry.At.ToUniversalTime().ToString("O"));
             command.Parameters.AddWithValue("$level", Trim(entry.Level, 20));
@@ -34,6 +34,9 @@ public sealed class SqliteAppLogStore : IAppLogStore
             command.Parameters.AddWithValue("$path", (object?)Trim(entry.Path, 300) ?? DBNull.Value);
             command.Parameters.AddWithValue("$status", (object?)entry.Status ?? DBNull.Value);
             command.Parameters.AddWithValue("$duration", (object?)entry.DurationMs ?? DBNull.Value);
+            command.Parameters.AddWithValue("$method", (object?)Trim(entry.Method, 12) ?? DBNull.Value);
+            command.Parameters.AddWithValue("$query", (object?)Trim(entry.Query, 300) ?? DBNull.Value);
+            command.Parameters.AddWithValue("$eventId", (object?)entry.EventId ?? DBNull.Value);
             command.ExecuteNonQuery();
 
             using var trim = connection.CreateCommand();
@@ -55,19 +58,16 @@ public sealed class SqliteAppLogStore : IAppLogStore
             using var command = connection.CreateCommand();
             command.CommandText =
                 """
-                SELECT Id, At, Level, Category, Message, Exception, UserId, Path, Status, DurationMs
+                SELECT Id, At, Level, Category, Message, Exception, UserId, Path, Status, DurationMs, Method, Query, EventId
                 FROM Logs
                 WHERE (UserId IS NULL OR UserId = $userId)
-                  AND ($level = '' OR Level = $level)
-                  AND ($search = '' OR Message LIKE $like OR Category LIKE $like OR IFNULL(Path, '') LIKE $like)
+                  AND ($level = '' OR Level = $level OR ($level = 'Error' AND Level = 'Critical'))
+                  AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
+                  AND ($search = '' OR Message LIKE $like OR Category LIKE $like OR IFNULL(Path, '') LIKE $like OR IFNULL(Method, '') LIKE $like OR IFNULL(Query, '') LIKE $like OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like)
                 ORDER BY Id DESC
                 LIMIT $limit;
                 """;
-            command.Parameters.AddWithValue("$userId", (object?)query.UserId ?? DBNull.Value);
-            command.Parameters.AddWithValue("$level", query.Level ?? "");
-            var search = query.Search?.Trim() ?? "";
-            command.Parameters.AddWithValue("$search", search);
-            command.Parameters.AddWithValue("$like", $"%{search}%");
+            BindFilter(command, query.UserId, query.Level, query.Search, query.Source);
             command.Parameters.AddWithValue("$limit", Math.Clamp(query.Limit, 1, 500));
 
             var rows = new List<AppLogEntry>();
@@ -84,10 +84,46 @@ public sealed class SqliteAppLogStore : IAppLogStore
                     reader.IsDBNull(6) ? null : reader.GetString(6),
                     reader.IsDBNull(7) ? null : reader.GetString(7),
                     reader.IsDBNull(8) ? null : reader.GetInt32(8),
-                    reader.IsDBNull(9) ? null : reader.GetInt32(9)));
+                    reader.IsDBNull(9) ? null : reader.GetInt32(9),
+                    reader.IsDBNull(10) ? null : reader.GetString(10),
+                    reader.IsDBNull(11) ? null : reader.GetString(11),
+                    reader.IsDBNull(12) ? null : reader.GetInt32(12)));
             }
 
             return rows;
+        }
+    }
+
+    public AppLogSummary Summarize(string? userId, string? search, string? source)
+    {
+        lock (gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT
+                    COUNT(*),
+                    SUM(CASE WHEN Level = 'Information' THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN Level = 'Warning' THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN Level IN ('Error', 'Critical') THEN 1 ELSE 0 END)
+                FROM Logs
+                WHERE (UserId IS NULL OR UserId = $userId)
+                  AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
+                  AND ($search = '' OR Message LIKE $like OR Category LIKE $like OR IFNULL(Path, '') LIKE $like OR IFNULL(Method, '') LIKE $like OR IFNULL(Query, '') LIKE $like OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like);
+                """;
+            BindFilter(command, userId, null, search, source);
+            using var reader = command.ExecuteReader();
+            if (!reader.Read())
+            {
+                return new AppLogSummary(0, 0, 0, 0);
+            }
+
+            return new AppLogSummary(
+                reader.IsDBNull(0) ? 0 : reader.GetInt32(0),
+                reader.IsDBNull(1) ? 0 : Convert.ToInt32(reader.GetValue(1)),
+                reader.IsDBNull(2) ? 0 : Convert.ToInt32(reader.GetValue(2)),
+                reader.IsDBNull(3) ? 0 : Convert.ToInt32(reader.GetValue(3)));
         }
     }
 
@@ -119,11 +155,46 @@ public sealed class SqliteAppLogStore : IAppLogStore
                 UserId TEXT,
                 Path TEXT,
                 Status INTEGER,
-                DurationMs INTEGER
+                DurationMs INTEGER,
+                Method TEXT,
+                Query TEXT,
+                EventId INTEGER
             );
             CREATE INDEX IF NOT EXISTS IX_Logs_UserId ON Logs (UserId, Id);
             """;
         command.ExecuteNonQuery();
+        AddColumn(connection, "Method", "TEXT");
+        AddColumn(connection, "Query", "TEXT");
+        AddColumn(connection, "EventId", "INTEGER");
+    }
+
+    private static void AddColumn(SqliteConnection connection, string name, string type)
+    {
+        using var info = connection.CreateCommand();
+        info.CommandText = "PRAGMA table_info(Logs);";
+        using var reader = info.ExecuteReader();
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(1), name, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+
+        reader.Close();
+        using var alter = connection.CreateCommand();
+        alter.CommandText = $"ALTER TABLE Logs ADD COLUMN {name} {type};";
+        alter.ExecuteNonQuery();
+    }
+
+    private static void BindFilter(SqliteCommand command, string? userId, string? level, string? search, string? source)
+    {
+        command.Parameters.AddWithValue("$userId", (object?)userId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$level", level ?? "");
+        command.Parameters.AddWithValue("$source", source ?? "");
+        var term = search?.Trim() ?? "";
+        command.Parameters.AddWithValue("$search", term);
+        command.Parameters.AddWithValue("$like", $"%{term}%");
     }
 
     private SqliteConnection Open()

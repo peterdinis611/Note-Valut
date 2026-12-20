@@ -1,5 +1,6 @@
 @page "/logs"
 @attribute [Authorize]
+@implements IAsyncDisposable
 @inject IAppLogStore LogsStore
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
@@ -13,26 +14,48 @@
             <Icon Name="scroll-text" Class="nv-page-icon" />
             <p class="nv-kicker">Application</p>
             <h1 class="nv-title">Logs</h1>
-            <p class="nv-kicker">@entries.Count shown · requests, warnings, and errors</p>
+            <p class="nv-kicker">@entries.Count shown · newest first</p>
         </div>
         <div class="nv-logs-actions">
+            <button type="button" class="nv-ghost @(live ? "hot" : null)" @onclick="ToggleLive">@(live ? "Live on" : "Live off")</button>
             <button type="button" class="nv-ghost" @onclick="Reload">Refresh</button>
             <button type="button" class="nv-ghost" @onclick="ClearMine">Clear my logs</button>
         </div>
     </header>
+
+    <div class="nv-log-stats" role="group" aria-label="Log counts">
+        <button type="button" class="@(level is null ? "on" : null)" @onclick="() => SetLevel(null)">
+            <strong>@summary.Total</strong>
+            <span>All</span>
+        </button>
+        <button type="button" class="@(level == "Information" ? "on" : null)" @onclick='() => SetLevel("Information")'>
+            <strong>@summary.Info</strong>
+            <span>Info</span>
+        </button>
+        <button type="button" class="is-warn @(level == "Warning" ? "on" : null)" @onclick='() => SetLevel("Warning")'>
+            <strong>@summary.Warning</strong>
+            <span>Warnings</span>
+        </button>
+        <button type="button" class="is-error @(level == "Error" ? "on" : null)" @onclick='() => SetLevel("Error")'>
+            <strong>@summary.Error</strong>
+            <span>Errors</span>
+        </button>
+    </div>
 
     @if (!string.IsNullOrEmpty(error))
     {
         <p class="nv-error nv-banner" role="alert">@error</p>
     }
 
-    <div class="nv-filters">
-        <input class="nv-input" placeholder="Filter logs" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
-        <div class="nv-logs-levels" role="tablist" aria-label="Log level">
-            <button type="button" class="nv-chip @(level is null ? "hot" : null)" @onclick="() => SetLevel(null)">All</button>
-            <button type="button" class="nv-chip @(level == "Information" ? "hot" : null)" @onclick='() => SetLevel("Information")'>Info</button>
-            <button type="button" class="nv-chip @(level == "Warning" ? "hot" : null)" @onclick='() => SetLevel("Warning")'>Warning</button>
-            <button type="button" class="nv-chip @(level == "Error" ? "hot" : null)" @onclick='() => SetLevel("Error")'>Error</button>
+    <div class="nv-logs-tools">
+        <label class="nv-notes-search">
+            <Icon Name="search" />
+            <input class="nv-input" placeholder="Search message, path, status, or source" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
+        </label>
+        <div class="nv-logs-levels" role="tablist" aria-label="Log source">
+            <button type="button" class="nv-chip @(source is null ? "hot" : null)" @onclick="() => SetSource(null)">Everything</button>
+            <button type="button" class="nv-chip @(source == "request" ? "hot" : null)" @onclick='() => SetSource("request")'>Requests</button>
+            <button type="button" class="nv-chip @(source == "app" ? "hot" : null)" @onclick='() => SetSource("app")'>Application</button>
         </div>
     </div>
 
@@ -49,28 +72,57 @@
         <ol class="nv-log-list">
             @foreach (var entry in entries)
             {
-                <li @key="entry.Id" class="nv-log @LevelClass(entry.Level)">
-                    <button type="button" class="nv-log-row" @onclick="() => Toggle(entry.Id)">
-                        <time datetime="@entry.At.ToString("O")">@entry.At.ToLocalTime().ToString("HH:mm:ss")</time>
+                <li @key="entry.Id" class="nv-log @LevelClass(entry.Level) @(openId == entry.Id ? "open" : null)">
+                    <button type="button" class="nv-log-row" aria-expanded="@(openId == entry.Id ? "true" : "false")" @onclick="() => Toggle(entry.Id)">
+                        <time datetime="@entry.At.ToString("O")" title="@entry.At.ToLocalTime().ToString("d MMM yyyy HH:mm:ss")">@entry.At.ToLocalTime().ToString("HH:mm:ss")</time>
                         <span class="nv-log-level">@LevelLabel(entry.Level)</span>
                         <span class="nv-log-copy">
-                            <strong>@entry.Message</strong>
-                            <small>@entry.Category</small>
+                            <strong>@Title(entry)</strong>
+                            <small>@Subtitle(entry)</small>
+                        </span>
+                        <span class="nv-log-meta">
+                            @if (entry.Status is { } status)
+                            {
+                                <em class="@StatusClass(status)">@status</em>
+                            }
+                            @if (entry.DurationMs is { } ms)
+                            {
+                                <small>@ms ms</small>
+                            }
                         </span>
                     </button>
                     @if (openId == entry.Id)
                     {
                         <div class="nv-log-detail">
-                            <p>@entry.Message</p>
-                            <p>@entry.At.ToLocalTime().ToString("d MMM yyyy · HH:mm:ss")</p>
-                            @if (!string.IsNullOrWhiteSpace(entry.Path))
-                            {
-                                <p>@entry.Path</p>
-                            }
+                            <dl>
+                                <div><dt>When</dt><dd>@entry.At.ToLocalTime().ToString("dddd, d MMM yyyy · HH:mm:ss")</dd></div>
+                                <div><dt>Level</dt><dd>@entry.Level</dd></div>
+                                <div><dt>Source</dt><dd>@SourceLabel(entry)</dd></div>
+                                <div><dt>Category</dt><dd>@entry.Category</dd></div>
+                                @if (!string.IsNullOrWhiteSpace(entry.Method) || !string.IsNullOrWhiteSpace(entry.Path))
+                                {
+                                    <div><dt>Request</dt><dd>@RequestLine(entry)</dd></div>
+                                }
+                                @if (entry.Status is { } detailStatus)
+                                {
+                                    <div><dt>Status</dt><dd>@detailStatus · @StatusText(detailStatus)</dd></div>
+                                }
+                                @if (entry.DurationMs is { } detailMs)
+                                {
+                                    <div><dt>Duration</dt><dd>@detailMs ms</dd></div>
+                                }
+                                @if (entry.EventId is { } eventId)
+                                {
+                                    <div><dt>Event</dt><dd>@eventId</dd></div>
+                                }
+                                <div><dt>Scope</dt><dd>@(string.IsNullOrWhiteSpace(entry.UserId) ? "System" : "This account")</dd></div>
+                            </dl>
+                            <p class="nv-log-message">@entry.Message</p>
                             @if (!string.IsNullOrWhiteSpace(entry.Exception))
                             {
                                 <pre>@entry.Exception</pre>
                             }
+                            <button type="button" class="nv-ghost" @onclick="() => Copy(entry)">Copy details</button>
                         </div>
                     }
                 </li>
@@ -82,11 +134,15 @@
 @code {
     private ConfirmDialog? confirm;
     private bool loading = true;
+    private bool live;
     private string? error;
     private string search = "";
     private string? level;
+    private string? source;
     private long? openId;
     private List<AppLogEntry> entries = [];
+    private AppLogSummary summary = new(0, 0, 0, 0);
+    private CancellationTokenSource? liveLoop;
 
     protected override async Task OnInitializedAsync() => await Reload();
 
@@ -96,7 +152,13 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            entries = LogsStore.Query(new AppLogQuery(userId, level, search)).ToList();
+            var term = string.IsNullOrWhiteSpace(search) ? null : search;
+            summary = LogsStore.Summarize(userId, term, source);
+            entries = LogsStore.Query(new AppLogQuery(userId, level, term, source)).ToList();
+            if (openId is { } id && entries.All(entry => entry.Id != id))
+            {
+                openId = null;
+            }
             error = null;
         }
         catch (Exception ex)
@@ -116,7 +178,57 @@
         await Reload();
     }
 
+    private async Task SetSource(string? next)
+    {
+        source = next;
+        await Reload();
+    }
+
     private void Toggle(long id) => openId = openId == id ? null : id;
+
+    private async Task ToggleLive()
+    {
+        live = !live;
+        liveLoop?.Cancel();
+        liveLoop?.Dispose();
+        liveLoop = null;
+        if (!live)
+        {
+            return;
+        }
+
+        liveLoop = new CancellationTokenSource();
+        _ = Follow(liveLoop.Token);
+        await Reload();
+    }
+
+    private async Task Follow(CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(4));
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await InvokeAsync(Reload);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task Copy(AppLogEntry entry)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.copyText", DetailText(entry));
+            await UiToast.Success(JS, "Log copied");
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+    }
 
     private async Task ClearMine()
     {
@@ -142,6 +254,68 @@
         }
     }
 
+    public async ValueTask DisposeAsync()
+    {
+        liveLoop?.Cancel();
+        liveLoop?.Dispose();
+        await ValueTask.CompletedTask;
+    }
+
+    private static string Title(AppLogEntry entry)
+    {
+        if (entry.Category == "NoteValut.Request")
+        {
+            var method = entry.Method ?? entry.Message.Split(' ', 2)[0];
+            var path = entry.Path ?? "/";
+            return $"{method} {path}";
+        }
+
+        var text = entry.Message.Trim();
+        var stop = text.IndexOf(". ", StringComparison.Ordinal);
+        if (stop > 24 && stop < 110)
+        {
+            return text[..(stop + 1)];
+        }
+
+        return text.Length <= 110 ? text : text[..107] + "…";
+    }
+
+    private static string Subtitle(AppLogEntry entry)
+    {
+        if (entry.Category == "NoteValut.Request")
+        {
+            var bits = new List<string> { "Request" };
+            if (!string.IsNullOrWhiteSpace(entry.Query)) bits.Add(entry.Query);
+            return string.Join(" · ", bits);
+        }
+
+        return string.IsNullOrWhiteSpace(entry.Path) ? entry.Category : $"{entry.Category} · {entry.Path}";
+    }
+
+    private static string RequestLine(AppLogEntry entry)
+    {
+        var method = string.IsNullOrWhiteSpace(entry.Method) ? "" : entry.Method + " ";
+        return $"{method}{entry.Path}{entry.Query}";
+    }
+
+    private static string SourceLabel(AppLogEntry entry) =>
+        entry.Category == "NoteValut.Request" ? "Request" : "Application";
+
+    private static string DetailText(AppLogEntry entry)
+    {
+        var lines = new List<string>
+        {
+            entry.At.ToLocalTime().ToString("O"),
+            $"{entry.Level} · {entry.Category}",
+            entry.Message
+        };
+        if (!string.IsNullOrWhiteSpace(entry.Path)) lines.Add(RequestLine(entry));
+        if (entry.Status is { } status) lines.Add($"Status {status}");
+        if (entry.DurationMs is { } ms) lines.Add($"{ms} ms");
+        if (!string.IsNullOrWhiteSpace(entry.Exception)) lines.Add(entry.Exception);
+        return string.Join('\n', lines);
+    }
+
     private static string LevelLabel(string value) => value switch
     {
         "Warning" => "Warning",
@@ -154,5 +328,15 @@
         "Warning" => "is-warn",
         "Error" or "Critical" => "is-error",
         _ => "is-info"
+    };
+
+    private static string StatusClass(int status) => status >= 500 ? "bad" : status >= 400 ? "warn" : "ok";
+
+    private static string StatusText(int status) => status switch
+    {
+        >= 500 => "Server error",
+        >= 400 => "Request failed",
+        >= 300 => "Redirect",
+        _ => "OK"
     };
 }

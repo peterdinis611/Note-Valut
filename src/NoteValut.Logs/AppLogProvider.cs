@@ -37,8 +37,11 @@ public sealed class AppLogProvider(IAppLogStore store, IHttpContextAccessor http
                     exception?.ToString(),
                     context?.User.FindFirstValue(ClaimTypes.NameIdentifier),
                     context?.Request.Path.Value,
+                    context?.Response.HasStarted == true ? context.Response.StatusCode : null,
                     null,
-                    null));
+                    context?.Request.Method,
+                    context?.Request.QueryString.HasValue == true ? context.Request.QueryString.Value : null,
+                    eventId.Id == 0 ? null : eventId.Id));
             }
             catch
             {

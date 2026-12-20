@@ -8,4 +8,5 @@ public sealed record VaultSummaryDto(
     int Folders,
     int Tags,
     int Habits,
-    int Files);
+    int Files,
+    int Diagrams);

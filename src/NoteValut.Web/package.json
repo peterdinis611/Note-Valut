@@ -10,10 +10,11 @@
     "editor": "esbuild wwwroot/js/editor.ts --bundle --format=iife --outfile=wwwroot/build/editor.js",
     "motion": "esbuild wwwroot/js/motion.ts --bundle --format=iife --outfile=wwwroot/build/motion.js",
     "files": "esbuild wwwroot/js/files.ts --bundle --format=iife --outfile=wwwroot/build/files.js",
+    "diagrams": "esbuild wwwroot/js/diagrams.ts --bundle --format=iife --outfile=wwwroot/build/diagrams.js",
     "app": "esbuild wwwroot/js/toast.ts wwwroot/js/notevalut.ts wwwroot/js/tasks.ts wwwroot/js/calendar.ts wwwroot/js/icons.ts --bundle --outdir=wwwroot/build --format=iife --target=es2020",
     "reconnect": "esbuild Components/Layout/ReconnectModal.razor.ts --format=esm --outfile=Components/Layout/ReconnectModal.razor.js",
     "icons": "node Scripts/build-icons.ts",
-    "js": "npm run icons && npm run typecheck && npm run editor && npm run motion && npm run files && npm run app && npm run reconnect"
+    "js": "npm run icons && npm run typecheck && npm run editor && npm run motion && npm run files && npm run diagrams && npm run app && npm run reconnect"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",
@@ -40,6 +41,7 @@
     "@tiptap/extension-underline": "^3.35.3",
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
+    "@xyflow/system": "^1.0.2",
     "animejs": "^5.1.0",
     "esbuild": "^0.28.2",
     "fuse.js": "^7.5.0",

@@ -21,6 +21,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<NoteBlock> NoteBlocks => Set<NoteBlock>();
     public DbSet<NoteTag> NoteTags => Set<NoteTag>();
     public DbSet<NoteFile> NoteFiles => Set<NoteFile>();
+    public DbSet<Diagram> Diagrams => Set<Diagram>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -84,6 +85,13 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         builder.Entity<NoteBlock>(e =>
         {
             e.HasIndex(x => new { x.NoteId, x.SortOrder });
+        });
+
+        builder.Entity<Diagram>(e =>
+        {
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Graph).HasMaxLength(200_000);
         });
 
         builder.Entity<NoteFile>(e =>

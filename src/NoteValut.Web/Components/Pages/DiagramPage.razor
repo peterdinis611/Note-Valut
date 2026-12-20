@@ -1,0 +1,43 @@
+@page "/diagrams/{Id:guid}"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<PageTitle>Diagram · Note-Valut</PageTitle>
+
+<div class="nv-flow-page">
+    <PageReload Label="Opening the canvas" />
+    <div id="nv-diagram" class="nv-flow" data-diagram="@Id"></div>
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.mountDiagram");
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.unmountDiagram");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+}

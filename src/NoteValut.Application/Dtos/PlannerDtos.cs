@@ -94,6 +94,24 @@ public sealed record UpdateEventRequest(
 
 public sealed record CreateNoteRequest(string Title, Guid? FolderId);
 
+public sealed record DiagramListItemDto(
+    Guid Id,
+    string Title,
+    DateTimeOffset UpdatedAt,
+    int Nodes,
+    int Edges,
+    string Preview);
+
+public sealed record DiagramDto(
+    Guid Id,
+    string Title,
+    string Graph,
+    DateTimeOffset UpdatedAt);
+
+public sealed record CreateDiagramRequest(string Title);
+
+public sealed record SaveDiagramRequest(string Title, string Graph);
+
 public sealed record SaveNoteBlockRequest(Guid? Id, NoteBlockKind Kind, string Text, bool IsChecked, int SortOrder);
 
 public sealed record SaveNoteRequest(string Title, Guid? FolderId, IReadOnlyList<SaveNoteBlockRequest> Blocks, string? Content = null);

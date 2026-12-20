@@ -33,17 +33,20 @@ public sealed class AppLogMiddleware(RequestDelegate next, IAppLogStore store)
         var level = exception is not null || status >= 500 ? "Error" : status >= 400 ? "Warning" : "Information";
         var ms = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         var path = context.Request.Path.Value ?? "/";
+        var query = context.Request.QueryString.HasValue ? context.Request.QueryString.Value : null;
         store.Write(new AppLogEntry(
             0,
             DateTimeOffset.UtcNow,
             level,
             "NoteValut.Request",
-            $"{context.Request.Method} {path} {status} · {ms} ms",
+            $"{context.Request.Method} {path}{query} {status} · {ms} ms",
             exception?.ToString(),
             context.User.FindFirstValue(ClaimTypes.NameIdentifier),
             path,
             status,
-            ms));
+            ms,
+            context.Request.Method,
+            query));
     }
 
     private static bool Skip(PathString path)

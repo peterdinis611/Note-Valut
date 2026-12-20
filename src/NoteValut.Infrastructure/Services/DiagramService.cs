@@ -1,0 +1,93 @@
+using Microsoft.EntityFrameworkCore;
+using NoteValut.Application.Abstractions;
+using NoteValut.Application.Common;
+using NoteValut.Application.Dtos;
+using NoteValut.Application.Validation;
+using NoteValut.Domain.Entities;
+using NoteValut.Infrastructure.Data;
+
+namespace NoteValut.Infrastructure.Services;
+
+public sealed class DiagramService(NoteValutDbContext db) : IDiagramService
+{
+    public async Task<IReadOnlyList<DiagramListItemDto>> ListAsync(string userId, DiagramQuery query, CancellationToken ct = default)
+    {
+        var limit = Math.Clamp(query.Limit, 1, 80);
+        var searchErrors = new List<string>();
+        var term = PlannerRules.NormalizeSearch(query.Search, searchErrors);
+        PlannerRules.Ensure(searchErrors);
+
+        var diagrams = await db.Diagrams.AsNoTracking().Where(d => d.UserId == userId).ToListAsync(ct);
+        if (term is not null)
+        {
+            diagrams = diagrams.Where(d => d.Title.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return diagrams
+            .OrderByDescending(d => d.UpdatedAt)
+            .Take(limit)
+            .Select(MapList)
+            .ToList();
+    }
+
+    public async Task<DiagramDto?> GetAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var diagram = await db.Diagrams.AsNoTracking().FirstOrDefaultAsync(d => d.UserId == userId && d.Id == id, ct);
+        return diagram is null ? null : Map(diagram);
+    }
+
+    public async Task<DiagramDto> CreateAsync(string userId, CreateDiagramRequest request, CancellationToken ct = default)
+    {
+        var errors = new List<string>();
+        var title = DiagramRules.Title(request.Title, errors);
+        PlannerRules.Ensure(errors);
+
+        var diagram = new Diagram
+        {
+            UserId = userId,
+            Title = title,
+            Graph = DiagramRules.StarterGraph
+        };
+        db.Diagrams.Add(diagram);
+        await db.SaveChangesAsync(ct);
+        return Map(diagram);
+    }
+
+    public async Task<DiagramDto?> SaveAsync(string userId, Guid id, SaveDiagramRequest request, CancellationToken ct = default)
+    {
+        var diagram = await db.Diagrams.FirstOrDefaultAsync(d => d.UserId == userId && d.Id == id, ct);
+        if (diagram is null)
+        {
+            return null;
+        }
+
+        var errors = new List<string>();
+        diagram.Title = DiagramRules.Title(request.Title, errors);
+        diagram.Graph = DiagramRules.Graph(request.Graph, errors);
+        PlannerRules.Ensure(errors);
+        diagram.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Map(diagram);
+    }
+
+    public async Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var diagram = await db.Diagrams.FirstOrDefaultAsync(d => d.UserId == userId && d.Id == id, ct);
+        if (diagram is null)
+        {
+            return false;
+        }
+
+        db.Diagrams.Remove(diagram);
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private static DiagramDto Map(Diagram diagram) => new(diagram.Id, diagram.Title, diagram.Graph, diagram.UpdatedAt);
+
+    private static DiagramListItemDto MapList(Diagram diagram)
+    {
+        var (nodes, edges) = DiagramRules.Counts(diagram.Graph);
+        return new DiagramListItemDto(diagram.Id, diagram.Title, diagram.UpdatedAt, nodes, edges, DiagramRules.Preview(diagram.Graph));
+    }
+}

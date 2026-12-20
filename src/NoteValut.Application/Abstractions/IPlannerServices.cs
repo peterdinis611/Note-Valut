@@ -36,6 +36,15 @@ public interface INoteService
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
 }
 
+public interface IDiagramService
+{
+    Task<IReadOnlyList<DiagramListItemDto>> ListAsync(string userId, DiagramQuery query, CancellationToken ct = default);
+    Task<DiagramDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<DiagramDto> CreateAsync(string userId, CreateDiagramRequest request, CancellationToken ct = default);
+    Task<DiagramDto?> SaveAsync(string userId, Guid id, SaveDiagramRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+}
+
 public interface INoteFileService
 {
     Task<IReadOnlyList<NoteFileDto>> ListAsync(string userId, Guid noteId, CancellationToken ct = default);

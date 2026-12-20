@@ -1530,6 +1530,19 @@ html.nv-booting body {
 .nv-cal-page:has(.nv-cal-bar) > .nv-reload {
   display: none;
 }
+.nv-flow-page {
+  position: relative;
+}
+.nv-flow-page > .nv-reload {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  place-content: center;
+  background: var(--bg);
+}
+.nv-flow-page:has(.nv-flow-bar) > .nv-reload {
+  display: none;
+}
 .nv-item h3 a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -3146,7 +3159,7 @@ html.dark .nv-btn {
 .nv-event small {
   color: var(--mute);
 }
-.nv-stage:has(.nv-cal-page), .nv-stage:has(.nv-tasks) {
+.nv-stage:has(.nv-cal-page), .nv-stage:has(.nv-tasks), .nv-stage:has(.nv-flow-page) {
   overflow: hidden;
 }
 .nv-main.nv-tasks {
@@ -6320,10 +6333,64 @@ html.dark .nv-toast-info .nv-toast-life {
   flex-wrap: wrap;
   gap: 8px;
 }
+.nv-logs-actions .nv-ghost.hot {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.nv-log-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+.nv-log-stats button {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nv-log-stats button:hover, .nv-log-stats button.on {
+  background: var(--bg-hover);
+}
+.nv-log-stats button.on {
+  border-color: var(--text);
+}
+.nv-log-stats strong {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.nv-log-stats span {
+  color: var(--mute);
+  font-size: 12px;
+}
+.nv-log-stats .is-warn strong {
+  color: #9a6700;
+}
+.nv-log-stats .is-error strong {
+  color: #b42318;
+}
+html.dark .nv-log-stats .is-warn strong {
+  color: #e2b340;
+}
+html.dark .nv-log-stats .is-error strong {
+  color: #f97066;
+}
+.nv-logs-tools {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
 .nv-log-list {
   display: grid;
   gap: 0;
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--line);
@@ -6331,13 +6398,19 @@ html.dark .nv-toast-info .nv-toast-life {
 .nv-log {
   border-bottom: 1px solid var(--line);
 }
+.nv-log.open {
+  background: var(--bg-hover);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg-hover) 70%, transparent);
+  }
+}
 .nv-log-row {
   display: grid;
-  grid-template-columns: 72px 72px minmax(0, 1fr);
+  grid-template-columns: 72px 78px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
   width: 100%;
-  padding: 12px 2px;
+  padding: 12px 8px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -6352,44 +6425,113 @@ html.dark .nv-toast-info .nv-toast-life {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.nv-log-level {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-width: 64px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  font-weight: 600;
+}
 .nv-log.is-warn .nv-log-level {
   color: #9a6700;
+  background: rgba(154, 103, 0, 0.12);
 }
 .nv-log.is-error .nv-log-level {
   color: #b42318;
+  background: rgba(180, 35, 24, 0.1);
 }
 html.dark .nv-log.is-warn .nv-log-level {
   color: #e2b340;
+  background: rgba(226, 179, 64, 0.14);
 }
 html.dark .nv-log.is-error .nv-log-level {
   color: #f97066;
+  background: rgba(249, 112, 102, 0.14);
 }
 .nv-log-copy strong, .nv-log-copy small {
   display: block;
 }
 .nv-log-copy strong {
-  display: -webkit-box;
   overflow: hidden;
   font-size: 14px;
   font-weight: 550;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .nv-log-copy small {
   margin-top: 2px;
+  overflow: hidden;
   color: var(--mute);
   font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nv-log-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 1px;
+  color: var(--mute);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.nv-log-meta em {
+  min-width: 34px;
+  font-style: normal;
+  font-weight: 650;
+  text-align: right;
+}
+.nv-log-meta em.ok {
+  color: var(--health);
+}
+.nv-log-meta em.warn {
+  color: #9a6700;
+}
+.nv-log-meta em.bad {
+  color: #b42318;
+}
+html.dark .nv-log-meta em.warn {
+  color: #e2b340;
+}
+html.dark .nv-log-meta em.bad {
+  color: #f97066;
 }
 .nv-log-detail {
-  padding: 0 2px 12px 156px;
+  padding: 0 8px 14px 170px;
   color: var(--mute);
   font-size: 13px;
 }
-.nv-log-detail p {
-  margin: 0 0 6px;
+.nv-log-detail dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin: 0 0 12px;
+}
+.nv-log-detail dl div {
+  min-width: 0;
+}
+.nv-log-detail dt {
+  color: var(--faint);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nv-log-detail dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.nv-log-message {
+  margin: 0 0 10px;
+  color: var(--text);
+  line-height: 1.45;
 }
 .nv-log-detail pre {
-  margin: 8px 0 0;
+  margin: 0 0 10px;
   padding: 10px 12px;
   overflow: auto;
   border: 1px solid var(--line);
@@ -6399,13 +6541,19 @@ html.dark .nv-log.is-error .nv-log-level {
   font-size: 12px;
   white-space: pre-wrap;
 }
+.nv-log-detail .nv-ghost {
+  width: auto;
+}
 @media (max-width: 720px) {
   .nv-logs-head {
     align-items: flex-start;
     flex-direction: column;
   }
+  .nv-log-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .nv-log-row {
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: 64px minmax(0, 1fr) auto;
   }
   .nv-log-level {
     grid-column: 2;
@@ -6413,8 +6561,233 @@ html.dark .nv-log.is-error .nv-log-level {
   .nv-log-copy {
     grid-column: 1 / -1;
   }
+  .nv-log-meta {
+    grid-column: 3;
+    grid-row: 1;
+  }
   .nv-log-detail {
-    padding-left: 2px;
+    padding-left: 8px;
+  }
+  .nv-log-detail dl {
+    grid-template-columns: 1fr;
+  }
+}
+.nv-flow-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 0 0 0;
+}
+.nv-flow {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nv-flow-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.nv-flow-lead {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.nv-flow-back {
+  color: var(--mute);
+  font-size: 13px;
+}
+.nv-flow-back:hover {
+  color: var(--text);
+}
+.nv-flow-title {
+  width: min(420px, 100%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.nv-flow-title:focus {
+  outline: none;
+}
+.nv-flow-status {
+  color: var(--mute);
+  font-size: 12px;
+}
+.nv-flow-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.nv-flow-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.nv-flow-tools button svg {
+  width: 14px;
+  height: 14px;
+}
+.nv-flow-tools button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.nv-flow-tools button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.nv-flow-tools .nv-flow-danger {
+  color: #c4554d;
+}
+.nv-flow-pane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--bg-side);
+  background-image: radial-gradient(circle, var(--text) 1px, transparent 1.2px);
+  @supports (color: color-mix(in lab, red, red)) {
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 22%, transparent) 1px, transparent 1.2px);
+  }
+  cursor: grab;
+}
+.nv-flow-pane.dragging {
+  cursor: grabbing;
+}
+.nv-flow-viewport {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.nv-flow-edges {
+  position: absolute;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.nv-flow-edges path {
+  fill: none;
+  stroke: var(--mute);
+  stroke-width: 1.6;
+  marker-end: url(#nv-flow-arrow);
+}
+.nv-flow-edges marker path {
+  fill: var(--mute);
+  stroke: none;
+}
+.nv-flow-edge-hit {
+  stroke: transparent !important;
+  stroke-width: 14 !important;
+  marker-end: none !important;
+  pointer-events: stroke;
+}
+.nv-flow-edge.selected path:not(.nv-flow-edge-hit) {
+  stroke: var(--accent);
+}
+.nv-flow-preview {
+  stroke: var(--accent) !important;
+  stroke-dasharray: 5 4;
+  marker-end: none !important;
+}
+.nv-flow-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  cursor: grab;
+  user-select: none;
+}
+.nv-flow-node.decision {
+  border-radius: 4px;
+  transform-origin: center;
+}
+.nv-flow-node.end {
+  border-radius: 999px;
+}
+.nv-flow-node.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.nv-flow-label {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 560;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+input.nv-flow-label {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 560;
+  text-align: center;
+}
+input.nv-flow-label:focus {
+  outline: none;
+}
+.nv-flow-handle {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border: 1.5px solid var(--bg-elev);
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateY(-50%);
+  cursor: crosshair;
+}
+.nv-flow-handle.target {
+  left: -6px;
+}
+.nv-flow-handle.source {
+  right: -6px;
+}
+.nv-flow-empty {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .nv-flow-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .nv-flow-tools {
+    justify-content: flex-start;
   }
 }
 @property --tw-rotate-x {

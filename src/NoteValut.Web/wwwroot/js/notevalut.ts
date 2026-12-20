@@ -858,6 +858,9 @@ const noteValut: NoteValutApi = {
     el.style.height = "auto";
     el.style.height = el.scrollHeight + "px";
   },
+  async copyText(text: string) {
+    await navigator.clipboard.writeText(text);
+  },
   confirm(options: { title: string; body: string; detail?: string; confirmLabel?: string; cancelLabel?: string }) {
     return new Promise<boolean>((resolve) => {
       document.querySelector(".nv-confirm-layer[data-js-confirm]")?.remove();

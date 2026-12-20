@@ -1,0 +1,164 @@
+@page "/diagrams"
+@attribute [Authorize]
+@inject IDiagramService DiagramsApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Diagrams · Note-Valut</PageTitle>
+
+<div class="nv-main nv-notes nv-diagrams">
+    <header class="nv-notes-head">
+        <div>
+            <Icon Name="workflow" Class="nv-page-icon" />
+            <p class="nv-kicker">Canvas</p>
+            <h1 class="nv-title">Diagrams</h1>
+            <p class="nv-notes-lead">@Lead</p>
+        </div>
+        <button class="nv-btn" type="button" @onclick="Create">New diagram</button>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    <div class="nv-notes-tools">
+        <label class="nv-notes-search">
+            <Icon Name="search" />
+            <input class="nv-input" placeholder="Search diagrams" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
+        </label>
+    </div>
+
+    @if (loading)
+    {
+        <PageReload Label="Opening diagrams" />
+    }
+    else if (diagrams.Count == 0)
+    {
+        <div class="nv-notes-empty">
+            <p>@(string.IsNullOrWhiteSpace(search) ? "No diagrams yet. Draw the first flow on the canvas." : "Nothing matches that search.")</p>
+            <button class="nv-btn" type="button" @onclick="Create">Draw a diagram</button>
+        </div>
+    }
+    else
+    {
+        <div class="nv-notes-list">
+            @foreach (var diagram in diagrams)
+            {
+                <div class="nv-note-item">
+                    <a class="nv-note-row" href="@($"/diagrams/{diagram.Id}")">
+                        <span class="nv-note-mark" aria-hidden="true">
+                            <Icon Name="workflow" />
+                        </span>
+                        <span class="nv-note-copy">
+                            <strong>@diagram.Title</strong>
+                            <span>@diagram.Preview</span>
+                        </span>
+                        <span class="nv-note-meta">
+                            <em>Canvas</em>
+                            <small>@When(diagram.UpdatedAt)</small>
+                        </span>
+                    </a>
+                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(diagram)" aria-label="@($"Delete {diagram.Title}")">
+                        <Icon Name="trash-2" />
+                    </button>
+                </div>
+            }
+        </div>
+    }
+
+    <ConfirmDialog @ref="confirm" />
+</div>
+
+@code {
+    private List<DiagramListItemDto> diagrams = [];
+    private string search = "";
+    private string? error;
+    private bool loading = true;
+    private ConfirmDialog? confirm;
+
+    private string Lead => diagrams.Count == 1 ? "1 diagram in this vault." : $"{diagrams.Count} diagrams in this vault.";
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        loading = diagrams.Count == 0;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            diagrams = (await DiagramsApi.ListAsync(userId, new DiagramQuery
+            {
+                Search = string.IsNullOrWhiteSpace(search) ? null : search,
+                Limit = 80
+            })).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task Create()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await DiagramsApi.CreateAsync(userId, new CreateDiagramRequest("Untitled"));
+            await UiToast.Success(JS, "Diagram created");
+            Nav.NavigateTo($"/diagrams/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task AskDelete(DiagramListItemDto diagram)
+    {
+        if (confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            "Delete this diagram?",
+            $"{diagram.Title} leaves the vault.",
+            "The canvas and its connections go with it.");
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await DiagramsApi.DeleteAsync(userId, diagram.Id);
+            await UiToast.Success(JS, "Diagram deleted");
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private static string When(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime();
+        var today = DateTime.Today;
+        if (local.Date == today) return local.ToString("HH:mm");
+        if (local.Date == today.AddDays(-1)) return "Yesterday";
+        if (local.Date > today.AddDays(-7)) return local.ToString("dddd");
+        return local.ToString("d MMM");
+    }
+}

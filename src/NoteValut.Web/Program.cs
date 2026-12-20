@@ -144,6 +144,7 @@ app.UseAntiforgery();
 
 app.MapAuthEndpoints();
 app.MapPlannerApi();
+app.MapDiagramApi();
 app.MapFileApi();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
