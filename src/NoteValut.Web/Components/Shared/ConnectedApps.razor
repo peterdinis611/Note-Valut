@@ -6,9 +6,9 @@
         <div class="nv-connected-copy">
             <div>
                 <h2 id="nv-connected-title">@L["apps.title"]</h2>
-                <p>@L["apps.lead"]</p>
+                <p>@(linked is null ? L["apps.pending"] : linked.Value ? L["apps.lead"] : L["apps.leadOff"])</p>
             </div>
-            <span>@L["apps.linked"]</span>
+            <span>@(linked is null ? "—" : linked.Value ? L["apps.linked"] : L["apps.none"])</span>
         </div>
         <div class="nv-connected-stage" aria-hidden="true">
             <svg class="nv-connected-svg" viewBox="0 0 640 248" fill="none" preserveAspectRatio="none">
@@ -25,11 +25,11 @@
                 </span>
                 <span>@L["apps.vault"]</span>
             </div>
-            <div class="nv-connected-slot is-linked" style="--slot: 0">
+            <div class="nv-connected-slot @(linked == true ? "is-linked" : null)" style="--slot: 0">
                 <span class="nv-connected-socket"><span class="nv-hn-mark">Y</span></span>
                 <span class="nv-connected-slot-copy">
                     <span>@L["apps.hn"]</span>
-                    <small>@L["apps.live"]</small>
+                    <small>@(linked == true ? L["apps.live"] : linked == false ? L["apps.unlinked"] : L["apps.pending"])</small>
                 </span>
             </div>
             <div class="nv-connected-slot" style="--slot: 1">
@@ -49,22 +49,28 @@
         </div>
     </div>
 
-    <div class="nv-hn-place @(onDash ? "is-on" : null)">
+    <div class="nv-hn-place @(linked == true && onDash ? "is-on" : null) @(linked == false ? "is-off" : null) @(linked is null ? "is-wait" : null)">
         <div class="nv-hn-place-mark" aria-hidden="true">Y</div>
         <div>
             <p class="nv-kicker">@L["apps.hnKicker"]</p>
             <h3>@L["apps.hnTitle"]</h3>
-            <p>@L["apps.placeLead"]</p>
+            <p>@(linked is null ? L["apps.pending"] : linked.Value ? L["apps.placeLead"] : L["apps.offLead"])</p>
         </div>
         <div class="nv-hn-place-actions">
-            @if (onDash)
+            @if (linked == false)
+            {
+                <button type="button" class="nv-btn" @onclick="Connect">@L["apps.connect"]</button>
+            }
+            else if (linked == true && onDash)
             {
                 <a href="/dashboard">@L["apps.openDash"]</a>
                 <button type="button" class="nv-ghost" @onclick="Remove">@L["apps.removeDash"]</button>
+                <button type="button" class="nv-ghost" @onclick="Disconnect">@L["apps.disconnect"]</button>
             }
-            else
+            else if (linked == true)
             {
                 <button type="button" class="nv-btn" @onclick="Add">@L["apps.addDash"]</button>
+                <button type="button" class="nv-ghost" @onclick="Disconnect">@L["apps.disconnect"]</button>
             }
         </div>
     </div>
@@ -72,6 +78,7 @@
 
 @code {
     private bool started;
+    private bool? linked;
     private bool onDash;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -84,18 +91,24 @@
         started = true;
         try
         {
-            onDash = await JS.InvokeAsync<bool>("noteValut.hasDashWidget", "hn");
+            linked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", "hn");
+            onDash = linked == true && await JS.InvokeAsync<bool>("noteValut.hasDashWidget", "hn");
             await JS.InvokeVoidAsync("noteValutMotion.connectedApps");
             StateHasChanged();
         }
         catch (JSDisconnectedException)
         {
+            linked ??= true;
         }
         catch (JSException)
         {
+            linked ??= true;
+            StateHasChanged();
         }
         catch (InvalidOperationException)
         {
+            linked ??= true;
+            StateHasChanged();
         }
     }
 
@@ -116,8 +129,50 @@
         }
     }
 
+    private async Task Connect()
+    {
+        await JS.InvokeVoidAsync("noteValut.setAppLinked", "hn", true);
+        linked = true;
+        onDash = false;
+    }
+
+    private async Task Disconnect()
+    {
+        var ok = await JS.InvokeAsync<bool>("noteValut.confirm", new
+        {
+            title = L["apps.disconnectTitle"],
+            body = L["apps.disconnectBody"],
+            detail = L["apps.disconnectDetail"],
+            confirmLabel = L["apps.disconnect"],
+            cancelLabel = L["apps.keepLinked"]
+        });
+        if (!ok)
+        {
+            return;
+        }
+
+        await JS.InvokeVoidAsync("noteValut.setAppLinked", "hn", false);
+        linked = false;
+        onDash = false;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutMotion.connectedApps");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+    }
+
     private async Task Add()
     {
+        if (linked != true)
+        {
+            return;
+        }
+
         await JS.InvokeVoidAsync("noteValut.setDashWidget", "hn", true);
         onDash = true;
     }

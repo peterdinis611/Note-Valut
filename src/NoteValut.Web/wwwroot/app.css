@@ -3033,8 +3033,11 @@ body.nv-dash-drag, body.nv-dash-drag .nv-widget-bar, body.nv-dash-drag .nv-widge
 .nv-board.is-stacked .nv-widget-grip, .nv-board.is-stacked .nv-widget-resize {
   display: none;
 }
-.nv-home:has(.nv-board.is-stacked) .nv-board-bar {
+.nv-home:has(.nv-board.is-stacked) .nv-board-bar p {
   display: none;
+}
+.nv-home:has(.nv-board.is-stacked) .nv-board-bar {
+  margin-bottom: 12px;
 }
 .nv-board.is-stacked .nv-widget {
   margin-top: 28px;
@@ -8193,6 +8196,38 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
   @supports (color: color-mix(in lab, red, red)) {
     border-color: color-mix(in srgb, #ff6600 40%, var(--line));
   }
+}
+.nv-hn-place.is-off {
+  background: var(--bg);
+  border-style: dashed;
+}
+.nv-hn-place.is-off .nv-hn-place-mark {
+  background: var(--bg-side);
+  color: var(--mute);
+  border: 1px dashed var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    border: 1px dashed color-mix(in srgb, var(--text) 28%, transparent);
+  }
+}
+.nv-hn-place.is-wait {
+  border-style: dashed;
+}
+.nv-hn-place.is-wait .nv-hn-place-mark {
+  background: var(--bg-side);
+  color: var(--mute);
+}
+.nv-dash-wait {
+  color: var(--faint);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.nv-dash-offer.is-off {
+  border-style: dashed;
+  background: var(--bg);
+}
+.nv-dash-offer .nv-btn {
+  text-decoration: none;
 }
 .nv-hn-place-mark {
   display: grid;

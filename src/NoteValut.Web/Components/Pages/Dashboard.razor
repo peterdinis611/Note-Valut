@@ -35,13 +35,21 @@
     @if (pickerOpen)
     {
         <div class="nv-dash-catalog" role="dialog" aria-label="@L["dash.addWidget"]">
-            <article class="nv-dash-offer @(hnOnDash ? "is-on" : null)">
+            <article class="nv-dash-offer @(dashReady && hnLinked && hnOnDash ? "is-on" : null) @(dashReady && !hnLinked ? "is-off" : null)">
                 <span class="nv-hn-mark">Y</span>
                 <div>
                     <strong>@L["apps.hn"]</strong>
-                    <p>@L["dash.hnOffer"]</p>
+                    <p>@(!dashReady ? L["apps.pending"] : hnLinked ? L["dash.hnOffer"] : L["dash.hnOff"])</p>
                 </div>
-                @if (hnOnDash)
+                @if (!dashReady)
+                {
+                    <span class="nv-dash-wait">—</span>
+                }
+                else if (!hnLinked)
+                {
+                    <a class="nv-btn" href="/settings?area=apps">@L["apps.connect"]</a>
+                }
+                else if (hnOnDash)
                 {
                     <button type="button" class="nv-ghost" @onclick="RemoveHn">@L["apps.removeDash"]</button>
                 }
@@ -240,7 +248,7 @@
             <CustomDashWidget Widget="widget" Slot="@($"custom-{widget.Id}")" />
         }
 
-        @if (hnOnDash)
+        @if (hnLinked && hnOnDash)
         {
             <HackerNewsWidget OnRemoved="RemoveHn" />
         }
@@ -252,6 +260,7 @@
     private string displayName = "";
     private bool settled;
     private bool hnOnDash;
+    private bool hnLinked;
     private bool pickerOpen;
     private bool dashReady;
     private Guid? leavingId;
@@ -302,7 +311,8 @@
         {
             try
             {
-                hnOnDash = await JS.InvokeAsync<bool>("noteValut.hasDashWidget", "hn");
+                hnLinked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", "hn");
+                hnOnDash = hnLinked && await JS.InvokeAsync<bool>("noteValut.hasDashWidget", "hn");
             }
             catch (JSDisconnectedException)
             {
@@ -312,7 +322,7 @@
             }
 
             dashReady = true;
-            if (hnOnDash)
+            if (hnOnDash || !hnLinked)
             {
                 await InvokeAsync(StateHasChanged);
             }
@@ -349,6 +359,11 @@
 
     private async Task AddHn()
     {
+        if (!hnLinked)
+        {
+            return;
+        }
+
         await JS.InvokeVoidAsync("noteValut.setDashWidget", "hn", true);
         hnOnDash = true;
         pickerOpen = false;

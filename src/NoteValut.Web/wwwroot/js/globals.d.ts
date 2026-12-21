@@ -149,6 +149,9 @@ interface NoteValutApi {
   resetDashboard(): void;
   hasDashWidget(id: string): boolean;
   setDashWidget(id: string, on: boolean): void;
+  isAppLinked(id: string): boolean;
+  setAppLinked(id: string, on: boolean): void;
+  readLinkedApps(): Record<string, unknown>;
   readDashboard(): DashLayout | null;
   saveDashboard(board: HTMLElement): void;
   readRestore(widget: HTMLElement): DashPos | null;
