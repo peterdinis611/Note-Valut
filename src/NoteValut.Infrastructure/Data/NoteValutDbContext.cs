@@ -82,6 +82,12 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasOne(x => x.Note).WithMany().HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.SetNull);
         });
 
+        builder.Entity<Note>(e =>
+        {
+            e.HasIndex(x => x.ParentId);
+            e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         builder.Entity<NoteBlock>(e =>
         {
             e.HasIndex(x => new { x.NoteId, x.SortOrder });

@@ -1,0 +1,53 @@
+@if (ParentId is null)
+{
+    @foreach (var folder in Children(null))
+    {
+        <FolderTree Folders="Folders" ParentId="folder.Id" Depth="0" Opened="Opened" OnToggle="OnToggle" OnAdd="OnAdd" OnNavigate="OnNavigate" />
+    }
+}
+else if (Current is { } folder)
+{
+    var kids = Children(folder.Id);
+    var open = Opened.Contains(folder.Id);
+    <div class="nv-tree-row" style="--nv-depth:@Depth">
+        @if (kids.Count > 0)
+        {
+            <button class="nv-tree-toggle @(open ? "open" : null)" type="button" @onclick="() => OnToggle.InvokeAsync(folder.Id)" aria-expanded="@(open ? "true" : "false")" aria-label="@folder.Name">
+                <Icon Name="chevron-right" />
+            </button>
+        }
+        else
+        {
+            <span class="nv-tree-spacer" aria-hidden="true"></span>
+        }
+        <NavLink href="@($"/folders/{folder.Id}")" class="nv-page" ActiveClass="active" @onclick="OnNavigate" title="@folder.Name">
+            <Icon Name="folder" Class="nv-ico" />
+            <span class="nv-label">@folder.Name</span>
+        </NavLink>
+        <button class="nv-iconbtn nv-tree-add" type="button" @onclick="() => OnAdd.InvokeAsync(folder.Id)" @onclick:stopPropagation="true" aria-label="@L.T("folder.newInside", folder.Name)" title="@L["folder.newInsideShort"]">
+            <Icon Name="plus" />
+        </button>
+    </div>
+    @if (open)
+    {
+        @foreach (var child in kids)
+        {
+            <FolderTree Folders="Folders" ParentId="child.Id" Depth="@(Depth + 1)" Opened="Opened" OnToggle="OnToggle" OnAdd="OnAdd" OnNavigate="OnNavigate" />
+        }
+    }
+}
+
+@code {
+    [Parameter] public IReadOnlyList<FolderDto> Folders { get; set; } = [];
+    [Parameter] public Guid? ParentId { get; set; }
+    [Parameter] public int Depth { get; set; }
+    [Parameter] public HashSet<Guid> Opened { get; set; } = [];
+    [Parameter] public EventCallback<Guid> OnToggle { get; set; }
+    [Parameter] public EventCallback<Guid> OnAdd { get; set; }
+    [Parameter] public EventCallback OnNavigate { get; set; }
+
+    private FolderDto? Current => ParentId is { } id ? Folders.FirstOrDefault(f => f.Id == id) : null;
+
+    private List<FolderDto> Children(Guid? parentId) =>
+        Folders.Where(f => f.ParentId == parentId).OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+}

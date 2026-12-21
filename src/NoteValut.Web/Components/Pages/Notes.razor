@@ -32,7 +32,7 @@
             <button type="button" class="@(folderId is null ? "on" : null)" @onclick="() => Filter(null)">@L["common.all"]</button>
             @foreach (var folder in folders)
             {
-                <button type="button" class="@(folderId == folder.Id ? "on" : null)" @onclick="() => Filter(folder.Id)">@folder.Name</button>
+                <button type="button" class="@(folderId == folder.Id ? "on" : null)" @onclick="() => Filter(folder.Id)">@FolderLabel(folder)</button>
             }
             <button type="button" class="@(folderId == Guid.Empty ? "on" : null)" @onclick="() => Filter(Guid.Empty)">@L["common.unfiled"]</button>
         </div>
@@ -64,7 +64,7 @@
                             <span>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</span>
                         </span>
                         <span class="nv-note-meta">
-                            <em>@(note.FolderName ?? L["common.unfiled"])</em>
+                            <em>@NotePlace(note)</em>
                             <small>@When(note.UpdatedAt)</small>
                         </span>
                     </a>
@@ -191,6 +191,41 @@
             error = UiError.From(ex);
             await UiToast.Error(JS, error);
         }
+    }
+
+    private string FolderLabel(FolderDto folder)
+    {
+        var names = new List<string> { folder.Name };
+        var parentId = folder.ParentId;
+        var seen = new HashSet<Guid> { folder.Id };
+        while (parentId is { } id && seen.Add(id))
+        {
+            var parent = folders.FirstOrDefault(f => f.Id == id);
+            if (parent is null)
+            {
+                break;
+            }
+
+            names.Insert(0, parent.Name);
+            parentId = parent.ParentId;
+        }
+
+        return string.Join(" / ", names);
+    }
+
+    private string NotePlace(NoteListItemDto note)
+    {
+        var folder = note.FolderName ?? L["common.unfiled"];
+        if (note.ParentId is { } parentId)
+        {
+            var parent = notes.FirstOrDefault(n => n.Id == parentId);
+            if (parent is not null)
+            {
+                return L.T("notes.under", parent.Title);
+            }
+        }
+
+        return folder;
     }
 
     private string When(DateTimeOffset value)

@@ -33,6 +33,7 @@ public interface INoteService
     Task<NoteDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
     Task<NoteDto> CreateAsync(string userId, CreateNoteRequest request, CancellationToken ct = default);
     Task<NoteDto?> SaveAsync(string userId, Guid id, SaveNoteRequest request, CancellationToken ct = default);
+    Task<NoteDto?> MoveAsync(string userId, Guid id, Guid? parentId, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
 }
 

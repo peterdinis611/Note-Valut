@@ -34,6 +34,8 @@ public sealed class SearchQuery
 public sealed class NoteQuery
 {
     public Guid? FolderId { get; set; }
+    public Guid? ParentId { get; set; }
+    public bool RootsOnly { get; set; }
     public string? Search { get; set; }
     public int Limit { get; set; } = 40;
 }

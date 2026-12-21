@@ -16,6 +16,7 @@ public static class PlannerRules
     public const int NoteBlockTextMax = 8000;
     public const int NoteContentMax = 100_000;
     public const int EventRangeDaysMax = 366;
+    public const int NestingMax = 8;
 
     public static string RequireTitle(string? title, string label, List<string> errors)
     {

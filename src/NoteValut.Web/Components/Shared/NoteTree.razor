@@ -1,0 +1,33 @@
+@foreach (var note in Children(ParentId))
+{
+    <a class="nv-note-row nv-note-nest" href="@($"/notes/{note.Id}")" style="--nv-depth:@Depth">
+        <span class="nv-note-mark" aria-hidden="true">
+            <Icon Name="file-text" />
+        </span>
+        <span class="nv-note-copy">
+            <strong>@note.Title</strong>
+            <span>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</span>
+        </span>
+        <span class="nv-note-meta">
+            <small>@note.UpdatedAt.ToLocalTime().ToString("d MMM", L.Culture)</small>
+        </span>
+    </a>
+    <NoteTree Notes="Notes" ParentId="note.Id" Depth="@(Depth + 1)" />
+}
+
+@code {
+    [Parameter] public IReadOnlyList<NoteListItemDto> Notes { get; set; } = [];
+    [Parameter] public Guid? ParentId { get; set; }
+    [Parameter] public int Depth { get; set; }
+
+    private List<NoteListItemDto> Children(Guid? parentId)
+    {
+        var ids = Notes.Select(n => n.Id).ToHashSet();
+        return Notes
+            .Where(n => parentId is null
+                ? n.ParentId is null || !ids.Contains(n.ParentId.Value)
+                : n.ParentId == parentId)
+            .OrderBy(n => n.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+}

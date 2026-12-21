@@ -38,7 +38,8 @@ public sealed record NoteDto(
     Guid? FolderId,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<NoteBlockDto> Blocks,
-    string Content);
+    string Content,
+    Guid? ParentId = null);
 
 public sealed record NoteFileDto(
     Guid Id,
@@ -55,7 +56,8 @@ public sealed record NoteListItemDto(
     Guid? FolderId,
     DateTimeOffset UpdatedAt,
     string? Preview,
-    string? FolderName);
+    string? FolderName,
+    Guid? ParentId = null);
 
 public sealed record HabitTodayDto(
     Guid Id,
@@ -92,7 +94,7 @@ public sealed record UpdateEventRequest(
     string? Description,
     IReadOnlyList<string>? Tags = null);
 
-public sealed record CreateNoteRequest(string Title, Guid? FolderId);
+public sealed record CreateNoteRequest(string Title, Guid? FolderId, Guid? ParentId = null);
 
 public sealed record DiagramListItemDto(
     Guid Id,

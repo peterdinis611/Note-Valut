@@ -347,6 +347,9 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -361,6 +364,8 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("FolderId");
+
+                    b.HasIndex("ParentId");
 
                     b.ToTable("Notes");
                 });
@@ -801,7 +806,14 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .WithMany()
                         .HasForeignKey("FolderId");
 
+                    b.HasOne("NoteValut.Domain.Entities.Note", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Folder");
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("NoteValut.Domain.Entities.NoteBlock", b =>
@@ -927,6 +939,8 @@ namespace NoteValut.Infrastructure.Data.Migrations
             modelBuilder.Entity("NoteValut.Domain.Entities.Note", b =>
                 {
                     b.Navigation("Blocks");
+
+                    b.Navigation("Children");
 
                     b.Navigation("Files");
 

@@ -10,6 +10,16 @@
 <div class="nv-main">
     <Icon Name="folder" Class="nv-page-icon" />
     <p class="nv-kicker">@L["folder.page"]</p>
+    @if (crumbs.Count > 0)
+    {
+        <nav class="nv-folder-crumbs" aria-label="@L["nav.folders"]">
+            @foreach (var crumb in crumbs)
+            {
+                <a href="@($"/folders/{crumb.Id}")">@crumb.Name</a>
+                <span aria-hidden="true">/</span>
+            }
+        </nav>
+    }
     <h1 class="nv-title">@(folder?.Name ?? L["folder.page"])</h1>
     @if (!string.IsNullOrEmpty(error))
     {
@@ -23,30 +33,38 @@
     {
     <div class="nv-toolbar">
         <button class="nv-btn" type="button" @onclick="NewPage">@L["nav.newPage"]</button>
+        <button class="nv-ghost" type="button" @onclick="NewFolder">@L["folder.newInsideShort"]</button>
     </div>
 
-    <div class="nv-section"><span>@L["folder.pages"]</span></div>
+    <div class="nv-section"><span>@L["folder.subfolders"]</span></div>
+    @if (children.Count == 0)
+    {
+        <p class="nv-empty">@L["folder.noSubfolders"]</p>
+    }
+    else
+    {
+        <div class="nv-folder-children">
+            @foreach (var child in children)
+            {
+                <a class="nv-folder-child" href="@($"/folders/{child.Id}")">
+                    <Icon Name="folder" />
+                    <span>@child.Name</span>
+                </a>
+            }
+        </div>
+    }
+
+    <div class="nv-section" style="margin-top:24px"><span>@L["folder.pages"]</span></div>
     @if (notes.Count == 0)
     {
         <p class="nv-empty">@L["folder.noPages"]</p>
     }
-    <div class="nv-notes-list">
-    @foreach (var note in notes)
+    else
     {
-        <a class="nv-note-row" href="@($"/notes/{note.Id}")">
-            <span class="nv-note-mark" aria-hidden="true">
-                <Icon Name="file-text" />
-            </span>
-            <span class="nv-note-copy">
-                <strong>@note.Title</strong>
-                <span>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</span>
-            </span>
-            <span class="nv-note-meta">
-                <small>@note.UpdatedAt.ToLocalTime().ToString("d MMM", L.Culture)</small>
-            </span>
-        </a>
+        <div class="nv-notes-list">
+            <NoteTree Notes="notes" />
+        </div>
     }
-    </div>
 
     <div class="nv-section" style="margin-top:24px"><span>@L["nav.tasks"]</span></div>
     @foreach (var task in tasks)
@@ -61,29 +79,39 @@
     }
     }
 </div>
+<FolderDialog @ref="folderDialog" OnCreated="OnFolderCreated" />
 
 @code {
     [Parameter] public Guid Id { get; set; }
 
     private FolderDto? folder;
+    private List<FolderDto> folders = [];
+    private List<FolderDto> crumbs = [];
+    private List<FolderDto> children = [];
     private List<NoteListItemDto> notes = [];
     private List<TaskDto> tasks = [];
     private string? error;
+    private FolderDialog? folderDialog;
 
     protected override async Task OnParametersSetAsync()
     {
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            folder = (await Folders.ListAsync(userId)).FirstOrDefault(f => f.Id == Id);
+            folders = (await Folders.ListAsync(userId)).ToList();
+            folder = folders.FirstOrDefault(f => f.Id == Id);
             if (folder is null)
             {
                 notes = [];
                 tasks = [];
+                children = [];
+                crumbs = [];
                 return;
             }
 
-            notes = (await NotesApi.ListAsync(userId, new NoteQuery { FolderId = Id, Limit = 60 })).ToList();
+            crumbs = Ancestors(folder);
+            children = folders.Where(f => f.ParentId == Id).OrderBy(f => f.Name).ToList();
+            notes = (await NotesApi.ListAsync(userId, new NoteQuery { FolderId = Id, Limit = 80 })).ToList();
             tasks = (await TaskApi.ListAsync(userId, new TaskQuery { FolderId = Id, PageSize = 50 })).Items.ToList();
             error = null;
         }
@@ -92,6 +120,26 @@
             error = UiError.From(ex);
             await UiToast.Error(JS, error);
         }
+    }
+
+    private List<FolderDto> Ancestors(FolderDto current)
+    {
+        var path = new List<FolderDto>();
+        var seen = new HashSet<Guid> { current.Id };
+        var parentId = current.ParentId;
+        while (parentId is { } id && seen.Add(id))
+        {
+            var parent = folders.FirstOrDefault(f => f.Id == id);
+            if (parent is null)
+            {
+                break;
+            }
+
+            path.Insert(0, parent);
+            parentId = parent.ParentId;
+        }
+
+        return path;
     }
 
     private async Task NewPage()
@@ -108,5 +156,19 @@
             error = UiError.From(ex);
             await UiToast.Error(JS, error);
         }
+    }
+
+    private async Task NewFolder()
+    {
+        if (folderDialog is not null && folder is not null)
+        {
+            await folderDialog.Open(folder.Id, folder.Name);
+        }
+    }
+
+    private Task OnFolderCreated(FolderDto created)
+    {
+        Nav.NavigateTo($"/folders/{created.Id}");
+        return Task.CompletedTask;
     }
 }

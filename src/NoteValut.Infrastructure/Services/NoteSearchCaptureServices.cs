@@ -22,6 +22,15 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
             q = q.Where(n => n.FolderId == folderId);
         }
 
+        if (query.ParentId is { } parentId)
+        {
+            q = q.Where(n => n.ParentId == parentId);
+        }
+        else if (query.RootsOnly)
+        {
+            q = q.Where(n => n.ParentId == null);
+        }
+
         var searchErrors = new List<string>();
         var term = PlannerRules.NormalizeSearch(query.Search, searchErrors);
         PlannerRules.Ensure(searchErrors);
@@ -46,7 +55,8 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
                 NoteHtml.Preview(
                     NoteHtml.Resolve(n.Content, n.Blocks),
                     n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))),
-                n.Folder?.Name))
+                n.Folder?.Name,
+                n.ParentId))
             .ToList();
     }
 
@@ -64,13 +74,24 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
         var errors = new List<string>();
         var title = PlannerRules.NoteTitle(request.Title, errors);
         PlannerRules.Ensure(errors);
-        await EnsureFolderAsync(userId, request.FolderId, ct);
+        var folderId = request.FolderId;
+        Guid? parentId = request.ParentId;
+        if (parentId is { } parent)
+        {
+            var parentNote = await db.Notes.AsNoTracking().FirstOrDefaultAsync(n => n.UserId == userId && n.Id == parent, ct)
+                ?? throw new ValidationException("That parent page does not exist.");
+            await EnsureNoteDepthAsync(userId, parent, ct);
+            folderId = parentNote.FolderId;
+        }
+
+        await EnsureFolderAsync(userId, folderId, ct);
 
         var note = new Note
         {
             UserId = userId,
             Title = title,
-            FolderId = request.FolderId,
+            FolderId = folderId,
+            ParentId = parentId,
             Content = "<p></p>"
         };
         note.Blocks.Add(new NoteBlock { Note = note, Kind = NoteBlockKind.Paragraph, Text = string.Empty, SortOrder = 0 });
@@ -129,12 +150,52 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
         return await GetAsync(userId, id, ct);
     }
 
+    public async Task<NoteDto?> MoveAsync(string userId, Guid id, Guid? parentId, CancellationToken ct = default)
+    {
+        var note = await db.Notes.FirstOrDefaultAsync(n => n.UserId == userId && n.Id == id, ct);
+        if (note is null)
+        {
+            return null;
+        }
+
+        if (parentId == id)
+        {
+            throw new ValidationException("A page cannot sit under itself.");
+        }
+
+        if (parentId is { } parent)
+        {
+            var parentNote = await db.Notes.AsNoTracking().FirstOrDefaultAsync(n => n.UserId == userId && n.Id == parent, ct)
+                ?? throw new ValidationException("That parent page does not exist.");
+            if (await IsDescendantAsync(userId, parent, id, ct))
+            {
+                throw new ValidationException("A page cannot sit under one of its own pages.");
+            }
+
+            await EnsureNoteDepthAsync(userId, parent, ct);
+            await EnsureMoveFitsAsync(userId, id, parent, ct);
+            note.FolderId = parentNote.FolderId;
+        }
+
+        note.ParentId = parentId;
+        note.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(userId, id, ct);
+    }
+
     public async Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default)
     {
         var note = await db.Notes.FirstOrDefaultAsync(n => n.UserId == userId && n.Id == id, ct);
         if (note is null)
         {
             return false;
+        }
+
+        var children = await db.Notes.Where(n => n.UserId == userId && n.ParentId == id).ToListAsync(ct);
+        foreach (var child in children)
+        {
+            child.ParentId = note.ParentId;
+            child.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
         await files.DeleteForNoteAsync(userId, id, ct);
@@ -149,7 +210,8 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
         note.FolderId,
         note.UpdatedAt,
         note.Blocks.OrderBy(b => b.SortOrder).Select(b => new NoteBlockDto(b.Id, b.Kind, b.Text, b.IsChecked, b.SortOrder)).ToList(),
-        NoteHtml.Resolve(note.Content, note.Blocks));
+        NoteHtml.Resolve(note.Content, note.Blocks),
+        note.ParentId);
 
     private async Task EnsureFolderAsync(string userId, Guid? folderId, CancellationToken ct)
     {
@@ -158,6 +220,100 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
         {
             throw new ValidationException("That folder does not exist.");
         }
+    }
+
+    private async Task EnsureNoteDepthAsync(string userId, Guid parentId, CancellationToken ct)
+    {
+        var depth = 1;
+        var current = parentId;
+        var seen = new HashSet<Guid>();
+        while (true)
+        {
+            if (!seen.Add(current) || depth >= PlannerRules.NestingMax)
+            {
+                throw new ValidationException("Pages can sit at most 8 levels deep.");
+            }
+
+            var parent = await db.Notes.AsNoTracking()
+                .Where(n => n.UserId == userId && n.Id == current)
+                .Select(n => n.ParentId)
+                .FirstOrDefaultAsync(ct);
+            if (parent is null)
+            {
+                return;
+            }
+
+            current = parent.Value;
+            depth++;
+        }
+    }
+
+    private async Task<bool> IsDescendantAsync(string userId, Guid candidateId, Guid ancestorId, CancellationToken ct)
+    {
+        var current = candidateId;
+        var seen = new HashSet<Guid>();
+        while (seen.Add(current))
+        {
+            if (current == ancestorId)
+            {
+                return true;
+            }
+
+            var parent = await db.Notes.AsNoTracking()
+                .Where(n => n.UserId == userId && n.Id == current)
+                .Select(n => n.ParentId)
+                .FirstOrDefaultAsync(ct);
+            if (parent is null)
+            {
+                return false;
+            }
+
+            current = parent.Value;
+        }
+
+        return true;
+    }
+
+    private async Task EnsureMoveFitsAsync(string userId, Guid movingId, Guid parentId, CancellationToken ct)
+    {
+        var parentDepth = 0;
+        var current = parentId;
+        var seen = new HashSet<Guid>();
+        while (seen.Add(current))
+        {
+            parentDepth++;
+            var parent = await db.Notes.AsNoTracking()
+                .Where(n => n.UserId == userId && n.Id == current)
+                .Select(n => n.ParentId)
+                .FirstOrDefaultAsync(ct);
+            if (parent is null)
+            {
+                break;
+            }
+
+            current = parent.Value;
+        }
+
+        var height = await NoteHeightAsync(userId, movingId, ct);
+        if (parentDepth + height > PlannerRules.NestingMax)
+        {
+            throw new ValidationException("Pages can sit at most 8 levels deep.");
+        }
+    }
+
+    private async Task<int> NoteHeightAsync(string userId, Guid id, CancellationToken ct)
+    {
+        var children = await db.Notes.AsNoTracking()
+            .Where(n => n.UserId == userId && n.ParentId == id)
+            .Select(n => n.Id)
+            .ToListAsync(ct);
+        var height = 1;
+        foreach (var child in children)
+        {
+            height = Math.Max(height, 1 + await NoteHeightAsync(userId, child, ct));
+        }
+
+        return height;
     }
 }
 
@@ -179,14 +335,18 @@ public sealed class FolderService(NoteValutDbContext db) : IFolderService
         PlannerRules.ValidateFolderKind(request.Kind, errors);
         PlannerRules.Ensure(errors);
 
-        if (request.ParentId is { } parentId &&
-            !await db.Folders.AnyAsync(f => f.UserId == userId && f.Id == parentId, ct))
+        if (request.ParentId is { } parentId)
         {
-            throw new ValidationException("That parent folder does not exist.");
+            if (!await db.Folders.AnyAsync(f => f.UserId == userId && f.Id == parentId, ct))
+            {
+                throw new ValidationException("That parent folder does not exist.");
+            }
+
+            await EnsureFolderDepthAsync(userId, parentId, ct);
         }
 
         var taken = await db.Folders.AnyAsync(
-            f => f.UserId == userId && f.Name.ToLower() == name.ToLower(),
+            f => f.UserId == userId && f.ParentId == request.ParentId && f.Name.ToLower() == name.ToLower(),
             ct);
         if (taken)
         {
@@ -203,6 +363,32 @@ public sealed class FolderService(NoteValutDbContext db) : IFolderService
         db.Folders.Add(folder);
         await db.SaveChangesAsync(ct);
         return new FolderDto(folder.Id, folder.Name, folder.ParentId, folder.Kind);
+    }
+
+    private async Task EnsureFolderDepthAsync(string userId, Guid parentId, CancellationToken ct)
+    {
+        var depth = 1;
+        var current = parentId;
+        var seen = new HashSet<Guid>();
+        while (true)
+        {
+            if (!seen.Add(current) || depth >= PlannerRules.NestingMax)
+            {
+                throw new ValidationException("Folders can sit at most 8 levels deep.");
+            }
+
+            var parent = await db.Folders.AsNoTracking()
+                .Where(f => f.UserId == userId && f.Id == current)
+                .Select(f => f.ParentId)
+                .FirstOrDefaultAsync(ct);
+            if (parent is null)
+            {
+                return;
+            }
+
+            current = parent.Value;
+            depth++;
+        }
     }
 }
 

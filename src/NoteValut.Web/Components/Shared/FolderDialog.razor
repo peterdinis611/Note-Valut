@@ -11,7 +11,7 @@
                 <span class="nv-kicker">@L["common.esc"]</span>
             </div>
             <div class="nv-folder-body">
-                <p class="nv-folder-copy">@L["folder.copy"]</p>
+                <p class="nv-folder-copy">@(parentId is null ? L["folder.copy"] : L.T("folder.copyInside", parentName ?? L["folder.page"]))</p>
                 <label class="nv-folder-field">
                     <span>@L["folder.name"]</span>
                     <input @ref="nameInput" class="nv-input" placeholder="@L["folder.placeholder"]" maxlength="80" autocomplete="off" disabled="@busy" value="@name" @oninput="OnName" />
@@ -40,14 +40,18 @@
     private bool focusPending;
     private string name = "";
     private string? error;
+    private Guid? parentId;
+    private string? parentName;
     private ElementReference nameInput;
 
-    public async Task Open()
+    public async Task Open(Guid? parent = null, string? inside = null)
     {
         open = true;
         busy = false;
         name = "";
         error = null;
+        parentId = parent;
+        parentName = inside;
         focusPending = true;
         await InvokeAsync(StateHasChanged);
     }
@@ -99,6 +103,8 @@
         open = false;
         name = "";
         error = null;
+        parentId = null;
+        parentName = null;
     }
 
     private async Task Submit()
@@ -129,7 +135,7 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var created = await Folders.CreateAsync(userId, new CreateFolderRequest(trimmed, null, FolderKind.Mixed));
+            var created = await Folders.CreateAsync(userId, new CreateFolderRequest(trimmed, parentId, FolderKind.Mixed));
             open = false;
             name = "";
             busy = false;

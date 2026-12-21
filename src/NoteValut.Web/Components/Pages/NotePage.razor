@@ -28,6 +28,10 @@ else if (note is not null)
         <div class="nv-editor-bar">
             <div class="nv-editor-lead">
                 <a class="nv-editor-back" href="/notes">@L["nav.notes"]</a>
+                @foreach (var crumb in ancestors)
+                {
+                    <a class="nv-editor-back" href="@($"/notes/{crumb.Id}")">@crumb.Title</a>
+                }
                 <span class="nv-editor-crumb">@(string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title)</span>
             </div>
             <div class="nv-editor-status">
@@ -137,6 +141,38 @@ else if (note is not null)
 
         <div class="nv-editor-sheet">
             <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
+            <div class="nv-page-nest">
+                <div class="nv-page-nest-head">
+                    <span>@L["editor.subpages"]</span>
+                    <button class="nv-ghost" type="button" @onclick="NewSubpage">@L["editor.subpage"]</button>
+                </div>
+                @if (children.Count == 0)
+                {
+                    <p class="nv-page-nest-empty">@L["editor.noSubpages"]</p>
+                }
+                else
+                {
+                    <div class="nv-page-nest-list">
+                        @foreach (var child in children)
+                        {
+                            <a href="@($"/notes/{child.Id}")">
+                                <Icon Name="file-text" />
+                                <span>@child.Title</span>
+                            </a>
+                        }
+                    </div>
+                }
+                <label class="nv-page-nest-move">
+                    <span>@L["editor.nestUnder"]</span>
+                    <select class="nv-select" value="@(note.ParentId?.ToString() ?? "")" @onchange="NestUnder">
+                        <option value="">@L["editor.topLevel"]</option>
+                        @foreach (var candidate in NestTargets)
+                        {
+                            <option value="@candidate.Id">@candidate.Title</option>
+                        }
+                    </select>
+                </label>
+            </div>
             <div class="nv-bubble" data-editor-bubble hidden>
                 <button type="button" data-cmd="bold" aria-label="@L["editor.bold"]"><Icon Name="bold" /></button>
                 <button type="button" data-cmd="italic" aria-label="@L["editor.italic"]"><Icon Name="italic" /></button>
@@ -206,6 +242,9 @@ else if (note is not null)
     private Guid mountedId;
     private bool mounting;
     private DotNetObjectReference<NotePage>? self;
+    private List<NoteListItemDto> vaultPages = [];
+    private List<NoteListItemDto> children = [];
+    private List<NoteListItemDto> ancestors = [];
     private List<NoteFileDto> files = [];
     private NoteFileDto? viewer;
     private bool viewerDirty;
@@ -295,6 +334,9 @@ else if (note is not null)
             note = await NotesApi.GetAsync(userId, Id);
             missing = note is null;
             files = note is null ? [] : (await FilesApi.ListAsync(userId, Id)).ToList();
+            vaultPages = note is null ? [] : (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 80 })).ToList();
+            children = vaultPages.Where(n => n.ParentId == Id).OrderBy(n => n.Title).ToList();
+            ancestors = note is null ? [] : Ancestors(note.ParentId);
             saveError = null;
         }
         catch (Exception ex)
@@ -564,10 +606,11 @@ else if (note is not null)
         }
 
         var name = string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title;
+        var detail = children.Count == 0 ? L["confirm.pageDetail"] : L["confirm.pageNested"];
         var confirmed = await confirm.Ask(
             L["confirm.pageTitle"],
             L.T("confirm.pageBody", name),
-            L["confirm.pageDetail"]);
+            detail);
         if (!confirmed)
         {
             return;
@@ -607,6 +650,99 @@ else if (note is not null)
         }
 
         self?.Dispose();
+    }
+
+    private IEnumerable<NoteListItemDto> NestTargets =>
+        vaultPages.Where(n => n.Id != Id && !IsUnder(n.Id, Id)).OrderBy(n => n.Title);
+
+    private List<NoteListItemDto> Ancestors(Guid? parentId)
+    {
+        var path = new List<NoteListItemDto>();
+        var seen = new HashSet<Guid> { Id };
+        while (parentId is { } id && seen.Add(id))
+        {
+            var parent = vaultPages.FirstOrDefault(n => n.Id == id);
+            if (parent is null)
+            {
+                break;
+            }
+
+            path.Insert(0, parent);
+            parentId = parent.ParentId;
+        }
+
+        return path;
+    }
+
+    private bool IsUnder(Guid candidateId, Guid ancestorId)
+    {
+        var current = vaultPages.FirstOrDefault(n => n.Id == candidateId);
+        var seen = new HashSet<Guid>();
+        while (current is not null && seen.Add(current.Id))
+        {
+            if (current.ParentId == ancestorId)
+            {
+                return true;
+            }
+
+            current = current.ParentId is { } parentId ? vaultPages.FirstOrDefault(n => n.Id == parentId) : null;
+        }
+
+        return false;
+    }
+
+    private async Task NewSubpage()
+    {
+        try
+        {
+            if (dirty)
+            {
+                await Save();
+            }
+
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest("Untitled", note?.FolderId, Id));
+            await UiToast.Success(JS, L["toast.pageCreated"]);
+            Nav.NavigateTo($"/notes/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
+    }
+
+    private async Task NestUnder(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        Guid? parentId = Guid.TryParse(raw, out var parsed) ? parsed : null;
+        if (note is null || parentId == note.ParentId)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var moved = await NotesApi.MoveAsync(userId, Id, parentId);
+            if (moved is null)
+            {
+                missing = true;
+                note = null;
+                return;
+            }
+
+            note = moved;
+            vaultPages = (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 80 })).ToList();
+            children = vaultPages.Where(n => n.ParentId == Id).OrderBy(n => n.Title).ToList();
+            ancestors = Ancestors(note.ParentId);
+            await UiToast.Success(JS, L["toast.pageNested"]);
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
     }
 
     private static int CountWords(string html)

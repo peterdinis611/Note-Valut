@@ -115,17 +115,15 @@
                     <span>@L["nav.folders"]</span>
                     <Icon Name="chevron-down" Class="@($"nv-chev {(foldersOpen ? "open" : null)}")" />
                 </button>
-                <button class="nv-iconbtn" type="button" @onclick="BeginFolder" aria-label="@L["nav.newFolder"]"><Icon Name="plus" /></button>
+                <button class="nv-iconbtn" type="button" @onclick="() => BeginFolder()" aria-label="@L["nav.newFolder"]"><Icon Name="plus" /></button>
             </div>
             @if (foldersOpen)
             {
-                <div class="nv-list">
-                    @foreach (var folder in folders)
+                <div class="nv-list nv-folder-tree">
+                    <FolderTree Folders="folders" Opened="openFolders" OnToggle="ToggleFolder" OnAdd="BeginNestedFolder" OnNavigate="CloseNav" />
+                    @if (folders.Count == 0)
                     {
-                        <NavLink href="@($"/folders/{folder.Id}")" class="nv-page" ActiveClass="active" @onclick="CloseNav" title="@folder.Name">
-                            <Icon Name="folder" Class="nv-ico" />
-                            <span class="nv-label">@folder.Name</span>
-                        </NavLink>
+                        <p class="nv-side-empty">@L["nav.noFolders"]</p>
                     }
                 </div>
             }
@@ -223,6 +221,9 @@
     private string Initial => string.IsNullOrWhiteSpace(workspaceName) ? "N" : workspaceName[..1].ToUpperInvariant();
     private List<NoteListItemDto> recent = [];
     private List<FolderDto> folders = [];
+    private HashSet<Guid> openFolders = [];
+    private HashSet<Guid> knownParents = [];
+    private bool foldersPrimed;
     private List<TagDto> tags = [];
     private DotNetObjectReference<AppShell>? self;
     private FolderDialog? folderDialog;
@@ -278,6 +279,25 @@
             recent = (await Notes.ListAsync(userId, new NoteQuery { Limit = 8 })).ToList();
             folders = (await Folders.ListAsync(userId)).ToList();
             tags = (await Tags.ListAsync(userId)).ToList();
+            var parents = folders.Where(f => folders.Any(child => child.ParentId == f.Id)).Select(f => f.Id).ToHashSet();
+            if (!foldersPrimed)
+            {
+                foreach (var id in parents)
+                {
+                    openFolders.Add(id);
+                }
+                foldersPrimed = true;
+            }
+            else
+            {
+                foreach (var id in parents.Where(id => !knownParents.Contains(id)))
+                {
+                    openFolders.Add(id);
+                }
+            }
+
+            knownParents = parents;
+            OpenCurrentFolderBranch();
         }
         catch (Exception ex)
         {
@@ -314,14 +334,50 @@
         await JS.InvokeVoidAsync("noteValut.setSideCollapsed", collapsed);
     }
 
-    private async Task BeginFolder()
+    private async Task BeginFolder(Guid? parentId = null)
     {
         navOpen = false;
         foldersOpen = true;
+        if (parentId is { } id)
+        {
+            openFolders.Add(id);
+        }
+
         if (folderDialog is not null)
         {
-            await folderDialog.Open();
+            var parentName = parentId is { } parent ? folders.FirstOrDefault(f => f.Id == parent)?.Name : null;
+            await folderDialog.Open(parentId, parentName);
         }
+    }
+
+    private Task BeginNestedFolder(Guid parentId) => BeginFolder(parentId);
+
+    private void OpenCurrentFolderBranch()
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+        if (!path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase) ||
+            !Guid.TryParse(path["folders/".Length..], out var folderId))
+        {
+            return;
+        }
+
+        var seen = new HashSet<Guid>();
+        var current = folders.FirstOrDefault(f => f.Id == folderId);
+        while (current?.ParentId is { } parentId && seen.Add(parentId))
+        {
+            openFolders.Add(parentId);
+            current = folders.FirstOrDefault(f => f.Id == parentId);
+        }
+    }
+
+    private Task ToggleFolder(Guid id)
+    {
+        if (!openFolders.Add(id))
+        {
+            openFolders.Remove(id);
+        }
+
+        return Task.CompletedTask;
     }
 
     private async Task OnFolderCreated(FolderDto created)
