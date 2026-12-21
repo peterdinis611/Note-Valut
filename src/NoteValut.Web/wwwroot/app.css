@@ -2323,6 +2323,7 @@ a.nv-theme-pick {
   height: 100%;
   border: 0;
   background: transparent;
+  color-scheme: inherit;
 }
 .nv-widget-list {
   display: grid;
@@ -6949,7 +6950,7 @@ html.dark .nv-toast-info .nv-toast-life {
 }
 .nv-connected-stage {
   position: relative;
-  height: 252px;
+  height: 336px;
   margin-top: 16px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -6993,7 +6994,7 @@ html.dark .nv-toast-info .nv-toast-life {
 }
 .nv-connected-vault {
   left: 22px;
-  top: 84px;
+  top: 122px;
   flex-direction: column;
   align-items: center;
   gap: 8px;
@@ -7015,7 +7016,7 @@ html.dark .nv-toast-info .nv-toast-life {
 }
 .nv-connected-slot {
   right: 16px;
-  top: calc(18px + (var(--slot) * 74px));
+  top: calc(14px + (var(--slot) * 80px));
   align-items: center;
   gap: 12px;
   width: 188px;
@@ -7023,6 +7024,23 @@ html.dark .nv-toast-info .nv-toast-life {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nv-connected-slot:hover, .nv-connected-slot:focus-visible {
+  border-color: var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, var(--text) 28%, var(--line));
+  }
+}
+.nv-connected-slot.is-picked {
+  outline: 2px solid var(--accent);
+  @supports (color: color-mix(in lab, red, red)) {
+    outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  outline-offset: 2px;
 }
 .nv-connected-socket {
   width: 40px;
@@ -7195,11 +7213,11 @@ html.dark .nv-toast-info .nv-toast-life {
     font-size: 24px;
   }
   .nv-connected-stage {
-    height: 228px;
+    height: 304px;
   }
   .nv-connected-vault {
     left: 12px;
-    top: 78px;
+    top: 114px;
   }
   .nv-connected-mark {
     width: 58px;
@@ -7209,7 +7227,7 @@ html.dark .nv-toast-info .nv-toast-life {
   }
   .nv-connected-slot {
     right: 10px;
-    top: calc(14px + (var(--slot) * 68px));
+    top: calc(12px + (var(--slot) * 72px));
     width: 148px;
     gap: 8px;
     padding: 8px 10px 8px 8px;
@@ -8004,6 +8022,8 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
   color: #ff6600;
 }
 .nv-dash-catalog {
+  display: grid;
+  gap: 10px;
   margin: 0 0 18px;
 }
 .nv-dash-offer {
@@ -8178,28 +8198,36 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
   cursor: default;
 }
 .nv-hn-place {
+  position: relative;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  margin-top: 22px;
-  padding: 18px 18px 18px 16px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: linear-gradient(90deg, #ff6600, var(--bg) 38%);
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 16px 18px;
+  align-items: start;
+  margin-top: 18px;
+  padding: 20px 20px 18px 22px;
+  overflow: hidden;
+  border: 1px solid #ff6600;
   @supports (color: color-mix(in lab, red, red)) {
-    background: linear-gradient(90deg, color-mix(in srgb, #ff6600 10%, var(--bg)), var(--bg) 38%);
+    border: 1px solid color-mix(in srgb, #ff6600 26%, var(--line));
   }
+  border-radius: 20px;
+  background: radial-gradient(90% 160% at 0% 50%, color-mix(in srgb, #ff6600 18%, transparent), transparent 52%), var(--bg);
+  box-shadow: inset 4px 0 0 #ff6600;
 }
 .nv-hn-place.is-on {
   border-color: #ff6600;
   @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in srgb, #ff6600 40%, var(--line));
+    border-color: color-mix(in srgb, #ff6600 46%, var(--line));
   }
 }
 .nv-hn-place.is-off {
-  background: var(--bg);
   border-style: dashed;
+  border-color: var(--line);
+  background: var(--bg);
+  box-shadow: inset 4px 0 0 var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    box-shadow: inset 4px 0 0 color-mix(in srgb, var(--text) 18%, transparent);
+  }
 }
 .nv-hn-place.is-off .nv-hn-place-mark {
   background: var(--bg-side);
@@ -8208,13 +8236,19 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
   @supports (color: color-mix(in lab, red, red)) {
     border: 1px dashed color-mix(in srgb, var(--text) 28%, transparent);
   }
+  box-shadow: none;
 }
 .nv-hn-place.is-wait {
   border-style: dashed;
+  box-shadow: inset 4px 0 0 var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    box-shadow: inset 4px 0 0 color-mix(in srgb, var(--text) 14%, transparent);
+  }
 }
 .nv-hn-place.is-wait .nv-hn-place-mark {
   background: var(--bg-side);
   color: var(--mute);
+  box-shadow: none;
 }
 .nv-dash-wait {
   color: var(--faint);
@@ -8232,51 +8266,116 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
 .nv-hn-place-mark {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 16px;
+  width: 68px;
+  height: 68px;
+  margin-top: 2px;
+  border-radius: 18px;
   background: #ff6600;
   color: #fff;
   font-family: "Fraunces", Georgia, serif;
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 700;
+  box-shadow: 0 12px 28px color-mix(in srgb, #ff6600 26%, transparent);
+}
+.nv-hn-place-copy {
+  min-width: 0;
+}
+.nv-hn-place-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nv-hn-place-meta .nv-kicker {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nv-hn-place-state {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #ff6600 16%, transparent);
+  color: #ff751a;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.nv-hn-place-state.is-off {
+  background: var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  color: var(--mute);
 }
 .nv-hn-place h3 {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   font-family: "Fraunces", Georgia, serif;
   font-size: 28px;
   font-weight: 500;
   letter-spacing: -0.04em;
+  line-height: 1;
 }
-.nv-hn-place p:last-child {
-  margin: 6px 0 0;
+.nv-hn-place-copy p:last-child {
+  margin: 8px 0 0;
+  max-width: 46ch;
   color: var(--mute);
   font-size: 14px;
+  line-height: 1.45;
 }
 .nv-hn-place-actions {
   display: flex;
   flex-wrap: wrap;
+  grid-column: 1 / -1;
   gap: 8px;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  padding-top: 4px;
 }
-.nv-hn-place-actions a {
+.nv-hn-place-actions .nv-btn, .nv-hn-place-actions a {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: 6px 12px;
-  border-radius: 4px;
-  background: #37352f;
+  min-height: 34px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #ff6600;
   color: #fff;
-  font-weight: 500;
+  font-weight: 550;
   text-decoration: none;
 }
-html.dark .nv-hn-place-actions a {
-  background: #e3e2e0;
-  color: #191919;
+.nv-hn-place-actions .nv-btn:hover, .nv-hn-place-actions a:hover {
+  background: #e85c00;
+  color: #fff;
+}
+html.dark .nv-hn-place-actions .nv-btn, html.dark .nv-hn-place-actions a {
+  background: #ff6600;
+  color: #fff;
+}
+.nv-hn-place-actions .nv-ghost {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 70%, transparent);
+  }
 }
 @media (max-width: 720px) {
   .nv-dash-offer, .nv-hn-place {
     grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .nv-hn-place {
+    padding: 16px 16px 16px 18px;
+  }
+  .nv-hn-place-mark {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    font-size: 24px;
+  }
+  .nv-hn-place h3 {
+    font-size: 24px;
   }
   .nv-dash-offer .nv-btn, .nv-dash-offer .nv-ghost, .nv-hn-place-actions {
     grid-column: 1 / -1;
@@ -8289,6 +8388,431 @@ html.dark .nv-hn-place-actions a {
     grid-column: 2;
     flex-direction: row;
     align-items: center;
+  }
+}
+.nv-lob-mark {
+  background: #ac130d;
+  color: #fff;
+}
+.nv-dev-mark {
+  background: #1a1a1a;
+  color: #fff;
+}
+.nv-osv-mark {
+  background: #b45309;
+  color: #fff;
+}
+html.dark .nv-dev-mark {
+  background: #f3eee4;
+  color: #1a1a1a;
+}
+.nv-connected-slot.is-linked[data-app="lobsters"] {
+  border-color: #ac130d;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #ac130d 55%, var(--line));
+  }
+  box-shadow: inset 3px 0 0 #ac130d;
+}
+.nv-connected-slot.is-linked[data-app="lobsters"] .nv-connected-socket {
+  border-color: #ac130d;
+  background: #ac130d;
+}
+.nv-connected-slot.is-linked[data-app="dev"] {
+  border-color: #1a1a1a;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #1a1a1a 45%, var(--line));
+  }
+  box-shadow: inset 3px 0 0 #1a1a1a;
+}
+.nv-connected-slot.is-linked[data-app="dev"] .nv-connected-socket {
+  border-color: #1a1a1a;
+  background: #1a1a1a;
+}
+html.dark .nv-connected-slot.is-linked[data-app="dev"] {
+  border-color: #f3eee4;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #f3eee4 40%, var(--line));
+  }
+  box-shadow: inset 3px 0 0 #f3eee4;
+}
+html.dark .nv-connected-slot.is-linked[data-app="dev"] .nv-connected-socket {
+  border-color: #f3eee4;
+  background: #f3eee4;
+  color: #1a1a1a;
+}
+.nv-connected-slot.is-linked[data-app="osv"] {
+  border-color: #b45309;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #b45309 55%, var(--line));
+  }
+  box-shadow: inset 3px 0 0 #b45309;
+}
+.nv-connected-slot.is-linked[data-app="osv"] .nv-connected-socket {
+  border-color: #b45309;
+  background: #b45309;
+}
+.nv-dash-offer.nv-offer-lob {
+  border-color: #ac130d;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #ac130d 34%, var(--line));
+  }
+  background: linear-gradient(135deg, #ac130d, var(--bg) 42%), repeating-linear-gradient(-18deg, transparent, transparent 11px, color-mix(in srgb, #ac130d 8%, transparent) 12px);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(135deg, color-mix(in srgb, #ac130d 12%, var(--bg)), var(--bg) 42%), repeating-linear-gradient(-18deg, transparent, transparent 11px, color-mix(in srgb, #ac130d 8%, transparent) 12px);
+  }
+}
+.nv-dash-offer.nv-offer-dev {
+  border-color: #1a1a1a;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #1a1a1a 28%, var(--line));
+  }
+  background: linear-gradient(135deg, #1a1a1a, var(--bg) 42%), repeating-linear-gradient(-18deg, transparent, transparent 11px, color-mix(in srgb, #1a1a1a 6%, transparent) 12px);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(135deg, color-mix(in srgb, #1a1a1a 8%, var(--bg)), var(--bg) 42%), repeating-linear-gradient(-18deg, transparent, transparent 11px, color-mix(in srgb, #1a1a1a 6%, transparent) 12px);
+  }
+}
+.nv-dash-offer.nv-offer-osv {
+  border-color: #b45309;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #b45309 34%, var(--line));
+  }
+  background: linear-gradient(135deg, #b45309, var(--bg) 42%), repeating-linear-gradient(-18deg, transparent, transparent 11px, color-mix(in srgb, #b45309 8%, transparent) 12px);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(135deg, color-mix(in srgb, #b45309 12%, var(--bg)), var(--bg) 42%), repeating-linear-gradient(-18deg, transparent, transparent 11px, color-mix(in srgb, #b45309 8%, transparent) 12px);
+  }
+}
+.nv-dash-offer .nv-lob-mark, .nv-dash-offer .nv-dev-mark, .nv-dash-offer .nv-osv-mark, .nv-hn-widget .nv-lob-mark, .nv-hn-widget .nv-dev-mark, .nv-hn-widget .nv-osv-mark {
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.nv-hn-place.nv-place-lob {
+  background: linear-gradient(90deg, #ac130d, var(--bg) 38%);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(90deg, color-mix(in srgb, #ac130d 10%, var(--bg)), var(--bg) 38%);
+  }
+}
+.nv-hn-place.nv-place-lob.is-on {
+  border-color: #ac130d;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #ac130d 40%, var(--line));
+  }
+}
+.nv-hn-place.nv-place-lob .nv-hn-place-mark {
+  background: #ac130d;
+  box-shadow: 0 12px 28px color-mix(in srgb, #ac130d 26%, transparent);
+}
+.nv-hn-place.nv-place-lob .nv-hn-place-state {
+  background: color-mix(in srgb, #ac130d 16%, transparent);
+  color: #ac130d;
+}
+.nv-hn-place.nv-place-dev {
+  background: linear-gradient(90deg, #1a1a1a, var(--bg) 38%);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(90deg, color-mix(in srgb, #1a1a1a 8%, var(--bg)), var(--bg) 38%);
+  }
+}
+.nv-hn-place.nv-place-dev.is-on {
+  border-color: #1a1a1a;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #1a1a1a 35%, var(--line));
+  }
+}
+.nv-hn-place.nv-place-dev .nv-hn-place-mark {
+  background: #1a1a1a;
+  box-shadow: 0 12px 28px color-mix(in srgb, #1a1a1a 18%, transparent);
+}
+.nv-hn-place.nv-place-dev .nv-hn-place-state {
+  background: color-mix(in srgb, #1a1a1a 12%, transparent);
+  color: var(--text);
+}
+html.dark .nv-hn-place.nv-place-dev .nv-hn-place-mark {
+  background: #f3eee4;
+  color: #1a1a1a;
+}
+.nv-hn-place.nv-place-osv {
+  background: linear-gradient(90deg, #b45309, var(--bg) 38%);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(90deg, color-mix(in srgb, #b45309 10%, var(--bg)), var(--bg) 38%);
+  }
+}
+.nv-hn-place.nv-place-osv.is-on {
+  border-color: #b45309;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #b45309 40%, var(--line));
+  }
+}
+.nv-hn-place.nv-place-osv .nv-hn-place-mark {
+  background: #b45309;
+  box-shadow: 0 12px 28px color-mix(in srgb, #b45309 26%, transparent);
+}
+.nv-hn-place.nv-place-osv .nv-hn-place-state {
+  background: color-mix(in srgb, #b45309 16%, transparent);
+  color: #b45309;
+}
+.nv-wire-board {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--bg-side), var(--bg));
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg-side) 70%, var(--bg)), var(--bg));
+  }
+}
+.nv-wire-board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 6px 8px;
+}
+.nv-wire-board-head .nv-kicker {
+  margin: 0;
+}
+.nv-wire-board-head span {
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.nv-wire-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  align-items: center;
+  padding: 10px 12px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: inset 3px 0 0 var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    box-shadow: inset 3px 0 0 color-mix(in srgb, var(--text) 16%, transparent);
+  }
+}
+.nv-wire-row.is-on {
+  box-shadow: inset 3px 0 0 #ff6600;
+}
+.nv-wire-row.nv-place-lob.is-on {
+  box-shadow: inset 3px 0 0 #ac130d;
+}
+.nv-wire-row.nv-place-dev.is-on {
+  box-shadow: inset 3px 0 0 #1a1a1a;
+}
+html.dark .nv-wire-row.nv-place-dev.is-on {
+  box-shadow: inset 3px 0 0 #f3eee4;
+}
+.nv-wire-row.nv-place-osv.is-on {
+  box-shadow: inset 3px 0 0 #b45309;
+}
+.nv-wire-row.is-off {
+  border-style: dashed;
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 70%, var(--bg-side));
+  }
+}
+.nv-wire-row.is-picked {
+  border-color: var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, var(--text) 22%, var(--line));
+  }
+  background: var(--bg-side);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg-side) 55%, var(--bg));
+  }
+}
+.nv-wire-pick {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nv-wire-row .nv-hn-place-mark {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 12px;
+  font-size: 20px;
+  box-shadow: none;
+}
+.nv-wire-pick-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.nv-wire-pick-copy strong {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.nv-wire-lead {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.nv-wire-row .nv-hn-place-actions {
+  grid-column: auto;
+  justify-content: flex-end;
+  padding-top: 0;
+}
+@media (max-width: 720px) {
+  .nv-wire-row {
+    grid-template-columns: 1fr;
+  }
+  .nv-wire-row .nv-hn-place-actions {
+    justify-content: flex-start;
+  }
+}
+.nv-lob-widget .nv-hn-find {
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 82%, #ac130d 6%);
+  }
+}
+.nv-lob-widget .nv-hn-find svg {
+  color: #ac130d;
+}
+.nv-lob-widget .nv-chip.hot {
+  background: #ac130d;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #ac130d 16%, var(--bg));
+  }
+}
+.nv-dev-widget .nv-hn-find {
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 88%, #1a1a1a 6%);
+  }
+}
+.nv-dev-widget .nv-hn-find svg {
+  color: var(--text);
+}
+.nv-dev-widget .nv-chip.hot {
+  background: var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--text) 12%, var(--bg));
+  }
+}
+.nv-osv-widget .nv-chip.hot {
+  background: #b45309;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #b45309 16%, var(--bg));
+  }
+}
+.nv-wire-tags {
+  margin: 0;
+}
+.nv-wire-tag {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+}
+.nv-dev-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mute);
+}
+.nv-dev-comments svg {
+  width: 14px;
+  height: 14px;
+}
+.nv-osv-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.7fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.nv-osv-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--mute);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nv-osv-form input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 82%, #b45309 6%);
+  }
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.nv-hn-widget .nv-osv-item, .nv-osv-item {
+  grid-template-columns: 5.75rem minmax(0, 1fr);
+}
+.nv-osv-sev {
+  align-self: start;
+  justify-self: start;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 2px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: var(--bg-side);
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+}
+.nv-osv-sev.is-critical {
+  background: #9f1239;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #9f1239 18%, var(--bg));
+  }
+  color: #9f1239;
+}
+.nv-osv-sev.is-high {
+  background: #c2410c;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #c2410c 18%, var(--bg));
+  }
+  color: #c2410c;
+}
+.nv-osv-sev.is-mid {
+  background: #b45309;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #b45309 18%, var(--bg));
+  }
+  color: #b45309;
+}
+.nv-osv-sev.is-low {
+  background: #0f7b6c;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #0f7b6c 16%, var(--bg));
+  }
+  color: #0f7b6c;
+}
+@media (max-width: 720px) {
+  .nv-osv-form {
+    grid-template-columns: 1fr;
+  }
+  .nv-hn-widget .nv-osv-item, .nv-osv-item {
+    grid-template-columns: 1fr;
   }
 }
 @property --tw-rotate-x {

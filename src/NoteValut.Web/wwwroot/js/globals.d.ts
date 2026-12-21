@@ -149,6 +149,8 @@ interface NoteValutApi {
   resetDashboard(): void;
   hasDashWidget(id: string): boolean;
   setDashWidget(id: string, on: boolean): void;
+  readDashHidden(): string[];
+  syncDashWidgets(): string[];
   isAppLinked(id: string): boolean;
   setAppLinked(id: string, on: boolean): void;
   readLinkedApps(): Record<string, unknown>;
@@ -173,6 +175,8 @@ interface NoteValutApi {
     lastX: number,
     lastY: number
   ): { x: number; y: number };
+  restoreTodayPair(board: HTMLElement): void;
+  compactDashboard(board: HTMLElement): boolean;
   separateDashboard(board: HTMLElement): boolean;
   sizeDashboard(board: HTMLElement, bottom: number): void;
   snapshotDashboard(board: HTMLElement): Record<string, DashPos>;

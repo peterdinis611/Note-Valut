@@ -167,8 +167,17 @@ function land(root: Element | null = document.querySelector(".nv-land")) {
   root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
 }
 
+function revealDashboard(home: Element) {
+  const nodes = [home.querySelector(".nv-home-date"), home.querySelector(".nv-home-hero h1"), home.querySelector(".nv-home-find"), ...home.querySelectorAll(".nv-widget, .nv-home-card, .nv-home-task, .nv-home-line")];
+  release(nodes);
+}
+
 function dashboard(home: Element | null = document.querySelector(".nv-home")) {
-  if (!home || !once(home)) return;
+  if (!home) return;
+  if (!once(home)) {
+    revealDashboard(home);
+    return;
+  }
   const date = home.querySelector(".nv-home-date");
   const title = home.querySelector(".nv-home-hero h1");
   const find = home.querySelector(".nv-home-find");
@@ -179,6 +188,7 @@ function dashboard(home: Element | null = document.querySelector(".nv-home")) {
 
   if (reduced()) {
     (home as HTMLElement).dataset.nvPlayed = "1";
+    revealDashboard(home);
     return;
   }
 
@@ -188,8 +198,10 @@ function dashboard(home: Element | null = document.querySelector(".nv-home")) {
   const settle = () => {
     remove(list(targets));
     release(targets);
+    revealDashboard(home);
   };
   home.addEventListener("pointerdown", settle, { once: true, capture: true });
+  window.setTimeout(settle, 1400);
 
   const tl = createTimeline({
     defaults: { ease: "outCubic" },
@@ -352,7 +364,7 @@ function layoutConnectedApps(root: Element) {
   const lines = [...root.querySelectorAll(".nv-connected-line")];
   const pulse = root.querySelector(".nv-connected-pulse");
   const hub = root.querySelector(".nv-connected-hub");
-  if (!stage || !svg || !vault || slots.length < 3 || sockets.length < 3 || lines.length < 4 || !pulse) return null;
+  if (!stage || !svg || !vault || slots.length < 1 || sockets.length !== slots.length || lines.length < slots.length + 1 || !pulse) return null;
 
   const box = stage.getBoundingClientRect();
   const width = Math.max(1, box.width);
@@ -370,18 +382,22 @@ function layoutConnectedApps(root: Element) {
       y: socketBox.top - box.top + socketBox.height / 2
     };
   });
-  const branchX = startX + Math.max(36, (ends[1].x - startX) * 0.28);
-  const bend = Math.max(28, (ends[1].x - branchX) * 0.22);
+  const mid = ends[Math.min(1, ends.length - 1)];
+  const branchX = startX + Math.max(36, (mid.x - startX) * 0.28);
+  const bend = Math.max(28, (mid.x - branchX) * 0.22);
 
   lines[0].setAttribute("d", `M${startX} ${startY} H${branchX}`);
-  lines[1].setAttribute("d", `M${branchX} ${startY} C${branchX + bend} ${startY} ${ends[0].x - bend} ${ends[0].y} ${ends[0].x} ${ends[0].y}`);
-  lines[2].setAttribute("d", `M${branchX} ${startY} H${ends[1].x}`);
-  lines[3].setAttribute("d", `M${branchX} ${startY} C${branchX + bend} ${startY} ${ends[2].x - bend} ${ends[2].y} ${ends[2].x} ${ends[2].y}`);
+  ends.forEach((end, index) => {
+    lines[index + 1].setAttribute(
+      "d",
+      `M${branchX} ${startY} C${branchX + bend} ${startY} ${end.x - bend} ${end.y} ${end.x} ${end.y}`
+    );
+  });
   pulse.setAttribute("cx", String(startX));
   pulse.setAttribute("cy", String(startY));
   hub?.setAttribute("cx", String(branchX));
   hub?.setAttribute("cy", String(startY));
-  return { startX, endX: ends[1].x, startY };
+  return { startX, endX: mid.x, startY };
 }
 
 function connectedApps() {

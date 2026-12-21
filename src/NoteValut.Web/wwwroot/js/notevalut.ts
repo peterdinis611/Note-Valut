@@ -242,27 +242,32 @@ const noteValut: NoteValutApi = {
   setAppLinked(id, on) {
     const apps = { ...this.readLinkedApps(), [id]: on };
     localStorage.setItem("nv-apps", JSON.stringify(apps));
-    if (!on) this.setDashWidget(id, false);
+    this.setDashWidget(id, on);
   },
-  hasDashWidget(id) {
+  readDashHidden() {
     try {
-      const stored = JSON.parse(localStorage.getItem("nv-dash-widgets") || "[]") as unknown;
-      return Array.isArray(stored) && stored.includes(id);
+      const stored = JSON.parse(localStorage.getItem("nv-dash-hidden") || "[]") as unknown;
+      return Array.isArray(stored) ? stored.filter((item): item is string => typeof item === "string") : [];
     } catch {
-      return false;
+      return [] as string[];
     }
   },
+  syncDashWidgets() {
+    const hidden = new Set(this.readDashHidden());
+    const visible = ["hn", "lobsters", "dev", "osv"].filter((id) => this.isAppLinked(id) && !hidden.has(id));
+    localStorage.setItem("nv-dash-widgets", JSON.stringify(visible));
+    return visible;
+  },
+  hasDashWidget(id) {
+    if (!this.isAppLinked(id)) return false;
+    return !this.readDashHidden().includes(id);
+  },
   setDashWidget(id, on) {
-    const stored = (() => {
-      try {
-        const value = JSON.parse(localStorage.getItem("nv-dash-widgets") || "[]") as unknown;
-        return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-      } catch {
-        return [] as string[];
-      }
-    })();
-    const next = on ? [...new Set([...stored, id])] : stored.filter((item) => item !== id);
-    localStorage.setItem("nv-dash-widgets", JSON.stringify(next));
+    const hidden = new Set(this.readDashHidden());
+    if (on) hidden.delete(id);
+    else hidden.add(id);
+    localStorage.setItem("nv-dash-hidden", JSON.stringify([...hidden]));
+    this.syncDashWidgets();
   },
   applyDashboard() {
     const board = document.querySelector(".nv-board") as HTMLElement | null;
@@ -479,7 +484,9 @@ const noteValut: NoteValutApi = {
       widget.style.top = `${top}px`;
       bottom = Math.max(bottom, top + widget.offsetHeight);
     });
+    this.restoreTodayPair(board);
     if (this.separateDashboard(board)) this.saveDashboard(board);
+    if (this.compactDashboard(board)) this.saveDashboard(board);
     widgets.forEach((widget) => {
       bottom = Math.max(bottom, (parseFloat(widget.style.top) || 0) + widget.offsetHeight);
     });
@@ -574,6 +581,60 @@ const noteValut: NoteValutApi = {
     if (this.fitsDashboard(board, widget, nextX, lastY, w)) return { x: nextX, y: lastY };
     if (this.fitsDashboard(board, widget, lastX, nextY, w)) return { x: lastX, y: nextY };
     return { x: lastX, y: lastY };
+  },
+  restoreTodayPair(board) {
+    const today = board.querySelector('.nv-widget[data-widget="today"]') as HTMLElement | null;
+    const upcoming = board.querySelector('.nv-widget[data-widget="upcoming"]') as HTMLElement | null;
+    if (!today || !upcoming || board.classList.contains("is-stacked")) return;
+    const gap = this.dashGap;
+    const width = board.clientWidth;
+    const half = Math.max(240, (width - gap) / 2);
+    const todayTop = parseFloat(today.style.top) || 0;
+    const upcomingTop = parseFloat(upcoming.style.top) || 0;
+    const upcomingLeft = parseFloat(upcoming.style.left) || 0;
+    if (Math.abs(todayTop - upcomingTop) < 8) return;
+    if (upcomingLeft < width * 0.35) return;
+    const slot = { x: half + gap, y: todayTop, w: half, h: upcoming.offsetHeight };
+    const blocked = [...board.querySelectorAll(".nv-widget")].some((other) => {
+      if (other === today || other === upcoming) return false;
+      return !this.boxesClear(slot, this.widgetBox(other as HTMLElement), gap);
+    });
+    if (blocked) return;
+    today.style.width = `${half}px`;
+    today.style.left = "0px";
+    upcoming.style.width = `${half}px`;
+    upcoming.style.left = `${half + gap}px`;
+    upcoming.style.top = `${todayTop}px`;
+  },
+  compactDashboard(board) {
+    if (board.classList.contains("is-stacked")) return false;
+    const gap = this.dashGap;
+    const widgets = [...board.querySelectorAll(".nv-widget")] as HTMLElement[];
+    let moved = false;
+    for (let pass = 0; pass < 16; pass++) {
+      let changed = false;
+      widgets
+        .slice()
+        .sort((a, b) => (parseFloat(a.style.top) || 0) - (parseFloat(b.style.top) || 0) || (parseFloat(a.style.left) || 0) - (parseFloat(b.style.left) || 0))
+        .forEach((widget) => {
+          const box = this.widgetBox(widget);
+          let floor = 0;
+          widgets.forEach((other) => {
+            if (other === widget) return;
+            const next = this.widgetBox(other);
+            const sharesColumn = !(box.x + box.w + gap <= next.x || next.x + next.w + gap <= box.x);
+            if (!sharesColumn) return;
+            if (next.y + next.h <= box.y + 0.5) floor = Math.max(floor, next.y + next.h + gap);
+          });
+          if (floor + 1 < box.y) {
+            widget.style.top = `${Math.round(floor)}px`;
+            changed = true;
+            moved = true;
+          }
+        });
+      if (!changed) break;
+    }
+    return moved;
   },
   separateDashboard(board) {
     const gap = this.dashGap;

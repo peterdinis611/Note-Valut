@@ -35,29 +35,34 @@
     @if (pickerOpen)
     {
         <div class="nv-dash-catalog" role="dialog" aria-label="@L["dash.addWidget"]">
-            <article class="nv-dash-offer @(dashReady && hnLinked && hnOnDash ? "is-on" : null) @(dashReady && !hnLinked ? "is-off" : null)">
-                <span class="nv-hn-mark">Y</span>
-                <div>
-                    <strong>@L["apps.hn"]</strong>
-                    <p>@(!dashReady ? L["apps.pending"] : hnLinked ? L["dash.hnOffer"] : L["dash.hnOff"])</p>
-                </div>
-                @if (!dashReady)
-                {
-                    <span class="nv-dash-wait">—</span>
-                }
-                else if (!hnLinked)
-                {
-                    <a class="nv-btn" href="/settings?area=apps">@L["apps.connect"]</a>
-                }
-                else if (hnOnDash)
-                {
-                    <button type="button" class="nv-ghost" @onclick="RemoveHn">@L["apps.removeDash"]</button>
-                }
-                else
-                {
-                    <button type="button" class="nv-btn" @onclick="AddHn">@L["apps.addDash"]</button>
-                }
-            </article>
+            @foreach (var app in WireApps)
+            {
+                var linked = IsLinked(app.Id);
+                var onDash = IsOnDash(app.Id);
+                <article class="nv-dash-offer @app.OfferClass @(dashReady && linked && onDash ? "is-on" : null) @(dashReady && !linked ? "is-off" : null)">
+                    <span class="nv-hn-mark @app.MarkClass">@app.Mark</span>
+                    <div>
+                        <strong>@L[app.NameKey]</strong>
+                        <p>@(!dashReady ? L["apps.pending"] : linked ? L[app.OfferKey] : L[app.OffKey])</p>
+                    </div>
+                    @if (!dashReady)
+                    {
+                        <span class="nv-dash-wait">—</span>
+                    }
+                    else if (!linked)
+                    {
+                        <a class="nv-btn" href="/settings?area=apps">@L["apps.connect"]</a>
+                    }
+                    else if (onDash)
+                    {
+                        <button type="button" class="nv-ghost" @onclick="() => RemoveWire(app.Id)">@L["apps.removeDash"]</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="nv-btn" @onclick="() => AddWire(app.Id)">@L["apps.addDash"]</button>
+                    }
+                </article>
+            }
         </div>
     }
 
@@ -248,21 +253,41 @@
             <CustomDashWidget Widget="widget" Slot="@($"custom-{widget.Id}")" />
         }
 
-        @if (hnLinked && hnOnDash)
+        @if (IsLinked("hn") && IsOnDash("hn"))
         {
-            <HackerNewsWidget OnRemoved="RemoveHn" />
+            <HackerNewsWidget OnRemoved="@(() => RemoveWire("hn"))" />
+        }
+        @if (IsLinked("lobsters") && IsOnDash("lobsters"))
+        {
+            <LobstersWidget OnRemoved="@(() => RemoveWire("lobsters"))" />
+        }
+        @if (IsLinked("dev") && IsOnDash("dev"))
+        {
+            <DevWidget OnRemoved="@(() => RemoveWire("dev"))" />
+        }
+        @if (IsLinked("osv") && IsOnDash("osv"))
+        {
+            <OsvWidget OnRemoved="@(() => RemoveWire("osv"))" />
         }
     </div>
 </div>
 
 @code {
+    private static readonly WireApp[] WireApps =
+    [
+        new("hn", "Y", "nv-hn-mark", "nv-offer-hn", "apps.hn", "dash.hnOffer", "dash.hnOff"),
+        new("lobsters", "L", "nv-lob-mark", "nv-offer-lob", "apps.lobsters", "dash.lobstersOffer", "dash.lobstersOff"),
+        new("dev", "D", "nv-dev-mark", "nv-offer-dev", "apps.dev", "dash.devOffer", "dash.devOff"),
+        new("osv", "O", "nv-osv-mark", "nv-offer-osv", "apps.osv", "dash.osvOffer", "dash.osvOff")
+    ];
+
     private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private string displayName = "";
     private bool settled;
-    private bool hnOnDash;
-    private bool hnLinked;
     private bool pickerOpen;
     private bool dashReady;
+    private readonly Dictionary<string, bool> linkedApps = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> dashApps = new(StringComparer.Ordinal);
     private Guid? leavingId;
     private string? popKey;
     private CancellationTokenSource? settleCts;
@@ -311,8 +336,12 @@
         {
             try
             {
-                hnLinked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", "hn");
-                hnOnDash = hnLinked && await JS.InvokeAsync<bool>("noteValut.hasDashWidget", "hn");
+                foreach (var app in WireApps)
+                {
+                    var linked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", app.Id);
+                    linkedApps[app.Id] = linked;
+                    dashApps[app.Id] = linked && await JS.InvokeAsync<bool>("noteValut.hasDashWidget", app.Id);
+                }
             }
             catch (JSDisconnectedException)
             {
@@ -322,10 +351,7 @@
             }
 
             dashReady = true;
-            if (hnOnDash || !hnLinked)
-            {
-                await InvokeAsync(StateHasChanged);
-            }
+            await InvokeAsync(StateHasChanged);
         }
 
         try
@@ -357,23 +383,29 @@
 
     private void TogglePicker() => pickerOpen = !pickerOpen;
 
-    private async Task AddHn()
+    private bool IsLinked(string id) => linkedApps.GetValueOrDefault(id);
+
+    private bool IsOnDash(string id) => dashApps.GetValueOrDefault(id);
+
+    private async Task AddWire(string id)
     {
-        if (!hnLinked)
+        if (!IsLinked(id))
         {
             return;
         }
 
-        await JS.InvokeVoidAsync("noteValut.setDashWidget", "hn", true);
-        hnOnDash = true;
+        await JS.InvokeVoidAsync("noteValut.setDashWidget", id, true);
+        dashApps[id] = true;
         pickerOpen = false;
     }
 
-    private async Task RemoveHn()
+    private async Task RemoveWire(string id)
     {
-        await JS.InvokeVoidAsync("noteValut.setDashWidget", "hn", false);
-        hnOnDash = false;
+        await JS.InvokeVoidAsync("noteValut.setDashWidget", id, false);
+        dashApps[id] = false;
     }
+
+    private sealed record WireApp(string Id, string Mark, string MarkClass, string OfferClass, string NameKey, string OfferKey, string OffKey);
 
     private string? error;
 

@@ -73,7 +73,28 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(12);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
         });
+        services.AddHttpClient("Lobsters", client =>
+        {
+            client.BaseAddress = new Uri("https://lobste.rs/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
+        services.AddHttpClient("Dev", client =>
+        {
+            client.BaseAddress = new Uri("https://dev.to/api/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
+        services.AddHttpClient("Osv", client =>
+        {
+            client.BaseAddress = new Uri("https://api.osv.dev/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
         services.AddScoped<IHackerNewsService, HackerNewsService>();
+        services.AddScoped<ILobstersService, LobstersService>();
+        services.AddScoped<IDevService, DevService>();
+        services.AddScoped<IOsvService, OsvService>();
         return services;
     }
 }

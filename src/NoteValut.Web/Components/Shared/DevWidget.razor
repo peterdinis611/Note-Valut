@@ -1,0 +1,292 @@
+@inject IDevService Dev
+@inject IJSRuntime JS
+@implements IDisposable
+
+<section class="nv-home-block nv-widget nv-hn-widget nv-dev-widget" data-widget="dev">
+    <div class="nv-home-head nv-widget-bar">
+        <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["apps.dev"])">
+            <Icon Name="grip-vertical" />
+        </button>
+        <span class="nv-hn-mark nv-dev-mark" aria-hidden="true">D</span>
+        <h2>@L["apps.dev"]</h2>
+        <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["apps.dev"])" aria-pressed="false">
+            <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+            <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+        </button>
+        <button type="button" class="nv-hn-drop" @onclick="Remove" aria-label="@L["dash.removeDev"]">
+            <Icon Name="x" />
+        </button>
+    </div>
+    <div class="nv-widget-body">
+        <form class="nv-hn-find" @onsubmit="SearchNow" @onsubmit:preventDefault>
+            <Icon Name="search" />
+            <input value="@draft"
+                   maxlength="80"
+                   autocomplete="off"
+                   spellcheck="false"
+                   placeholder="@L["apps.devSearch"]"
+                   aria-label="@L["apps.devSearch"]"
+                   @oninput="OnDraft" />
+            @if (!string.IsNullOrWhiteSpace(draft))
+            {
+                <button type="button" class="nv-hn-clear" @onclick="ClearSearch">@L["apps.clearSearch"]</button>
+            }
+        </form>
+
+        <div class="nv-hn-feeds" role="group" aria-label="@L["apps.devFeeds"]">
+            @foreach (var item in Feeds)
+            {
+                <button type="button" class="nv-chip @(feed == item ? "hot" : null)" @onclick="() => SetFeed(item)">@L[$"apps.devFeed.{item}"]</button>
+            }
+            <button type="button" class="nv-hn-refresh" disabled="@loading" @onclick="Refresh">@L["apps.refresh"]</button>
+        </div>
+        <div class="nv-hn-feeds nv-wire-tags" role="group" aria-label="@L["apps.devTags"]">
+            <button type="button" class="nv-chip @(tag is null ? "hot" : null)" @onclick="() => SetTag(null)">@L["apps.tagAll"]</button>
+            @foreach (var item in Tags)
+            {
+                <button type="button" class="nv-chip @(tag == item ? "hot" : null)" @onclick="() => SetTag(item)">@item</button>
+            }
+        </div>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+        else if (loading)
+        {
+            <p class="nv-hn-wait" role="status">@L["apps.devLoading"]</p>
+        }
+        else if (articles.Count == 0)
+        {
+            <p class="nv-home-empty">@(searching ? L["apps.devNoHits"] : L["apps.devEmpty"])</p>
+        }
+        else
+        {
+            <p class="nv-hn-count">@Lead</p>
+            <ol class="nv-hn-list">
+                @foreach (var article in articles)
+                {
+                    <li @key="article.Id" class="nv-hn-item">
+                        <span class="nv-hn-rank">@article.Rank.ToString("00")</span>
+                        <div class="nv-hn-copy">
+                            <a href="@article.Href" target="_blank" rel="noopener noreferrer">@article.Title</a>
+                            <p>
+                                @if (!string.IsNullOrEmpty(article.By))
+                                {
+                                    <span>@article.By</span>
+                                }
+                                @if (article.ReadingMinutes > 0)
+                                {
+                                    <span>@L.T("apps.devRead", article.ReadingMinutes)</span>
+                                }
+                                @foreach (var item in article.Tags)
+                                {
+                                    <span class="nv-wire-tag">@item</span>
+                                }
+                                <time datetime="@article.PostedAt.ToString("O")">@When(article.PostedAt)</time>
+                            </p>
+                        </div>
+                        <div class="nv-hn-meta">
+                            <span>@L.T("apps.devReactions", article.Reactions)</span>
+                            <span class="nv-dev-comments">
+                                <Icon Name="message-circle" />
+                                <span>@article.Comments</span>
+                            </span>
+                        </div>
+                    </li>
+                }
+            </ol>
+            @if (totalPages > 1)
+            {
+                <div class="nv-hn-pages">
+                    <button type="button" disabled="@(page <= 1)" @onclick="() => Go(page - 1)">@L["pager.prev"]</button>
+                    <span>@L.T("pager.status", page, totalPages)</span>
+                    <button type="button" disabled="@(page >= totalPages)" @onclick="() => Go(page + 1)">@L["pager.next"]</button>
+                </div>
+            }
+        }
+    </div>
+    <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["apps.dev"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["apps.dev"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["apps.dev"])"></button>
+</section>
+
+@code {
+    private static readonly string[] Feeds = ["top", "fresh", "rising"];
+    private static readonly string[] Tags = ["javascript", "dotnet", "csharp", "python", "webdev", "security", "devops", "programming"];
+
+    [Parameter] public EventCallback OnRemoved { get; set; }
+
+    private bool loading = true;
+    private string feed = "top";
+    private string? tag;
+    private string draft = "";
+    private string query = "";
+    private string? error;
+    private int page = 1;
+    private int totalPages = 1;
+    private int totalCount;
+    private List<DevArticleDto> articles = [];
+    private CancellationTokenSource? searchCts;
+    private bool laidOut;
+
+    private bool searching => !string.IsNullOrWhiteSpace(query);
+    private string Lead => searching
+        ? L.T("apps.devSearchShown", query, articles.Count)
+        : L.T("apps.devShown", articles.Count);
+
+    protected override async Task OnInitializedAsync() => await Load(false);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (laidOut && !firstRender)
+        {
+            return;
+        }
+
+        laidOut = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.applyDashboard");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    public void Dispose() => searchCts?.Cancel();
+
+    private async Task Remove() => await OnRemoved.InvokeAsync();
+
+    private async Task SetFeed(string next)
+    {
+        if (feed == next)
+        {
+            return;
+        }
+
+        feed = next;
+        page = 1;
+        await Load(false);
+    }
+
+    private async Task SetTag(string? next)
+    {
+        if (tag == next)
+        {
+            return;
+        }
+
+        tag = next;
+        page = 1;
+        await Load(false);
+    }
+
+    private async Task Refresh() => await Load(true);
+
+    private async Task Go(int next)
+    {
+        page = next;
+        await Load(false);
+    }
+
+    private void OnDraft(ChangeEventArgs args)
+    {
+        draft = args.Value?.ToString() ?? "";
+        searchCts?.Cancel();
+        searchCts = new CancellationTokenSource();
+        _ = Debounce(searchCts.Token);
+    }
+
+    private async Task Debounce(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(320, token);
+            await InvokeAsync(async () =>
+            {
+                var next = draft.Trim();
+                if (next == query)
+                {
+                    return;
+                }
+
+                query = next;
+                page = 1;
+                await Load(false);
+                StateHasChanged();
+                laidOut = false;
+            });
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task SearchNow()
+    {
+        searchCts?.Cancel();
+        query = draft.Trim();
+        page = 1;
+        await Load(false);
+        laidOut = false;
+    }
+
+    private async Task ClearSearch()
+    {
+        searchCts?.Cancel();
+        draft = "";
+        query = "";
+        page = 1;
+        await Load(false);
+        laidOut = false;
+    }
+
+    private async Task Load(bool refresh)
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            var result = await Dev.ListAsync(new DevQuery
+            {
+                Feed = feed,
+                Tag = tag,
+                Page = page,
+                PageSize = 8,
+                Refresh = refresh,
+                Search = query
+            });
+            articles = result.Items.ToList();
+            page = result.Page;
+            totalPages = Math.Max(1, result.TotalPages);
+            totalCount = result.TotalCount;
+        }
+        catch (Exception ex)
+        {
+            articles = [];
+            totalCount = 0;
+            totalPages = 1;
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+            laidOut = false;
+        }
+    }
+
+    private string When(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime();
+        var delta = DateTimeOffset.Now - local;
+        if (delta.TotalMinutes < 1) return L["apps.justNow"];
+        if (delta.TotalMinutes < 60) return L.T("apps.minutes", (int)delta.TotalMinutes);
+        if (delta.TotalHours < 24) return L.T("apps.hours", (int)delta.TotalHours);
+        if (delta.TotalDays < 7) return L.T("apps.days", (int)delta.TotalDays);
+        return local.ToString("d MMM", L.Culture);
+    }
+}

@@ -15,6 +15,21 @@ public interface IHackerNewsService
     Task<PagedResult<HackerNewsStoryDto>> ListAsync(HackerNewsQuery query, CancellationToken ct = default);
 }
 
+public interface ILobstersService
+{
+    Task<PagedResult<LobstersStoryDto>> ListAsync(LobstersQuery query, CancellationToken ct = default);
+}
+
+public interface IDevService
+{
+    Task<PagedResult<DevArticleDto>> ListAsync(DevQuery query, CancellationToken ct = default);
+}
+
+public interface IOsvService
+{
+    Task<OsvLookupDto> QueryAsync(OsvQuery query, CancellationToken ct = default);
+}
+
 public interface ITaskService
 {
     Task<PagedResult<TaskDto>> ListAsync(string userId, TaskQuery query, CancellationToken ct = default);

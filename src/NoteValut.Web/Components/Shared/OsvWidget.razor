@@ -1,0 +1,203 @@
+@inject IOsvService Osv
+@inject IJSRuntime JS
+
+<section class="nv-home-block nv-widget nv-hn-widget nv-osv-widget" data-widget="osv">
+    <div class="nv-home-head nv-widget-bar">
+        <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["apps.osv"])">
+            <Icon Name="grip-vertical" />
+        </button>
+        <span class="nv-hn-mark nv-osv-mark" aria-hidden="true">O</span>
+        <h2>@L["apps.osv"]</h2>
+        <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["apps.osv"])" aria-pressed="false">
+            <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+            <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+        </button>
+        <button type="button" class="nv-hn-drop" @onclick="Remove" aria-label="@L["dash.removeOsv"]">
+            <Icon Name="x" />
+        </button>
+    </div>
+    <div class="nv-widget-body">
+        <div class="nv-hn-feeds" role="group" aria-label="@L["apps.osvEcosystems"]">
+            @foreach (var item in Ecosystems)
+            {
+                <button type="button" class="nv-chip @(ecosystem == item ? "hot" : null)" @onclick="() => SetEcosystem(item)">@L[$"apps.osvEco.{item}"]</button>
+            }
+            <button type="button" class="nv-hn-refresh" disabled="@(loading || !queried)" @onclick="Refresh">@L["apps.refresh"]</button>
+        </div>
+
+        <form class="nv-osv-form" @onsubmit="Check" @onsubmit:preventDefault>
+            <label>
+                <span>@L["apps.osvPackage"]</span>
+                <input @bind="packageName" @bind:event="oninput" maxlength="80" autocomplete="off" spellcheck="false" placeholder="@L["apps.osvPackagePh"]" />
+            </label>
+            <label>
+                <span>@L["apps.osvVersion"]</span>
+                <input @bind="version" @bind:event="oninput" maxlength="40" autocomplete="off" spellcheck="false" placeholder="@L["apps.osvVersionPh"]" />
+            </label>
+            <button type="submit" class="nv-btn" disabled="@loading">@L["apps.osvCheck"]</button>
+        </form>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+        else if (loading)
+        {
+            <p class="nv-hn-wait" role="status">@L["apps.osvLoading"]</p>
+        }
+        else if (!queried)
+        {
+            <p class="nv-home-empty">@L["apps.osvIdle"]</p>
+        }
+        else if (items.Count == 0)
+        {
+            <p class="nv-home-empty">@L.T("apps.osvNone", lastPackage)</p>
+        }
+        else
+        {
+            <p class="nv-hn-count">@L.T("apps.osvFound", items.Count, lastPackage)</p>
+            <ol class="nv-hn-list">
+                @foreach (var item in items)
+                {
+                    <li @key="item.Id" class="nv-hn-item nv-osv-item">
+                        <span class="nv-osv-sev @SeverityClass(item.Severity)">@SeverityLabel(item.Severity)</span>
+                        <div class="nv-hn-copy">
+                            <a href="@item.Href" target="_blank" rel="noopener noreferrer">@item.Id</a>
+                            <p>@item.Title</p>
+                            <p>
+                                @foreach (var alias in item.Aliases)
+                                {
+                                    <span>@alias</span>
+                                }
+                                @if (!string.IsNullOrEmpty(item.Fixed))
+                                {
+                                    <span>@L.T("apps.osvFixed", item.Fixed)</span>
+                                }
+                                @if (item.Modified is { } modified)
+                                {
+                                    <time datetime="@modified.ToString("O")">@When(modified)</time>
+                                }
+                            </p>
+                        </div>
+                    </li>
+                }
+            </ol>
+        }
+    </div>
+    <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["apps.osv"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["apps.osv"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["apps.osv"])"></button>
+</section>
+
+@code {
+    private static readonly string[] Ecosystems = ["npm", "nuget", "pypi", "go", "cargo", "maven"];
+
+    [Parameter] public EventCallback OnRemoved { get; set; }
+
+    private bool loading;
+    private bool queried;
+    private string ecosystem = "npm";
+    private string packageName = "";
+    private string version = "";
+    private string lastPackage = "";
+    private string? error;
+    private List<OsvVulnDto> items = [];
+    private bool laidOut;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (laidOut && !firstRender)
+        {
+            return;
+        }
+
+        laidOut = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.applyDashboard");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task Remove() => await OnRemoved.InvokeAsync();
+
+    private async Task SetEcosystem(string next)
+    {
+        if (ecosystem == next)
+        {
+            return;
+        }
+
+        ecosystem = next;
+        if (queried && !string.IsNullOrWhiteSpace(packageName))
+        {
+            await Load(false);
+        }
+    }
+
+    private async Task Refresh() => await Load(true);
+
+    private async Task Check() => await Load(false);
+
+    private async Task Load(bool refresh)
+    {
+        loading = true;
+        error = null;
+        queried = true;
+        lastPackage = packageName.Trim();
+        try
+        {
+            var result = await Osv.QueryAsync(new OsvQuery
+            {
+                Ecosystem = ecosystem,
+                Package = packageName,
+                Version = version,
+                Refresh = refresh
+            });
+            items = result.Items.ToList();
+            lastPackage = string.IsNullOrWhiteSpace(result.Package) ? lastPackage : result.Package;
+        }
+        catch (Exception ex)
+        {
+            items = [];
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+            laidOut = false;
+        }
+    }
+
+    private static string SeverityClass(string? severity) => severity?.ToUpperInvariant() switch
+    {
+        "CRITICAL" => "is-critical",
+        "HIGH" => "is-high",
+        "MODERATE" or "MEDIUM" => "is-mid",
+        "LOW" => "is-low",
+        _ => ""
+    };
+
+    private string SeverityLabel(string? severity) => severity?.ToUpperInvariant() switch
+    {
+        "CRITICAL" => L["apps.osvSev.critical"],
+        "HIGH" => L["apps.osvSev.high"],
+        "MODERATE" or "MEDIUM" => L["apps.osvSev.mid"],
+        "LOW" => L["apps.osvSev.low"],
+        _ => severity ?? "—"
+    };
+
+    private string When(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime();
+        var delta = DateTimeOffset.Now - local;
+        if (delta.TotalDays < 1) return L["apps.justNow"];
+        if (delta.TotalDays < 7) return L.T("apps.days", (int)delta.TotalDays);
+        return local.ToString("d MMM yyyy", L.Culture);
+    }
+}
