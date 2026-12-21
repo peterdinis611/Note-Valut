@@ -1,0 +1,286 @@
+@page "/widgets/{Id:guid}"
+@attribute [Authorize]
+@inject ICustomWidgetService WidgetsApi
+@inject ITaskService TaskApi
+@inject INoteService NotesApi
+@inject IEventService Events
+@inject IHabitService Habits
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(name.Length == 0 ? L["widgets.title"] : name) · Note-Valut</PageTitle>
+
+<div class="nv-main nv-widget-editor">
+    <ConfirmDialog @ref="confirm" />
+    <header class="nv-notes-head">
+        <div>
+            <Icon Name="code" Class="nv-page-icon" />
+            <p class="nv-kicker"><a href="/widgets">@L["widgets.title"]</a></p>
+            <h1 class="nv-title">@L["widgets.editor"]</h1>
+            <p class="nv-notes-lead">@L["widgets.editorLead"]</p>
+        </div>
+        <div class="nv-widget-actions">
+            <button class="nv-ghost" type="button" @onclick="Delete" disabled="@busy">@L["common.delete"]</button>
+            <button class="nv-ghost" type="button" @onclick="Compile" disabled="@busy">@L["widgets.compile"]</button>
+            <button class="nv-btn" type="button" @onclick="Save" disabled="@busy">@L["widgets.save"]</button>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+    else if (!string.IsNullOrEmpty(status))
+    {
+        <p class="nv-settings-saved" role="status">@status</p>
+    }
+
+    @if (missing)
+    {
+        <p class="nv-empty">@L["widgets.gone"]</p>
+    }
+    else if (!loading)
+    {
+        <div class="nv-widget-form">
+            <label>
+                <span>@L["widgets.name"]</span>
+                <input class="nv-input" maxlength="80" @bind="name" @bind:event="oninput" />
+            </label>
+            <label>
+                <span>@L["widgets.replacesLabel"]</span>
+                <select class="nv-select" @bind="replaces">
+                    <option value="">@L["widgets.keepBuiltIn"]</option>
+                    <option value="recent">@L["dash.recent"]</option>
+                    <option value="tasks">@L["dash.tasks"]</option>
+                    <option value="today">@L["dash.onToday"]</option>
+                    <option value="upcoming">@L["dash.coming"]</option>
+                </select>
+            </label>
+            <label class="nv-widget-check">
+                <input type="checkbox" @bind="enabled" />
+                <span>@L["widgets.show"]</span>
+            </label>
+            <label class="nv-widget-upload">
+                <span>@L["widgets.upload"]</span>
+                <InputFile OnChange="Upload" accept=".js,.txt,text/javascript,text/plain" />
+            </label>
+        </div>
+
+        <div class="nv-widget-studio">
+            <label class="nv-widget-code">
+                <span>@L["widgets.code"]</span>
+                <textarea class="nv-input" spellcheck="false" @bind="source" @bind:event="oninput" @bind:after="MarkDirty"></textarea>
+            </label>
+            <div class="nv-widget-preview">
+                <span>@L["widgets.preview"]</span>
+                @if (compiled)
+                {
+                    <iframe class="nv-widget-frame"
+                            title="@L["widgets.preview"]"
+                            sandbox="allow-scripts"
+                            data-frame="preview"
+                            data-source="@source"></iframe>
+                }
+                else
+                {
+                    <p class="nv-empty">@L["widgets.compileFirst"]</p>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ConfirmDialog? confirm;
+    private string name = "";
+    private string source = "";
+    private string replaces = "";
+    private bool enabled = true;
+    private bool compiled;
+    private bool loading = true;
+    private bool missing;
+    private bool busy;
+    private string? error;
+    private string? status;
+    private Dictionary<string, object?> vault = [];
+
+    protected override async Task OnParametersSetAsync() => await Load();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!compiled || loading || missing) return;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutWidgets.mountAll", vault);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var widget = await WidgetsApi.GetAsync(userId, Id);
+            if (widget is null)
+            {
+                missing = true;
+                return;
+            }
+
+            missing = false;
+            name = widget.Name;
+            source = widget.Source;
+            replaces = widget.Replaces ?? "";
+            enabled = widget.Enabled;
+            compiled = widget.Compiled;
+            vault = await BuildVault(userId);
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void MarkDirty()
+    {
+        compiled = false;
+        status = null;
+    }
+
+    private async Task Upload(InputFileChangeEventArgs args)
+    {
+        try
+        {
+            var file = args.File;
+            if (file.Size > 20_000)
+            {
+                error = L["widgets.tooBig"];
+                return;
+            }
+
+            await using var stream = file.OpenReadStream(20_000);
+            using var reader = new StreamReader(stream);
+            source = await reader.ReadToEndAsync();
+            compiled = false;
+            status = L["widgets.uploaded"];
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task<bool> Compile()
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            var result = await JS.InvokeAsync<CompileResult>("noteValutWidgets.compile", source);
+            compiled = result.Ok;
+            status = result.Ok ? L["widgets.compiled"] : null;
+            error = result.Ok ? null : (string.IsNullOrWhiteSpace(result.Message) ? L["widgets.compileFailed"] : result.Message);
+            return result.Ok;
+        }
+        catch (Exception ex)
+        {
+            compiled = false;
+            error = UiError.From(ex);
+            return false;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Save()
+    {
+        if (!compiled && !await Compile())
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var saved = await WidgetsApi.SaveAsync(userId, Id, new SaveCustomWidgetRequest(name, source, string.IsNullOrWhiteSpace(replaces) ? null : replaces, enabled, compiled));
+            if (saved is null)
+            {
+                missing = true;
+                return;
+            }
+
+            status = L["widgets.saved"];
+            error = null;
+            await UiToast.Success(JS, L["toast.widgetSaved"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Delete()
+    {
+        if (confirm is null) return;
+        if (!await confirm.Ask(L["widgets.deleteTitle"], L["widgets.deleteBody"], name)) return;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await WidgetsApi.DeleteAsync(userId, Id);
+            Nav.NavigateTo("/widgets");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task<Dictionary<string, object?>> BuildVault(string userId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var tasks = (await TaskApi.ListAsync(userId, new TaskQuery { PageSize = 40 })).Items;
+        var notes = await NotesApi.ListAsync(userId, new NoteQuery { Limit = 8 });
+        var start = today.ToDateTime(TimeOnly.MinValue);
+        var from = new DateTimeOffset(start, TimeZoneInfo.Local.GetUtcOffset(start));
+        var events = await Events.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(8) });
+        var habits = await Habits.ListForDateAsync(userId, today);
+        return new Dictionary<string, object?>
+        {
+            ["today"] = today.ToString("yyyy-MM-dd"),
+            ["openTasks"] = tasks.Count(t => t.Status != WorkStatus.Done),
+            ["tasks"] = tasks.Select(t => new { id = t.Id, title = t.Title, status = t.Status == WorkStatus.Done ? "done" : t.Status == WorkStatus.InProgress ? "in-progress" : "todo", due = t.DueDate?.ToString("yyyy-MM-dd") }).ToList(),
+            ["notes"] = notes.Select(n => new { id = n.Id, title = n.Title }).ToList(),
+            ["events"] = events.Select(e => new { id = e.Id, title = e.Title, start = e.Start }).ToList(),
+            ["habits"] = habits.Select(h => new { id = h.Id, title = h.Title, done = h.Done }).ToList()
+        };
+    }
+
+    private sealed class CompileResult
+    {
+        public bool Ok { get; set; }
+        public string Message { get; set; } = "";
+    }
+}

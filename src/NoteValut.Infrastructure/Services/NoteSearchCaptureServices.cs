@@ -365,6 +365,129 @@ public sealed class FolderService(NoteValutDbContext db) : IFolderService
         return new FolderDto(folder.Id, folder.Name, folder.ParentId, folder.Kind);
     }
 
+    public async Task<FolderDto?> MoveAsync(string userId, Guid id, Guid? parentId, CancellationToken ct = default)
+    {
+        var folder = await db.Folders.FirstOrDefaultAsync(f => f.UserId == userId && f.Id == id, ct);
+        if (folder is null)
+        {
+            return null;
+        }
+
+        if (parentId == id)
+        {
+            throw new ValidationException("A folder cannot sit inside itself.");
+        }
+
+        if (folder.ParentId == parentId)
+        {
+            return new FolderDto(folder.Id, folder.Name, folder.ParentId, folder.Kind);
+        }
+
+        if (parentId is { } parent)
+        {
+            if (!await db.Folders.AnyAsync(f => f.UserId == userId && f.Id == parent, ct))
+            {
+                throw new ValidationException("That parent folder does not exist.");
+            }
+
+            if (await IsFolderDescendantAsync(userId, parent, id, ct))
+            {
+                throw new ValidationException("A folder cannot sit inside one of its own folders.");
+            }
+
+            await EnsureFolderMoveFitsAsync(userId, id, parent, ct);
+        }
+        else
+        {
+            var height = await FolderHeightAsync(userId, id, ct);
+            if (height > PlannerRules.NestingMax)
+            {
+                throw new ValidationException("Folders can sit at most 8 levels deep.");
+            }
+        }
+
+        var taken = await db.Folders.AnyAsync(
+            f => f.UserId == userId && f.Id != id && f.ParentId == parentId && f.Name.ToLower() == folder.Name.ToLower(),
+            ct);
+        if (taken)
+        {
+            throw new ValidationException("A folder with that name already exists.");
+        }
+
+        folder.ParentId = parentId;
+        folder.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return new FolderDto(folder.Id, folder.Name, folder.ParentId, folder.Kind);
+    }
+
+    private async Task EnsureFolderMoveFitsAsync(string userId, Guid movingId, Guid parentId, CancellationToken ct)
+    {
+        var parentDepth = 0;
+        var current = parentId;
+        var seen = new HashSet<Guid>();
+        while (seen.Add(current))
+        {
+            parentDepth++;
+            var parent = await db.Folders.AsNoTracking()
+                .Where(f => f.UserId == userId && f.Id == current)
+                .Select(f => f.ParentId)
+                .FirstOrDefaultAsync(ct);
+            if (parent is null)
+            {
+                break;
+            }
+
+            current = parent.Value;
+        }
+
+        var height = await FolderHeightAsync(userId, movingId, ct);
+        if (parentDepth + height > PlannerRules.NestingMax)
+        {
+            throw new ValidationException("Folders can sit at most 8 levels deep.");
+        }
+    }
+
+    private async Task<int> FolderHeightAsync(string userId, Guid id, CancellationToken ct)
+    {
+        var children = await db.Folders.AsNoTracking()
+            .Where(f => f.UserId == userId && f.ParentId == id)
+            .Select(f => f.Id)
+            .ToListAsync(ct);
+        var height = 1;
+        foreach (var child in children)
+        {
+            height = Math.Max(height, 1 + await FolderHeightAsync(userId, child, ct));
+        }
+
+        return height;
+    }
+
+    private async Task<bool> IsFolderDescendantAsync(string userId, Guid candidateId, Guid ancestorId, CancellationToken ct)
+    {
+        var current = candidateId;
+        var seen = new HashSet<Guid>();
+        while (seen.Add(current))
+        {
+            if (current == ancestorId)
+            {
+                return true;
+            }
+
+            var parent = await db.Folders.AsNoTracking()
+                .Where(f => f.UserId == userId && f.Id == current)
+                .Select(f => f.ParentId)
+                .FirstOrDefaultAsync(ct);
+            if (parent is null)
+            {
+                return false;
+            }
+
+            current = parent.Value;
+        }
+
+        return true;
+    }
+
     private async Task EnsureFolderDepthAsync(string userId, Guid parentId, CancellationToken ct)
     {
         var depth = 1;

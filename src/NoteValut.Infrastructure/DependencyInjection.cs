@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<INoteService, NoteService>();
         services.AddScoped<IDiagramService, DiagramService>();
+        services.AddScoped<ICustomWidgetService, CustomWidgetService>();
         services.AddScoped<INoteFileService, NoteFileService>();
         services.AddScoped<IFolderService, FolderService>();
         services.AddScoped<ITagService, TagService>();

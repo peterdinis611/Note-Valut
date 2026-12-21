@@ -6,6 +6,7 @@
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@implements IDisposable
 
 <div class="nv-main">
     <Icon Name="folder" Class="nv-page-icon" />
@@ -93,7 +94,20 @@
     private string? error;
     private FolderDialog? folderDialog;
 
-    protected override async Task OnParametersSetAsync()
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        await LoadAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadAsync()
     {
         try
         {
@@ -121,6 +135,8 @@
             await UiToast.Error(JS, error);
         }
     }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 
     private List<FolderDto> Ancestors(FolderDto current)
     {

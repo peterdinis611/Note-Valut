@@ -22,6 +22,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<NoteTag> NoteTags => Set<NoteTag>();
     public DbSet<NoteFile> NoteFiles => Set<NoteFile>();
     public DbSet<Diagram> Diagrams => Set<Diagram>();
+    public DbSet<CustomWidget> CustomWidgets => Set<CustomWidget>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -98,6 +99,14 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasIndex(x => x.UserId);
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.Graph).HasMaxLength(200_000);
+        });
+
+        builder.Entity<CustomWidget>(e =>
+        {
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Source).HasMaxLength(20_000);
+            e.Property(x => x.Replaces).HasMaxLength(16);
         });
 
         builder.Entity<NoteFile>(e =>

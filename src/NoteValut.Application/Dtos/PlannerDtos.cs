@@ -114,6 +114,22 @@ public sealed record CreateDiagramRequest(string Title, string? Template = null)
 
 public sealed record SaveDiagramRequest(string Title, string Graph);
 
+public sealed record CustomWidgetDto(
+    Guid Id,
+    string Name,
+    string Source,
+    string? Replaces,
+    bool Enabled,
+    bool Compiled,
+    DateTimeOffset UpdatedAt);
+
+public sealed record SaveCustomWidgetRequest(
+    string Name,
+    string Source,
+    string? Replaces,
+    bool Enabled,
+    bool Compiled);
+
 public sealed record SaveNoteBlockRequest(Guid? Id, NoteBlockKind Kind, string Text, bool IsChecked, int SortOrder);
 
 public sealed record SaveNoteRequest(string Title, Guid? FolderId, IReadOnlyList<SaveNoteBlockRequest> Blocks, string? Content = null);

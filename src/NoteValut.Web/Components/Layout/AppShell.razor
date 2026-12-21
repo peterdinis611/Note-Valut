@@ -5,6 +5,7 @@
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @implements IDisposable
+@implements IAsyncDisposable
 
 <div class="nv-app @(navOpen ? "nav-open" : null) @(collapsed ? "side-collapsed" : null) @(sideReady ? "side-ready" : null) @(sideMotion ? "side-motion" : null)">
     <button class="nv-menu" type="button" @onclick="() => navOpen = !navOpen" aria-label="@L["nav.openSidebar"]">
@@ -73,6 +74,10 @@
                 <Icon Name="workflow" Class="nv-ico" />
                 <span class="nv-label">@L["nav.diagrams"]</span>
             </NavLink>
+            <NavLink href="/widgets" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.widgets"]">
+                <Icon Name="code" Class="nv-ico" />
+                <span class="nv-label">@L["nav.widgets"]</span>
+            </NavLink>
             <NavLink href="/settings" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.settings"]">
                 <Icon Name="settings" Class="nv-ico" />
                 <span class="nv-label">@L["nav.settings"]</span>
@@ -110,7 +115,7 @@
 
         <div class="nv-side-group">
             <div class="nv-side-group-inner">
-            <div class="nv-section-row">
+            <div class="nv-section-row" data-folder-root>
                 <button class="nv-section" type="button" @onclick="() => foldersOpen = !foldersOpen" aria-expanded="@(foldersOpen ? "true" : "false")">
                     <span>@L["nav.folders"]</span>
                     <Icon Name="chevron-down" Class="@($"nv-chev {(foldersOpen ? "open" : null)}")" />
@@ -245,15 +250,36 @@
             collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
             self = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("noteValut.bindPrefs", self);
+            await BindFolderDrag();
             sideReady = true;
             StateHasChanged();
             return;
         }
 
+        await BindFolderDrag();
         if (sideReady && !sideMotion)
         {
             sideMotion = true;
             StateHasChanged();
+        }
+    }
+
+    private async Task BindFolderDrag()
+    {
+        if (self is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutFolders.bind", self);
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
         }
     }
 
@@ -392,6 +418,7 @@
         path = path.Split('?', '#')[0].Trim('/');
         if (path.StartsWith("notes/", StringComparison.OrdinalIgnoreCase)) return L["crumb.page"];
         if (path.StartsWith("diagrams/", StringComparison.OrdinalIgnoreCase)) return L["crumb.diagram"];
+        if (path.StartsWith("widgets/", StringComparison.OrdinalIgnoreCase)) return L["crumb.widget"];
         if (path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase)) return L["crumb.folder"];
         if (path.StartsWith("tags/", StringComparison.OrdinalIgnoreCase)) return L["crumb.tag"];
         return path switch
@@ -404,6 +431,7 @@
             "tasks" => L["crumb.tasks"],
             "events" => L["crumb.events"],
             "diagrams" => L["crumb.diagrams"],
+            "widgets" => L["crumb.widgets"],
             "settings" => L["crumb.settings"],
             "logs" => L["crumb.logs"],
             _ => L["crumb.workspace"]
@@ -424,10 +452,114 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    [JSInvokable]
+    public async Task ExpandFolder(string folderId)
+    {
+        if (!Guid.TryParse(folderId, out var id))
+        {
+            return;
+        }
+
+        openFolders.Add(id);
+        foldersOpen = true;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public async Task OnFolderDropped(string folderId, string? parentId)
+    {
+        await InvokeAsync(async () =>
+        {
+            sideError = null;
+            try
+            {
+                if (!Guid.TryParse(folderId, out var id))
+                {
+                    return;
+                }
+
+                Guid? parent = null;
+                if (!string.IsNullOrWhiteSpace(parentId))
+                {
+                    if (!Guid.TryParse(parentId, out var parsed))
+                    {
+                        return;
+                    }
+
+                    parent = parsed;
+                }
+
+                var current = folders.FirstOrDefault(f => f.Id == id);
+                if (current is not null && current.ParentId == parent)
+                {
+                    if (parent is { } same)
+                    {
+                        openFolders.Add(same);
+                    }
+
+                    return;
+                }
+
+                var userId = await Auth.RequireUserIdAsync();
+                var moved = await Folders.MoveAsync(userId, id, parent);
+                if (moved is null)
+                {
+                    await UiToast.Error(JS, L["folder.gone"]);
+                    return;
+                }
+
+                if (parent is { } openId)
+                {
+                    openFolders.Add(openId);
+                    foldersOpen = true;
+                }
+
+                await ReloadSidebar();
+                await UiToast.Success(JS, L["toast.folderMoved"]);
+                RefreshOpenFolderPage();
+            }
+            catch (Exception ex)
+            {
+                sideError = UiError.From(ex);
+                await UiToast.Error(JS, sideError);
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private void RefreshOpenFolderPage()
+    {
+        var path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/');
+        if (!path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase) ||
+            !Guid.TryParse(path["folders/".Length..], out _))
+        {
+            return;
+        }
+
+        Nav.NavigateTo($"/{path}?moved={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", replace: true);
+    }
+
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
         locationChanging?.Dispose();
         self?.Dispose();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutFolders.unbind");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        Dispose();
     }
 }

@@ -63,10 +63,20 @@ public sealed class NoteFileOpen : IAsyncDisposable
     public ValueTask DisposeAsync() => Content.DisposeAsync();
 }
 
+public interface ICustomWidgetService
+{
+    Task<IReadOnlyList<CustomWidgetDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<CustomWidgetDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<CustomWidgetDto> CreateAsync(string userId, CancellationToken ct = default);
+    Task<CustomWidgetDto?> SaveAsync(string userId, Guid id, SaveCustomWidgetRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+}
+
 public interface IFolderService
 {
     Task<IReadOnlyList<FolderDto>> ListAsync(string userId, CancellationToken ct = default);
     Task<FolderDto> CreateAsync(string userId, CreateFolderRequest request, CancellationToken ct = default);
+    Task<FolderDto?> MoveAsync(string userId, Guid id, Guid? parentId, CancellationToken ct = default);
 }
 
 public interface ITagService

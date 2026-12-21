@@ -1,0 +1,108 @@
+@page "/widgets"
+@attribute [Authorize]
+@inject ICustomWidgetService WidgetsApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@L["widgets.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main nv-notes">
+    <header class="nv-notes-head">
+        <div>
+            <Icon Name="code" Class="nv-page-icon" />
+            <p class="nv-kicker">@L["widgets.kicker"]</p>
+            <h1 class="nv-title">@L["widgets.title"]</h1>
+            <p class="nv-notes-lead">@L["widgets.lead"]</p>
+        </div>
+        <button class="nv-btn" type="button" @onclick="Create">@L["widgets.new"]</button>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    @if (loading)
+    {
+        <PageReload Label="@L["widgets.loading"]" />
+    }
+    else if (widgets.Count == 0)
+    {
+        <div class="nv-notes-empty">
+            <p>@L["widgets.empty"]</p>
+            <button class="nv-btn" type="button" @onclick="Create">@L["widgets.new"]</button>
+        </div>
+    }
+    else
+    {
+        <div class="nv-widget-list">
+            @foreach (var widget in widgets)
+            {
+                <a class="nv-widget-card" href="@($"/widgets/{widget.Id}")">
+                    <strong>@widget.Name</strong>
+                    <span>@Status(widget)</span>
+                </a>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<CustomWidgetDto> widgets = [];
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            widgets = (await WidgetsApi.ListAsync(userId)).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task Create()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await WidgetsApi.CreateAsync(userId);
+            Nav.NavigateTo($"/widgets/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private string Status(CustomWidgetDto widget)
+    {
+        if (!widget.Compiled) return L["widgets.needsCompile"];
+        if (!widget.Enabled) return L["widgets.hidden"];
+        if (!string.IsNullOrEmpty(widget.Replaces)) return L.T("widgets.replaces", SlotName(widget.Replaces));
+        return L["widgets.onDashboard"];
+    }
+
+    private string SlotName(string slot) => slot switch
+    {
+        "recent" => L["dash.recent"],
+        "tasks" => L["dash.tasks"],
+        "today" => L["dash.onToday"],
+        "upcoming" => L["dash.coming"],
+        _ => slot
+    };
+}

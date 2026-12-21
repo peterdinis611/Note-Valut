@@ -11,10 +11,11 @@
     "motion": "esbuild wwwroot/js/motion.ts --bundle --format=iife --outfile=wwwroot/build/motion.js",
     "files": "esbuild wwwroot/js/files.ts --bundle --format=iife --outfile=wwwroot/build/files.js",
     "diagrams": "esbuild wwwroot/js/diagrams.ts --bundle --format=iife --outfile=wwwroot/build/diagrams.js",
-    "app": "esbuild wwwroot/js/toast.ts wwwroot/js/notevalut.ts wwwroot/js/tasks.ts wwwroot/js/calendar.ts wwwroot/js/icons.ts --bundle --outdir=wwwroot/build --format=iife --target=es2020",
+    "widgets": "esbuild wwwroot/js/widgets.ts --bundle --format=iife --outfile=wwwroot/build/widgets.js",
+    "app": "esbuild wwwroot/js/toast.ts wwwroot/js/notevalut.ts wwwroot/js/tasks.ts wwwroot/js/folders.ts wwwroot/js/calendar.ts wwwroot/js/icons.ts --bundle --outdir=wwwroot/build --format=iife --target=es2020",
     "reconnect": "esbuild Components/Layout/ReconnectModal.razor.ts --format=esm --outfile=Components/Layout/ReconnectModal.razor.js",
     "icons": "node Scripts/build-icons.ts",
-    "js": "npm run icons && npm run typecheck && npm run editor && npm run motion && npm run files && npm run diagrams && npm run app && npm run reconnect"
+    "js": "npm run icons && npm run typecheck && npm run editor && npm run motion && npm run files && npm run diagrams && npm run widgets && npm run app && npm run reconnect"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",

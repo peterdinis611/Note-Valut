@@ -1,0 +1,28 @@
+<section class="nv-home-block nv-widget" data-widget="@Slot">
+    <div class="nv-home-head nv-widget-bar">
+        <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", Widget.Name)">
+            <Icon Name="grip-vertical" />
+        </button>
+        <h2>@Widget.Name</h2>
+        <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", Widget.Name)" aria-pressed="false">
+            <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+            <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+        </button>
+        <a href="@($"/widgets/{Widget.Id}")">@L["widgets.edit"]</a>
+    </div>
+    <div class="nv-widget-body">
+        <iframe class="nv-widget-frame"
+                title="@Widget.Name"
+                sandbox="allow-scripts"
+                data-frame="@Widget.Id"
+                data-source="@Widget.Source"></iframe>
+    </div>
+    <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", Widget.Name)"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", Widget.Name)"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", Widget.Name)"></button>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public CustomWidgetDto Widget { get; set; } = default!;
+    [Parameter, EditorRequired] public string Slot { get; set; } = "";
+}

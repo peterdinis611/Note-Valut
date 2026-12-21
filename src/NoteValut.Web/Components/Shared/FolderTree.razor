@@ -9,7 +9,7 @@ else if (Current is { } folder)
 {
     var kids = Children(folder.Id);
     var open = Opened.Contains(folder.Id);
-    <div class="nv-tree-row" style="--nv-depth:@Depth">
+    <div class="nv-tree-row" style="--nv-depth:@Depth" data-folder-row data-folder-id="@folder.Id" data-parent-id="@(folder.ParentId?.ToString() ?? "")">
         @if (kids.Count > 0)
         {
             <button class="nv-tree-toggle @(open ? "open" : null)" type="button" @onclick="() => OnToggle.InvokeAsync(folder.Id)" aria-expanded="@(open ? "true" : "false")" aria-label="@folder.Name">
@@ -20,7 +20,7 @@ else if (Current is { } folder)
         {
             <span class="nv-tree-spacer" aria-hidden="true"></span>
         }
-        <NavLink href="@($"/folders/{folder.Id}")" class="nv-page" ActiveClass="active" @onclick="OnNavigate" title="@folder.Name">
+        <NavLink href="@($"/folders/{folder.Id}")" class="nv-page" ActiveClass="active" draggable="false" @onclick="OnNavigate" title="@folder.Name">
             <Icon Name="folder" Class="nv-ico" />
             <span class="nv-label">@folder.Name</span>
         </NavLink>

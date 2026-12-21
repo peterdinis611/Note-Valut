@@ -74,6 +74,16 @@ interface NoteValutTasks {
   unbind(): void;
 }
 
+interface NoteValutFolders {
+  bind(ref: DotNetRef): void;
+  unbind(): void;
+}
+
+interface NoteValutWidgets {
+  mountAll(vault: Record<string, unknown>): void;
+  compile(source: string): Promise<{ ok: boolean; message: string }>;
+}
+
 interface DashBox {
   x: number;
   y: number;
@@ -185,6 +195,8 @@ interface Window {
   noteValutToast?: NoteValutToast;
   noteValutIcons?: NoteValutIcons;
   noteValutTasks?: NoteValutTasks;
+  noteValutFolders?: NoteValutFolders;
+  noteValutWidgets?: NoteValutWidgets;
   __nvCaptureRef?: DotNetRef;
   __nvCapture?: (event: KeyboardEvent) => void;
   __nvPrefs?: () => void;

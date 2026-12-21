@@ -345,12 +345,20 @@ const noteValut: NoteValutApi = {
 
     y += place("recent", 0) + gap;
     y += place("tasks", 0) + gap;
-    place("today", 0);
+    const todayHeight = place("today", 0);
+    const upcomingHeight = widgets.find((item) => item.dataset.widget === "upcoming")?.offsetHeight || 0;
     defaults.upcoming = {
       x: half + gap,
       y,
-      h: widgets.find((item) => item.dataset.widget === "upcoming")?.offsetHeight || 0
+      h: upcomingHeight
     };
+    y += Math.max(todayHeight, upcomingHeight) + gap;
+    widgets.forEach((widget) => {
+      const id = widget.dataset.widget || "";
+      if (!id || defaults[id]) return;
+      defaults[id] = { x: 0, y, h: widget.offsetHeight };
+      y += widget.offsetHeight + gap;
+    });
 
     let bottom = 0;
     widgets.forEach((widget) => {

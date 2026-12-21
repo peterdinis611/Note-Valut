@@ -6,6 +6,7 @@
 @inject IHabitService Habits
 @inject INoteService NotesApi
 @inject IFolderService Folders
+@inject ICustomWidgetService CustomWidgets
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
@@ -24,11 +25,16 @@
 
     <div class="nv-board-bar">
         <p>@L["dash.hint"]</p>
-        <button type="button" class="nv-board-reset" @onclick="ResetBoard">@L["dash.reset"]</button>
+        <div class="nv-board-actions">
+            <a href="/widgets">@L["widgets.manage"]</a>
+            <button type="button" class="nv-board-reset" @onclick="ResetBoard">@L["dash.reset"]</button>
+        </div>
     </div>
 
     <div class="nv-board">
     <div class="nv-widget-slot" hidden></div>
+    @if (!Replaced("recent"))
+    {
     <section class="nv-home-block nv-widget" data-widget="recent">
         <div class="nv-home-head nv-widget-bar">
             <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["dash.recent"])">
@@ -67,7 +73,14 @@
         <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["dash.recent"])"></button>
         <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.recent"])"></button>
     </section>
+    }
+    else if (Replacement("recent") is { } recentWidget)
+    {
+        <CustomDashWidget Widget="recentWidget" Slot="recent" />
+    }
 
+    @if (!Replaced("tasks"))
+    {
     <section class="nv-home-block nv-widget" data-widget="tasks">
         <div class="nv-home-head nv-widget-bar">
             <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["dash.tasks"])">
@@ -105,7 +118,14 @@
         <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["dash.tasks"])"></button>
         <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.tasks"])"></button>
     </section>
+    }
+    else if (Replacement("tasks") is { } tasksWidget)
+    {
+        <CustomDashWidget Widget="tasksWidget" Slot="tasks" />
+    }
 
+    @if (!Replaced("today"))
+    {
     <section class="nv-home-block nv-widget" data-widget="today">
             <div class="nv-home-head nv-widget-bar">
                 <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["dash.onToday"])">
@@ -146,7 +166,14 @@
             <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["dash.onToday"])"></button>
             <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.onToday"])"></button>
         </section>
+    }
+    else if (Replacement("today") is { } todayWidget)
+    {
+        <CustomDashWidget Widget="todayWidget" Slot="today" />
+    }
 
+        @if (!Replaced("upcoming"))
+        {
         <section class="nv-home-block nv-widget" data-widget="upcoming">
             <div class="nv-home-head nv-widget-bar">
                 <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["dash.coming"])">
@@ -180,6 +207,16 @@
             <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["dash.coming"])"></button>
             <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.coming"])"></button>
         </section>
+        }
+        else if (Replacement("upcoming") is { } upcomingWidget)
+        {
+            <CustomDashWidget Widget="upcomingWidget" Slot="upcoming" />
+        }
+
+        @foreach (var widget in customWidgets.Where(w => w.Enabled && w.Compiled && string.IsNullOrEmpty(w.Replaces)))
+        {
+            <CustomDashWidget Widget="widget" Slot="@($"custom-{widget.Id}")" />
+        }
     </div>
 </div>
 
@@ -199,6 +236,7 @@
     private List<DayItem> todayItems = [];
     private List<UpcomingItem> upcoming = [];
     private Dictionary<Guid, string> folderNames = [];
+    private List<CustomWidgetDto> customWidgets = [];
 
     private int openToday => todayItems.Count(i => !i.Done);
 
@@ -233,6 +271,7 @@
         try
         {
             await JS.InvokeVoidAsync("noteValut.applyDashboard");
+            await JS.InvokeVoidAsync("noteValutWidgets.mountAll", VaultPayload());
         }
         catch (JSDisconnectedException)
         {
@@ -285,6 +324,7 @@
         habits = (await Habits.ListForDateAsync(userId, today)).ToList();
         notes = (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 6 })).ToList();
         folderNames = (await Folders.ListAsync(userId)).ToDictionary(f => f.Id, f => f.Name);
+        customWidgets = (await CustomWidgets.ListAsync(userId)).ToList();
 
         var localStart = today.ToDateTime(TimeOnly.MinValue);
         var start = new DateTimeOffset(localStart, TimeZoneInfo.Local.GetUtcOffset(localStart));
@@ -380,6 +420,21 @@
 
     public void Dispose() => settleCts?.Cancel();
 
+    private bool Replaced(string slot) => Replacement(slot) is not null;
+
+    private CustomWidgetDto? Replacement(string slot) =>
+        customWidgets.FirstOrDefault(w => w.Enabled && w.Compiled && w.Replaces == slot);
+
+    private Dictionary<string, object?> VaultPayload() => new()
+    {
+        ["today"] = today.ToString("yyyy-MM-dd"),
+        ["openTasks"] = openTasks.Count,
+        ["tasks"] = openTasks.Select(t => new { id = t.Id, title = t.Title, status = StatusKey(t.Status), due = t.DueDate?.ToString("yyyy-MM-dd") }).ToList(),
+        ["notes"] = notes.Select(n => new { id = n.Id, title = n.Title }).ToList(),
+        ["events"] = todayEvents.Concat(weekEvents).Select(e => new { id = e.Id, title = e.Title, start = e.Start }).ToList(),
+        ["habits"] = habits.Select(h => new { id = h.Id, title = h.Title, done = h.Done }).ToList()
+    };
+
     private string FolderName(Guid? id) =>
         id is { } folderId && folderNames.TryGetValue(folderId, out var name) ? name : L["common.vault"];
 
@@ -409,6 +464,13 @@
         WorkStatus.InProgress => L["status.inProgress"],
         WorkStatus.Done => L["status.done"],
         _ => L["status.notStarted"]
+    };
+
+    private static string StatusKey(WorkStatus status) => status switch
+    {
+        WorkStatus.InProgress => "in-progress",
+        WorkStatus.Done => "done",
+        _ => "todo"
     };
 
     private static string StatusClass(WorkStatus status) => status switch
