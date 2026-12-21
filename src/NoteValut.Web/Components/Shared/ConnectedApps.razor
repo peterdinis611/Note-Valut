@@ -1,4 +1,3 @@
-@inject IHackerNewsService HackerNews
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -50,94 +49,30 @@
         </div>
     </div>
 
-    <div class="nv-hn">
-        <header class="nv-hn-head">
-            <div>
-                <p class="nv-kicker">@L["apps.hnKicker"]</p>
-                <h3>@L["apps.hnTitle"]</h3>
-                <p>@Lead</p>
-            </div>
-            <button type="button" class="nv-ghost" disabled="@loading" @onclick="Refresh">@L["apps.refresh"]</button>
-        </header>
-
-        <div class="nv-hn-feeds" role="group" aria-label="@L["apps.feeds"]">
-            @foreach (var item in Feeds)
+    <div class="nv-hn-place @(onDash ? "is-on" : null)">
+        <div class="nv-hn-place-mark" aria-hidden="true">Y</div>
+        <div>
+            <p class="nv-kicker">@L["apps.hnKicker"]</p>
+            <h3>@L["apps.hnTitle"]</h3>
+            <p>@L["apps.placeLead"]</p>
+        </div>
+        <div class="nv-hn-place-actions">
+            @if (onDash)
             {
-                <button type="button" class="nv-chip @(feed == item ? "hot" : null)" @onclick="() => SetFeed(item)">@L[$"apps.feed.{item}"]</button>
+                <a href="/dashboard">@L["apps.openDash"]</a>
+                <button type="button" class="nv-ghost" @onclick="Remove">@L["apps.removeDash"]</button>
+            }
+            else
+            {
+                <button type="button" class="nv-btn" @onclick="Add">@L["apps.addDash"]</button>
             }
         </div>
-
-        @if (!string.IsNullOrEmpty(error))
-        {
-            <p class="nv-error nv-banner" role="alert">@error</p>
-        }
-
-        @if (loading)
-        {
-            <PageReload Label="@L["apps.loading"]" />
-        }
-        else if (stories.Count == 0)
-        {
-            <p class="nv-empty">@L["apps.empty"]</p>
-        }
-        else
-        {
-            <ol class="nv-hn-list">
-                @foreach (var story in stories)
-                {
-                    <li @key="story.Id" class="nv-hn-item">
-                        <span class="nv-hn-rank">@story.Rank.ToString("00")</span>
-                        <div class="nv-hn-copy">
-                            <a href="@story.Href" target="_blank" rel="noopener noreferrer">@story.Title</a>
-                            <p>
-                                @if (!string.IsNullOrEmpty(story.Host))
-                                {
-                                    <span>@story.Host</span>
-                                }
-                                else
-                                {
-                                    <span>@L[$"apps.kind.{story.Kind}"]</span>
-                                }
-                                @if (!string.IsNullOrEmpty(story.By))
-                                {
-                                    <span>@story.By</span>
-                                }
-                                <time datetime="@story.PostedAt.ToString("O")">@When(story.PostedAt)</time>
-                            </p>
-                        </div>
-                        <div class="nv-hn-meta">
-                            <span>@L.T("apps.score", story.Score)</span>
-                            <a href="@story.DiscussionHref" target="_blank" rel="noopener noreferrer">
-                                <Icon Name="message-circle" />
-                                <span>@story.Comments</span>
-                            </a>
-                        </div>
-                    </li>
-                }
-            </ol>
-            <Pager Page="page" TotalPages="totalPages" PageChanged="Go" />
-        }
     </div>
 </section>
 
 @code {
-    private static readonly string[] Feeds = ["top", "new", "best", "ask", "show"];
-
     private bool started;
-    private bool loading = true;
-    private string feed = "top";
-    private string? error;
-    private int page = 1;
-    private int totalPages = 1;
-    private int totalCount;
-    private List<HackerNewsStoryDto> stories = [];
-
-    private string Lead => loading ? L["apps.loading"] : L.T("apps.shown", stories.Count, totalCount);
-
-    protected override async Task OnInitializedAsync()
-    {
-        await Load(false);
-    }
+    private bool onDash;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -149,7 +84,9 @@
         started = true;
         try
         {
+            onDash = await JS.InvokeAsync<bool>("noteValut.hasDashWidget", "hn");
             await JS.InvokeVoidAsync("noteValutMotion.connectedApps");
+            StateHasChanged();
         }
         catch (JSDisconnectedException)
         {
@@ -179,78 +116,15 @@
         }
     }
 
-    private async Task SetFeed(string next)
+    private async Task Add()
     {
-        if (feed == next)
-        {
-            return;
-        }
-
-        feed = next;
-        page = 1;
-        await Load(false);
+        await JS.InvokeVoidAsync("noteValut.setDashWidget", "hn", true);
+        onDash = true;
     }
 
-    private async Task Refresh()
+    private async Task Remove()
     {
-        await Load(true);
-    }
-
-    private async Task Go(int next)
-    {
-        page = next;
-        await Load(false);
-        try
-        {
-            await JS.InvokeVoidAsync("noteValut.scrollStageTop");
-        }
-        catch (JSDisconnectedException)
-        {
-        }
-        catch (InvalidOperationException)
-        {
-        }
-    }
-
-    private async Task Load(bool refresh)
-    {
-        loading = true;
-        error = null;
-        try
-        {
-            var result = await HackerNews.ListAsync(new HackerNewsQuery
-            {
-                Feed = feed,
-                Page = page,
-                PageSize = 20,
-                Refresh = refresh
-            });
-            stories = result.Items.ToList();
-            page = result.Page;
-            totalPages = Math.Max(1, result.TotalPages);
-            totalCount = result.TotalCount;
-        }
-        catch (Exception ex)
-        {
-            stories = [];
-            totalCount = 0;
-            totalPages = 1;
-            error = UiError.From(ex);
-        }
-        finally
-        {
-            loading = false;
-        }
-    }
-
-    private string When(DateTimeOffset value)
-    {
-        var local = value.ToLocalTime();
-        var delta = DateTimeOffset.Now - local;
-        if (delta.TotalMinutes < 1) return L["apps.justNow"];
-        if (delta.TotalMinutes < 60) return L.T("apps.minutes", (int)delta.TotalMinutes);
-        if (delta.TotalHours < 24) return L.T("apps.hours", (int)delta.TotalHours);
-        if (delta.TotalDays < 7) return L.T("apps.days", (int)delta.TotalDays);
-        return local.ToString("d MMM", L.Culture);
+        await JS.InvokeVoidAsync("noteValut.setDashWidget", "hn", false);
+        onDash = false;
     }
 }

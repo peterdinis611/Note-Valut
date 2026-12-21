@@ -67,6 +67,12 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(12);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
         });
+        services.AddHttpClient("HackerNewsSearch", client =>
+        {
+            client.BaseAddress = new Uri("https://hn.algolia.com/api/v1/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
         services.AddScoped<IHackerNewsService, HackerNewsService>();
         return services;
     }

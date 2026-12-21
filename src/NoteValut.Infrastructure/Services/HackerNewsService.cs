@@ -16,6 +16,12 @@ public sealed class HackerNewsService(IHttpClientFactory http, IMemoryCache cach
 
     public async Task<PagedResult<HackerNewsStoryDto>> ListAsync(HackerNewsQuery query, CancellationToken ct = default)
     {
+        var search = query.Search?.Trim();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            return await SearchAsync(search, query, ct);
+        }
+
         var feed = Feeds.Contains(query.Feed) ? query.Feed.Trim().ToLowerInvariant() : "top";
         var pageSize = Math.Clamp(query.PageSize <= 0 ? 20 : query.PageSize, 1, 40);
         var ids = await LoadIdsAsync(feed, query.Refresh, ct);
@@ -35,6 +41,87 @@ public sealed class HackerNewsService(IHttpClientFactory http, IMemoryCache cach
             Page = page,
             PageSize = pageSize,
             TotalCount = total
+        };
+    }
+
+    private async Task<PagedResult<HackerNewsStoryDto>> SearchAsync(string search, HackerNewsQuery query, CancellationToken ct)
+    {
+        if (search.Length > 80)
+        {
+            search = search[..80];
+        }
+
+        var pageSize = Math.Clamp(query.PageSize <= 0 ? 8 : query.PageSize, 1, 20);
+        var page = Math.Max(1, query.Page);
+        var feed = Feeds.Contains(query.Feed) ? query.Feed.Trim().ToLowerInvariant() : "top";
+        var tags = feed switch
+        {
+            "ask" => "ask_hn",
+            "show" => "show_hn",
+            _ => "story"
+        };
+        var key = $"hn:search:{tags}:{page}:{pageSize}:{search.ToLowerInvariant()}";
+        if (!query.Refresh && cache.TryGetValue(key, out PagedResult<HackerNewsStoryDto>? cached) && cached is not null)
+        {
+            return cached;
+        }
+
+        var client = http.CreateClient("HackerNewsSearch");
+        try
+        {
+            var url = $"search?query={Uri.EscapeDataString(search)}&tags={tags}&page={page - 1}&hitsPerPage={pageSize}";
+            var payload = await client.GetFromJsonAsync<AlgoliaSearch>(url, ct) ?? new AlgoliaSearch();
+            var items = payload.Hits
+                .Select((hit, index) => MapHit(hit, (page - 1) * pageSize + index + 1))
+                .Where(story => story is not null)
+                .Cast<HackerNewsStoryDto>()
+                .ToList();
+            var result = new PagedResult<HackerNewsStoryDto>
+            {
+                Items = items,
+                Page = Math.Clamp(page, 1, Math.Max(1, payload.NbPages)),
+                PageSize = pageSize,
+                TotalCount = Math.Min(payload.NbHits, Math.Max(payload.NbPages, 1) * pageSize)
+            };
+            cache.Set(key, result, TimeSpan.FromMinutes(1));
+            return result;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or NotSupportedException)
+        {
+            throw new InvalidOperationException("Hacker News could not be loaded.", ex);
+        }
+    }
+
+    private static HackerNewsStoryDto? MapHit(AlgoliaHit hit, int rank)
+    {
+        if (!int.TryParse(hit.ObjectId, out var id) || string.IsNullOrWhiteSpace(hit.Title))
+        {
+            return null;
+        }
+
+        var discussion = $"https://news.ycombinator.com/item?id={id}";
+        var href = discussion;
+        string? host = null;
+        if (Uri.TryCreate(hit.Url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            href = uri.ToString();
+            host = uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host;
+        }
+
+        return new HackerNewsStoryDto
+        {
+            Id = id,
+            Rank = rank,
+            Title = WebUtility.HtmlDecode(hit.Title).Trim(),
+            Href = href,
+            DiscussionHref = discussion,
+            Host = host,
+            By = string.IsNullOrWhiteSpace(hit.Author) ? null : hit.Author,
+            Score = hit.Points ?? 0,
+            Comments = hit.NumComments ?? 0,
+            PostedAt = hit.CreatedAtI is > 0 ? DateTimeOffset.FromUnixTimeSeconds(hit.CreatedAtI.Value) : DateTimeOffset.UtcNow,
+            Kind = "story"
         };
     }
 
@@ -131,5 +218,26 @@ public sealed class HackerNewsService(IHttpClientFactory http, IMemoryCache cach
         public string? Url { get; set; }
         public int? Score { get; set; }
         public int? Descendants { get; set; }
+    }
+
+    private sealed class AlgoliaSearch
+    {
+        public List<AlgoliaHit> Hits { get; set; } = [];
+        public int NbHits { get; set; }
+        public int NbPages { get; set; }
+    }
+
+    private sealed class AlgoliaHit
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("objectID")]
+        public string? ObjectId { get; set; }
+        public string? Title { get; set; }
+        public string? Url { get; set; }
+        public string? Author { get; set; }
+        public int? Points { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("num_comments")]
+        public int? NumComments { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("created_at_i")]
+        public long? CreatedAtI { get; set; }
     }
 }

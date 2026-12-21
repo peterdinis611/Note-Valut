@@ -6,6 +6,7 @@ public sealed class HackerNewsQuery
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
     public bool Refresh { get; set; }
+    public string? Search { get; set; }
 }
 
 public sealed class HackerNewsStoryDto

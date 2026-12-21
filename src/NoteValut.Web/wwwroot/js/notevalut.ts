@@ -224,6 +224,26 @@ const noteValut: NoteValutApi = {
     window.addEventListener("scroll", hide, true);
     window.addEventListener("resize", hide);
   },
+  hasDashWidget(id) {
+    try {
+      const stored = JSON.parse(localStorage.getItem("nv-dash-widgets") || "[]") as unknown;
+      return Array.isArray(stored) && stored.includes(id);
+    } catch {
+      return false;
+    }
+  },
+  setDashWidget(id, on) {
+    const stored = (() => {
+      try {
+        const value = JSON.parse(localStorage.getItem("nv-dash-widgets") || "[]") as unknown;
+        return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+      } catch {
+        return [] as string[];
+      }
+    })();
+    const next = on ? [...new Set([...stored, id])] : stored.filter((item) => item !== id);
+    localStorage.setItem("nv-dash-widgets", JSON.stringify(next));
+  },
   applyDashboard() {
     const board = document.querySelector(".nv-board") as HTMLElement | null;
     if (!board) return;

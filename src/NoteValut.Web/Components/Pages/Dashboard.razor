@@ -26,10 +26,32 @@
     <div class="nv-board-bar">
         <p>@L["dash.hint"]</p>
         <div class="nv-board-actions">
+            <button type="button" class="nv-board-add" aria-expanded="@(pickerOpen ? "true" : "false")" @onclick="TogglePicker">@L["dash.addWidget"]</button>
             <a href="/widgets">@L["widgets.manage"]</a>
             <button type="button" class="nv-board-reset" @onclick="ResetBoard">@L["dash.reset"]</button>
         </div>
     </div>
+
+    @if (pickerOpen)
+    {
+        <div class="nv-dash-catalog" role="dialog" aria-label="@L["dash.addWidget"]">
+            <article class="nv-dash-offer @(hnOnDash ? "is-on" : null)">
+                <span class="nv-hn-mark">Y</span>
+                <div>
+                    <strong>@L["apps.hn"]</strong>
+                    <p>@L["dash.hnOffer"]</p>
+                </div>
+                @if (hnOnDash)
+                {
+                    <button type="button" class="nv-ghost" @onclick="RemoveHn">@L["apps.removeDash"]</button>
+                }
+                else
+                {
+                    <button type="button" class="nv-btn" @onclick="AddHn">@L["apps.addDash"]</button>
+                }
+            </article>
+        </div>
+    }
 
     <div class="nv-board">
     <div class="nv-widget-slot" hidden></div>
@@ -217,6 +239,11 @@
         {
             <CustomDashWidget Widget="widget" Slot="@($"custom-{widget.Id}")" />
         }
+
+        @if (hnOnDash)
+        {
+            <HackerNewsWidget OnRemoved="RemoveHn" />
+        }
     </div>
 </div>
 
@@ -224,6 +251,9 @@
     private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private string displayName = "";
     private bool settled;
+    private bool hnOnDash;
+    private bool pickerOpen;
+    private bool dashReady;
     private Guid? leavingId;
     private string? popKey;
     private CancellationTokenSource? settleCts;
@@ -268,6 +298,26 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender && !dashReady)
+        {
+            try
+            {
+                hnOnDash = await JS.InvokeAsync<bool>("noteValut.hasDashWidget", "hn");
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            dashReady = true;
+            if (hnOnDash)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+
         try
         {
             await JS.InvokeVoidAsync("noteValut.applyDashboard");
@@ -293,6 +343,21 @@
     private async Task ResetBoard()
     {
         await JS.InvokeVoidAsync("noteValut.resetDashboard");
+    }
+
+    private void TogglePicker() => pickerOpen = !pickerOpen;
+
+    private async Task AddHn()
+    {
+        await JS.InvokeVoidAsync("noteValut.setDashWidget", "hn", true);
+        hnOnDash = true;
+        pickerOpen = false;
+    }
+
+    private async Task RemoveHn()
+    {
+        await JS.InvokeVoidAsync("noteValut.setDashWidget", "hn", false);
+        hnOnDash = false;
     }
 
     private string? error;

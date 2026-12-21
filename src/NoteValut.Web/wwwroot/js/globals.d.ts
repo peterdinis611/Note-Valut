@@ -147,6 +147,8 @@ interface NoteValutApi {
   bindSideTips(): void;
   applyDashboard(): void;
   resetDashboard(): void;
+  hasDashWidget(id: string): boolean;
+  setDashWidget(id: string, on: boolean): void;
   readDashboard(): DashLayout | null;
   saveDashboard(board: HTMLElement): void;
   readRestore(widget: HTMLElement): DashPos | null;

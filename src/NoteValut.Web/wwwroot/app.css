@@ -7988,6 +7988,274 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
     display: none;
   }
 }
+.nv-board-add {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nv-board-add:hover {
+  color: #ff6600;
+}
+.nv-dash-catalog {
+  margin: 0 0 18px;
+}
+.nv-dash-offer {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid #ff6600;
+  @supports (color: color-mix(in lab, red, red)) {
+    border: 1px solid color-mix(in srgb, #ff6600 34%, var(--line));
+  }
+  border-radius: 16px;
+  background: linear-gradient(135deg, #ff6600, var(--bg) 42%), repeating-linear-gradient(-18deg, transparent, transparent 11px, color-mix(in srgb, #ff6600 8%, transparent) 12px);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(135deg, color-mix(in srgb, #ff6600 12%, var(--bg)), var(--bg) 42%), repeating-linear-gradient(-18deg, transparent, transparent 11px, color-mix(in srgb, #ff6600 8%, transparent) 12px);
+  }
+}
+.nv-dash-offer.is-on {
+  border-style: solid;
+}
+.nv-dash-offer .nv-hn-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #ff6600;
+  color: #fff;
+}
+.nv-dash-offer strong {
+  display: block;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.nv-dash-offer p {
+  margin: 2px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+.nv-hn-widget .nv-hn-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #ff6600;
+  color: #fff;
+  font-size: 13px;
+}
+.nv-hn-drop {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+.nv-hn-drop:hover, .nv-hn-drop:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.nv-hn-drop svg {
+  width: 15px;
+  height: 15px;
+}
+.nv-hn-widget .nv-widget-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nv-hn-find {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 82%, #ff6600 6%);
+  }
+}
+.nv-hn-find svg {
+  width: 15px;
+  height: 15px;
+  color: #ff6600;
+}
+.nv-hn-find input {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+.nv-hn-clear, .nv-hn-refresh {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--mute);
+  font-size: 12px;
+  cursor: pointer;
+}
+.nv-hn-clear:hover, .nv-hn-refresh:hover {
+  color: var(--text);
+}
+.nv-hn-widget .nv-hn-feeds {
+  margin: 0;
+}
+.nv-hn-widget .nv-chip.hot {
+  background: #ff6600;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #ff6600 16%, var(--bg));
+  }
+  color: var(--text);
+}
+.nv-hn-refresh {
+  margin-left: auto;
+}
+.nv-hn-wait, .nv-hn-count {
+  margin: 0;
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.nv-hn-widget .nv-hn-list {
+  margin: 0;
+}
+.nv-hn-widget .nv-hn-item {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px 0;
+}
+.nv-hn-widget .nv-hn-rank {
+  font-size: 16px;
+}
+.nv-hn-widget .nv-hn-copy a {
+  font-size: 14px;
+}
+.nv-hn-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  color: var(--mute);
+  font-size: 12px;
+}
+.nv-hn-pages button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.nv-hn-pages button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.nv-hn-place {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  margin-top: 22px;
+  padding: 18px 18px 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(90deg, #ff6600, var(--bg) 38%);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(90deg, color-mix(in srgb, #ff6600 10%, var(--bg)), var(--bg) 38%);
+  }
+}
+.nv-hn-place.is-on {
+  border-color: #ff6600;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-color: color-mix(in srgb, #ff6600 40%, var(--line));
+  }
+}
+.nv-hn-place-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: #ff6600;
+  color: #fff;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 28px;
+  font-weight: 700;
+}
+.nv-hn-place h3 {
+  margin: 2px 0 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.nv-hn-place p:last-child {
+  margin: 6px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+}
+.nv-hn-place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.nv-hn-place-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: #37352f;
+  color: #fff;
+  font-weight: 500;
+  text-decoration: none;
+}
+html.dark .nv-hn-place-actions a {
+  background: #e3e2e0;
+  color: #191919;
+}
+@media (max-width: 720px) {
+  .nv-dash-offer, .nv-hn-place {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .nv-dash-offer .nv-btn, .nv-dash-offer .nv-ghost, .nv-hn-place-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .nv-hn-widget .nv-hn-item {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .nv-hn-widget .nv-hn-meta {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+  }
+}
 @property --tw-rotate-x {
   syntax: "*";
   inherits: false;
