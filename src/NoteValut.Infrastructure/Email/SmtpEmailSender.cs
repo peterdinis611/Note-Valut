@@ -68,14 +68,24 @@ public sealed class SmtpEmailSender(
 
     private static string RenderPickup(MailMessage mail, AppEmailMessage message)
     {
+        var boundary = "nv-" + Guid.NewGuid().ToString("N");
         return
             $"From: {mail.From}\r\n" +
             $"To: {message.To}\r\n" +
             $"Subject: {message.Subject}\r\n" +
             "MIME-Version: 1.0\r\n" +
+            $"Content-Type: multipart/alternative; boundary=\"{boundary}\"\r\n" +
+            "\r\n" +
+            $"--{boundary}\r\n" +
             "Content-Type: text/plain; charset=utf-8\r\n" +
             "\r\n" +
             message.TextBody +
-            "\r\n";
+            "\r\n" +
+            $"--{boundary}\r\n" +
+            "Content-Type: text/html; charset=utf-8\r\n" +
+            "\r\n" +
+            message.HtmlBody +
+            "\r\n" +
+            $"--{boundary}--\r\n";
     }
 }

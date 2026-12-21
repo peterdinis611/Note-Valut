@@ -27,6 +27,12 @@
   --health: #0f7b6c;
   --shadow: 0 1px 2px rgba(15, 15, 15, 0.06);
   --shadow-float: 0 8px 24px rgba(15, 15, 15, 0.08), 0 1px 2px rgba(15, 15, 15, 0.06);
+  --code-keyword: #0b6f8f;
+  --code-string: #0f7b6c;
+  --code-comment: #8a8478;
+  --code-number: #9a4d12;
+  --code-fn: #3d4f8f;
+  --code-meta: #8a4b2f;
   --radius: 4px;
   --radius-card: 8px;
   --side: 248px;
@@ -53,6 +59,12 @@ html.dark {
   --health: #4dab9a;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.36);
+  --code-keyword: #7ec8e3;
+  --code-string: #7dcea0;
+  --code-comment: #8d8b86;
+  --code-number: #e0b15a;
+  --code-fn: #f2c98a;
+  --code-meta: #e0a07a;
 }
 
 :root { color-scheme: light; }
@@ -3972,11 +3984,19 @@ body.nv-kanban-drag .nv-kanban-card { cursor: grabbing; user-select: none; }
 }
 .nv-prose pre {
   margin: 0.8em 0;
-  padding: 12px;
+  padding: 14px 16px;
   overflow: auto;
+  border: 1px solid var(--line);
+  border-left: 3px solid #c44a3a;
   border-radius: 6px;
-  background: var(--bg-soft);
+  background: color-mix(in srgb, var(--bg-soft) 82%, #f6f1e6);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-size: 13px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+html.dark .nv-prose pre {
+  background: #161616;
 }
 .nv-prose code {
   padding: 0.1em 0.3em;
@@ -3984,7 +4004,45 @@ body.nv-kanban-drag .nv-kanban-card { cursor: grabbing; user-select: none; }
   background: var(--bg-soft);
   font-size: 0.92em;
 }
-.nv-prose pre code { padding: 0; background: transparent; }
+.nv-prose pre code {
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--text);
+}
+.nv-prose .hljs-keyword,
+.nv-prose .hljs-literal,
+.nv-prose .hljs-built_in,
+.nv-prose .hljs-selector-tag,
+.nv-prose .hljs-selector-class,
+.nv-prose .hljs-selector-id { color: var(--code-keyword); }
+.nv-prose .hljs-string,
+.nv-prose .hljs-regexp,
+.nv-prose .hljs-template-variable,
+.nv-prose .hljs-addition { color: var(--code-string); }
+.nv-prose .hljs-comment,
+.nv-prose .hljs-quote { color: var(--code-comment); font-style: italic; }
+.nv-prose .hljs-number,
+.nv-prose .hljs-symbol,
+.nv-prose .hljs-bullet { color: var(--code-number); }
+.nv-prose .hljs-title,
+.nv-prose .hljs-title.function_,
+.nv-prose .hljs-title.class_,
+.nv-prose .hljs-section,
+.nv-prose .hljs-name { color: var(--code-fn); }
+.nv-prose .hljs-attr,
+.nv-prose .hljs-attribute,
+.nv-prose .hljs-property,
+.nv-prose .hljs-variable,
+.nv-prose .hljs-params,
+.nv-prose .hljs-type { color: var(--text); }
+.nv-prose .hljs-meta,
+.nv-prose .hljs-doctag,
+.nv-prose .hljs-link { color: var(--code-meta); }
+.nv-prose .hljs-punctuation,
+.nv-prose .hljs-operator { color: var(--mute); }
+.nv-prose .hljs-deletion { color: #a33b32; }
+html.dark .nv-prose .hljs-deletion { color: #e08a82; }
 .nv-prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .nv-prose mark { background: rgba(255, 212, 0, 0.35); color: inherit; }
 .nv-prose sub, .nv-prose sup { font-size: 0.75em; }
@@ -4148,7 +4206,88 @@ html.dark .nv-prose ul[data-type="taskList"] li[data-checked="true"] input[type=
 }
 
 .nv-table-bar[hidden],
+.nv-code-lang[hidden],
+.nv-code-lang-pop[hidden],
+.nv-code-lang-empty[hidden],
 .nv-swatches[hidden] { display: none; }
+
+.nv-code-lang {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg-soft);
+}
+
+.nv-code-lang > span {
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.nv-code-lang > button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.nv-code-lang > button:hover { background: var(--bg-hover); }
+
+.nv-code-lang-pop {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 6px);
+  left: 10px;
+  display: grid;
+  gap: 8px;
+  width: min(280px, calc(100vw - 32px));
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-float);
+}
+
+.nv-code-lang-list {
+  display: grid;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.nv-code-lang-list button {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nv-code-lang-list button[hidden] { display: none; }
+.nv-code-lang-list button:hover,
+.nv-code-lang-list button.on { background: var(--bg-hover); }
+
+.nv-code-lang-empty {
+  margin: 0;
+  color: var(--mute);
+  font-size: 12px;
+}
 
 .nv-table-bar button {
   min-height: 28px;
@@ -4824,6 +4963,8 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
   .nv-editor-sheet { padding: 24px 16px 40px; }
   .nv-editor-delete span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .nv-table-bar { padding: 6px 12px; }
+  .nv-code-lang { padding: 6px 10px; }
+  .nv-code-lang-pop { left: 10px; }
   .nv-swatches { right: 12px; }
   .nv-editor-chars { display: none; }
   .nv-editor-crumb { max-width: 42vw; }
@@ -5554,6 +5695,33 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
 }
 
 .nv-pdf-export img { max-width: 100%; }
+.nv-pdf-export pre {
+  margin: 12px 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid rgba(31, 31, 31, 0.14);
+  border-left: 3px solid #c44a3a;
+  border-radius: 6px;
+  background: #f6f1e6;
+  color: #1f1f1f;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.nv-pdf-export .hljs-keyword,
+.nv-pdf-export .hljs-literal,
+.nv-pdf-export .hljs-built_in,
+.nv-pdf-export .hljs-selector-tag { color: #0b6f8f; }
+.nv-pdf-export .hljs-string,
+.nv-pdf-export .hljs-regexp { color: #0f7b6c; }
+.nv-pdf-export .hljs-comment,
+.nv-pdf-export .hljs-quote { color: #8a8478; font-style: italic; }
+.nv-pdf-export .hljs-number { color: #9a4d12; }
+.nv-pdf-export .hljs-title,
+.nv-pdf-export .hljs-name { color: #3d4f8f; }
+.nv-pdf-export .hljs-punctuation,
+.nv-pdf-export .hljs-operator { color: #787774; }
 
 @media (max-width: 720px) {
   .nv-files { margin-top: 22px; }

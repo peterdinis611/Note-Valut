@@ -251,6 +251,17 @@ else if (note is not null)
                 <button type="button" data-cmd="color" aria-label="@L["editor.color"]"><Icon Name="palette" /></button>
                 <button type="button" data-cmd="link" aria-label="@L["editor.link"]"><Icon Name="link" /></button>
             </div>
+            <div class="nv-code-lang" data-code-lang hidden>
+                <span>@L["editor.codeLanguage"]</span>
+                <button type="button" data-code-lang-toggle aria-haspopup="listbox" aria-expanded="false">
+                    <span data-code-lang-label>@L["editor.codeAuto"]</span>
+                </button>
+                <div class="nv-code-lang-pop" data-code-lang-menu hidden>
+                    <input class="nv-input" type="search" data-code-lang-search placeholder="@L["editor.codeSearch"]" aria-label="@L["editor.codeSearch"]" autocomplete="off" />
+                    <div class="nv-code-lang-list" data-code-lang-list role="listbox"></div>
+                    <p class="nv-code-lang-empty" data-code-lang-empty hidden>@L["editor.codeNone"]</p>
+                </div>
+            </div>
             <div data-editor-host></div>
             <p class="nv-editor-hint">@L["editor.hint"]</p>
             <FileUploader Files="files"

@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
@@ -66,44 +65,18 @@ public sealed class AccountMailer(
     {
         public static Copy For(string lang, string name, string link)
         {
-            var safeName = WebUtility.HtmlEncode(name);
-            var safeLink = WebUtility.HtmlEncode(link);
             if (lang == "sk")
             {
                 return new Copy(
                     "Potvrďte účet Note-Valut",
-                    RenderHtml(
-                        "Potvrďte účet",
-                        $"Ahoj {safeName},",
-                        "kliknite na tlačidlo a účet sa odomkne. Kým e-mail nepotvrdíte, do priestoru sa nedostanete.",
-                        "Potvrdiť účet",
-                        safeLink,
-                        "Ak ste účet nezakladali, túto správu ignorujte."),
+                    AccountEmailTemplate.Confirmation(lang, name, link),
                     $"Ahoj {name},\n\nPotvrďte účet Note-Valut týmto odkazom:\n{link}\n\nKým e-mail nepotvrdíte, do priestoru sa nedostanete.\n\nAk ste účet nezakladali, túto správu ignorujte.\n");
             }
 
             return new Copy(
                 "Confirm your Note-Valut account",
-                RenderHtml(
-                    "Confirm your account",
-                    $"Hi {safeName},",
-                    "Use the button to unlock the workspace. Until this email is confirmed, the vault stays closed.",
-                    "Confirm account",
-                    safeLink,
-                    "If you did not create this account, ignore this message."),
+                AccountEmailTemplate.Confirmation(lang, name, link),
                 $"Hi {name},\n\nConfirm your Note-Valut account with this link:\n{link}\n\nUntil this email is confirmed, the vault stays closed.\n\nIf you did not create this account, ignore this message.\n");
         }
-
-        private static string RenderHtml(string title, string hello, string lead, string action, string link, string ignore) =>
-            "<!DOCTYPE html><html><body style=\"margin:0;padding:32px;background:#f4efe6;color:#1a1714;font-family:Georgia,serif;\">" +
-            "<div style=\"max-width:480px;margin:0 auto;padding:28px;border:1px solid #ddd4c6;border-radius:8px 18px 8px 18px;background:#fffaf3;\">" +
-            "<p style=\"margin:0 0 8px;font-family:Figtree,Helvetica,sans-serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8a8176;\">Note-Valut</p>" +
-            $"<h1 style=\"margin:0 0 16px;font-size:28px;letter-spacing:-.04em;\">{title}</h1>" +
-            $"<p style=\"margin:0 0 12px;font-family:Figtree,Helvetica,sans-serif;line-height:1.5;\">{hello}</p>" +
-            $"<p style=\"margin:0 0 24px;font-family:Figtree,Helvetica,sans-serif;line-height:1.5;\">{lead}</p>" +
-            $"<p style=\"margin:0 0 24px;\"><a href=\"{link}\" style=\"display:inline-block;padding:12px 18px;border-radius:999px;background:#1a1714;color:#fffaf3;text-decoration:none;font-family:Figtree,Helvetica,sans-serif;font-weight:700;\">{action}</a></p>" +
-            $"<p style=\"margin:0 0 12px;font-family:Figtree,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#8a8176;word-break:break-all;\">{link}</p>" +
-            $"<p style=\"margin:0;font-family:Figtree,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#8a8176;\">{ignore}</p>" +
-            "</div></body></html>";
     }
 }

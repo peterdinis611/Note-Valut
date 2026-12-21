@@ -222,4 +222,17 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/dev/email-preview", (HttpContext http) =>
+    {
+        var lang = NoteValut.Web.Localization.LocaleCookie.Read(http);
+        var html = NoteValut.Web.Auth.AccountEmailTemplate.Confirmation(
+            lang,
+            lang == "sk" ? "Hana" : "Hannah",
+            "http://localhost:5269/account/confirm-email?userId=preview&token=preview");
+        return Results.Content(html, "text/html; charset=utf-8");
+    });
+}
+
 app.Run();

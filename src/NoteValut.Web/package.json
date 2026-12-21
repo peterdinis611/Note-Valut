@@ -28,6 +28,7 @@
     "@tanstack/hotkeys": "^1.1.0",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-character-count": "^3.35.3",
+    "@tiptap/extension-code-block-lowlight": "^3.35.3",
     "@tiptap/extension-color": "^3.35.3",
     "@tiptap/extension-highlight": "^3.35.3",
     "@tiptap/extension-image": "^3.35.3",
@@ -50,6 +51,7 @@
     "fuse.js": "^7.5.0",
     "highlight.js": "^11.13.0",
     "html2pdf.js": "^0.14.0",
+    "lowlight": "^3.3.0",
     "lucide": "^1.94.0",
     "pdfjs-dist": "^6.5.438",
     "xlsx": "^0.18.5"

@@ -32,6 +32,7 @@ interface NoteValutEditor {
   html(): string;
   words(): number;
   insertImage(src: string, alt?: string): void;
+  paintCode(root: ParentNode): void;
 }
 
 interface NoteValutFile {

@@ -528,6 +528,7 @@ async function exportPdf(title: string, html: string) {
   heading.textContent = title || window.nvT("js.untitled");
   const body = document.createElement("div");
   body.innerHTML = html || "<p></p>";
+  window.noteValutEditor?.paintCode(body);
   sheet.append(heading, body);
   document.body.append(sheet);
   const safe = (title || "page").replace(/[\\/:*?"<>|]+/g, " ").trim() || "page";

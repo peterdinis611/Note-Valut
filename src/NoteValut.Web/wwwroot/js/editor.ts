@@ -12,6 +12,51 @@ import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
 import Typography from "@tiptap/extension-typography";
 import CharacterCount from "@tiptap/extension-character-count";
+import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
+import { all, createLowlight } from "lowlight";
+
+const lowlight = createLowlight(all);
+const codeLanguages = lowlight.listLanguages().slice().sort((a, b) => a.localeCompare(b));
+const languageAliases: Record<string, string> = {
+  js: "javascript",
+  ts: "typescript",
+  py: "python",
+  cs: "csharp",
+  "c#": "csharp",
+  html: "xml",
+  htm: "xml",
+  sh: "bash",
+  shell: "bash",
+  yml: "yaml",
+  md: "markdown",
+  rs: "rust",
+  rb: "ruby",
+  kt: "kotlin",
+  golang: "go"
+};
+const languageNames: Record<string, string> = {
+  bash: "Bash",
+  c: "C",
+  cpp: "C++",
+  csharp: "C#",
+  css: "CSS",
+  go: "Go",
+  java: "Java",
+  javascript: "JavaScript",
+  json: "JSON",
+  kotlin: "Kotlin",
+  markdown: "Markdown",
+  php: "PHP",
+  plaintext: "Plain text",
+  python: "Python",
+  ruby: "Ruby",
+  rust: "Rust",
+  sql: "SQL",
+  swift: "Swift",
+  typescript: "TypeScript",
+  xml: "HTML / XML",
+  yaml: "YAML"
+};
 
 const textColors = [
   { key: "js.colorDefault", value: "" },
@@ -95,6 +140,8 @@ const state: {
   bubble: HTMLElement | null;
   toolbar: Element | null;
   tableBar: HTMLElement | null;
+  codeBar: HTMLElement | null;
+  codeMenu: HTMLElement | null;
   palette: HTMLElement | null;
   chromeAbort: AbortController | null;
 } = {
@@ -107,6 +154,8 @@ const state: {
   bubble: null,
   toolbar: null,
   tableBar: null,
+  codeBar: null,
+  codeMenu: null,
   palette: null,
   chromeAbort: null
 };
@@ -178,6 +227,7 @@ function renderToolbar() {
   });
 
   if (state.tableBar) state.tableBar.hidden = !editor.isActive("table");
+  renderCodeBar();
 
   const style = state.root?.querySelector("[data-style-label]");
   if (style) {
@@ -496,12 +546,177 @@ function fillPalette(menu: Element | null, items: { key: string; value: string }
   });
 }
 
+function languageLabel(id: string) {
+  if (id === "plaintext") return window.nvT("js.codePlain");
+  return languageNames[id] || id;
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch] ?? ch);
+}
+
+type HastNode = {
+  type: string;
+  value?: string;
+  tagName?: string;
+  properties?: { className?: string[] };
+  children?: HastNode[];
+};
+
+function hastHtml(node: HastNode): string {
+  if (node.type === "text") return escapeHtml(node.value || "");
+  const inner = (node.children || []).map(hastHtml).join("");
+  if (node.type === "root" || !node.tagName) return inner;
+  const cls = node.properties?.className?.join(" ") || "";
+  return cls ? `<span class="${escapeHtml(cls)}">${inner}</span>` : inner;
+}
+
+function languageOf(code: Element) {
+  const named = [...code.classList].find((name) => name.startsWith("language-"));
+  return named ? named.slice("language-".length) : "";
+}
+
+function paintCode(root: ParentNode) {
+  root.querySelectorAll("pre code").forEach((node) => {
+    if (!(node instanceof HTMLElement)) return;
+    const text = node.textContent || "";
+    const language = languageOf(node);
+    try {
+      const tree = language && lowlight.registered(language)
+        ? lowlight.highlight(language, text)
+        : lowlight.highlightAuto(text);
+      node.innerHTML = hastHtml(tree as HastNode);
+      node.classList.add("hljs");
+    } catch {
+      node.textContent = text;
+    }
+  });
+}
+
+function activeCodeLanguage() {
+  const editor = state.editor;
+  if (!editor?.isActive("codeBlock")) return "";
+  return String(editor.getAttributes("codeBlock").language || "");
+}
+
+function detectedCodeLanguage() {
+  const editor = state.editor;
+  if (!editor?.isActive("codeBlock")) return "";
+  const text = editor.state.selection.$from.parent.textContent;
+  if (!text.trim()) return "";
+  try {
+    return String(lowlight.highlightAuto(text).data?.language || "");
+  } catch {
+    return "";
+  }
+}
+
+function codeBarLabel() {
+  const language = activeCodeLanguage();
+  if (language) return languageLabel(language);
+  const detected = detectedCodeLanguage();
+  return detected ? window.nvT("js.codeDetected", languageLabel(detected)) : window.nvT("js.codeAuto");
+}
+
+function hideCodeMenu() {
+  if (state.codeMenu) state.codeMenu.hidden = true;
+  state.codeBar?.querySelector("[data-code-lang-toggle]")?.setAttribute("aria-expanded", "false");
+}
+
+function renderCodeBar() {
+  const editor = state.editor;
+  const bar = state.codeBar;
+  if (!bar) return;
+  const open = Boolean(editor?.isActive("codeBlock"));
+  bar.hidden = !open;
+  if (!open) {
+    hideCodeMenu();
+    return;
+  }
+  const label = bar.querySelector("[data-code-lang-label]");
+  if (label) label.textContent = codeBarLabel();
+  const current = activeCodeLanguage();
+  bar.querySelectorAll("[data-code-language]").forEach((button) => {
+    button.classList.toggle("on", button.getAttribute("data-code-language") === current);
+  });
+}
+
+function filterCodeLanguages() {
+  const bar = state.codeBar;
+  if (!bar) return;
+  const query = (bar.querySelector<HTMLInputElement>("[data-code-lang-search]")?.value || "").trim().toLowerCase();
+  const alias = languageAliases[query];
+  let shown = 0;
+  bar.querySelectorAll<HTMLElement>("[data-code-language]").forEach((button) => {
+    const id = button.getAttribute("data-code-language") || "";
+    const label = (button.textContent || "").toLowerCase();
+    const match = !query || id.includes(query) || label.includes(query) || id === alias;
+    button.hidden = !match;
+    if (match) shown += 1;
+  });
+  const empty = bar.querySelector<HTMLElement>("[data-code-lang-empty]");
+  if (empty) empty.hidden = shown > 0;
+}
+
+function setCodeLanguage(language: string) {
+  const editor = state.editor;
+  if (!editor) return;
+  editor.chain().focus().updateAttributes("codeBlock", { language: language || null }).run();
+  hideCodeMenu();
+  renderToolbar();
+  notify();
+}
+
+function fillCodeLanguages(bar: Element) {
+  const list = bar.querySelector("[data-code-lang-list]");
+  if (!list || list.childElementCount) return;
+  const choices = [
+    { id: "", label: window.nvT("js.codeAuto") },
+    { id: "plaintext", label: window.nvT("js.codePlain") },
+    ...codeLanguages.filter((id) => id !== "plaintext").map((id) => ({ id, label: languageLabel(id) }))
+  ];
+  choices.forEach((choice) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role", "option");
+    button.setAttribute("data-code-language", choice.id);
+    button.textContent = choice.label;
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => setCodeLanguage(choice.id));
+    list.appendChild(button);
+  });
+}
+
+function toggleCodeMenu() {
+  const menu = state.codeMenu;
+  const toggle = state.codeBar?.querySelector("[data-code-lang-toggle]");
+  if (!menu || !toggle) return;
+  const open = menu.hidden;
+  hideMenus();
+  hidePalette();
+  if (!open) {
+    hideCodeMenu();
+    return;
+  }
+  menu.hidden = false;
+  toggle.setAttribute("aria-expanded", "true");
+  const search = menu.querySelector<HTMLInputElement>("[data-code-lang-search]");
+  if (search) {
+    search.value = "";
+    filterCodeLanguages();
+    search.focus();
+  }
+}
+
 function bindChrome(root: Element) {
   state.toolbar = root.querySelector("[data-editor-toolbar]");
   state.bubble = root.querySelector("[data-editor-bubble]") as HTMLElement | null;
   state.tableBar = root.querySelector("[data-table-bar]") as HTMLElement | null;
+  state.codeBar = root.querySelector("[data-code-lang]") as HTMLElement | null;
+  state.codeMenu = root.querySelector("[data-code-lang-menu]") as HTMLElement | null;
   fillPalette(root.querySelector("[data-color-menu]"), textColors, "color");
   fillPalette(root.querySelector("[data-highlight-menu]"), highlights, "highlight");
+  if (state.codeBar) fillCodeLanguages(state.codeBar);
   const signal = state.chromeAbort?.signal;
   root.querySelectorAll("[data-editor-menu-toggle]").forEach((toggle) => {
     toggle.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
@@ -516,12 +731,32 @@ function bindChrome(root: Element) {
       void runEditorCommand(button.getAttribute("data-cmd"), button.getAttribute("data-level"), button.getAttribute("data-value"));
     }, { signal });
   });
+  const codeToggle = root.querySelector("[data-code-lang-toggle]");
+  codeToggle?.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
+  codeToggle?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    toggleCodeMenu();
+  }, { signal });
+  root.querySelector("[data-code-lang-search]")?.addEventListener("input", () => filterCodeLanguages(), { signal });
+  root.querySelector("[data-code-lang-search]")?.addEventListener("keydown", (event) => {
+    const key = event as KeyboardEvent;
+    if (key.key === "Escape") {
+      hideCodeMenu();
+      state.editor?.commands.focus();
+    }
+    if (key.key === "Enter") {
+      key.preventDefault();
+      const first = state.codeBar?.querySelector<HTMLElement>("[data-code-language]:not([hidden])");
+      if (first) setCodeLanguage(first.getAttribute("data-code-language") || "");
+    }
+  }, { signal });
 }
 
 function onDocPointer(event: MouseEvent) {
   const target = event.target as Node | null;
   const openMenu = state.root?.querySelector("[data-editor-menu-panel]:not([hidden])");
   if (openMenu && target && !openMenu.parentElement?.contains(target)) hideMenus();
+  if (state.codeMenu && !state.codeMenu.hidden && target && !state.codeBar?.contains(target)) hideCodeMenu();
   if (!state.palette) return;
   if (state.palette.contains(target)) return;
   if ((event.target as Element | null)?.closest?.("[data-cmd='color'], [data-cmd='highlight']")) return;
@@ -555,7 +790,13 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
-        link: { openOnClick: false, autolink: true, defaultProtocol: "https" }
+        link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+        codeBlock: false
+      }),
+      CodeBlockLowlight.configure({
+        lowlight,
+        enableTabIndentation: true,
+        tabSize: 2
       }),
       Placeholder.configure({ placeholder: window.nvT("js.placeholder") }),
       TaskList,
@@ -620,6 +861,7 @@ function onKey(event: Event) {
   if (keyEvent.key === "Escape") {
     hidePalette();
     hideMenus();
+    hideCodeMenu();
     hideSlash();
     return;
   }
@@ -657,6 +899,7 @@ function unmountEditor() {
   hideSlash();
   hidePalette();
   hideMenus();
+  hideCodeMenu();
   state.chromeAbort?.abort();
   state.chromeAbort = null;
   state.editor?.destroy();
@@ -667,6 +910,8 @@ function unmountEditor() {
   state.toolbar = null;
   state.bubble = null;
   state.tableBar = null;
+  state.codeBar = null;
+  state.codeMenu = null;
 }
 
 window.noteValutEditor = {
@@ -675,5 +920,6 @@ window.noteValutEditor = {
   unmount: unmountEditor,
   html: () => state.editor?.getHTML() ?? "",
   words: () => (state.editor ? wordCount(state.editor) : 0),
-  insertImage
+  insertImage,
+  paintCode
 };
