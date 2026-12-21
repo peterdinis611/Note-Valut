@@ -1,0 +1,56 @@
+@if (TotalPages > 1)
+{
+    <nav class="nv-pager" aria-label="@L["pager.label"]">
+        <button type="button" class="nv-pager-step" disabled="@(Page <= 1)" @onclick="() => Go(Page - 1)" aria-label="@L["pager.prev"]">
+            <Icon Name="chevron-left" />
+            <span>@L["pager.prev"]</span>
+        </button>
+        <div class="nv-pager-track">
+            @foreach (var number in VisiblePages)
+            {
+                <button type="button" class="@(number == Page ? "on" : null)" aria-current="@(number == Page ? "page" : null)" aria-label="@L.T("pager.page", number)" @onclick="() => Go(number)">@number</button>
+            }
+        </div>
+        <p class="nv-pager-meta">
+            <span>@L.T("pager.status", Page, TotalPages)</span>
+            <kbd>←</kbd>
+            <kbd>→</kbd>
+        </p>
+        <button type="button" class="nv-pager-step" disabled="@(Page >= TotalPages)" @onclick="() => Go(Page + 1)" aria-label="@L["pager.next"]">
+            <span>@L["pager.next"]</span>
+            <Icon Name="chevron-right" />
+        </button>
+    </nav>
+}
+
+@code {
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int TotalPages { get; set; }
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+
+    private IEnumerable<int> VisiblePages
+    {
+        get
+        {
+            if (TotalPages <= 7)
+            {
+                return Enumerable.Range(1, TotalPages);
+            }
+
+            var start = Math.Max(1, Page - 2);
+            var end = Math.Min(TotalPages, start + 4);
+            start = Math.Max(1, end - 4);
+            return Enumerable.Range(start, end - start + 1);
+        }
+    }
+
+    private async Task Go(int next)
+    {
+        if (next < 1 || next > TotalPages || next == Page)
+        {
+            return;
+        }
+
+        await PageChanged.InvokeAsync(next);
+    }
+}

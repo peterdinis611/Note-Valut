@@ -137,5 +137,44 @@
     });
   }
 
-  window.noteValutWidgets = { mountAll, compile };
+  let dropRef: { invokeMethodAsync: (name: string, over: boolean) => Promise<void> } | null = null;
+
+  function bindDrop(dotNet: { invokeMethodAsync: (name: string, over: boolean) => Promise<void> }) {
+    dropRef = dotNet;
+    const zone = document.querySelector<HTMLElement>("[data-widget-drop]");
+    if (!zone || zone.dataset.dropReady === "1") return;
+    zone.dataset.dropReady = "1";
+    const setOver = (over: boolean) => {
+      zone.classList.toggle("is-over", over);
+      void dropRef?.invokeMethodAsync("SetDropOver", over);
+    };
+    const stop = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    zone.addEventListener("dragenter", (event) => {
+      stop(event);
+      setOver(true);
+    });
+    zone.addEventListener("dragover", (event) => {
+      stop(event);
+      setOver(true);
+    });
+    zone.addEventListener("dragleave", (event) => {
+      if (!zone.contains(event.relatedTarget as Node | null)) setOver(false);
+    });
+    zone.addEventListener("drop", (event) => {
+      stop(event);
+      setOver(false);
+      const input = zone.querySelector<HTMLInputElement>("input[type=file]");
+      const file = event.dataTransfer?.files?.[0];
+      if (!input || input.disabled || !file) return;
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
+  window.noteValutWidgets = { mountAll, compile, bindDrop };
 })();

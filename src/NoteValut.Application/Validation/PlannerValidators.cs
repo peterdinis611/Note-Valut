@@ -206,6 +206,8 @@ public sealed class NoteQueryValidator : AbstractValidator<NoteQuery>
     public NoteQueryValidator()
     {
         RuleFor(query => query.Search).SearchTerm();
+        RuleFor(query => query.Page).InclusiveBetween(1, 10_000);
+        RuleFor(query => query.PageSize).InclusiveBetween(1, 80);
     }
 }
 
@@ -214,6 +216,8 @@ public sealed class DiagramQueryValidator : AbstractValidator<DiagramQuery>
     public DiagramQueryValidator()
     {
         RuleFor(query => query.Search).SearchTerm();
+        RuleFor(query => query.Page).InclusiveBetween(1, 10_000);
+        RuleFor(query => query.PageSize).InclusiveBetween(1, 80);
     }
 }
 

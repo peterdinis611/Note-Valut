@@ -82,6 +82,7 @@ interface NoteValutFolders {
 interface NoteValutWidgets {
   mountAll(vault: Record<string, unknown>): void;
   compile(source: string): Promise<{ ok: boolean; message: string }>;
+  bindDrop(dotNet: DotNetRef): void;
 }
 
 interface NoteValutCode {
@@ -127,6 +128,8 @@ interface NoteValutApi {
   setSearchIndex(items: SearchItem[] | null | undefined): Promise<void>;
   fuzzySearch(term: string, limit?: number): Promise<SearchItem[]>;
   bindCapture(dotNet: DotNetRef): void;
+  bindPager(dotNet: DotNetRef): void;
+  unbindPager(): void;
   openCapture(): void;
   hideBoot(): void;
   isDark(): boolean;
@@ -206,7 +209,7 @@ interface Window {
   noteValutWidgets?: NoteValutWidgets;
   noteValutCode?: NoteValutCode;
   __nvCaptureRef?: DotNetRef;
-  __nvCapture?: (event: KeyboardEvent) => void;
+  __nvPagerRef?: DotNetRef;
   __nvPrefs?: () => void;
   __nvSideTips?: boolean;
   __nvDashResize?: boolean;

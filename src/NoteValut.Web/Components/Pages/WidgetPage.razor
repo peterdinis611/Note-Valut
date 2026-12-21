@@ -1,11 +1,8 @@
 @page "/widgets/{Id:guid}"
+@using NoteValut.Application.Validation
 @attribute [Authorize]
 @implements IAsyncDisposable
 @inject ICustomWidgetService WidgetsApi
-@inject ITaskService TaskApi
-@inject INoteService NotesApi
-@inject IEventService Events
-@inject IHabitService Habits
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -18,12 +15,11 @@
         <div>
             <Icon Name="code" Class="nv-page-icon" />
             <p class="nv-kicker"><a href="/widgets">@L["widgets.title"]</a></p>
-            <h1 class="nv-title">@L["widgets.editor"]</h1>
+            <h1 class="nv-title">@(string.IsNullOrWhiteSpace(name) ? L["widgets.editor"] : name)</h1>
             <p class="nv-notes-lead">@L["widgets.editorLead"]</p>
         </div>
         <div class="nv-widget-actions">
             <button class="nv-ghost" type="button" @onclick="Delete" disabled="@busy">@L["common.delete"]</button>
-            <button class="nv-ghost" type="button" @onclick="Compile" disabled="@busy">@L["widgets.compile"]</button>
             <button class="nv-btn" type="button" @onclick="Save" disabled="@busy">@L["widgets.save"]</button>
         </div>
     </header>
@@ -41,8 +37,47 @@
     {
         <p class="nv-empty">@L["widgets.gone"]</p>
     }
-    else if (!loading)
+    else if (loading)
     {
+        <PageReload Label="@L["widgets.loading"]" />
+    }
+    else if (!missing)
+    {
+        <label class="nv-widget-drop @(dropOver ? "is-over" : null) @(busy ? "is-busy" : null) @(compiled ? "is-ready" : null)"
+               data-widget-drop>
+            <span class="nv-widget-crate" aria-hidden="true">
+                <span class="nv-widget-crate-fold"></span>
+                <span class="nv-widget-crate-stamp">@(compiled ? "OK" : "ZIP")</span>
+                <Icon Name="upload" />
+            </span>
+            <strong>@(busy ? L["widgets.dropBusy"] : compiled ? L["widgets.dropReplace"] : L["widgets.dropTitle"])</strong>
+            <span>@L["widgets.dropLead"]</span>
+            <span class="nv-widget-drop-kinds">
+                <em>.zip</em>
+                <em>.js</em>
+                <em>widget.js</em>
+                <em>widget.css</em>
+                <em>widget.json</em>
+            </span>
+            <small>@L["widgets.dropLimit"]</small>
+            @if (!string.IsNullOrEmpty(packageName))
+            {
+                <span class="nv-widget-drop-file">@packageName</span>
+            }
+            else if (compiled)
+            {
+                <span class="nv-widget-drop-file">@L["widgets.packageReady"]</span>
+            }
+            <ol class="nv-widget-steps">
+                <li>@L["widgets.stepDrop"]</li>
+                <li>@L["widgets.stepCheck"]</li>
+                <li>@L["widgets.stepDash"]</li>
+            </ol>
+            <InputFile OnChange="Upload"
+                       disabled="@busy"
+                       accept=".js,.txt,.zip,text/javascript,text/plain,application/zip,application/x-zip-compressed" />
+        </label>
+
         <div class="nv-widget-form">
             <label>
                 <span>@L["widgets.name"]</span>
@@ -62,29 +97,6 @@
                 <input type="checkbox" @bind="enabled" @bind:after="QueueAutosave" />
                 <span>@L["widgets.show"]</span>
             </label>
-            <label class="nv-widget-upload">
-                <span>@L["widgets.upload"]</span>
-                <InputFile OnChange="Upload" accept=".js,.txt,text/javascript,text/plain" />
-            </label>
-        </div>
-
-        <div class="nv-widget-studio">
-            <CodeEditor @ref="codeEditor" Label="@L["widgets.code"]" Value="@source" ValueChanged="OnSourceChanged" MaxLength="20000" />
-            <div class="nv-widget-preview">
-                <span>@L["widgets.preview"]</span>
-                @if (compiled)
-                {
-                    <iframe class="nv-widget-frame"
-                            title="@L["widgets.preview"]"
-                            sandbox="allow-scripts"
-                            data-frame="preview"
-                            data-source="@source"></iframe>
-                }
-                else
-                {
-                    <p class="nv-empty">@L["widgets.compileFirst"]</p>
-                }
-            </div>
         </div>
     }
 </div>
@@ -93,10 +105,10 @@
     [Parameter] public Guid Id { get; set; }
 
     private ConfirmDialog? confirm;
-    private CodeEditor? codeEditor;
     private string name = "";
     private string source = "";
     private string replaces = "";
+    private string? packageName;
     private bool enabled = true;
     private bool compiled;
     private bool loading = true;
@@ -104,20 +116,24 @@
     private bool busy;
     private bool dirty;
     private bool saving;
+    private bool dropBound;
+    private bool dropOver;
     private string? error;
     private string? status;
     private string? lastSaveToast;
     private CancellationTokenSource? autosaveCts;
-    private Dictionary<string, object?> vault = [];
+    private DotNetObjectReference<WidgetPage>? self;
 
     protected override async Task OnParametersSetAsync() => await Load();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!compiled || loading || missing) return;
+        if (loading || missing || dropBound) return;
         try
         {
-            await JS.InvokeVoidAsync("noteValutWidgets.mountAll", vault);
+            self ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValutWidgets.bindDrop", self);
+            dropBound = true;
         }
         catch (JSDisconnectedException)
         {
@@ -127,6 +143,7 @@
     private async Task Load()
     {
         loading = true;
+        dropBound = false;
         try
         {
             var userId = await Auth.RequireUserIdAsync();
@@ -143,10 +160,10 @@
             replaces = widget.Replaces ?? "";
             enabled = widget.Enabled;
             compiled = widget.Compiled;
-            vault = await BuildVault(userId);
             dirty = false;
             lastSaveToast = null;
             error = null;
+            status = null;
         }
         catch (Exception ex)
         {
@@ -157,19 +174,6 @@
         {
             loading = false;
         }
-    }
-
-    private void MarkDirty()
-    {
-        compiled = false;
-        status = L["editor.saving"];
-        QueueAutosave();
-    }
-
-    private void OnSourceChanged(string value)
-    {
-        source = value;
-        MarkDirty();
     }
 
     private void QueueAutosave()
@@ -195,7 +199,7 @@
             await Task.Delay(800, token);
             await InvokeAsync(async () =>
             {
-                await PersistAsync(announce: true, compileFirst: false);
+                await PersistAsync(announce: true);
                 StateHasChanged();
             });
         }
@@ -204,52 +208,83 @@
         }
     }
 
-    private async Task PullSource()
-    {
-        if (codeEditor is null) return;
-        source = await codeEditor.ReadAsync();
-    }
-
     private async Task Upload(InputFileChangeEventArgs args)
     {
+        busy = true;
+        dropOver = false;
         try
         {
             var file = args.File;
-            if (file.Size > 20_000)
+            var zip = IsZip(file);
+            var limit = zip ? WidgetPackage.ZipMaxBytes : WidgetRules.SourceMax;
+            if (file.Size > limit)
             {
-                error = L["widgets.tooBig"];
+                error = zip ? L["widgets.zipTooBig"] : L["widgets.tooBig"];
                 return;
             }
 
-            await using var stream = file.OpenReadStream(20_000);
-            using var reader = new StreamReader(stream);
-            source = await reader.ReadToEndAsync();
-            compiled = false;
-            status = L["widgets.uploaded"];
+            await using var stream = file.OpenReadStream(limit);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            buffer.Position = 0;
+
+            if (zip)
+            {
+                var packed = WidgetPackage.Unpack(buffer);
+                source = packed.Source;
+                if (!string.IsNullOrWhiteSpace(packed.Name))
+                {
+                    name = packed.Name;
+                }
+            }
+            else
+            {
+                using var reader = new StreamReader(buffer);
+                source = await reader.ReadToEndAsync();
+                var errors = new List<string>();
+                source = WidgetRules.Source(source, errors);
+                if (errors.Count > 0)
+                {
+                    compiled = false;
+                    error = UiError.From(new NoteValut.Application.Common.ValidationException(errors));
+                    return;
+                }
+            }
+
+            packageName = file.Name;
             error = null;
+            if (!await Compile())
+            {
+                compiled = false;
+                status = null;
+                return;
+            }
+
+            status = L["widgets.packageReady"];
             QueueAutosave();
         }
         catch (Exception ex)
         {
+            compiled = false;
             error = UiError.From(ex);
+        }
+        finally
+        {
+            busy = false;
         }
     }
 
+    private static bool IsZip(IBrowserFile file) =>
+        file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+        || file.ContentType.Contains("zip", StringComparison.OrdinalIgnoreCase);
+
     private async Task<bool> Compile()
     {
-        busy = true;
-        error = null;
         try
         {
-            await PullSource();
             var result = await JS.InvokeAsync<CompileResult>("noteValutWidgets.compile", source);
             compiled = result.Ok;
-            status = result.Ok ? L["widgets.compiled"] : null;
             error = result.Ok ? null : (string.IsNullOrWhiteSpace(result.Message) ? L["widgets.compileFailed"] : result.Message);
-            if (result.Ok)
-            {
-                QueueAutosave();
-            }
             return result.Ok;
         }
         catch (Exception ex)
@@ -258,26 +293,20 @@
             error = UiError.From(ex);
             return false;
         }
-        finally
-        {
-            busy = false;
-        }
     }
 
     private async Task Save()
     {
         autosaveCts?.Cancel();
-        if (!compiled && !await Compile())
-        {
-            return;
-        }
-
-        autosaveCts?.Cancel();
-
         busy = true;
         try
         {
-            await PersistAsync(announce: true, compileFirst: false);
+            if (!compiled && !await Compile())
+            {
+                return;
+            }
+
+            await PersistAsync(announce: true);
         }
         finally
         {
@@ -285,7 +314,7 @@
         }
     }
 
-    private async Task PersistAsync(bool announce, bool compileFirst)
+    private async Task PersistAsync(bool announce)
     {
         if (loading || missing || saving)
         {
@@ -296,12 +325,6 @@
         saving = true;
         try
         {
-            await PullSource();
-            if (compileFirst && !compiled)
-            {
-                return;
-            }
-
             var snapshotName = name;
             var snapshotSource = source;
             var snapshotReplaces = replaces;
@@ -350,6 +373,13 @@
         }
     }
 
+    [JSInvokable]
+    public Task SetDropOver(bool over)
+    {
+        dropOver = over;
+        return InvokeAsync(StateHasChanged);
+    }
+
     public async ValueTask DisposeAsync()
     {
         autosaveCts?.Cancel();
@@ -358,12 +388,14 @@
         {
             try
             {
-                await PersistAsync(announce: false, compileFirst: false);
+                await PersistAsync(announce: false);
             }
             catch (JSDisconnectedException)
             {
             }
         }
+
+        self?.Dispose();
     }
 
     private async Task Delete()
@@ -381,26 +413,6 @@
             error = UiError.From(ex);
             await UiToast.Error(JS, error);
         }
-    }
-
-    private async Task<Dictionary<string, object?>> BuildVault(string userId)
-    {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var tasks = (await TaskApi.ListAsync(userId, new TaskQuery { PageSize = 40 })).Items;
-        var notes = await NotesApi.ListAsync(userId, new NoteQuery { Limit = 8 });
-        var start = today.ToDateTime(TimeOnly.MinValue);
-        var from = new DateTimeOffset(start, TimeZoneInfo.Local.GetUtcOffset(start));
-        var events = await Events.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(8) });
-        var habits = await Habits.ListForDateAsync(userId, today);
-        return new Dictionary<string, object?>
-        {
-            ["today"] = today.ToString("yyyy-MM-dd"),
-            ["openTasks"] = tasks.Count(t => t.Status != WorkStatus.Done),
-            ["tasks"] = tasks.Select(t => new { id = t.Id, title = t.Title, status = t.Status == WorkStatus.Done ? "done" : t.Status == WorkStatus.InProgress ? "in-progress" : "todo", due = t.DueDate?.ToString("yyyy-MM-dd") }).ToList(),
-            ["notes"] = notes.Select(n => new { id = n.Id, title = n.Title }).ToList(),
-            ["events"] = events.Select(e => new { id = e.Id, title = e.Title, start = e.Start }).ToList(),
-            ["habits"] = habits.Select(h => new { id = h.Id, title = h.Title, done = h.Done }).ToList()
-        };
     }
 
     private sealed class CompileResult

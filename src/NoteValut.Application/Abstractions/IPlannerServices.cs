@@ -30,16 +30,19 @@ public interface IEventService
 public interface INoteService
 {
     Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default);
+    Task<PagedResult<NoteListItemDto>> ListPagedAsync(string userId, NoteQuery query, CancellationToken ct = default);
     Task<NoteDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
     Task<NoteDto> CreateAsync(string userId, CreateNoteRequest request, CancellationToken ct = default);
     Task<NoteDto?> SaveAsync(string userId, Guid id, SaveNoteRequest request, CancellationToken ct = default);
     Task<NoteDto?> MoveAsync(string userId, Guid id, Guid? parentId, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<int> DeleteAllAsync(string userId, NoteQuery query, CancellationToken ct = default);
 }
 
 public interface IDiagramService
 {
     Task<IReadOnlyList<DiagramListItemDto>> ListAsync(string userId, DiagramQuery query, CancellationToken ct = default);
+    Task<PagedResult<DiagramListItemDto>> ListPagedAsync(string userId, DiagramQuery query, CancellationToken ct = default);
     Task<DiagramDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
     Task<DiagramDto> CreateAsync(string userId, CreateDiagramRequest request, CancellationToken ct = default);
     Task<DiagramDto?> SaveAsync(string userId, Guid id, SaveDiagramRequest request, CancellationToken ct = default);

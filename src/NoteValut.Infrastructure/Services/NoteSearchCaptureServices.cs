@@ -16,48 +16,30 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
     public async Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {
         var limit = Math.Clamp(query.Limit, 1, 80);
-        var q = db.Notes.AsNoTracking().Include(n => n.Blocks).Include(n => n.Folder).Where(n => n.UserId == userId);
-
-        if (query.FolderId is { } folderId)
-        {
-            q = q.Where(n => n.FolderId == folderId);
-        }
-
-        if (query.ParentId is { } parentId)
-        {
-            q = q.Where(n => n.ParentId == parentId);
-        }
-        else if (query.RootsOnly)
-        {
-            q = q.Where(n => n.ParentId == null);
-        }
-
-        validation.Check(query);
-        var term = PlannerRules.NormalizeSearch(query.Search);
-
-        // SQLite cannot ORDER BY DateTimeOffset; sort in memory for a personal vault.
-        var notes = await q.ToListAsync(ct);
-        if (term is not null)
-        {
-            notes = notes.Where(n =>
-                n.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || NoteHtml.PlainText(NoteHtml.Resolve(n.Content, n.Blocks)).Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
-        }
-
+        var notes = await QueryListedAsync(userId, query, ct);
         return notes
             .OrderByDescending(n => n.UpdatedAt)
             .Take(limit)
-            .Select(n => new NoteListItemDto(
-                n.Id,
-                n.Title,
-                n.FolderId,
-                n.UpdatedAt,
-                NoteHtml.Preview(
-                    NoteHtml.Resolve(n.Content, n.Blocks),
-                    n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))),
-                n.Folder?.Name,
-                n.ParentId))
+            .Select(ToListItem)
             .ToList();
+    }
+
+    public async Task<PagedResult<NoteListItemDto>> ListPagedAsync(string userId, NoteQuery query, CancellationToken ct = default)
+    {
+        var size = Math.Clamp(query.PageSize, 1, 80);
+        var notes = (await QueryListedAsync(userId, query, ct))
+            .OrderByDescending(n => n.UpdatedAt)
+            .ToList();
+        var total = notes.Count;
+        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var page = Math.Clamp(query.Page, 1, pages);
+        return new PagedResult<NoteListItemDto>
+        {
+            Items = notes.Skip((page - 1) * size).Take(size).Select(ToListItem).ToList(),
+            Page = page,
+            PageSize = size,
+            TotalCount = total
+        };
     }
 
     public async Task<NoteDto?> GetAsync(string userId, Guid id, CancellationToken ct = default)
@@ -199,6 +181,131 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         db.Notes.Remove(note);
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    public async Task<int> DeleteAllAsync(string userId, NoteQuery query, CancellationToken ct = default)
+    {
+        validation.Check(query);
+        var notes = await MatchAsync(userId, query, ct);
+        if (notes.Count == 0)
+        {
+            return 0;
+        }
+
+        var deleting = notes.ToDictionary(note => note.Id);
+        var ids = deleting.Keys.ToHashSet();
+        var remaining = await db.Notes
+            .Where(note => note.UserId == userId && note.ParentId != null && ids.Contains(note.ParentId.Value) && !ids.Contains(note.Id))
+            .ToListAsync(ct);
+
+        foreach (var child in remaining)
+        {
+            var parentId = child.ParentId;
+            while (parentId is { } current && deleting.TryGetValue(current, out var parent))
+            {
+                parentId = parent.ParentId;
+            }
+
+            child.ParentId = parentId;
+            child.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        foreach (var note in notes)
+        {
+            note.ParentId = null;
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        foreach (var note in notes)
+        {
+            await files.DeleteForNoteAsync(userId, note.Id, ct);
+        }
+
+        db.Notes.RemoveRange(notes);
+        await db.SaveChangesAsync(ct);
+        return notes.Count;
+    }
+
+    private async Task<List<Note>> QueryListedAsync(string userId, NoteQuery query, CancellationToken ct)
+    {
+        validation.Check(query);
+        var q = db.Notes.AsNoTracking().Include(n => n.Blocks).Include(n => n.Folder).Where(n => n.UserId == userId);
+
+        if (query.UnfiledOnly)
+        {
+            q = q.Where(n => n.FolderId == null);
+        }
+        else if (query.FolderId is { } folderId)
+        {
+            q = q.Where(n => n.FolderId == folderId);
+        }
+
+        if (query.ParentId is { } parentId)
+        {
+            q = q.Where(n => n.ParentId == parentId);
+        }
+        else if (query.RootsOnly)
+        {
+            q = q.Where(n => n.ParentId == null);
+        }
+
+        // SQLite cannot ORDER BY DateTimeOffset; sort in memory for a personal vault.
+        var notes = await q.ToListAsync(ct);
+        var term = PlannerRules.NormalizeSearch(query.Search);
+        if (term is not null)
+        {
+            notes = notes.Where(n =>
+                n.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || NoteHtml.PlainText(NoteHtml.Resolve(n.Content, n.Blocks)).Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return notes;
+    }
+
+    private static NoteListItemDto ToListItem(Note n) => new(
+        n.Id,
+        n.Title,
+        n.FolderId,
+        n.UpdatedAt,
+        NoteHtml.Preview(
+            NoteHtml.Resolve(n.Content, n.Blocks),
+            n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))),
+        n.Folder?.Name,
+        n.ParentId);
+
+    private async Task<List<Note>> MatchAsync(string userId, NoteQuery query, CancellationToken ct)
+    {
+        var q = db.Notes.Include(n => n.Blocks).Where(n => n.UserId == userId);
+
+        if (query.UnfiledOnly)
+        {
+            q = q.Where(n => n.FolderId == null);
+        }
+        else if (query.FolderId is { } folderId)
+        {
+            q = q.Where(n => n.FolderId == folderId);
+        }
+
+        if (query.ParentId is { } parentId)
+        {
+            q = q.Where(n => n.ParentId == parentId);
+        }
+        else if (query.RootsOnly)
+        {
+            q = q.Where(n => n.ParentId == null);
+        }
+
+        var notes = await q.ToListAsync(ct);
+        var term = PlannerRules.NormalizeSearch(query.Search);
+        if (term is not null)
+        {
+            notes = notes.Where(n =>
+                n.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || NoteHtml.PlainText(NoteHtml.Resolve(n.Content, n.Blocks)).Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        return notes;
     }
 
     internal static NoteDto Map(Note note) => new(

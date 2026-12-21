@@ -1,4 +1,5 @@
 import Fuse from "fuse.js";
+import { bindCaptureHotkeys, bindDashboardEscape, bindPagerHotkeys, unbindPagerHotkeys } from "./hotkeys";
 
 function escapeConfirm(value: string) {
   return String(value || "").replace(/[&<>"']/g, (char) => ({
@@ -46,19 +47,13 @@ const noteValut: NoteValutApi = {
   },
   bindCapture(dotNet) {
     window.__nvCaptureRef = dotNet;
-    if (window.__nvCapture) {
-      window.removeEventListener("keydown", window.__nvCapture);
-    }
-    window.__nvCapture = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        void dotNet.invokeMethodAsync("OpenCapture");
-      }
-      if (e.key === "Escape") {
-        void dotNet.invokeMethodAsync("CloseCapture");
-      }
-    };
-    window.addEventListener("keydown", window.__nvCapture);
+    bindCaptureHotkeys(dotNet);
+  },
+  bindPager(dotNet) {
+    bindPagerHotkeys(dotNet);
+  },
+  unbindPager() {
+    unbindPagerHotkeys();
   },
   openCapture() {
     if (window.__nvCaptureRef) {
@@ -756,8 +751,7 @@ const noteValut: NoteValutApi = {
       unlisten();
     };
 
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+    const onKey = () => {
       if (drag) {
         finishDrag(true);
         pending = null;
@@ -842,7 +836,7 @@ const noteValut: NoteValutApi = {
       api.toggleMaximize(board, widget);
     });
     board.addEventListener("dragstart", (e) => e.preventDefault());
-    window.addEventListener("keydown", onKey);
+    bindDashboardEscape(onKey);
   },
   watchTheme() {
     if (window.__nvThemeWatch) return;

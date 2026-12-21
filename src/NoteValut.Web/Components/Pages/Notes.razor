@@ -1,5 +1,6 @@
 @page "/notes"
 @attribute [Authorize]
+@implements IAsyncDisposable
 @inject INoteService NotesApi
 @inject IFolderService Folders
 @inject AuthenticationStateProvider Auth
@@ -15,7 +16,13 @@
             <h1 class="nv-title">@L["notes.title"]</h1>
             <p class="nv-notes-lead">@Lead</p>
         </div>
-        <button class="nv-btn" type="button" @onclick="Create">@L["nav.newPage"]</button>
+        <div class="nv-notes-actions">
+            @if (!loading && totalCount > 0)
+            {
+                <button class="nv-ghost nv-notes-delete-all" type="button" disabled="@deleting" @onclick="AskDeleteAll">@L["notes.deleteAll"]</button>
+            }
+            <button class="nv-btn" type="button" disabled="@deleting" @onclick="Create">@L["nav.newPage"]</button>
+        </div>
     </header>
 
     @if (!string.IsNullOrEmpty(error))
@@ -26,9 +33,9 @@
     <div class="nv-notes-tools">
         <label class="nv-notes-search">
             <Icon Name="search" />
-            <input class="nv-input" placeholder="@L["notes.search"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
+            <input class="nv-input" placeholder="@L["notes.search"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="SearchChanged" />
         </label>
-        <div class="nv-notes-chips" role="tablist" aria-label="@L["notes.folders"]">
+        <div class="nv-notes-chips" role="group" aria-label="@L["notes.folders"]">
             <button type="button" class="@(folderId is null ? "on" : null)" @onclick="() => Filter(null)">@L["common.all"]</button>
             @foreach (var folder in folders)
             {
@@ -74,6 +81,7 @@
                 </div>
             }
         </div>
+        <Pager Page="page" TotalPages="totalPages" PageChanged="Go" />
     }
 
     <ConfirmDialog @ref="confirm" />
@@ -86,20 +94,52 @@
     private string? error;
     private Guid? folderId;
     private bool loading = true;
+    private bool deleting;
     private ConfirmDialog? confirm;
+    private DotNetObjectReference<Notes>? self;
+    private int page = 1;
+    private int totalPages = 1;
+    private int totalCount;
 
-    private List<NoteListItemDto> Visible => folderId == Guid.Empty
-        ? notes.Where(n => n.FolderId is null).ToList()
-        : notes;
+    private List<NoteListItemDto> Visible => notes;
+
+    private NoteQuery CurrentQuery => new()
+    {
+        Search = string.IsNullOrWhiteSpace(search) ? null : search,
+        FolderId = folderId is { } id && id != Guid.Empty ? id : null,
+        UnfiledOnly = folderId == Guid.Empty,
+        Page = page,
+        PageSize = 8
+    };
 
     private string Lead => loading
         ? L["notes.pages"]
-        : Visible.Count == 1 ? L["notes.pageOne"] : L.T("notes.pageMany", Visible.Count);
+        : totalCount == 1 ? L["notes.pageOne"] : L.T("notes.pageMany", totalCount);
 
     protected override async Task OnInitializedAsync()
     {
         await LoadFolders();
         await Load();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValut.bindPager", self);
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
     }
 
     private async Task LoadFolders()
@@ -122,12 +162,11 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            notes = (await NotesApi.ListAsync(userId, new NoteQuery
-            {
-                Search = string.IsNullOrWhiteSpace(search) ? null : search,
-                FolderId = folderId is { } id && id != Guid.Empty ? id : null,
-                Limit = 80
-            })).ToList();
+            var result = await NotesApi.ListPagedAsync(userId, CurrentQuery);
+            notes = result.Items.ToList();
+            page = result.Page;
+            totalPages = Math.Max(1, result.TotalPages);
+            totalCount = result.TotalCount;
             error = null;
         }
         catch (Exception ex)
@@ -144,7 +183,44 @@
     private async Task Filter(Guid? id)
     {
         folderId = id;
+        page = 1;
         await Load();
+    }
+
+    private async Task SearchChanged()
+    {
+        page = 1;
+        await Load();
+    }
+
+    private async Task Go(int next)
+    {
+        page = next;
+        await Load();
+    }
+
+    [JSInvokable]
+    public async Task PrevPage()
+    {
+        if (page <= 1)
+        {
+            return;
+        }
+
+        await Go(page - 1);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public async Task NextPage()
+    {
+        if (page >= totalPages)
+        {
+            return;
+        }
+
+        await Go(page + 1);
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task Create()
@@ -193,6 +269,43 @@
         }
     }
 
+    private async Task AskDeleteAll()
+    {
+        if (confirm is null || totalCount == 0)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            L["confirm.pagesTitle"],
+            totalCount == 1 ? L["confirm.pageBodyOne"] : L.T("confirm.pagesBody", totalCount),
+            L["confirm.pagesDetail"],
+            L["notes.deleteAll"]);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        deleting = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var removed = await NotesApi.DeleteAllAsync(userId, CurrentQuery);
+            await UiToast.Success(JS, removed == 1 ? L["toast.pageDeleted"] : L.T("toast.pagesDeleted", removed));
+            page = 1;
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            deleting = false;
+        }
+    }
+
     private string FolderLabel(FolderDto folder)
     {
         var names = new List<string> { folder.Name };
@@ -236,5 +349,24 @@
         if (local.Date == today.AddDays(-1)) return L["common.yesterday"];
         if (local.Date > today.AddDays(-7)) return local.ToString("dddd", L.Culture);
         return local.ToString("d MMM", L.Culture);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (self is not null)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("noteValut.unbindPager");
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        self?.Dispose();
     }
 }

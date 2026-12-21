@@ -30,6 +30,31 @@ public sealed class DiagramService(NoteValutDbContext db, RequestGuard validatio
             .ToList();
     }
 
+    public async Task<PagedResult<DiagramListItemDto>> ListPagedAsync(string userId, DiagramQuery query, CancellationToken ct = default)
+    {
+        validation.Check(query);
+        var size = Math.Clamp(query.PageSize, 1, 80);
+        var term = PlannerRules.NormalizeSearch(query.Search);
+
+        var diagrams = await db.Diagrams.AsNoTracking().Where(d => d.UserId == userId).ToListAsync(ct);
+        if (term is not null)
+        {
+            diagrams = diagrams.Where(d => d.Title.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        var ordered = diagrams.OrderByDescending(d => d.UpdatedAt).ToList();
+        var total = ordered.Count;
+        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var page = Math.Clamp(query.Page, 1, pages);
+        return new PagedResult<DiagramListItemDto>
+        {
+            Items = ordered.Skip((page - 1) * size).Take(size).Select(MapList).ToList(),
+            Page = page,
+            PageSize = size,
+            TotalCount = total
+        };
+    }
+
     public async Task<DiagramDto?> GetAsync(string userId, Guid id, CancellationToken ct = default)
     {
         var diagram = await db.Diagrams.AsNoTracking().FirstOrDefaultAsync(d => d.UserId == userId && d.Id == id, ct);

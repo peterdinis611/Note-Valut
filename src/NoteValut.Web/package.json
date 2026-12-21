@@ -25,6 +25,7 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
+    "@tanstack/hotkeys": "^1.1.0",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-character-count": "^3.35.3",
     "@tiptap/extension-color": "^3.35.3",

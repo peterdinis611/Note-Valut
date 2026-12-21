@@ -1,5 +1,6 @@
 @page "/diagrams"
 @attribute [Authorize]
+@implements IAsyncDisposable
 @inject IDiagramService DiagramsApi
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
@@ -41,7 +42,7 @@
     <div class="nv-notes-tools">
         <label class="nv-notes-search">
             <Icon Name="search" />
-            <input class="nv-input" placeholder="@L["diagrams.search"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Load" />
+            <input class="nv-input" placeholder="@L["diagrams.search"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="SearchChanged" />
         </label>
     </div>
 
@@ -81,6 +82,7 @@
                 </div>
             }
         </div>
+        <Pager Page="page" TotalPages="totalPages" PageChanged="Go" />
     }
 
     <ConfirmDialog @ref="confirm" />
@@ -92,10 +94,36 @@
     private string? error;
     private bool loading = true;
     private ConfirmDialog? confirm;
+    private DotNetObjectReference<Diagrams>? self;
+    private int page = 1;
+    private int totalPages = 1;
+    private int totalCount;
 
-    private string Lead => diagrams.Count == 1 ? L["diagrams.one"] : L.T("diagrams.many", diagrams.Count);
+    private string Lead => loading
+        ? L["diagrams.one"]
+        : totalCount == 1 ? L["diagrams.one"] : L.T("diagrams.many", totalCount);
 
     protected override async Task OnInitializedAsync() => await Load();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValut.bindPager", self);
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
 
     private async Task Load()
     {
@@ -103,11 +131,16 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            diagrams = (await DiagramsApi.ListAsync(userId, new DiagramQuery
+            var result = await DiagramsApi.ListPagedAsync(userId, new DiagramQuery
             {
                 Search = string.IsNullOrWhiteSpace(search) ? null : search,
-                Limit = 80
-            })).ToList();
+                Page = page,
+                PageSize = 8
+            });
+            diagrams = result.Items.ToList();
+            page = result.Page;
+            totalPages = Math.Max(1, result.TotalPages);
+            totalCount = result.TotalCount;
             error = null;
         }
         catch (Exception ex)
@@ -119,6 +152,42 @@
         {
             loading = false;
         }
+    }
+
+    private async Task SearchChanged()
+    {
+        page = 1;
+        await Load();
+    }
+
+    private async Task Go(int next)
+    {
+        page = next;
+        await Load();
+    }
+
+    [JSInvokable]
+    public async Task PrevPage()
+    {
+        if (page <= 1)
+        {
+            return;
+        }
+
+        await Go(page - 1);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public async Task NextPage()
+    {
+        if (page >= totalPages)
+        {
+            return;
+        }
+
+        await Go(page + 1);
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task Create(string template)
@@ -181,5 +250,24 @@
         if (local.Date == today.AddDays(-1)) return L["common.yesterday"];
         if (local.Date > today.AddDays(-7)) return local.ToString("dddd", L.Culture);
         return local.ToString("d MMM", L.Culture);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (self is not null)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("noteValut.unbindPager");
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        self?.Dispose();
     }
 }
