@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using FluentValidation;
 
 namespace NoteValut.Application.Validation;
 
@@ -8,86 +9,26 @@ public static class AuthRules
     public const int DisplayNameMax = 80;
     public const int EmailMax = 256;
 
-    public static List<string> ValidateLogin(string? email, string? password)
-    {
-        var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-        {
-            errors.Add("Enter an email and password.");
-            return errors;
-        }
+    private static readonly LoginInputValidator LoginValidator = new();
+    private static readonly RegisterInputValidator RegisterValidator = new();
+    private static readonly DisplayNameInputValidator DisplayNameValidator = new();
+    private static readonly PasswordChangeInputValidator PasswordChangeValidator = new();
+    private static readonly ResendConfirmationInputValidator ResendValidator = new();
 
-        ValidateEmail(email, errors);
-        return errors;
-    }
+    public static List<string> ValidateLogin(string? email, string? password) =>
+        ValidationMessages.From(LoginValidator.Validate(new LoginInput(email, password)));
 
-    public static List<string> ValidateRegister(string? email, string? password, string? displayName)
-    {
-        var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-        {
-            errors.Add("Enter an email and password.");
-        }
-        else
-        {
-            ValidateEmail(email, errors);
-            if (password.Length < PasswordMin)
-            {
-                errors.Add($"Password must be at least {PasswordMin} characters.");
-            }
-        }
+    public static List<string> ValidateRegister(string? email, string? password, string? displayName) =>
+        ValidationMessages.From(RegisterValidator.Validate(new RegisterInput(email, password, displayName)));
 
-        if (!string.IsNullOrWhiteSpace(displayName) && displayName.Trim().Length > DisplayNameMax)
-        {
-            errors.Add($"Name can be at most {DisplayNameMax} characters.");
-        }
+    public static List<string> ValidateDisplayName(string? displayName) =>
+        ValidationMessages.From(DisplayNameValidator.Validate(new DisplayNameInput(displayName)));
 
-        return errors;
-    }
+    public static List<string> ValidatePasswordChange(string? current, string? next, string? confirm) =>
+        ValidationMessages.From(PasswordChangeValidator.Validate(new PasswordChangeInput(current, next, confirm)));
 
-    public static List<string> ValidateDisplayName(string? displayName)
-    {
-        var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(displayName))
-        {
-            errors.Add("Enter a name for this vault.");
-            return errors;
-        }
-
-        if (displayName.Trim().Length > DisplayNameMax)
-        {
-            errors.Add($"Name can be at most {DisplayNameMax} characters.");
-        }
-
-        return errors;
-    }
-
-    public static List<string> ValidatePasswordChange(string? current, string? next, string? confirm)
-    {
-        var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(current) || string.IsNullOrWhiteSpace(next) || string.IsNullOrWhiteSpace(confirm))
-        {
-            errors.Add("Enter the current password and the new one twice.");
-            return errors;
-        }
-
-        if (next.Length < PasswordMin)
-        {
-            errors.Add($"Password must be at least {PasswordMin} characters.");
-        }
-
-        if (!string.Equals(next, confirm, StringComparison.Ordinal))
-        {
-            errors.Add("The new passwords do not match.");
-        }
-
-        if (string.Equals(current, next, StringComparison.Ordinal))
-        {
-            errors.Add("Choose a password that is different from the current one.");
-        }
-
-        return errors;
-    }
+    public static List<string> ValidateResend(string? email) =>
+        ValidationMessages.From(ResendValidator.Validate(new ResendConfirmationInput(email)));
 
     public static string RegisterErrorCode(IEnumerable<string> errors)
     {
@@ -100,25 +41,121 @@ public static class AuthRules
         return "1";
     }
 
-    private static void ValidateEmail(string email, List<string> errors)
+    public static bool IsEmail(string? email)
     {
-        var value = email.Trim();
-        if (value.Length > EmailMax || !IsEmail(value))
+        if (string.IsNullOrWhiteSpace(email))
         {
-            errors.Add("Enter a valid email.");
+            return false;
         }
-    }
 
-    private static bool IsEmail(string email)
-    {
+        var value = email.Trim();
+        if (value.Length > EmailMax)
+        {
+            return false;
+        }
+
         try
         {
-            var parsed = new MailAddress(email);
-            return parsed.Address == email && email.Contains('@');
+            var parsed = new MailAddress(value);
+            return parsed.Address == value && value.Contains('@');
         }
         catch (FormatException)
         {
             return false;
         }
+    }
+}
+
+public sealed class LoginInputValidator : AbstractValidator<LoginInput>
+{
+    public LoginInputValidator()
+    {
+        ClassLevelCascadeMode = CascadeMode.Stop;
+        RuleFor(input => input)
+            .Must(input => !string.IsNullOrWhiteSpace(input.Email) && !string.IsNullOrWhiteSpace(input.Password))
+            .WithMessage("Enter an email and password.");
+        RuleFor(input => input.Email)
+            .Must(AuthRules.IsEmail)
+            .WithMessage("Enter a valid email.");
+    }
+}
+
+public sealed class RegisterInputValidator : AbstractValidator<RegisterInput>
+{
+    public RegisterInputValidator()
+    {
+        RuleFor(input => input)
+            .Must(input => !string.IsNullOrWhiteSpace(input.Email) && !string.IsNullOrWhiteSpace(input.Password))
+            .WithMessage("Enter an email and password.");
+
+        When(input => !string.IsNullOrWhiteSpace(input.Email) && !string.IsNullOrWhiteSpace(input.Password), () =>
+        {
+            RuleFor(input => input.Email)
+                .Must(AuthRules.IsEmail)
+                .WithMessage("Enter a valid email.");
+            RuleFor(input => input.Password)
+                .Must(password => password!.Length >= AuthRules.PasswordMin)
+                .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.");
+        });
+
+        When(input => !string.IsNullOrWhiteSpace(input.DisplayName), () =>
+        {
+            RuleFor(input => input.DisplayName)
+                .Must(name => name!.Trim().Length <= AuthRules.DisplayNameMax)
+                .WithMessage($"Name can be at most {AuthRules.DisplayNameMax} characters.");
+        });
+    }
+}
+
+public sealed class DisplayNameInputValidator : AbstractValidator<DisplayNameInput>
+{
+    public DisplayNameInputValidator()
+    {
+        ClassLevelCascadeMode = CascadeMode.Stop;
+        RuleFor(input => input.DisplayName)
+            .Must(name => !string.IsNullOrWhiteSpace(name))
+            .WithMessage("Enter a name for this vault.");
+        RuleFor(input => input.DisplayName)
+            .Must(name => name!.Trim().Length <= AuthRules.DisplayNameMax)
+            .WithMessage($"Name can be at most {AuthRules.DisplayNameMax} characters.");
+    }
+}
+
+public sealed class PasswordChangeInputValidator : AbstractValidator<PasswordChangeInput>
+{
+    public PasswordChangeInputValidator()
+    {
+        RuleFor(input => input)
+            .Must(input =>
+                !string.IsNullOrWhiteSpace(input.Current)
+                && !string.IsNullOrWhiteSpace(input.Next)
+                && !string.IsNullOrWhiteSpace(input.Confirm))
+            .WithMessage("Enter the current password and the new one twice.");
+
+        When(input =>
+            !string.IsNullOrWhiteSpace(input.Current)
+            && !string.IsNullOrWhiteSpace(input.Next)
+            && !string.IsNullOrWhiteSpace(input.Confirm), () =>
+        {
+            RuleFor(input => input.Next)
+                .Must(password => password!.Length >= AuthRules.PasswordMin)
+                .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.");
+            RuleFor(input => input)
+                .Must(input => string.Equals(input.Next, input.Confirm, StringComparison.Ordinal))
+                .WithMessage("The new passwords do not match.");
+            RuleFor(input => input)
+                .Must(input => !string.Equals(input.Current, input.Next, StringComparison.Ordinal))
+                .WithMessage("Choose a password that is different from the current one.");
+        });
+    }
+}
+
+public sealed class ResendConfirmationInputValidator : AbstractValidator<ResendConfirmationInput>
+{
+    public ResendConfirmationInputValidator()
+    {
+        RuleFor(input => input.Email)
+            .Must(AuthRules.IsEmail)
+            .WithMessage("Enter a valid email.");
     }
 }

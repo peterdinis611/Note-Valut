@@ -1,4 +1,5 @@
 using NoteValut.Application.Common;
+using NoteValut.Application.Dtos;
 using NoteValut.Application.Validation;
 using NoteValut.Domain.Entities;
 using NoteValut.Domain.Enums;
@@ -37,8 +38,8 @@ public class NoteHtmlTests
     [Fact]
     public void Content_rejects_overlong_html()
     {
-        var errors = new List<string>();
-        PlannerRules.ValidateContent(new string('a', PlannerRules.NoteContentMax + 1), errors);
-        Assert.Contains($"A page can be at most {PlannerRules.NoteContentMax} characters.", errors);
+        var result = new SaveNoteRequestValidator().Validate(
+            new SaveNoteRequest("Page", null, [], new string('a', PlannerRules.NoteContentMax + 1)));
+        Assert.Contains($"A page can be at most {PlannerRules.NoteContentMax} characters.", ValidationMessages.From(result));
     }
 }

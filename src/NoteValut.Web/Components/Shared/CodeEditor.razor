@@ -1,0 +1,111 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="nv-code" @ref="root">
+    <div class="nv-code-bar">
+        <span>@Label</span>
+        <span class="nv-code-badge">@L["widgets.language"]</span>
+    </div>
+    <div class="nv-code-shell">
+        <div class="nv-code-gutter" data-code-gutter aria-hidden="true"></div>
+        <div class="nv-code-stage">
+            <div class="nv-code-line" data-code-line aria-hidden="true"></div>
+            <pre class="nv-code-highlight" aria-hidden="true"><code data-code-paint></code></pre>
+            <textarea data-code-input
+                      spellcheck="false"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      aria-label="@Label"
+                      maxlength="@MaxLength"></textarea>
+        </div>
+    </div>
+    <div class="nv-code-status">
+        <span data-code-caret></span>
+        <span data-code-meta></span>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public int MaxLength { get; set; } = 20_000;
+
+    private ElementReference root;
+    private DotNetObjectReference<CodeEditor>? self;
+    private bool mounted;
+    private string applied = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (!mounted)
+            {
+                self = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("noteValutCode.mount", root, Value ?? "", self, MaxLength);
+                mounted = true;
+                applied = Value ?? "";
+                return;
+            }
+
+            var next = Value ?? "";
+            if (next != applied)
+            {
+                await JS.InvokeVoidAsync("noteValutCode.setValue", root, next);
+                applied = next;
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    public async Task<string> ReadAsync()
+    {
+        if (!mounted) return Value ?? "";
+        try
+        {
+            var live = await JS.InvokeAsync<string>("noteValutCode.value", root);
+            applied = live;
+            if (live != Value)
+            {
+                Value = live;
+                await ValueChanged.InvokeAsync(live);
+            }
+            return live;
+        }
+        catch (JSDisconnectedException)
+        {
+            return Value ?? "";
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnCodeInput(string value)
+    {
+        applied = value ?? "";
+        if (applied == Value) return;
+        Value = applied;
+        await ValueChanged.InvokeAsync(applied);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (mounted)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("noteValutCode.unmount", root);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        self?.Dispose();
+    }
+}

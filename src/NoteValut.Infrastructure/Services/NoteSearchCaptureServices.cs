@@ -7,10 +7,11 @@ using NoteValut.Domain.Enums;
 using NoteValut.Domain.Rules;
 using NoteValut.Application.Validation;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class NoteService(NoteValutDbContext db, INoteFileService files) : INoteService
+public sealed class NoteService(NoteValutDbContext db, INoteFileService files, RequestGuard validation) : INoteService
 {
     public async Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {
@@ -31,9 +32,8 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
             q = q.Where(n => n.ParentId == null);
         }
 
-        var searchErrors = new List<string>();
-        var term = PlannerRules.NormalizeSearch(query.Search, searchErrors);
-        PlannerRules.Ensure(searchErrors);
+        validation.Check(query);
+        var term = PlannerRules.NormalizeSearch(query.Search);
 
         // SQLite cannot ORDER BY DateTimeOffset; sort in memory for a personal vault.
         var notes = await q.ToListAsync(ct);
@@ -71,9 +71,8 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
 
     public async Task<NoteDto> CreateAsync(string userId, CreateNoteRequest request, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        var title = PlannerRules.NoteTitle(request.Title, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(request);
+        var title = PlannerRules.NoteTitle(request.Title);
         var folderId = request.FolderId;
         Guid? parentId = request.ParentId;
         if (parentId is { } parent)
@@ -108,11 +107,9 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
             return null;
         }
 
-        var errors = new List<string>();
-        var title = PlannerRules.NoteTitle(request.Title, errors);
-        PlannerRules.ValidateBlocks(request.Blocks, errors);
-        var content = PlannerRules.ValidateContent(request.Content, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(request);
+        var title = PlannerRules.NoteTitle(request.Title);
+        var content = PlannerRules.ValidateContent(request.Content);
         await EnsureFolderAsync(userId, request.FolderId, ct);
 
         note.Title = title;
@@ -317,7 +314,7 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files) :
     }
 }
 
-public sealed class FolderService(NoteValutDbContext db) : IFolderService
+public sealed class FolderService(NoteValutDbContext db, RequestGuard validation) : IFolderService
 {
     public async Task<IReadOnlyList<FolderDto>> ListAsync(string userId, CancellationToken ct = default)
     {
@@ -330,10 +327,8 @@ public sealed class FolderService(NoteValutDbContext db) : IFolderService
 
     public async Task<FolderDto> CreateAsync(string userId, CreateFolderRequest request, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        var name = PlannerRules.RequireFolderName(request.Name, errors);
-        PlannerRules.ValidateFolderKind(request.Kind, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(request);
+        var name = PlannerRules.RequireFolderName(request.Name);
 
         if (request.ParentId is { } parentId)
         {
@@ -572,13 +567,12 @@ public sealed class HabitService(NoteValutDbContext db) : IHabitService
     }
 }
 
-public sealed class SearchService(NoteValutDbContext db) : ISearchService
+public sealed class SearchService(NoteValutDbContext db, RequestGuard validation) : ISearchService
 {
     public async Task<IReadOnlyList<SearchHitDto>> SearchAsync(string userId, SearchQuery query, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        var term = PlannerRules.NormalizeSearch(query.Term, errors) ?? "";
-        PlannerRules.Ensure(errors);
+        validation.Check(query);
+        var term = PlannerRules.NormalizeSearch(query.Term) ?? "";
         if (term.Length == 0)
         {
             return [];
@@ -659,13 +653,11 @@ public sealed class SearchService(NoteValutDbContext db) : ISearchService
     }
 }
 
-public sealed class CaptureService(ITaskService tasks, IEventService events, INoteService notes) : ICaptureService
+public sealed class CaptureService(ITaskService tasks, IEventService events, INoteService notes, RequestGuard validation) : ICaptureService
 {
     public async Task<SearchHitDto> CaptureAsync(string userId, CaptureRequest request, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        PlannerRules.ValidateCapture(request, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(request);
 
         var kind = request.Kind.Trim().ToLowerInvariant();
         var title = request.Title.Trim();

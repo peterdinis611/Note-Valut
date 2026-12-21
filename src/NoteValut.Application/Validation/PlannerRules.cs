@@ -18,216 +18,124 @@ public static class PlannerRules
     public const int EventRangeDaysMax = 366;
     public const int NestingMax = 8;
 
-    public static string RequireTitle(string? title, string label, List<string> errors)
-    {
-        var value = title?.Trim() ?? "";
-        if (value.Length == 0)
-        {
-            errors.Add($"{label} is required.");
-        }
-        else if (value.Length > TitleMax)
-        {
-            errors.Add($"{label} can be at most {TitleMax} characters.");
-        }
+    public static string RequireTitle(string? title) => title?.Trim() ?? "";
 
-        return value;
-    }
+    public static string? OptionalDescription(string? description) =>
+        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
 
-    public static string? OptionalDescription(string? description, List<string> errors)
-    {
-        if (string.IsNullOrWhiteSpace(description))
-        {
-            return null;
-        }
+    public static string RequireFolderName(string? name) => name?.Trim() ?? "";
 
-        var value = description.Trim();
-        if (value.Length > DescriptionMax)
-        {
-            errors.Add($"Description can be at most {DescriptionMax} characters.");
-        }
+    public static string NoteTitle(string? title) =>
+        string.IsNullOrWhiteSpace(title) ? "Untitled" : title.Trim();
 
-        return value;
-    }
-
-    public static string RequireFolderName(string? name, List<string> errors)
-    {
-        var value = name?.Trim() ?? "";
-        if (value.Length == 0)
-        {
-            errors.Add("Folder name is required.");
-        }
-        else if (value.Length > FolderNameMax)
-        {
-            errors.Add($"Folder name can be at most {FolderNameMax} characters.");
-        }
-
-        return value;
-    }
-
-    public static string NoteTitle(string? title, List<string> errors)
-    {
-        var value = string.IsNullOrWhiteSpace(title) ? "Untitled" : title.Trim();
-        if (value.Length > TitleMax)
-        {
-            errors.Add($"Page title can be at most {TitleMax} characters.");
-        }
-
-        return value;
-    }
-
-    public static IReadOnlyList<string> NormalizeTags(IReadOnlyList<string>? tags, List<string> errors)
+    public static IReadOnlyList<string> NormalizeTags(IReadOnlyList<string>? tags)
     {
         if (tags is null || tags.Count == 0)
         {
             return [];
         }
 
-        var names = tags
+        return tags
             .Where(tag => !string.IsNullOrWhiteSpace(tag))
             .Select(tag => tag.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
 
+    public static string? ValidateContent(string? content) => content;
+
+    public static string? NormalizeSearch(string? term) =>
+        string.IsNullOrWhiteSpace(term) ? null : term.Trim();
+
+    public static void Ensure(List<string> errors) => ValidationException.ThrowIfAny(errors);
+
+    public static bool TagsAreValid(IReadOnlyList<string>? tags, out string? error)
+    {
+        error = null;
+        var names = NormalizeTags(tags);
         if (names.Count > TagCountMax)
         {
-            errors.Add($"You can add at most {TagCountMax} tags.");
+            error = $"You can add at most {TagCountMax} tags.";
+            return false;
         }
 
         foreach (var name in names)
         {
             if (name.Length > TagNameMax)
             {
-                errors.Add($"Tag “{name}” can be at most {TagNameMax} characters.");
+                error = $"Tag “{name}” can be at most {TagNameMax} characters.";
+                return false;
             }
         }
 
-        return names;
+        return true;
     }
 
-    public static void ValidateBlocks(IReadOnlyList<SaveNoteBlockRequest>? blocks, List<string> errors)
+    public static bool BlocksAreValid(IReadOnlyList<SaveNoteBlockRequest>? blocks, out string? error)
     {
+        error = null;
         if (blocks is null || blocks.Count == 0)
         {
-            return;
+            return true;
         }
 
         if (blocks.Count > NoteBlockMax)
         {
-            errors.Add($"A page can have at most {NoteBlockMax} blocks.");
+            error = $"A page can have at most {NoteBlockMax} blocks.";
+            return false;
         }
 
         foreach (var block in blocks)
         {
             if (!Enum.IsDefined(block.Kind))
             {
-                errors.Add("A block has an unknown type.");
+                error = "A block has an unknown type.";
+                return false;
             }
 
             if ((block.Text?.Length ?? 0) > NoteBlockTextMax)
             {
-                errors.Add($"A block can be at most {NoteBlockTextMax} characters.");
+                error = $"A block can be at most {NoteBlockTextMax} characters.";
+                return false;
             }
         }
+
+        return true;
     }
 
-    public static string? ValidateContent(string? content, List<string> errors)
+    public static bool EventTimesAreValid(DateTimeOffset start, DateTimeOffset end, out string? error)
     {
-        if (content is null)
-        {
-            return null;
-        }
-
-        if (content.Length > NoteContentMax)
-        {
-            errors.Add($"A page can be at most {NoteContentMax} characters.");
-        }
-
-        return content;
-    }
-
-    public static void ValidateEventTimes(DateTimeOffset start, DateTimeOffset end, List<string> errors)
-    {
+        error = null;
         if (end <= start)
         {
-            errors.Add("Event end must be after start.");
+            error = "Event end must be after start.";
+            return false;
         }
-        else if (end - start > TimeSpan.FromDays(EventRangeDaysMax))
+
+        if (end - start > TimeSpan.FromDays(EventRangeDaysMax))
         {
-            errors.Add($"An event can last at most {EventRangeDaysMax} days.");
+            error = $"An event can last at most {EventRangeDaysMax} days.";
+            return false;
         }
+
+        return true;
     }
 
-    public static void ValidateEventRange(DateTimeOffset from, DateTimeOffset to, List<string> errors)
+    public static bool EventRangeIsValid(DateTimeOffset from, DateTimeOffset to, out string? error)
     {
+        error = null;
         if (to <= from)
         {
-            errors.Add("The end of the range must be after the start.");
+            error = "The end of the range must be after the start.";
+            return false;
         }
-        else if (to - from > TimeSpan.FromDays(EventRangeDaysMax))
+
+        if (to - from > TimeSpan.FromDays(EventRangeDaysMax))
         {
-            errors.Add($"Choose a range of at most {EventRangeDaysMax} days.");
+            error = $"Choose a range of at most {EventRangeDaysMax} days.";
+            return false;
         }
+
+        return true;
     }
-
-    public static string? NormalizeSearch(string? term, List<string> errors)
-    {
-        if (string.IsNullOrWhiteSpace(term))
-        {
-            return null;
-        }
-
-        var value = term.Trim();
-        if (value.Length > SearchMax)
-        {
-            errors.Add($"Search can be at most {SearchMax} characters.");
-        }
-
-        return value;
-    }
-
-    public static void ValidatePriority(TaskPriority priority, List<string> errors)
-    {
-        if (!Enum.IsDefined(priority))
-        {
-            errors.Add("Priority must be low, medium, or high.");
-        }
-    }
-
-    public static void ValidateStatus(WorkStatus status, List<string> errors)
-    {
-        if (!Enum.IsDefined(status))
-        {
-            errors.Add("Status must be todo, in progress, or done.");
-        }
-    }
-
-    public static void ValidateFolderKind(FolderKind kind, List<string> errors)
-    {
-        if (!Enum.IsDefined(kind))
-        {
-            errors.Add("Folder kind is not valid.");
-        }
-    }
-
-    public static void ValidateCapture(CaptureRequest request, List<string> errors)
-    {
-        var kind = request.Kind?.Trim().ToLowerInvariant() ?? "";
-        if (kind is not ("task" or "event" or "note"))
-        {
-            errors.Add("Create a task, event, or page.");
-        }
-
-        RequireTitle(request.Title, "Title", errors);
-        OptionalDescription(request.Description, errors);
-        ValidatePriority(request.Priority, errors);
-
-        if (kind == "event")
-        {
-            var start = request.Start ?? DateTimeOffset.Now;
-            var end = request.End ?? start.AddHours(1);
-            ValidateEventTimes(start, end, errors);
-        }
-    }
-
-    public static void Ensure(List<string> errors) => ValidationException.ThrowIfAny(errors);
 }

@@ -5,10 +5,11 @@ using NoteValut.Application.Dtos;
 using NoteValut.Application.Validation;
 using NoteValut.Domain.Entities;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class CustomWidgetService(NoteValutDbContext db) : ICustomWidgetService
+public sealed class CustomWidgetService(NoteValutDbContext db, RequestGuard validation) : ICustomWidgetService
 {
     public async Task<IReadOnlyList<CustomWidgetDto>> ListAsync(string userId, CancellationToken ct = default)
     {
@@ -56,6 +57,7 @@ public sealed class CustomWidgetService(NoteValutDbContext db) : ICustomWidgetSe
             return null;
         }
 
+        validation.Check(request);
         var errors = new List<string>();
         var name = WidgetRules.Name(request.Name, errors);
         var source = WidgetRules.Source(request.Source, errors);

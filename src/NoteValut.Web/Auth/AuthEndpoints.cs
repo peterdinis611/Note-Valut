@@ -91,6 +91,12 @@ public static class AuthEndpoints
             AccountMailer mailer,
             [FromForm] string email) =>
         {
+            var resendErrors = AuthRules.ValidateResend(email);
+            if (resendErrors.Count > 0)
+            {
+                return Results.Redirect($"/register/check-email?email={Uri.EscapeDataString(email ?? "")}&sent=0");
+            }
+
             var user = await tokens.FindByEmailAsync(email);
             var sent = true;
             if (user is not null && !user.EmailConfirmed)
@@ -242,6 +248,12 @@ public static class AuthEndpoints
 
         api.MapPost("/resend-confirmation", async (HttpContext http, JwtTokenService tokens, AccountMailer mailer, ResendConfirmationRequest request) =>
         {
+            var resendErrors = AuthRules.ValidateResend(request.Email);
+            if (resendErrors.Count > 0)
+            {
+                return Results.BadRequest(new { error = resendErrors[0], errors = resendErrors });
+            }
+
             var user = await tokens.FindByEmailAsync(request.Email);
             var sent = true;
             if (user is not null && !user.EmailConfirmed)

@@ -1,5 +1,6 @@
 @page "/widgets/{Id:guid}"
 @attribute [Authorize]
+@implements IAsyncDisposable
 @inject ICustomWidgetService WidgetsApi
 @inject ITaskService TaskApi
 @inject INoteService NotesApi
@@ -45,11 +46,11 @@
         <div class="nv-widget-form">
             <label>
                 <span>@L["widgets.name"]</span>
-                <input class="nv-input" maxlength="80" @bind="name" @bind:event="oninput" />
+                <input class="nv-input" maxlength="80" @bind="name" @bind:event="oninput" @bind:after="QueueAutosave" />
             </label>
             <label>
                 <span>@L["widgets.replacesLabel"]</span>
-                <select class="nv-select" @bind="replaces">
+                <select class="nv-select" @bind="replaces" @bind:after="QueueAutosave">
                     <option value="">@L["widgets.keepBuiltIn"]</option>
                     <option value="recent">@L["dash.recent"]</option>
                     <option value="tasks">@L["dash.tasks"]</option>
@@ -58,7 +59,7 @@
                 </select>
             </label>
             <label class="nv-widget-check">
-                <input type="checkbox" @bind="enabled" />
+                <input type="checkbox" @bind="enabled" @bind:after="QueueAutosave" />
                 <span>@L["widgets.show"]</span>
             </label>
             <label class="nv-widget-upload">
@@ -68,10 +69,7 @@
         </div>
 
         <div class="nv-widget-studio">
-            <label class="nv-widget-code">
-                <span>@L["widgets.code"]</span>
-                <textarea class="nv-input" spellcheck="false" @bind="source" @bind:event="oninput" @bind:after="MarkDirty"></textarea>
-            </label>
+            <CodeEditor @ref="codeEditor" Label="@L["widgets.code"]" Value="@source" ValueChanged="OnSourceChanged" MaxLength="20000" />
             <div class="nv-widget-preview">
                 <span>@L["widgets.preview"]</span>
                 @if (compiled)
@@ -95,6 +93,7 @@
     [Parameter] public Guid Id { get; set; }
 
     private ConfirmDialog? confirm;
+    private CodeEditor? codeEditor;
     private string name = "";
     private string source = "";
     private string replaces = "";
@@ -103,8 +102,12 @@
     private bool loading = true;
     private bool missing;
     private bool busy;
+    private bool dirty;
+    private bool saving;
     private string? error;
     private string? status;
+    private string? lastSaveToast;
+    private CancellationTokenSource? autosaveCts;
     private Dictionary<string, object?> vault = [];
 
     protected override async Task OnParametersSetAsync() => await Load();
@@ -141,6 +144,8 @@
             enabled = widget.Enabled;
             compiled = widget.Compiled;
             vault = await BuildVault(userId);
+            dirty = false;
+            lastSaveToast = null;
             error = null;
         }
         catch (Exception ex)
@@ -157,7 +162,52 @@
     private void MarkDirty()
     {
         compiled = false;
-        status = null;
+        status = L["editor.saving"];
+        QueueAutosave();
+    }
+
+    private void OnSourceChanged(string value)
+    {
+        source = value;
+        MarkDirty();
+    }
+
+    private void QueueAutosave()
+    {
+        if (loading || missing) return;
+        dirty = true;
+        if (string.IsNullOrEmpty(error))
+        {
+            status = L["editor.saving"];
+        }
+
+        autosaveCts?.Cancel();
+        autosaveCts?.Dispose();
+        autosaveCts = new CancellationTokenSource();
+        var token = autosaveCts.Token;
+        _ = AutosaveLater(token);
+    }
+
+    private async Task AutosaveLater(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(800, token);
+            await InvokeAsync(async () =>
+            {
+                await PersistAsync(announce: true, compileFirst: false);
+                StateHasChanged();
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task PullSource()
+    {
+        if (codeEditor is null) return;
+        source = await codeEditor.ReadAsync();
     }
 
     private async Task Upload(InputFileChangeEventArgs args)
@@ -177,6 +227,7 @@
             compiled = false;
             status = L["widgets.uploaded"];
             error = null;
+            QueueAutosave();
         }
         catch (Exception ex)
         {
@@ -190,10 +241,15 @@
         error = null;
         try
         {
+            await PullSource();
             var result = await JS.InvokeAsync<CompileResult>("noteValutWidgets.compile", source);
             compiled = result.Ok;
             status = result.Ok ? L["widgets.compiled"] : null;
             error = result.Ok ? null : (string.IsNullOrWhiteSpace(result.Message) ? L["widgets.compileFailed"] : result.Message);
+            if (result.Ok)
+            {
+                QueueAutosave();
+            }
             return result.Ok;
         }
         catch (Exception ex)
@@ -210,34 +266,103 @@
 
     private async Task Save()
     {
+        autosaveCts?.Cancel();
         if (!compiled && !await Compile())
         {
             return;
         }
 
+        autosaveCts?.Cancel();
+
         busy = true;
         try
         {
+            await PersistAsync(announce: true, compileFirst: false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task PersistAsync(bool announce, bool compileFirst)
+    {
+        if (loading || missing || saving)
+        {
+            if (saving) dirty = true;
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            await PullSource();
+            if (compileFirst && !compiled)
+            {
+                return;
+            }
+
+            var snapshotName = name;
+            var snapshotSource = source;
+            var snapshotReplaces = replaces;
+            var snapshotEnabled = enabled;
+            var snapshotCompiled = compiled;
             var userId = await Auth.RequireUserIdAsync();
-            var saved = await WidgetsApi.SaveAsync(userId, Id, new SaveCustomWidgetRequest(name, source, string.IsNullOrWhiteSpace(replaces) ? null : replaces, enabled, compiled));
+            var saved = await WidgetsApi.SaveAsync(userId, Id, new SaveCustomWidgetRequest(snapshotName, snapshotSource, string.IsNullOrWhiteSpace(snapshotReplaces) ? null : snapshotReplaces, snapshotEnabled, snapshotCompiled));
             if (saved is null)
             {
                 missing = true;
                 return;
             }
 
-            status = L["widgets.saved"];
+            var unchanged = name == snapshotName
+                && source == snapshotSource
+                && replaces == snapshotReplaces
+                && enabled == snapshotEnabled
+                && compiled == snapshotCompiled;
+            dirty = !unchanged;
+            status = dirty ? L["editor.saving"] : L["widgets.saved"];
             error = null;
-            await UiToast.Success(JS, L["toast.widgetSaved"]);
+            lastSaveToast = null;
+            if (announce)
+            {
+                await UiToast.Success(JS, L["toast.widgetSaved"]);
+            }
+
+            if (dirty)
+            {
+                QueueAutosave();
+            }
         }
         catch (Exception ex)
         {
+            status = L["editor.failed"];
             error = UiError.From(ex);
-            await UiToast.Error(JS, error);
+            if (error != lastSaveToast)
+            {
+                lastSaveToast = error;
+                await UiToast.Error(JS, error);
+            }
         }
         finally
         {
-            busy = false;
+            saving = false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        autosaveCts?.Cancel();
+        autosaveCts?.Dispose();
+        if (dirty && !missing && !loading)
+        {
+            try
+            {
+                await PersistAsync(announce: false, compileFirst: false);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
         }
     }
 

@@ -5,17 +5,17 @@ using NoteValut.Application.Dtos;
 using NoteValut.Application.Validation;
 using NoteValut.Domain.Entities;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class DiagramService(NoteValutDbContext db) : IDiagramService
+public sealed class DiagramService(NoteValutDbContext db, RequestGuard validation) : IDiagramService
 {
     public async Task<IReadOnlyList<DiagramListItemDto>> ListAsync(string userId, DiagramQuery query, CancellationToken ct = default)
     {
         var limit = Math.Clamp(query.Limit, 1, 80);
-        var searchErrors = new List<string>();
-        var term = PlannerRules.NormalizeSearch(query.Search, searchErrors);
-        PlannerRules.Ensure(searchErrors);
+        validation.Check(query);
+        var term = PlannerRules.NormalizeSearch(query.Search);
 
         var diagrams = await db.Diagrams.AsNoTracking().Where(d => d.UserId == userId).ToListAsync(ct);
         if (term is not null)
@@ -38,9 +38,10 @@ public sealed class DiagramService(NoteValutDbContext db) : IDiagramService
 
     public async Task<DiagramDto> CreateAsync(string userId, CreateDiagramRequest request, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        var title = DiagramRules.Title(request.Title, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(request);
+        var titleErrors = new List<string>();
+        var title = DiagramRules.Title(request.Title, titleErrors);
+        PlannerRules.Ensure(titleErrors);
 
         var diagram = new Diagram
         {
@@ -61,6 +62,7 @@ public sealed class DiagramService(NoteValutDbContext db) : IDiagramService
             return null;
         }
 
+        validation.Check(request);
         var errors = new List<string>();
         diagram.Title = DiagramRules.Title(request.Title, errors);
         diagram.Graph = DiagramRules.Graph(request.Graph, errors);

@@ -7,10 +7,11 @@ using NoteValut.Domain.Enums;
 using NoteValut.Domain.Rules;
 using NoteValut.Application.Validation;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class TaskService(NoteValutDbContext db) : ITaskService
+public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) : ITaskService
 {
     public async Task<PagedResult<TaskDto>> ListAsync(string userId, TaskQuery query, CancellationToken ct = default)
     {
@@ -58,9 +59,8 @@ public sealed class TaskService(NoteValutDbContext db) : ITaskService
             q = q.Where(t => t.DueDate != null && t.DueDate <= dueTo);
         }
 
-        var searchErrors = new List<string>();
-        var term = PlannerRules.NormalizeSearch(query.Search, searchErrors);
-        PlannerRules.Ensure(searchErrors);
+        validation.Check(query);
+        var term = PlannerRules.NormalizeSearch(query.Search);
         if (term is not null)
         {
             q = q.Where(t => t.Title.Contains(term) || (t.Description != null && t.Description.Contains(term)));
@@ -97,12 +97,10 @@ public sealed class TaskService(NoteValutDbContext db) : ITaskService
 
     public async Task<TaskDto> CreateAsync(string userId, CreateTaskRequest request, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        var title = PlannerRules.RequireTitle(request.Title, "Title", errors);
-        var description = PlannerRules.OptionalDescription(request.Description, errors);
-        var tags = PlannerRules.NormalizeTags(request.Tags, errors);
-        PlannerRules.ValidatePriority(request.Priority, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(request);
+        var title = PlannerRules.RequireTitle(request.Title);
+        var description = PlannerRules.OptionalDescription(request.Description);
+        var tags = PlannerRules.NormalizeTags(request.Tags);
 
         if (request.FolderId is { } folderId &&
             !await db.Folders.AnyAsync(f => f.UserId == userId && f.Id == folderId, ct))
@@ -143,9 +141,7 @@ public sealed class TaskService(NoteValutDbContext db) : ITaskService
 
     public async Task<TaskDto?> SetStatusAsync(string userId, Guid id, WorkStatus status, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        PlannerRules.ValidateStatus(status, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(new WorkStatusInput(status));
 
         var task = await db.Tasks.FirstOrDefaultAsync(t => t.UserId == userId && t.Id == id, ct);
         if (task is null)

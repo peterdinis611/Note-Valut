@@ -1,3 +1,4 @@
+using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
 using NoteValut.Application.Validation;
 using NoteValut.Domain.Enums;
@@ -9,26 +10,26 @@ public class PlannerRulesTests
     [Fact]
     public void Title_is_required()
     {
-        var errors = new List<string>();
-        PlannerRules.RequireTitle("  ", "Title", errors);
-        Assert.Contains("Title is required.", errors);
+        var result = new CreateTaskRequestValidator().Validate(
+            new CreateTaskRequest("  ", null, null, TaskPriority.Medium, null, null));
+        Assert.Contains("Title is required.", ValidationMessages.From(result));
     }
 
     [Fact]
     public void Event_end_must_follow_start()
     {
-        var errors = new List<string>();
         var start = DateTimeOffset.UtcNow;
-        PlannerRules.ValidateEventTimes(start, start, errors);
-        Assert.Contains("Event end must be after start.", errors);
+        var result = new CreateEventRequestValidator().Validate(
+            new CreateEventRequest("Standup", start, start, null, null, null));
+        Assert.Contains("Event end must be after start.", ValidationMessages.From(result));
     }
 
     [Fact]
     public void Capture_rejects_blank_title()
     {
-        var errors = new List<string>();
-        PlannerRules.ValidateCapture(new CaptureRequest("task", " ", null, null, null, null, TaskPriority.Medium), errors);
-        Assert.Contains("Title is required.", errors);
+        var result = new CaptureRequestValidator().Validate(
+            new CaptureRequest("task", " ", null, null, null, null, TaskPriority.Medium));
+        Assert.Contains("Title is required.", ValidationMessages.From(result));
     }
 
     [Fact]
@@ -48,17 +49,16 @@ public class PlannerRulesTests
     [Fact]
     public void Folder_name_is_required()
     {
-        var errors = new List<string>();
-        PlannerRules.RequireFolderName(" ", errors);
-        Assert.Contains("Folder name is required.", errors);
+        var result = new CreateFolderRequestValidator().Validate(
+            new CreateFolderRequest(" ", null, FolderKind.Notes));
+        Assert.Contains("Folder name is required.", ValidationMessages.From(result));
     }
 
     [Fact]
     public void Search_rejects_long_terms()
     {
-        var errors = new List<string>();
-        PlannerRules.NormalizeSearch(new string('a', 121), errors);
-        Assert.Contains("Search can be at most 120 characters.", errors);
+        var result = new SearchQueryValidator().Validate(new SearchQuery { Term = new string('a', 121) });
+        Assert.Contains("Search can be at most 120 characters.", ValidationMessages.From(result));
     }
 
     [Fact]

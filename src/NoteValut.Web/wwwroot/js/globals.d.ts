@@ -84,6 +84,13 @@ interface NoteValutWidgets {
   compile(source: string): Promise<{ ok: boolean; message: string }>;
 }
 
+interface NoteValutCode {
+  mount(root: HTMLElement, value: string, dotNet: DotNetRef, max: number): void;
+  setValue(root: HTMLElement, value: string): void;
+  value(root: HTMLElement): string;
+  unmount(root: HTMLElement): void;
+}
+
 interface DashBox {
   x: number;
   y: number;
@@ -197,6 +204,7 @@ interface Window {
   noteValutTasks?: NoteValutTasks;
   noteValutFolders?: NoteValutFolders;
   noteValutWidgets?: NoteValutWidgets;
+  noteValutCode?: NoteValutCode;
   __nvCaptureRef?: DotNetRef;
   __nvCapture?: (event: KeyboardEvent) => void;
   __nvPrefs?: () => void;

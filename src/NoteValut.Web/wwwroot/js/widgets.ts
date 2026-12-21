@@ -14,9 +14,13 @@
     };
   }
 
+  function scriptJson(value: string) {
+    return JSON.stringify(value).replace(/</g, "\\u003c");
+  }
+
   function frameDoc(source: string) {
     const boot = `
-      const SOURCE = ${JSON.stringify(source)};
+      const SOURCE = ${scriptJson(source)};
       function paint(theme) {
         const root = document.documentElement;
         root.style.setProperty("--text", theme.text);
@@ -31,7 +35,7 @@
         if (!event.data || event.data.type !== "nv-widget") return;
         paint(event.data.theme || {});
         try {
-          const run = new Function("vault", "open", SOURCE + "\n;if (typeof render === 'function') { const html = render(vault); if (typeof html === 'string') document.body.innerHTML = html; }");
+          const run = new Function("vault", "open", SOURCE + "\\n;if (typeof render === 'function') { const html = render(vault); if (typeof html === 'string') document.body.innerHTML = html; }");
           run(event.data.vault, open);
           parent.postMessage({ type: "nv-widget-ready", id: event.data.id }, "*");
         } catch (err) {
@@ -42,7 +46,7 @@
       });
       parent.postMessage({ type: "nv-widget-boot" }, "*");
     `;
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;"><style>
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:;"><style>
       html,body{margin:0;background:transparent;color:#e3e2e0;font:14px/1.45 Figtree,sans-serif}
       body{padding:2px 0}
       p,ul{margin:0 0 8px}

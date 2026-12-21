@@ -5,17 +5,16 @@ using NoteValut.Application.Dtos;
 using NoteValut.Application.Validation;
 using NoteValut.Domain.Entities;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class EventService(NoteValutDbContext db) : IEventService
+public sealed class EventService(NoteValutDbContext db, RequestGuard validation) : IEventService
 {
     public async Task<IReadOnlyList<EventDto>> ListRangeAsync(string userId, EventRangeQuery query, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        PlannerRules.ValidateEventRange(query.From, query.To, errors);
-        var search = PlannerRules.NormalizeSearch(query.Search, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(query);
+        var search = PlannerRules.NormalizeSearch(query.Search);
 
         // SQLite cannot translate DateTimeOffset comparisons; filter in memory for a personal vault.
         var items = await db.Events
@@ -40,12 +39,10 @@ public sealed class EventService(NoteValutDbContext db) : IEventService
 
     public async Task<EventDto> CreateAsync(string userId, CreateEventRequest request, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        var title = PlannerRules.RequireTitle(request.Title, "Title", errors);
-        var description = PlannerRules.OptionalDescription(request.Description, errors);
-        var tags = PlannerRules.NormalizeTags(request.Tags, errors);
-        PlannerRules.ValidateEventTimes(request.Start, request.End, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(request);
+        var title = PlannerRules.RequireTitle(request.Title);
+        var description = PlannerRules.OptionalDescription(request.Description);
+        var tags = PlannerRules.NormalizeTags(request.Tags);
 
         if (request.TaskId is { } taskId &&
             !await db.Tasks.AnyAsync(t => t.UserId == userId && t.Id == taskId, ct))
@@ -77,12 +74,10 @@ public sealed class EventService(NoteValutDbContext db) : IEventService
 
     public async Task<EventDto?> UpdateAsync(string userId, Guid id, UpdateEventRequest request, CancellationToken ct = default)
     {
-        var errors = new List<string>();
-        var title = PlannerRules.RequireTitle(request.Title, "Title", errors);
-        var description = PlannerRules.OptionalDescription(request.Description, errors);
-        var tags = request.Tags is null ? null : PlannerRules.NormalizeTags(request.Tags, errors);
-        PlannerRules.ValidateEventTimes(request.Start, request.End, errors);
-        PlannerRules.Ensure(errors);
+        validation.Check(request);
+        var title = PlannerRules.RequireTitle(request.Title);
+        var description = PlannerRules.OptionalDescription(request.Description);
+        var tags = request.Tags is null ? null : PlannerRules.NormalizeTags(request.Tags);
 
         var entity = await db.Events
             .Include(e => e.EventTags)
