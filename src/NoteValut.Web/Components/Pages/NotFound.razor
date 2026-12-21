@@ -1,8 +1,93 @@
 ﻿@page "/not-found"
+@page "/{*Path:nonfile}"
 @layout MainLayout
+@attribute [AllowAnonymous]
+@using Microsoft.AspNetCore.Diagnostics
+@inject NavigationManager Nav
 
-<div class="nv-main">
-    <p class="nv-kicker">@L["missing.kicker"]</p>
-    <h1 class="nv-title">@L["missing.title"]</h1>
-    <p class="nv-empty"><a href="/dashboard">@L["missing.back"]</a></p>
-</div>
+<PageTitle>@L["missing.pageTitle"]</PageTitle>
+
+<AuthorizeView>
+    <Authorized>
+        <div class="nv-main wide nv-folio-wrap">
+            <StatusFolio Code="404"
+                         Kicker="@L["missing.kicker"]"
+                         Title="@L["missing.title"]"
+                         Lead="@L["missing.lead"]"
+                         DetailLabel="@L["missing.path"]"
+                         DetailValue="@MissingPath"
+                         PrimaryHref="/dashboard"
+                         PrimaryLabel="@L["missing.back"]"
+                         SecondaryHref="/notes"
+                         SecondaryLabel="@L["missing.notes"]" />
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="nv-folio-public">
+            <div class="nv-auth-bar">
+                <a class="nv-land-brand" href="/">
+                    <span class="nv-land-logo" aria-hidden="true">NV</span>
+                    Note-Valut
+                </a>
+                <div class="nv-auth-tools">
+                    <LanguageSwitch />
+                    <ThemeToggle />
+                </div>
+            </div>
+            <StatusFolio Code="404"
+                         Kicker="@L["missing.kicker"]"
+                         Title="@L["missing.title"]"
+                         Lead="@L["missing.lead"]"
+                         DetailLabel="@L["missing.path"]"
+                         DetailValue="@MissingPath"
+                         PrimaryHref="/"
+                         PrimaryLabel="@L["missing.home"]"
+                         SecondaryHref="/login"
+                         SecondaryLabel="@L["missing.signIn"]" />
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [Parameter] public string? Path { get; set; }
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string MissingPath { get; set; } = "/";
+
+    protected override void OnInitialized()
+    {
+        MissingPath = ResolvePath();
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.OnStarting(static state =>
+            {
+                var http = (HttpContext)state!;
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+                return Task.CompletedTask;
+            }, HttpContext);
+        }
+    }
+
+    private string ResolvePath()
+    {
+        var replay = HttpContext?.Features.Get<IStatusCodeReExecuteFeature>();
+        if (!string.IsNullOrWhiteSpace(replay?.OriginalPath))
+        {
+            return replay.OriginalPath + replay.OriginalQueryString;
+        }
+
+        if (!string.IsNullOrWhiteSpace(Path) && !string.Equals(Path, "not-found", StringComparison.OrdinalIgnoreCase))
+        {
+            return "/" + Path.Trim('/');
+        }
+
+        var relative = Nav.ToBaseRelativePath(Nav.Uri);
+        if (string.IsNullOrWhiteSpace(relative) || relative.StartsWith("not-found", StringComparison.OrdinalIgnoreCase))
+        {
+            return "/";
+        }
+
+        return "/" + relative.Split('?', '#')[0].Trim('/');
+    }
+}

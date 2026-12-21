@@ -1,0 +1,41 @@
+<article class="nv-folio @(Fault ? "is-fault" : "is-missing")">
+    <div class="nv-folio-stamp" aria-hidden="true">
+        <span>@Code</span>
+    </div>
+    <div class="nv-folio-card">
+        <p class="nv-folio-kicker">@Kicker</p>
+        <h1>@Title</h1>
+        <p class="nv-folio-lead">@Lead</p>
+        @if (!string.IsNullOrWhiteSpace(DetailLabel) && !string.IsNullOrWhiteSpace(DetailValue))
+        {
+            <p class="nv-folio-detail">
+                <span>@DetailLabel</span>
+                <code>@DetailValue</code>
+            </p>
+        }
+        <div class="nv-folio-actions">
+            @if (!string.IsNullOrWhiteSpace(PrimaryHref))
+            {
+                <a class="nv-folio-primary" href="@PrimaryHref">@PrimaryLabel</a>
+            }
+            @if (!string.IsNullOrWhiteSpace(SecondaryHref))
+            {
+                <a class="nv-folio-secondary" href="@SecondaryHref">@SecondaryLabel</a>
+            }
+        </div>
+    </div>
+</article>
+
+@code {
+    [Parameter] public string Code { get; set; } = "404";
+    [Parameter] public string Kicker { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Lead { get; set; } = "";
+    [Parameter] public string? DetailLabel { get; set; }
+    [Parameter] public string? DetailValue { get; set; }
+    [Parameter] public string? PrimaryHref { get; set; }
+    [Parameter] public string? PrimaryLabel { get; set; }
+    [Parameter] public string? SecondaryHref { get; set; }
+    [Parameter] public string? SecondaryLabel { get; set; }
+    [Parameter] public bool Fault { get; set; }
+}

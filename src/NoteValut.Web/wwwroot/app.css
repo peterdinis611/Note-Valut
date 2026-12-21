@@ -88,7 +88,6 @@
   }
   img, svg, video, canvas, audio, iframe, embed, object {
     display: block;
-    vertical-align: middle;
   }
   img, video {
     max-width: 100%;
@@ -217,7 +216,7 @@
     transition-timing-function: var(--ease-in-out);
   }
 }
-.nv-land, .nv-auth {
+.nv-land, .nv-auth, .nv-folio-public {
   --bg: #f3eee4;
   --paper: #fbf7ef;
   --side: #e7e0d2;
@@ -247,7 +246,7 @@
   --cta-mute: #cfc6b8;
   --glow: rgba(239, 195, 26, 0.18);
 }
-html.dark .nv-land, html.dark .nv-auth {
+html.dark .nv-land, html.dark .nv-auth, html.dark .nv-folio-public {
   --bg: #161310;
   --paper: #221c16;
   --side: #2c261f;
@@ -1428,6 +1427,14 @@ html:has(.nv-land-shell), html:has(.nv-land-shell) body {
   color: #1a1714;
 }
 html.dark:has(.nv-land-shell), html.dark:has(.nv-land-shell) body {
+  background: #161310;
+  color: #f3eee4;
+}
+html:has(.nv-folio-public), html:has(.nv-folio-public) body {
+  background: #f3eee4;
+  color: #1a1714;
+}
+html.dark:has(.nv-folio-public), html.dark:has(.nv-folio-public) body {
   background: #161310;
   color: #f3eee4;
 }
@@ -9817,6 +9824,236 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
   }
   .nv-jira-issue, .nv-assistant-form {
     grid-template-columns: 1fr;
+  }
+}
+.nv-folio-wrap {
+  min-height: calc(100svh - 88px);
+  display: grid;
+  align-items: center;
+  padding-top: 28px;
+  padding-bottom: 48px;
+}
+.nv-folio-public {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 108px 24px 48px;
+  color: var(--text);
+  background: radial-gradient(720px 280px at 12% 0%, var(--glow), transparent 58%), radial-gradient(640px 320px at 100% 100%, var(--margin), transparent 60%), var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: radial-gradient(720px 280px at 12% 0%, var(--glow), transparent 58%), radial-gradient(640px 320px at 100% 100%, color-mix(in srgb, var(--margin) 28%, transparent), transparent 60%), var(--bg);
+  }
+  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+}
+.nv-folio-public .nv-auth-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nv-folio {
+  --folio-stamp: #c44a3a;
+  --folio-rule: var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    --folio-rule: color-mix(in srgb, var(--text) 14%, transparent);
+  }
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(140px, 0.72fr) minmax(0, 1.2fr);
+  gap: 0;
+  width: min(860px, 100%);
+  align-items: stretch;
+}
+.nv-folio-wrap .nv-folio {
+  --folio-stamp: #b42318;
+  width: min(920px, 100%);
+}
+.nv-folio-stamp {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 280px;
+  margin-right: -28px;
+  z-index: 1;
+}
+.nv-folio-stamp span {
+  display: grid;
+  place-items: center;
+  width: min(220px, 70vw);
+  aspect-ratio: 1;
+  border: 3px solid var(--folio-stamp);
+  border-radius: 50%;
+  color: var(--folio-stamp);
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(64px, 9vw, 92px);
+  font-weight: 700;
+  letter-spacing: -0.08em;
+  line-height: 1;
+  transform: rotate(-12deg);
+  box-shadow: inset 0 0 0 8px var(--folio-stamp);
+  @supports (color: color-mix(in lab, red, red)) {
+    box-shadow: inset 0 0 0 8px color-mix(in srgb, var(--folio-stamp) 16%, transparent);
+  }
+  background: repeating-linear-gradient(-18deg, transparent 0 10px, var(--folio-stamp) 10px 11px);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: repeating-linear-gradient(-18deg, transparent 0 10px, color-mix(in srgb, var(--folio-stamp) 7%, transparent) 10px 11px);
+  }
+}
+.nv-folio-card {
+  position: relative;
+  padding: 36px 36px 32px 48px;
+  border: 1px solid var(--folio-rule);
+  border-radius: 4px 22px 6px 18px;
+  background: linear-gradient(90deg, var(--folio-stamp) 0 3px, transparent 3px), repeating-linear-gradient(transparent 0 31px, var(--text) 31px 32px), var(--bg-elev, var(--paper, #fff));
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--folio-stamp) 55%, transparent) 0 3px, transparent 3px), repeating-linear-gradient(transparent 0 31px, color-mix(in srgb, var(--text) 6%, transparent) 31px 32px), var(--bg-elev, var(--paper, #fff));
+  }
+  box-shadow: 0 22px 48px var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    box-shadow: 0 22px 48px color-mix(in srgb, var(--text) 12%, transparent);
+  }
+}
+.nv-folio-card::before {
+  content: "";
+  position: absolute;
+  top: 22px;
+  left: 18px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--folio-rule);
+  border-radius: 50%;
+  background: var(--bg, var(--paper, #fff));
+}
+.nv-folio-kicker {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.nv-folio-card h1 {
+  margin: 10px 0 0;
+  max-width: 14ch;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(34px, 5vw, 52px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+.nv-folio-lead {
+  margin: 16px 0 0;
+  max-width: 38ch;
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.nv-folio-detail {
+  display: grid;
+  gap: 6px;
+  margin: 22px 0 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--folio-rule);
+  border-radius: 10px 3px 10px 3px;
+  background: var(--bg, #fff);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg, #fff) 72%, transparent);
+  }
+}
+.nv-folio-detail span {
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nv-folio-detail code {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 13px;
+}
+.nv-folio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+.nv-folio-primary, .nv-folio-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 160ms ease, background 160ms ease, color 160ms ease;
+}
+.nv-folio-primary {
+  background: var(--ink, var(--text));
+  color: var(--bg, #fff);
+}
+.nv-folio-secondary {
+  border: 1px solid var(--folio-rule);
+  color: var(--text);
+}
+.nv-folio-primary:hover, .nv-folio-secondary:hover {
+  transform: translateY(-1px);
+}
+.nv-folio.is-fault .nv-folio-card {
+  clip-path: polygon(0 14px, 7% 0, 16% 12px, 27% 0, 39% 13px, 52% 0, 64% 11px, 76% 0, 88% 12px, 100% 0, 100% 100%, 0 100%);
+  padding-top: 48px;
+}
+.nv-folio-public .nv-folio-primary {
+  background: var(--btn);
+  color: var(--btn-text);
+}
+.nv-folio-public .nv-folio-card {
+  background: linear-gradient(90deg, var(--folio-stamp) 0 3px, transparent 3px), repeating-linear-gradient(transparent 0 31px, var(--rule) 31px 32px), var(--paper);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--folio-stamp) 55%, transparent) 0 3px, transparent 3px), repeating-linear-gradient(transparent 0 31px, var(--rule) 31px 32px), var(--paper);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nv-folio-stamp, .nv-folio-card {
+    animation: nv-folio-in 620ms cubic-bezier(.2, .8, .2, 1) both;
+  }
+  .nv-folio-card {
+    animation-delay: 90ms;
+  }
+}
+@keyframes nv-folio-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 760px) {
+  .nv-folio {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .nv-folio-stamp {
+    min-height: 0;
+    margin: 0 0 -36px;
+    justify-items: start;
+    padding-left: 8px;
+  }
+  .nv-folio-stamp span {
+    width: 132px;
+    font-size: 54px;
+  }
+  .nv-folio-card {
+    padding: 52px 22px 24px;
+  }
+  .nv-folio-public {
+    padding: 96px 16px 32px;
+    align-items: start;
   }
 }
 @property --tw-rotate-x {

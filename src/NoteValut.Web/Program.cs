@@ -13,6 +13,7 @@ using NoteValut.Web.Auth;
 using NoteValut.Web.Components;
 using NoteValut.Web.Localization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
+using Microsoft.AspNetCore.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -109,9 +110,9 @@ app.Services.GetRequiredService<IAppLogStore>().Write(new AppLogEntry(
     null,
     null));
 
+app.UseExceptionHandler("/Error", createScopeForErrors: true);
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
 
@@ -132,9 +133,55 @@ app.Use(async (http, next) =>
         await http.Response.WriteAsJsonAsync(new { error = ex.Message, errors = new[] { ex.Message } });
     }
 });
-app.UseWhen(
-    context => !context.Request.Path.StartsWithSegments("/api"),
-    branch => branch.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
+app.Use(async (http, next) =>
+{
+    await next(http);
+
+    if (http.Request.Path.StartsWithSegments("/api")
+        || http.Response.HasStarted
+        || http.Response.StatusCode != StatusCodes.Status404NotFound
+        || http.Response.ContentLength is > 0
+        || !string.IsNullOrEmpty(http.Response.ContentType))
+    {
+        return;
+    }
+
+    var originalPath = http.Request.Path;
+    var originalQuery = http.Request.QueryString;
+    var originalPathBase = http.Request.PathBase;
+    var originalServices = http.RequestServices;
+    await using var scope = originalServices.CreateAsyncScope();
+
+    http.Features.Set<IStatusCodeReExecuteFeature>(new StatusCodeReExecuteFeature
+    {
+        OriginalPathBase = originalPathBase.Value ?? string.Empty,
+        OriginalPath = originalPath.Value ?? "/",
+        OriginalQueryString = originalQuery.Value
+    });
+    http.RequestServices = scope.ServiceProvider;
+    http.SetEndpoint(null);
+    http.Response.Clear();
+    http.Response.StatusCode = StatusCodes.Status404NotFound;
+    http.Request.PathBase = PathString.Empty;
+    http.Request.Path = "/not-found";
+    http.Request.QueryString = QueryString.Empty;
+
+    try
+    {
+        await next(http);
+        if (!http.Response.HasStarted)
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+    finally
+    {
+        http.RequestServices = originalServices;
+        http.Request.PathBase = originalPathBase;
+        http.Request.Path = originalPath;
+        http.Request.QueryString = originalQuery;
+    }
+});
 app.UseHttpsRedirection();
 app.Use(async (http, next) =>
 {
@@ -170,6 +217,7 @@ app.MapFileApi();
 app.MapGoogleCalendarApi();
 app.MapJiraApi();
 app.MapAiApi();
+app.Map("/api/{**slug}", () => Results.NotFound());
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

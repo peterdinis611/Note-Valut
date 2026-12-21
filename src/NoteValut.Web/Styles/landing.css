@@ -1,5 +1,6 @@
 .nv-land,
-.nv-auth {
+.nv-auth,
+.nv-folio-public {
   --bg: #f3eee4;
   --paper: #fbf7ef;
   --side: #e7e0d2;
@@ -31,7 +32,8 @@
 }
 
 html.dark .nv-land,
-html.dark .nv-auth {
+html.dark .nv-auth,
+html.dark .nv-folio-public {
   --bg: #161310;
   --paper: #221c16;
   --side: #2c261f;

@@ -438,7 +438,10 @@
             "widgets" => L["crumb.widgets"],
             "settings" => L["crumb.settings"],
             "logs" => L["crumb.logs"],
-            _ => L["crumb.workspace"]
+            "not-found" => L["crumb.missing"],
+            "error" or "Error" => L["crumb.error"],
+            "assistant" => L["crumb.workspace"],
+            _ => L["crumb.missing"]
         };
     }
 
