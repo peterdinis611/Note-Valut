@@ -1,3 +1,4 @@
+@inject IHackerNewsService HackerNews
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -6,15 +7,15 @@
         <div class="nv-connected-copy">
             <div>
                 <h2 id="nv-connected-title">@L["apps.title"]</h2>
-                <p>@L["apps.later"]</p>
+                <p>@L["apps.lead"]</p>
             </div>
-            <span>@L["apps.none"]</span>
+            <span>@L["apps.linked"]</span>
         </div>
         <div class="nv-connected-stage" aria-hidden="true">
             <svg class="nv-connected-svg" viewBox="0 0 640 248" fill="none" preserveAspectRatio="none">
                 <path class="nv-connected-line" d="M108 124 H220" />
-                <path class="nv-connected-line" d="M220 124 C320 124 320 52 500 52" />
-                <path class="nv-connected-line is-main" d="M220 124 H500" />
+                <path class="nv-connected-line is-main" d="M220 124 C320 124 320 52 500 52" />
+                <path class="nv-connected-line" d="M220 124 H500" />
                 <path class="nv-connected-line" d="M220 124 C320 124 320 196 500 196" />
                 <circle class="nv-connected-hub" r="5" cx="220" cy="124" />
                 <circle class="nv-connected-pulse" r="3.5" cx="108" cy="124" />
@@ -25,17 +26,17 @@
                 </span>
                 <span>@L["apps.vault"]</span>
             </div>
-            <div class="nv-connected-slot" style="--slot: 0">
-                <span class="nv-connected-socket"><Icon Name="calendar" /></span>
+            <div class="nv-connected-slot is-linked" style="--slot: 0">
+                <span class="nv-connected-socket"><span class="nv-hn-mark">Y</span></span>
                 <span class="nv-connected-slot-copy">
-                    <span>@L["apps.calendar"]</span>
-                    <small>@L["apps.unlinked"]</small>
+                    <span>@L["apps.hn"]</span>
+                    <small>@L["apps.live"]</small>
                 </span>
             </div>
             <div class="nv-connected-slot" style="--slot: 1">
-                <span class="nv-connected-socket"><Icon Name="file-text" /></span>
+                <span class="nv-connected-socket"><Icon Name="calendar" /></span>
                 <span class="nv-connected-slot-copy">
-                    <span>@L["apps.pages"]</span>
+                    <span>@L["apps.calendar"]</span>
                     <small>@L["apps.unlinked"]</small>
                 </span>
             </div>
@@ -48,10 +49,95 @@
             </div>
         </div>
     </div>
+
+    <div class="nv-hn">
+        <header class="nv-hn-head">
+            <div>
+                <p class="nv-kicker">@L["apps.hnKicker"]</p>
+                <h3>@L["apps.hnTitle"]</h3>
+                <p>@Lead</p>
+            </div>
+            <button type="button" class="nv-ghost" disabled="@loading" @onclick="Refresh">@L["apps.refresh"]</button>
+        </header>
+
+        <div class="nv-hn-feeds" role="group" aria-label="@L["apps.feeds"]">
+            @foreach (var item in Feeds)
+            {
+                <button type="button" class="nv-chip @(feed == item ? "hot" : null)" @onclick="() => SetFeed(item)">@L[$"apps.feed.{item}"]</button>
+            }
+        </div>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+
+        @if (loading)
+        {
+            <PageReload Label="@L["apps.loading"]" />
+        }
+        else if (stories.Count == 0)
+        {
+            <p class="nv-empty">@L["apps.empty"]</p>
+        }
+        else
+        {
+            <ol class="nv-hn-list">
+                @foreach (var story in stories)
+                {
+                    <li @key="story.Id" class="nv-hn-item">
+                        <span class="nv-hn-rank">@story.Rank.ToString("00")</span>
+                        <div class="nv-hn-copy">
+                            <a href="@story.Href" target="_blank" rel="noopener noreferrer">@story.Title</a>
+                            <p>
+                                @if (!string.IsNullOrEmpty(story.Host))
+                                {
+                                    <span>@story.Host</span>
+                                }
+                                else
+                                {
+                                    <span>@L[$"apps.kind.{story.Kind}"]</span>
+                                }
+                                @if (!string.IsNullOrEmpty(story.By))
+                                {
+                                    <span>@story.By</span>
+                                }
+                                <time datetime="@story.PostedAt.ToString("O")">@When(story.PostedAt)</time>
+                            </p>
+                        </div>
+                        <div class="nv-hn-meta">
+                            <span>@L.T("apps.score", story.Score)</span>
+                            <a href="@story.DiscussionHref" target="_blank" rel="noopener noreferrer">
+                                <Icon Name="message-circle" />
+                                <span>@story.Comments</span>
+                            </a>
+                        </div>
+                    </li>
+                }
+            </ol>
+            <Pager Page="page" TotalPages="totalPages" PageChanged="Go" />
+        }
+    </div>
 </section>
 
 @code {
+    private static readonly string[] Feeds = ["top", "new", "best", "ask", "show"];
+
     private bool started;
+    private bool loading = true;
+    private string feed = "top";
+    private string? error;
+    private int page = 1;
+    private int totalPages = 1;
+    private int totalCount;
+    private List<HackerNewsStoryDto> stories = [];
+
+    private string Lead => loading ? L["apps.loading"] : L.T("apps.shown", stories.Count, totalCount);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load(false);
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -91,5 +177,80 @@
         catch (InvalidOperationException)
         {
         }
+    }
+
+    private async Task SetFeed(string next)
+    {
+        if (feed == next)
+        {
+            return;
+        }
+
+        feed = next;
+        page = 1;
+        await Load(false);
+    }
+
+    private async Task Refresh()
+    {
+        await Load(true);
+    }
+
+    private async Task Go(int next)
+    {
+        page = next;
+        await Load(false);
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.scrollStageTop");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task Load(bool refresh)
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            var result = await HackerNews.ListAsync(new HackerNewsQuery
+            {
+                Feed = feed,
+                Page = page,
+                PageSize = 20,
+                Refresh = refresh
+            });
+            stories = result.Items.ToList();
+            page = result.Page;
+            totalPages = Math.Max(1, result.TotalPages);
+            totalCount = result.TotalCount;
+        }
+        catch (Exception ex)
+        {
+            stories = [];
+            totalCount = 0;
+            totalPages = 1;
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private string When(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime();
+        var delta = DateTimeOffset.Now - local;
+        if (delta.TotalMinutes < 1) return L["apps.justNow"];
+        if (delta.TotalMinutes < 60) return L.T("apps.minutes", (int)delta.TotalMinutes);
+        if (delta.TotalHours < 24) return L.T("apps.hours", (int)delta.TotalHours);
+        if (delta.TotalDays < 7) return L.T("apps.days", (int)delta.TotalDays);
+        return local.ToString("d MMM", L.Culture);
     }
 }

@@ -1,6 +1,19 @@
 import Fuse from "fuse.js";
 import { bindCaptureHotkeys, bindDashboardEscape, bindPagerHotkeys, unbindPagerHotkeys } from "./hotkeys";
 
+function scrollOffset() {
+  const stage = document.querySelector(".nv-stage");
+  if (stage instanceof HTMLElement) return stage.scrollTop;
+  return window.scrollY;
+}
+
+function syncScrollTop() {
+  const button = document.querySelector(".nv-jump");
+  if (!(button instanceof HTMLElement)) return;
+  const overlay = document.querySelector(".nv-palette");
+  button.classList.toggle("is-on", scrollOffset() > 96 && !overlay);
+}
+
 function escapeConfirm(value: string) {
   return String(value || "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
@@ -54,6 +67,62 @@ const noteValut: NoteValutApi = {
   },
   unbindPager() {
     unbindPagerHotkeys();
+  },
+  bindScrollTop() {
+    if (window.__nvScrollTop && document.querySelector(".nv-jump")) {
+      syncScrollTop();
+      return;
+    }
+    const first = !window.__nvScrollTop;
+    window.__nvScrollTop = true;
+    document.querySelector(".nv-jump")?.remove();
+    const label = window.nvT("common.scrollTop");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "nv-jump";
+    button.setAttribute("aria-label", label);
+    button.innerHTML = window.noteValutIcons?.svg("chevron-up") || "";
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    button.append(caption);
+    button.addEventListener("click", () => this.scrollStageTop());
+    document.body.append(button);
+
+    let scroller: HTMLElement | Window = window;
+    let frame = 0;
+    const attach = () => {
+      const stage = document.querySelector(".nv-stage");
+      const next: HTMLElement | Window = stage instanceof HTMLElement ? stage : window;
+      if (scroller !== next) {
+        scroller.removeEventListener("scroll", syncScrollTop);
+        scroller = next;
+        scroller.addEventListener("scroll", syncScrollTop, { passive: true });
+      }
+      syncScrollTop();
+    };
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        attach();
+      });
+    };
+    if (first) {
+      window.addEventListener("scroll", syncScrollTop, { passive: true });
+      window.addEventListener("resize", schedule);
+      new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+    }
+    attach();
+  },
+  scrollStageTop() {
+    const stage = document.querySelector(".nv-stage");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const behavior: ScrollBehavior = reduce ? "auto" : "smooth";
+    if (stage instanceof HTMLElement) {
+      stage.scrollTo({ top: 0, behavior });
+      return;
+    }
+    window.scrollTo({ top: 0, behavior });
   },
   openCapture() {
     if (window.__nvCaptureRef) {
@@ -902,6 +971,7 @@ const noteValut: NoteValutApi = {
     });
   },
   landInit() {
+    this.bindScrollTop();
     const nav = document.querySelector(".nv-land-nav") as HTMLElement | null;
     const root = document.querySelector(".nv-land");
     if (!nav) return;

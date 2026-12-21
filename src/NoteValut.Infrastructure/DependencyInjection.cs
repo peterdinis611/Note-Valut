@@ -60,6 +60,14 @@ public static class DependencyInjection
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ICaptureService, CaptureService>();
         services.AddScoped<IVaultService, VaultService>();
+        services.AddMemoryCache();
+        services.AddHttpClient("HackerNews", client =>
+        {
+            client.BaseAddress = new Uri("https://hacker-news.firebaseio.com/v0/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
+        services.AddScoped<IHackerNewsService, HackerNewsService>();
         return services;
     }
 }

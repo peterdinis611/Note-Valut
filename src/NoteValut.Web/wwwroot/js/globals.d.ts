@@ -130,6 +130,8 @@ interface NoteValutApi {
   bindCapture(dotNet: DotNetRef): void;
   bindPager(dotNet: DotNetRef): void;
   unbindPager(): void;
+  bindScrollTop(): void;
+  scrollStageTop(): void;
   openCapture(): void;
   hideBoot(): void;
   isDark(): boolean;
@@ -210,6 +212,7 @@ interface Window {
   noteValutCode?: NoteValutCode;
   __nvCaptureRef?: DotNetRef;
   __nvPagerRef?: DotNetRef;
+  __nvScrollTop?: boolean;
   __nvPrefs?: () => void;
   __nvSideTips?: boolean;
   __nvDashResize?: boolean;

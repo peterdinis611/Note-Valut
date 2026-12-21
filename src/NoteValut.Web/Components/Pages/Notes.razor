@@ -197,6 +197,7 @@
     {
         page = next;
         await Load();
+        await JS.InvokeVoidAsync("noteValut.scrollStageTop");
     }
 
     [JSInvokable]

@@ -54,6 +54,7 @@
   "Diagram nodes must be a list.": "Uzly diagramu musia byť zoznam.",
   "Diagram edges must be a list.": "Hrany diagramu musia byť zoznam.",
   "Something went wrong. Try again.": "Niečo sa pokazilo. Skúste to znova.",
+  "Hacker News could not be loaded.": "Hacker News sa nepodarilo načítať.",
   "That task is gone.": "Táto úloha už nie je k dispozícii.",
   "That habit is not available today.": "Tento návyk dnes nie je k dispozícii.",
   "That habit is not available on this day.": "Tento návyk v tento deň nie je k dispozícii.",

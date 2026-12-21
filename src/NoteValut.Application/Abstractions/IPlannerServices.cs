@@ -10,6 +10,11 @@ public interface ICurrentUser
     bool IsAuthenticated { get; }
 }
 
+public interface IHackerNewsService
+{
+    Task<PagedResult<HackerNewsStoryDto>> ListAsync(HackerNewsQuery query, CancellationToken ct = default);
+}
+
 public interface ITaskService
 {
     Task<PagedResult<TaskDto>> ListAsync(string userId, TaskQuery query, CancellationToken ct = default);

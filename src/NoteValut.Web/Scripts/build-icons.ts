@@ -13,6 +13,7 @@ const names = [
   "chevron-down",
   "chevron-left",
   "chevron-right",
+  "chevron-up",
   "search",
   "plus",
   "house",
@@ -85,7 +86,9 @@ const names = [
   "rotate-cw",
   "film",
   "scroll-text",
-  "workflow"
+  "workflow",
+  "newspaper",
+  "message-circle"
 ];
 
 type LucideNode = [string, SVGProps?, LucideNode[]?];
