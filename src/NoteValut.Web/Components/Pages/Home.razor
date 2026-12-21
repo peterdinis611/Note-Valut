@@ -1,6 +1,10 @@
 ﻿@page "/"
 @attribute [AllowAnonymous]
 @layout Layout.LandingLayout
+@inject AuthenticationStateProvider Auth
+@inject ITaskService TaskApi
+@inject IEventService Events
+@inject IHabitService Habits
 
 <PageTitle>@L["land.title"]</PageTitle>
 
@@ -37,7 +41,7 @@
 
     <section class="nv-land-hero" data-reveal>
         <div class="nv-land-hero-copy">
-            <p class="nv-land-kicker">@L["land.kicker"]</p>
+            <p class="nv-land-kicker">@HeroKicker</p>
             <h1>@L["land.heroBefore"] <span>@L["land.heroAccent"]</span></h1>
             <p class="nv-land-lead">@L["land.heroLead"]</p>
             <div class="nv-land-hero-actions">
@@ -55,7 +59,7 @@
         </div>
 
         <div class="nv-desk" aria-hidden="true">
-            <span class="nv-desk-mark">19</span>
+            <span class="nv-desk-mark">@today.Day</span>
             <article class="nv-sheet nv-sheet-note">
                 <p class="nv-sheet-kicker">@L["land.demoPersonal"]</p>
                 <h3>@L["land.demoLisbon"]</h3>
@@ -64,15 +68,16 @@
                 <p class="nv-sheet-rule"></p>
             </article>
             <article class="nv-sheet nv-sheet-today">
-                <p class="nv-sheet-kicker">@L["land.demoSat"]</p>
+                <p class="nv-sheet-kicker">@TodayLabel</p>
                 <h3>@L["land.today"]</h3>
                 <ul>
-                    <li class="done"><i></i><span>@L["land.demoPasta"]</span></li>
-                    <li><i></i><span>@L["land.demoReview"]</span></li>
-                    <li><i></i><span>@L["land.demoPushups"]</span></li>
+                    @foreach (var item in TodayItems.Take(3))
+                    {
+                        <li class="@(item.Done ? "done" : null)"><i></i><span>@item.Title</span></li>
+                    }
                 </ul>
             </article>
-            <p class="nv-stamp">19:00 · @L["land.demoDinner"]</p>
+            <p class="nv-stamp">@HeroStamp</p>
             <svg class="nv-doodle" viewBox="0 0 120 80" fill="none">
                 <path d="M8 52c18-28 36-34 54-22 10 7 14 20 8 30" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
                 <path d="M78 18l8-10 6 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -87,29 +92,36 @@
                 <p class="nv-land-kicker">@L["land.morning"]</p>
                 <h2>@L["land.checklist"]</h2>
                 <p>@L["land.checkLead"]</p>
-                <ul>
-                    <li>
-                        <button type="button" class="@(items[0].Done ? "on" : null)" @onclick="() => Toggle(items[0])" aria-label="@L["land.toggleReview"]"></button>
-                        <span>@L["land.demoReview"]</span>
-                        <em>17:00</em>
-                    </li>
-                    <li>
-                        <button type="button" class="@(habitDone ? "on" : null)" @onclick="ToggleHabit" aria-label="@L["land.togglePushups"]"></button>
-                        <span>@L["land.demoPushups"]</span>
-                        <em>@L["land.habit"]</em>
-                    </li>
-                    <li>
-                        <span class="mark">◷</span>
-                        <span>@L["land.demoDinner"]</span>
-                        <em>19:00</em>
-                    </li>
-                </ul>
+                @if (TodayItems.Count == 0)
+                {
+                    <p class="nv-land-empty">@L["land.emptyDay"]</p>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (var item in TodayItems)
+                        {
+                            <li>
+                                @if (item.Kind == "event")
+                                {
+                                    <span class="mark">◷</span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="@(item.Done ? "on" : null)" @onclick="() => Toggle(item)" aria-label="@L.T("dash.toggle", item.Title)"></button>
+                                }
+                                <span>@item.Title</span>
+                                <em>@item.Meta</em>
+                            </li>
+                        }
+                    </ul>
+                }
                 <a class="nv-land-next" href="#pages">@L["land.seeRest"] <span>→</span></a>
             </div>
             <aside class="nv-paper-side" aria-hidden="true">
                 <strong>@L["land.stillOpen"]</strong>
-                <p>@L.T("land.lines", items.Count(i => !i.Done && i.Kind != "event") + 1)</p>
-                <div class="nv-inkbar"><i style="width: @(items[0].Done && habitDone ? "100%" : items[0].Done || habitDone ? "62%" : "28%")"></i></div>
+                <p>@L.T("land.lines", OpenToday)</p>
+                <div class="nv-inkbar"><i style="width: @InkWidth"></i></div>
             </aside>
         </div>
     </section>
@@ -142,21 +154,22 @@
                     <div class="nv-land-week">
                         @foreach (var day in Week)
                         {
-                            <button type="button" class="@(day.Num == selectedDay ? "on" : null)" @onclick="() => selectedDay = day.Num">
-                                <strong>@day.Num</strong>
-                                <span>@day.Name</span>
+                            var current = day;
+                            <button type="button" class="@(current == selected ? "on" : null)" @onclick="() => selected = current">
+                                <strong>@current.Day</strong>
+                                <span>@current.ToDateTime(TimeOnly.MinValue).ToString("ddd", L.Culture)</span>
                             </button>
                         }
                     </div>
                     <p class="nv-land-sum">@L.T("land.have", Greeting, OpenCount)</p>
-                    @if (selectedDay != 19)
+                    @if (SelectedItems.Count == 0)
                     {
                         <p class="nv-land-empty">@L["land.emptyDay"]</p>
                     }
                     else
                     {
                         <ul>
-                            @foreach (var item in items)
+                            @foreach (var item in SelectedItems)
                             {
                                 <li class="@(item.Done ? "done" : null)">
                                     @if (item.Kind == "event")
@@ -228,14 +241,18 @@
         </div>
         <div class="nv-scene nv-scene-cal">
             <div class="nv-cal-card">
-                <p>@L["land.december"]</p>
+                <p>@today.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", L.Culture)</p>
                 <div class="nv-cal-grid">
-                    <span>15</span><span>16</span><span>17</span><span>18</span><span class="on">19</span><span>20</span><span>21</span>
+                    @foreach (var day in CalendarDays)
+                    {
+                        <span class="@(day == today ? "on" : null)">@day.Day</span>
+                    }
                 </div>
                 <ul>
-                    <li><b>17:00</b> @L["land.demoReview"]</li>
-                    <li><b>19:00</b> @L["land.demoDinner"]</li>
-                    <li><b>@L["land.habit"]</b> @L["land.demoPushups"]</li>
+                    @foreach (var item in TodayItems.Take(4))
+                    {
+                        <li><b>@item.Meta</b> @item.Title</li>
+                    }
                 </ul>
             </div>
         </div>
@@ -277,26 +294,33 @@
 </div>
 
 @code {
+    private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly selected = DateOnly.FromDateTime(DateTime.Today);
     private bool menuOpen;
-    private int selectedDay = 19;
-    private bool habitDone;
+    private bool live;
+    private string? userId;
+    private readonly Dictionary<DateOnly, List<DayRow>> byDay = [];
 
-    private DayChip[] Week =>
-    [
-        new(19, L["land.sat"]), new(20, L["land.sun"]), new(21, L["land.mon"]), new(22, L["land.tue"]), new(23, L["land.wed"])
-    ];
-
-    private List<DayRow> items = [];
-
-    protected override void OnInitialized()
+    private IEnumerable<DateOnly> Week => Enumerable.Range(0, 5).Select(today.AddDays);
+    private IEnumerable<DateOnly> CalendarDays => Enumerable.Range(-3, 7).Select(today.AddDays);
+    private List<DayRow> TodayItems => ItemsOn(today);
+    private List<DayRow> SelectedItems => ItemsOn(selected);
+    private int OpenToday => TodayItems.Count(i => !i.Done);
+    private int OpenCount => SelectedItems.Count(i => !i.Done);
+    private string TodayLabel => today.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM", L.Culture);
+    private string DayLabel => selected.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM", L.Culture);
+    private string HeroKicker => $"{TodayLabel} · {L["land.today"]}";
+    private string HeroStamp => TodayItems.FirstOrDefault(i => i.Kind == "event") is { } ev
+        ? $"{ev.Meta} · {ev.Title}"
+        : L["land.demoDinner"];
+    private string InkWidth
     {
-        items =
-        [
-            new("task", L["land.demoReview"], L["land.metaReview"], false),
-            new("habit", L["land.demoPushups"], L["land.metaHabit"], false),
-            new("event", L["land.demoDinner"], "19:00", false),
-            new("task", L["land.demoPasta"], L["land.metaPasta"], true)
-        ];
+        get
+        {
+            if (TodayItems.Count == 0) return "0%";
+            var done = TodayItems.Count(i => i.Done);
+            return $"{Math.Clamp(done * 100 / TodayItems.Count, 8, 100)}%";
+        }
     }
 
     private string Greeting
@@ -308,38 +332,112 @@
         }
     }
 
-    private string DayLabel => selectedDay switch
+    protected override async Task OnInitializedAsync()
     {
-        19 => L["land.day19"],
-        20 => L["land.day20"],
-        21 => L["land.day21"],
-        22 => L["land.day22"],
-        _ => L["land.day23"]
-    };
+        var state = await Auth.GetAuthenticationStateAsync();
+        userId = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                 ?? state.User.FindFirst("sub")?.Value;
+        live = state.User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(userId);
+        if (live)
+        {
+            await LoadLive();
+        }
+        else
+        {
+            LoadDemo();
+        }
+    }
 
-    private int OpenCount => selectedDay == 19 ? items.Count(i => !i.Done && i.Kind != "event") + items.Count(i => i.Kind == "event") : 0;
+    private async Task LoadLive()
+    {
+        byDay.Clear();
+        var tasks = (await TaskApi.ListAsync(userId!, new TaskQuery
+        {
+            PageSize = 100,
+            DueFrom = today,
+            DueTo = today.AddDays(6)
+        })).Items;
+        var from = LocalDayStart(today);
+        var events = await Events.ListRangeAsync(userId!, new EventRangeQuery { From = from, To = from.AddDays(7) });
+
+        for (var i = 0; i < 7; i++)
+        {
+            var day = today.AddDays(i);
+            var rows = new List<DayRow>();
+            rows.AddRange(tasks.Where(t => t.DueDate == day).Select(t =>
+                new DayRow("task", t.Id, t.Title, t.Tags.FirstOrDefault() ?? L["common.task"], t.Status == WorkStatus.Done, day)));
+            var habits = await Habits.ListForDateAsync(userId!, day);
+            rows.AddRange(habits.Select(h =>
+                new DayRow("habit", h.Id, h.Title, L["land.habit"], h.Done, day)));
+            var start = LocalDayStart(day);
+            var end = start.AddDays(1);
+            rows.AddRange(events.Where(e => e.Start < end && e.End > start).Select(e =>
+                new DayRow("event", e.Id, e.Title, e.Start.ToLocalTime().ToString("HH:mm"), false, day)));
+            byDay[day] = rows;
+        }
+    }
+
+    private void LoadDemo()
+    {
+        byDay.Clear();
+        byDay[today] =
+        [
+            new("task", Guid.Empty, L["land.demoReview"], L["land.metaReview"], false, today),
+            new("habit", Guid.Empty, L["land.demoPushups"], L["land.metaHabit"], false, today),
+            new("event", Guid.Empty, L["land.demoDinner"], "19:00", false, today),
+            new("task", Guid.Empty, L["land.demoPasta"], L["land.metaPasta"], true, today)
+        ];
+        byDay[today.AddDays(1)] =
+        [
+            new("event", Guid.Empty, L["land.demoKickoff"], "09:30", false, today.AddDays(1))
+        ];
+        byDay[today.AddDays(2)] =
+        [
+            new("task", Guid.Empty, L["land.demoRecap"], L["common.task"], false, today.AddDays(2))
+        ];
+    }
+
+    private List<DayRow> ItemsOn(DateOnly day) =>
+        byDay.TryGetValue(day, out var rows) ? rows : [];
 
     private void CloseMenu() => menuOpen = false;
 
-    private void Toggle(DayRow item)
+    private async Task Toggle(DayRow item)
     {
-        item.Done = !item.Done;
-        if (item.Kind == "habit") habitDone = item.Done;
+        if (!live || userId is null || item.Id == Guid.Empty)
+        {
+            item.Done = !item.Done;
+            return;
+        }
+
+        if (item.Kind == "habit")
+        {
+            var habit = await Habits.ToggleAsync(userId, item.Id, item.Day);
+            if (habit is not null) item.Done = habit.Done;
+            return;
+        }
+
+        if (item.Kind == "task")
+        {
+            var next = item.Done ? WorkStatus.Todo : WorkStatus.Done;
+            var updated = await TaskApi.SetStatusAsync(userId, item.Id, next);
+            if (updated is not null) item.Done = updated.Status == WorkStatus.Done;
+        }
     }
 
-    private void ToggleHabit()
+    private static DateTimeOffset LocalDayStart(DateOnly day)
     {
-        habitDone = !habitDone;
-        items.First(i => i.Kind == "habit").Done = habitDone;
+        var local = day.ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
     }
 
-    private sealed class DayRow(string kind, string title, string meta, bool done)
+    private sealed class DayRow(string kind, Guid id, string title, string meta, bool done, DateOnly day)
     {
         public string Kind { get; } = kind;
+        public Guid Id { get; } = id;
         public string Title { get; } = title;
         public string Meta { get; } = meta;
         public bool Done { get; set; } = done;
+        public DateOnly Day { get; } = day;
     }
-
-    private sealed record DayChip(int Num, string Name);
 }

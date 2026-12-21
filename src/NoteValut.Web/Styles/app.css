@@ -5329,12 +5329,131 @@ html.dark .nv-log-meta em.bad { color: #f97066; }
   padding: 0 0 0;
 }
 
+.nv-diagram-templates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 22px;
+}
+
+.nv-diagram-templates button {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.nv-diagram-templates button:hover { background: var(--bg-hover); }
+
+.nv-diagram-templates strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.nv-diagram-templates span {
+  color: var(--mute);
+  font-size: 13px;
+}
+
 .nv-flow {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.nv-flow-stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px;
+}
+
+.nv-flow-side {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px 14px;
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.nv-flow-side-kicker {
+  margin: 0;
+  color: var(--mute);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nv-flow-side-empty,
+.nv-flow-side-label {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-flow-side label {
+  display: grid;
+  gap: 6px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.nv-flow-side input,
+.nv-flow-side select {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.nv-flow-side-row,
+.nv-flow-tones {
+  display: flex;
+  gap: 8px;
+}
+
+.nv-flow-side-row button {
+  flex: 1;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nv-flow-tones button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.nv-flow-tones button.on { box-shadow: 0 0 0 3px var(--accent-soft); }
+
+.nv-flow-tones .tone-plain { background: var(--bg-elev); }
+.nv-flow-tones .tone-work { background: var(--work); }
+.nv-flow-tones .tone-health { background: var(--health); }
+.nv-flow-tones .tone-warn { background: #c4841d; }
+
+.nv-flow-tools button.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .nv-flow-bar {
@@ -5414,7 +5533,7 @@ html.dark .nv-log-meta em.bad { color: #f97066; }
 .nv-flow-pane {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-height: 280px;
   overflow: hidden;
   background-color: var(--bg-side);
   background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 22%, transparent) 1px, transparent 1.2px);
@@ -5442,6 +5561,19 @@ html.dark .nv-log-meta em.bad { color: #f97066; }
   stroke: var(--mute);
   stroke-width: 1.6;
   marker-end: url(#nv-flow-arrow);
+}
+
+.nv-flow-edge-label { pointer-events: none; }
+
+.nv-flow-edge-label rect {
+  fill: var(--bg-elev);
+  stroke: var(--line);
+}
+
+.nv-flow-edge-label text {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .nv-flow-edges marker path { fill: var(--mute); stroke: none; }
@@ -5481,7 +5613,59 @@ html.dark .nv-log-meta em.bad { color: #f97066; }
   transform-origin: center;
 }
 
+.nv-flow-node.start,
 .nv-flow-node.end { border-radius: 999px; }
+
+.nv-flow-node.start {
+  background: color-mix(in srgb, var(--work) 16%, var(--bg-elev));
+}
+
+.nv-flow-node.data {
+  border-radius: 2px;
+  transform-origin: center;
+}
+
+.nv-flow-node.data::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  transform: skewX(-12deg);
+  z-index: 0;
+}
+
+.nv-flow-node.data {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.nv-flow-node.data .nv-flow-label,
+.nv-flow-node.data .nv-flow-handle {
+  position: relative;
+  z-index: 1;
+}
+
+.nv-flow-node.data .nv-flow-handle {
+  position: absolute;
+}
+
+.nv-flow-node.data.selected::before {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.nv-flow-node.note {
+  border-style: dashed;
+  background: color-mix(in srgb, #c4841d 10%, var(--bg-elev));
+}
+
+.nv-flow-node.tone-work { border-color: color-mix(in srgb, var(--work) 55%, var(--line)); }
+.nv-flow-node.tone-health { border-color: color-mix(in srgb, var(--health) 55%, var(--line)); }
+.nv-flow-node.tone-warn { border-color: color-mix(in srgb, #c4841d 60%, var(--line)); }
 
 .nv-flow-node.selected {
   border-color: var(--accent);
@@ -5534,6 +5718,21 @@ input.nv-flow-label:focus { outline: none; }
   margin: 0;
   color: var(--mute);
   font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .nv-diagram-templates { grid-template-columns: 1fr; }
+  .nv-stage:has(.nv-flow-page) { overflow: auto; }
+  .nv-flow-page { overflow: auto; }
+  .nv-flow-stage {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(280px, 1fr) auto;
+    min-height: 420px;
+  }
+  .nv-flow-side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
 }
 
 @media (max-width: 720px) {

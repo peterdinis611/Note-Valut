@@ -72,10 +72,16 @@ public static class AuthEndpoints
 
         app.MapGet("/account/confirm-email", async (
             JwtTokenService tokens,
+            NoteValutDbContext db,
             string? userId,
             string? token) =>
         {
             var confirmed = await tokens.ConfirmEmailAsync(userId ?? "", AccountMailer.DecodeToken(token));
+            if (confirmed && !string.IsNullOrWhiteSpace(userId))
+            {
+                await DatabaseSeeder.EnsureStarterWorkspaceAsync(db, userId);
+            }
+
             return Results.Redirect(confirmed ? "/login?confirmed=1" : "/confirm-email?status=invalid");
         });
 
@@ -221,9 +227,14 @@ public static class AuthEndpoints
                 statusCode: StatusCodes.Status202Accepted);
         });
 
-        api.MapGet("/confirm-email", async (JwtTokenService tokens, string? userId, string? token) =>
+        api.MapGet("/confirm-email", async (JwtTokenService tokens, NoteValutDbContext db, string? userId, string? token) =>
         {
             var confirmed = await tokens.ConfirmEmailAsync(userId ?? "", AccountMailer.DecodeToken(token));
+            if (confirmed && !string.IsNullOrWhiteSpace(userId))
+            {
+                await DatabaseSeeder.EnsureStarterWorkspaceAsync(db, userId);
+            }
+
             return confirmed
                 ? Results.Ok(new { confirmed = true })
                 : Results.BadRequest(new { error = "That confirmation link is invalid or expired." });

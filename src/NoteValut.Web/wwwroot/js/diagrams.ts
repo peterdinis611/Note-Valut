@@ -9,13 +9,14 @@ import {
 } from "@xyflow/system";
 
 (function () {
-  type NodeKind = "step" | "decision" | "end";
+  type NodeKind = "start" | "step" | "decision" | "data" | "note" | "end";
+  type NodeTone = "plain" | "work" | "health" | "warn";
 
   type FlowNode = {
     id: string;
     type: NodeKind;
     position: { x: number; y: number };
-    data: { label: string };
+    data: { label: string; tone: NodeTone };
     width?: number;
     height?: number;
   };
@@ -24,6 +25,7 @@ import {
     id: string;
     source: string;
     target: string;
+    label?: string;
   };
 
   type FlowGraph = {
@@ -52,16 +54,41 @@ import {
     y: number;
   };
 
+  const nodeKinds: NodeKind[] = ["start", "step", "decision", "data", "note", "end"];
+  const tones: NodeTone[] = ["plain", "work", "health", "warn"];
+  const grid = 22;
+
   const kinds: Record<NodeKind, { width: number; height: number }> = {
+    start: { width: 148, height: 48 },
     step: { width: 188, height: 58 },
     decision: { width: 168, height: 72 },
+    data: { width: 188, height: 58 },
+    note: { width: 176, height: 68 },
     end: { width: 148, height: 48 }
   };
 
   function kindLabel(type: NodeKind) {
+    if (type === "start") return window.nvT("js.startKind");
     if (type === "decision") return window.nvT("js.decision");
+    if (type === "data") return window.nvT("js.dataNode");
+    if (type === "note") return window.nvT("js.noteNode");
     if (type === "end") return window.nvT("js.endNode");
     return window.nvT("js.step");
+  }
+
+  function toneLabel(tone: NodeTone) {
+    if (tone === "work") return window.nvT("js.toneWork");
+    if (tone === "health") return window.nvT("js.toneHealth");
+    if (tone === "warn") return window.nvT("js.toneWarn");
+    return window.nvT("js.tonePlain");
+  }
+
+  function asKind(value: unknown): NodeKind {
+    return nodeKinds.includes(value as NodeKind) ? value as NodeKind : "step";
+  }
+
+  function asTone(value: unknown): NodeTone {
+    return tones.includes(value as NodeTone) ? value as NodeTone : "plain";
   }
 
   const state = {
@@ -79,12 +106,15 @@ import {
     panZoom: null as ReturnType<typeof XYPanZoom> | null,
     drag: null as DragState | null,
     link: null as LinkState | null,
-    viewport: { x: 24, y: 24, zoom: 1 } as Viewport
+    viewport: { x: 24, y: 24, zoom: 1 } as Viewport,
+    snap: true,
+    history: [] as string[],
+    future: [] as string[]
   };
 
   function emptyGraph(): FlowGraph {
     return {
-      nodes: [{ id: "start", type: "step", position: { x: 96, y: 148 }, data: { label: window.nvT?.("js.startNode") || "Start" } }],
+      nodes: [{ id: "start", type: "start", position: { x: 96, y: 148 }, data: { label: window.nvT?.("js.startNode") || "Start", tone: "work" } }],
       edges: [],
       viewport: { x: 24, y: 24, zoom: 1 }
     };
@@ -126,19 +156,23 @@ import {
       const parsed = JSON.parse(raw) as Partial<FlowGraph>;
       const nodes = Array.isArray(parsed.nodes) ? parsed.nodes.flatMap((node) => {
         if (!node || typeof node.id !== "string" || !node.position) return [];
-        const type: NodeKind = node.type === "decision" || node.type === "end" ? node.type : "step";
+        const type = asKind(node.type);
         return [{
           id: node.id,
           type,
           position: { x: Number(node.position.x) || 0, y: Number(node.position.y) || 0 },
-          data: { label: String(node.data?.label || kindLabel(type)).slice(0, 80) }
+          data: {
+            label: String(node.data?.label || kindLabel(type)).slice(0, 80),
+            tone: asTone((node.data as { tone?: unknown } | undefined)?.tone)
+          }
         }];
       }) : [];
       const ids = new Set(nodes.map((node) => node.id));
       const edges = Array.isArray(parsed.edges) ? parsed.edges.flatMap((edge) => {
         if (!edge || typeof edge.source !== "string" || typeof edge.target !== "string") return [];
         if (!ids.has(edge.source) || !ids.has(edge.target) || edge.source === edge.target) return [];
-        return [{ id: typeof edge.id === "string" ? edge.id : uid(), source: edge.source, target: edge.target }];
+        const label = typeof edge.label === "string" ? edge.label.slice(0, 40) : "";
+        return [{ id: typeof edge.id === "string" ? edge.id : uid(), source: edge.source, target: edge.target, label }];
       }) : [];
       const viewport = parsed.viewport && typeof parsed.viewport.zoom === "number"
         ? { x: Number(parsed.viewport.x) || 0, y: Number(parsed.viewport.y) || 0, zoom: parsed.viewport.zoom }
@@ -156,11 +190,66 @@ import {
         id: node.id,
         type: node.type,
         position: node.position,
-        data: { label: node.data.label }
+        data: { label: node.data.label, tone: node.data.tone }
       })),
-      edges: state.graph.edges,
+      edges: state.graph.edges.map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        label: edge.label || ""
+      })),
       viewport: state.graph.viewport
     });
+  }
+
+  function snapshot() {
+    return JSON.stringify({
+      title: state.title,
+      nodes: state.graph.nodes.map((node) => ({
+        id: node.id,
+        type: node.type,
+        position: { ...node.position },
+        data: { ...node.data }
+      })),
+      edges: state.graph.edges.map((edge) => ({ ...edge }))
+    });
+  }
+
+  function restore(raw: string) {
+    const parsed = JSON.parse(raw) as { title?: string; nodes?: FlowNode[]; edges?: FlowEdge[] };
+    if (typeof parsed.title === "string") state.title = parsed.title;
+    state.graph.nodes = Array.isArray(parsed.nodes) ? parsed.nodes : [];
+    state.graph.edges = Array.isArray(parsed.edges) ? parsed.edges : [];
+    state.selected = null;
+    state.selectedEdge = null;
+    state.editing = null;
+    const title = state.host?.querySelector<HTMLInputElement>("[data-flow-title]");
+    if (title) title.value = state.title;
+  }
+
+  function pushHistory() {
+    state.history.push(snapshot());
+    if (state.history.length > 40) state.history.shift();
+    state.future = [];
+    syncHistoryButtons();
+  }
+
+  function undo() {
+    const previous = state.history.pop();
+    if (!previous) return;
+    state.future.push(snapshot());
+    restore(previous);
+    markDirty();
+    render();
+  }
+
+  function redo() {
+    const next = state.future.pop();
+    if (!next) return;
+    state.history.push(snapshot());
+    restore(next);
+    markDirty();
+    render();
   }
 
   function nodeSize(node: FlowNode) {
@@ -187,6 +276,10 @@ import {
       x: (clientX - box.left - state.viewport.x) / state.viewport.zoom,
       y: (clientY - box.top - state.viewport.y) / state.viewport.zoom
     };
+  }
+
+  function snapValue(value: number) {
+    return state.snap ? Math.round(value / grid) * grid : value;
   }
 
   function markDirty() {
@@ -224,13 +317,13 @@ import {
     }
   }
 
-  function edgePath(edge: FlowEdge) {
+  function edgeGeometry(edge: FlowEdge) {
     const source = state.graph.nodes.find((node) => node.id === edge.source);
     const target = state.graph.nodes.find((node) => node.id === edge.target);
-    if (!source || !target) return "";
+    if (!source || !target) return null;
     const from = handlePoint(source, "right");
     const to = handlePoint(target, "left");
-    const [path] = getBezierPath({
+    const [path, labelX, labelY] = getBezierPath({
       sourceX: from.x,
       sourceY: from.y,
       sourcePosition: Position.Right,
@@ -238,7 +331,7 @@ import {
       targetY: to.y,
       targetPosition: Position.Left
     });
-    return path;
+    return { path, labelX, labelY };
   }
 
   function previewPath() {
@@ -271,9 +364,13 @@ import {
     const svg = state.host?.querySelector(".nv-flow-edges");
     if (!svg) return;
     const links = state.graph.edges.map((edge) => {
-      const path = edgePath(edge);
+      const geometry = edgeGeometry(edge);
+      if (!geometry) return "";
       const selected = state.selectedEdge === edge.id ? " selected" : "";
-      return `<g class="nv-flow-edge${selected}" data-edge="${edge.id}"><path class="nv-flow-edge-hit" d="${path}"></path><path d="${path}"></path></g>`;
+      const label = edge.label
+        ? `<g class="nv-flow-edge-label" transform="translate(${geometry.labelX} ${geometry.labelY})"><rect x="${-Math.max(18, edge.label.length * 4)}" y="-11" width="${Math.max(36, edge.label.length * 8)}" height="22" rx="6"></rect><text text-anchor="middle" dominant-baseline="middle">${escapeHtml(edge.label)}</text></g>`
+        : "";
+      return `<g class="nv-flow-edge${selected}" data-edge="${edge.id}"><path class="nv-flow-edge-hit" d="${geometry.path}"></path><path d="${geometry.path}"></path>${label}</g>`;
     }).join("");
     const preview = state.link ? `<path class="nv-flow-preview" d="${previewPath()}"></path>` : "";
     svg.innerHTML = `<defs><marker id="nv-flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z"></path></marker></defs>${links}${preview}`;
@@ -288,12 +385,16 @@ import {
       const label = state.editing === node.id
         ? `<input class="nv-flow-label nv-flow-nowheel nv-flow-nopan" data-rename="${node.id}" maxlength="80" value="${escapeHtml(node.data.label)}" />`
         : `<span class="nv-flow-label">${escapeHtml(node.data.label)}</span>`;
-      const target = node.type === "end" ? "" : "";
-      void target;
-      return `<article class="nv-flow-node ${node.type}${selected} nv-flow-nopan" data-node="${node.id}" style="width:${size.width}px;height:${size.height}px;transform:translate(${node.position.x}px, ${node.position.y}px)">
-        <button type="button" class="nv-flow-handle target nv-flow-nopan" data-handle="target" data-node="${node.id}" aria-label="${window.nvT("js.connectIn", escapeHtml(node.data.label))}"></button>
+      const target = node.type === "start"
+        ? ""
+        : `<button type="button" class="nv-flow-handle target nv-flow-nopan" data-handle="target" data-node="${node.id}" aria-label="${window.nvT("js.connectIn", escapeHtml(node.data.label))}"></button>`;
+      const source = node.type === "end"
+        ? ""
+        : `<button type="button" class="nv-flow-handle source nv-flow-nopan" data-handle="source" data-node="${node.id}" aria-label="${window.nvT("js.connectOut", escapeHtml(node.data.label))}"></button>`;
+      return `<article class="nv-flow-node ${node.type} tone-${node.data.tone}${selected} nv-flow-nopan" data-node="${node.id}" style="width:${size.width}px;height:${size.height}px;transform:translate(${node.position.x}px, ${node.position.y}px)">
+        ${target}
         ${label}
-        <button type="button" class="nv-flow-handle source nv-flow-nopan" data-handle="source" data-node="${node.id}" aria-label="${window.nvT("js.connectOut", escapeHtml(node.data.label))}"></button>
+        ${source}
       </article>`;
     }).join("");
     if (state.editing) {
@@ -301,6 +402,41 @@ import {
       input?.focus();
       input?.select();
     }
+  }
+
+  function inspectorHtml() {
+    const node = state.graph.nodes.find((item) => item.id === state.selected);
+    const edge = state.graph.edges.find((item) => item.id === state.selectedEdge);
+    if (!node && !edge) {
+      return `<p class="nv-flow-side-kicker">${window.nvT("js.inspect")}</p><p class="nv-flow-side-empty">${window.nvT("js.inspectEmpty")}</p>`;
+    }
+    if (edge) {
+      return `<p class="nv-flow-side-kicker">${window.nvT("js.inspect")}</p>
+        <label>${window.nvT("js.edgeLabel")}<input class="nv-flow-nowheel nv-flow-nopan" data-inspect-edge maxlength="40" value="${escapeHtml(edge.label || "")}" /></label>
+        <div class="nv-flow-side-row">
+          <button type="button" data-edge-preset="yes">${window.nvT("js.edgeYes")}</button>
+          <button type="button" data-edge-preset="no">${window.nvT("js.edgeNo")}</button>
+        </div>`;
+    }
+    return `<p class="nv-flow-side-kicker">${window.nvT("js.inspect")}</p>
+      <label>${window.nvT("js.nodeLabel")}<input class="nv-flow-nowheel nv-flow-nopan" data-inspect-label maxlength="80" value="${escapeHtml(node!.data.label)}" /></label>
+      <label>${window.nvT("js.nodeType")}
+        <select class="nv-flow-nowheel nv-flow-nopan" data-inspect-type>
+          ${nodeKinds.map((kind) => `<option value="${kind}" ${kind === node!.type ? "selected" : ""}>${kindLabel(kind)}</option>`).join("")}
+        </select>
+      </label>
+      <p class="nv-flow-side-label">${window.nvT("js.tone")}</p>
+      <div class="nv-flow-tones">
+        ${tones.map((tone) => `<button type="button" class="tone-${tone}${node!.data.tone === tone ? " on" : ""}" data-tone="${tone}" aria-label="${toneLabel(tone)}"></button>`).join("")}
+      </div>`;
+  }
+
+  function refreshInspector(force = false) {
+    const side = state.host?.querySelector(".nv-flow-side");
+    if (!side) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (!force && active && side.contains(active) && active.matches("input, select")) return;
+    side.innerHTML = inspectorHtml();
   }
 
   function measureNodes() {
@@ -312,8 +448,16 @@ import {
     });
   }
 
+  function syncHistoryButtons() {
+    const undoBtn = state.host?.querySelector<HTMLButtonElement>("[data-undo]");
+    const redoBtn = state.host?.querySelector<HTMLButtonElement>("[data-redo]");
+    if (undoBtn) undoBtn.disabled = state.history.length === 0;
+    if (redoBtn) redoBtn.disabled = state.future.length === 0;
+  }
+
   function render() {
     if (!state.host) return;
+    const viewport = state.viewport;
     state.host.innerHTML = `
       <header class="nv-flow-bar">
         <div class="nv-flow-lead">
@@ -322,24 +466,40 @@ import {
           <span class="nv-flow-status" data-flow-status>${escapeHtml(state.status)}</span>
         </div>
         <div class="nv-flow-tools">
+          <button type="button" data-add="start">${window.nvT("js.startKind")}</button>
           <button type="button" data-add="step">${icon("plus")} ${window.nvT("js.step")}</button>
           <button type="button" data-add="decision">${window.nvT("js.decision")}</button>
+          <button type="button" data-add="data">${window.nvT("js.dataNode")}</button>
+          <button type="button" data-add="note">${window.nvT("js.noteNode")}</button>
           <button type="button" data-add="end">${window.nvT("js.endNode")}</button>
+          <button type="button" data-undo ${state.history.length ? "" : "disabled"}>${icon("undo-2")} ${window.nvT("js.undo")}</button>
+          <button type="button" data-redo ${state.future.length ? "" : "disabled"}>${icon("redo-2")} ${window.nvT("js.redo")}</button>
+          <button type="button" data-duplicate ${state.selected ? "" : "disabled"}>${window.nvT("js.duplicate")}</button>
+          <button type="button" data-zoom="out" aria-label="${window.nvT("js.zoomOut")}">${icon("zoom-out")}</button>
+          <button type="button" data-zoom="in" aria-label="${window.nvT("js.zoomIn")}">${icon("zoom-in")}</button>
+          <button type="button" data-zoom="reset">${window.nvT("js.zoomReset")}</button>
+          <button type="button" data-snap class="${state.snap ? "on" : ""}">${window.nvT("js.snap")}</button>
           <button type="button" data-fit>${window.nvT("js.fit")}</button>
+          <button type="button" data-export>${icon("download")} ${window.nvT("js.exportDiagram")}</button>
           <button type="button" data-delete-selection ${state.selected || state.selectedEdge ? "" : "disabled"}>${window.nvT("js.delete")}</button>
           <button type="button" class="nv-flow-danger" data-delete-diagram>${window.nvT("js.deleteDiagram")}</button>
         </div>
       </header>
-      <div class="nv-flow-pane">
-        <div class="nv-flow-viewport">
-          <svg class="nv-flow-edges" aria-hidden="true"></svg>
-          <div class="nv-flow-nodes"></div>
+      <div class="nv-flow-stage">
+        <div class="nv-flow-pane">
+          <div class="nv-flow-viewport">
+            <svg class="nv-flow-edges" aria-hidden="true"></svg>
+            <div class="nv-flow-nodes"></div>
+          </div>
+          ${state.graph.nodes.length === 0 ? `<p class="nv-flow-empty">${window.nvT("js.diagramEmpty")}</p>` : ""}
         </div>
-        ${state.graph.nodes.length === 0 ? `<p class="nv-flow-empty">${window.nvT("js.diagramEmpty")}</p>` : ""}
+        <aside class="nv-flow-side nv-flow-nowheel nv-flow-nopan"></aside>
       </div>`;
+    state.viewport = viewport;
     renderNodes();
     measureNodes();
     drawEdges();
+    refreshInspector(true);
     applyViewport();
     bindPanZoom();
   }
@@ -384,8 +544,12 @@ import {
     renderNodes();
     measureNodes();
     drawEdges();
+    refreshInspector();
     const del = state.host?.querySelector<HTMLButtonElement>("[data-delete-selection]");
+    const dup = state.host?.querySelector<HTMLButtonElement>("[data-duplicate]");
     if (del) del.disabled = !(state.selected || state.selectedEdge);
+    if (dup) dup.disabled = !state.selected;
+    syncHistoryButtons();
   }
 
   function addNode(type: NodeKind) {
@@ -393,6 +557,7 @@ import {
       window.noteValutToast?.warning(window.nvT("js.nodesMax"));
       return;
     }
+    pushHistory();
     const size = kinds[type];
     const last = state.graph.nodes[state.graph.nodes.length - 1];
     const surface = pane();
@@ -400,18 +565,39 @@ import {
       ? toFlow(surface.getBoundingClientRect().left + surface.clientWidth / 2, surface.getBoundingClientRect().top + surface.clientHeight / 2)
       : { x: 160, y: 160 };
     const position = last
-      ? { x: last.position.x + nodeSize(last).width + 88, y: last.position.y + (size.height - nodeSize(last).height) / 2 }
-      : { x: center.x - size.width / 2, y: center.y - size.height / 2 };
+      ? { x: snapValue(last.position.x + nodeSize(last).width + 88), y: snapValue(last.position.y + (size.height - nodeSize(last).height) / 2) }
+      : { x: snapValue(center.x - size.width / 2), y: snapValue(center.y - size.height / 2) };
     const node: FlowNode = {
       id: uid(),
       type,
       position,
-      data: { label: kindLabel(type) }
+      data: { label: kindLabel(type), tone: type === "start" ? "work" : type === "end" ? "health" : type === "decision" ? "warn" : "plain" }
     };
     state.graph.nodes.push(node);
     state.selected = node.id;
     state.selectedEdge = null;
     state.editing = node.id;
+    markDirty();
+    refreshCanvas();
+  }
+
+  function duplicateSelection() {
+    const node = state.graph.nodes.find((item) => item.id === state.selected);
+    if (!node) return;
+    if (state.graph.nodes.length >= 80) {
+      window.noteValutToast?.warning(window.nvT("js.nodesMax"));
+      return;
+    }
+    pushHistory();
+    const copy: FlowNode = {
+      id: uid(),
+      type: node.type,
+      position: { x: snapValue(node.position.x + 28), y: snapValue(node.position.y + 28) },
+      data: { ...node.data }
+    };
+    state.graph.nodes.push(copy);
+    state.selected = copy.id;
+    state.selectedEdge = null;
     markDirty();
     refreshCanvas();
   }
@@ -423,7 +609,13 @@ import {
       window.noteValutToast?.warning(window.nvT("js.edgesMax"));
       return;
     }
-    state.graph.edges.push({ id: uid(), source, target });
+    pushHistory();
+    const from = state.graph.nodes.find((node) => node.id === source);
+    const outgoing = state.graph.edges.filter((edge) => edge.source === source).length;
+    const label = from?.type === "decision"
+      ? (outgoing === 0 ? window.nvT("js.edgeYes") : outgoing === 1 ? window.nvT("js.edgeNo") : "")
+      : "";
+    state.graph.edges.push({ id: uid(), source, target, label });
     state.selected = null;
     state.selectedEdge = state.graph.edges[state.graph.edges.length - 1].id;
     markDirty();
@@ -431,6 +623,8 @@ import {
   }
 
   function removeSelection() {
+    if (!state.selected && !state.selectedEdge) return;
+    pushHistory();
     if (state.selectedEdge) {
       state.graph.edges = state.graph.edges.filter((edge) => edge.id !== state.selectedEdge);
       state.selectedEdge = null;
@@ -462,6 +656,28 @@ import {
     await state.panZoom.setViewport(viewport, { duration: 180 });
     state.viewport = viewport;
     markDirty();
+  }
+
+  async function zoomTo(next: number) {
+    const surface = pane();
+    if (!surface || !state.panZoom) return;
+    const zoom = Math.min(2.2, Math.max(0.35, next));
+    const cx = surface.clientWidth / 2;
+    const cy = surface.clientHeight / 2;
+    const flowX = (cx - state.viewport.x) / state.viewport.zoom;
+    const flowY = (cy - state.viewport.y) / state.viewport.zoom;
+    const viewport = { x: cx - flowX * zoom, y: cy - flowY * zoom, zoom };
+    await state.panZoom.setViewport(viewport, { duration: 120 });
+    state.viewport = viewport;
+  }
+
+  function exportGraph() {
+    const blob = new Blob([serialize()], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${(state.title || "diagram").replaceAll(/[^\w.-]+/g, "-")}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
   }
 
   async function deleteDiagram() {
@@ -519,7 +735,8 @@ import {
     const node = state.graph.nodes.find((item) => item.id === state.drag?.id);
     if (!node) return;
     const point = toFlow(event.clientX, event.clientY);
-    node.position = { x: point.x - state.drag.dx, y: point.y - state.drag.dy };
+    if (!state.drag.moved) pushHistory();
+    node.position = { x: snapValue(point.x - state.drag.dx), y: snapValue(point.y - state.drag.dy) };
     state.drag.moved = true;
     const el = state.host?.querySelector<HTMLElement>(`.nv-flow-node[data-node="${node.id}"]`);
     if (el) el.style.transform = `translate(${node.position.x}px, ${node.position.y}px)`;
@@ -535,7 +752,9 @@ import {
       drawEdges();
       return;
     }
-    if (state.drag?.moved) markDirty();
+    if (state.drag?.moved) {
+      markDirty();
+    }
     state.drag = null;
   }
 
@@ -543,12 +762,46 @@ import {
     const target = event.target as Element | null;
     if (!target || !state.host?.contains(target)) return;
     const add = target.closest<HTMLElement>("[data-add]");
-    if (add?.dataset.add === "step" || add?.dataset.add === "decision" || add?.dataset.add === "end") {
-      addNode(add.dataset.add);
+    if (add?.dataset.add && nodeKinds.includes(add.dataset.add as NodeKind)) {
+      addNode(add.dataset.add as NodeKind);
+      return;
+    }
+    if (target.closest("[data-undo]")) {
+      undo();
+      return;
+    }
+    if (target.closest("[data-redo]")) {
+      redo();
+      return;
+    }
+    if (target.closest("[data-duplicate]")) {
+      duplicateSelection();
+      return;
+    }
+    const zoom = target.closest<HTMLElement>("[data-zoom]");
+    if (zoom?.dataset.zoom === "in") {
+      void zoomTo(state.viewport.zoom * 1.15);
+      return;
+    }
+    if (zoom?.dataset.zoom === "out") {
+      void zoomTo(state.viewport.zoom / 1.15);
+      return;
+    }
+    if (zoom?.dataset.zoom === "reset") {
+      void zoomTo(1);
+      return;
+    }
+    if (target.closest("[data-snap]")) {
+      state.snap = !state.snap;
+      target.closest("[data-snap]")?.classList.toggle("on", state.snap);
       return;
     }
     if (target.closest("[data-fit]")) {
       void fit();
+      return;
+    }
+    if (target.closest("[data-export]")) {
+      exportGraph();
       return;
     }
     if (target.closest("[data-delete-selection]")) {
@@ -559,11 +812,34 @@ import {
       void deleteDiagram();
       return;
     }
+    const tone = target.closest<HTMLElement>("[data-tone]");
+    if (tone?.dataset.tone && state.selected) {
+      const node = state.graph.nodes.find((item) => item.id === state.selected);
+      if (!node) return;
+      pushHistory();
+      node.data.tone = asTone(tone.dataset.tone);
+      markDirty();
+      refreshCanvas();
+      refreshInspector(true);
+      return;
+    }
+    const preset = target.closest<HTMLElement>("[data-edge-preset]");
+    if (preset?.dataset.edgePreset && state.selectedEdge) {
+      const edge = state.graph.edges.find((item) => item.id === state.selectedEdge);
+      if (!edge) return;
+      pushHistory();
+      edge.label = preset.dataset.edgePreset === "no" ? window.nvT("js.edgeNo") : window.nvT("js.edgeYes");
+      markDirty();
+      refreshCanvas();
+      refreshInspector(true);
+      return;
+    }
     const edge = target.closest<HTMLElement>("[data-edge]");
     if (edge?.dataset.edge) {
       state.selectedEdge = edge.dataset.edge;
       state.selected = null;
       refreshCanvas();
+      refreshInspector(true);
       return;
     }
     if (target.closest(".nv-flow-pane") && !target.closest(".nv-flow-node") && !target.closest("[data-edge]")) {
@@ -571,6 +847,7 @@ import {
       state.selectedEdge = null;
       state.editing = null;
       refreshCanvas();
+      refreshInspector(true);
     }
   }
 
@@ -583,19 +860,49 @@ import {
   }
 
   function onInput(event: Event) {
-    const target = event.target as HTMLInputElement | null;
+    const target = event.target as HTMLInputElement | HTMLSelectElement | null;
     if (!target) return;
     if (target.matches("[data-flow-title]")) {
       state.title = target.value;
       markDirty();
       return;
     }
-    if (target.dataset.rename) {
+    if (target instanceof HTMLInputElement && target.dataset.rename) {
       const node = state.graph.nodes.find((item) => item.id === target.dataset.rename);
       if (!node) return;
       node.data.label = target.value.slice(0, 80);
       markDirty();
+      return;
     }
+    if (target instanceof HTMLInputElement && target.matches("[data-inspect-label]") && state.selected) {
+      const node = state.graph.nodes.find((item) => item.id === state.selected);
+      if (!node) return;
+      node.data.label = target.value.slice(0, 80);
+      markDirty();
+      renderNodes();
+      return;
+    }
+    if (target instanceof HTMLInputElement && target.matches("[data-inspect-edge]") && state.selectedEdge) {
+      const edge = state.graph.edges.find((item) => item.id === state.selectedEdge);
+      if (!edge) return;
+      edge.label = target.value.slice(0, 40);
+      markDirty();
+      drawEdges();
+    }
+  }
+
+  function onChange(event: Event) {
+    const target = event.target as HTMLSelectElement | null;
+    if (!target?.matches("[data-inspect-type]") || !state.selected) return;
+    const node = state.graph.nodes.find((item) => item.id === state.selected);
+    if (!node) return;
+    pushHistory();
+    node.type = asKind(target.value);
+    node.width = undefined;
+    node.height = undefined;
+    markDirty();
+    refreshCanvas();
+    refreshInspector(true);
   }
 
   function onFocusOut(event: FocusEvent) {
@@ -609,19 +916,56 @@ import {
 
   function onKey(event: KeyboardEvent) {
     if (!state.host) return;
-    const typing = (event.target as HTMLElement | null)?.closest("input, textarea");
+    const typing = (event.target as HTMLElement | null)?.closest("input, textarea, select");
     if (event.key === "Escape") {
       state.editing = null;
       state.selected = null;
       state.selectedEdge = null;
       state.link = null;
       refreshCanvas();
+      refreshInspector(true);
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "y") {
+      event.preventDefault();
+      redo();
       return;
     }
     if (typing) return;
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
       removeSelection();
+      return;
+    }
+    if (event.key.toLowerCase() === "n") {
+      event.preventDefault();
+      addNode("step");
+      return;
+    }
+    if (event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      duplicateSelection();
+      return;
+    }
+    if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      void zoomTo(state.viewport.zoom * 1.15);
+      return;
+    }
+    if (event.key === "-") {
+      event.preventDefault();
+      void zoomTo(state.viewport.zoom / 1.15);
+      return;
+    }
+    if (event.key === "0") {
+      event.preventDefault();
+      void fit();
     }
   }
 
@@ -634,6 +978,8 @@ import {
       state.viewport = { ...state.graph.viewport };
       state.status = window.nvT("js.saved");
       state.dirty = false;
+      state.history = [];
+      state.future = [];
       document.title = `${state.title} · Note-Valut`;
       render();
     } catch (error) {
@@ -656,6 +1002,7 @@ import {
     host.addEventListener("click", onClick);
     host.addEventListener("dblclick", onDblClick);
     host.addEventListener("input", onInput);
+    host.addEventListener("change", onChange);
     host.addEventListener("focusout", onFocusOut);
     window.addEventListener("keydown", onKey);
     void load();
@@ -672,6 +1019,7 @@ import {
     state.host.removeEventListener("click", onClick);
     state.host.removeEventListener("dblclick", onDblClick);
     state.host.removeEventListener("input", onInput);
+    state.host.removeEventListener("change", onChange);
     state.host.removeEventListener("focusout", onFocusOut);
     window.removeEventListener("keydown", onKey);
     state.panZoom?.destroy();
@@ -681,6 +1029,8 @@ import {
     state.drag = null;
     state.link = null;
     state.editing = null;
+    state.history = [];
+    state.future = [];
   }
 
   window.noteValut = window.noteValut || ({} as NoteValutApi);

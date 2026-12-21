@@ -93,6 +93,32 @@ public static class DatabaseSeeder
         }
 
         await RefreshDemoCalendarAsync(db, demo.Id);
+
+        foreach (var user in await users.Users.Where(u => u.EmailConfirmed).ToListAsync())
+        {
+            await EnsureStarterWorkspaceAsync(db, user.Id);
+        }
+    }
+
+    public static async Task EnsureStarterWorkspaceAsync(NoteValutDbContext db, string userId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return;
+        }
+
+        var hasContent = await db.Notes.AnyAsync(n => n.UserId == userId, ct)
+            || await db.Tasks.AnyAsync(t => t.UserId == userId, ct)
+            || await db.Events.AnyAsync(e => e.UserId == userId, ct)
+            || await db.Habits.AnyAsync(h => h.UserId == userId, ct)
+            || await db.Folders.AnyAsync(f => f.UserId == userId, ct);
+        if (hasContent)
+        {
+            return;
+        }
+
+        await SeedWorkspaceAsync(db, userId);
+        await RefreshDemoCalendarAsync(db, userId);
     }
 
     private static async Task SeedWorkspaceAsync(NoteValutDbContext db, string userId)
@@ -136,8 +162,20 @@ public static class DatabaseSeeder
         };
         reply.TaskTags.Add(new TaskTag { Tag = tagWork, Task = reply });
 
-        db.Tasks.AddRange(review, reply);
+        var recap = new PlannerTask
+        {
+            UserId = userId,
+            Title = "Draft Friday recap",
+            DueDate = today.AddDays(2),
+            Priority = TaskPriority.Medium,
+            Status = WorkStatus.InProgress,
+            FolderId = work.Id
+        };
+        recap.TaskTags.Add(new TaskTag { Tag = tagWork, Task = recap });
 
+        db.Tasks.AddRange(review, reply, recap);
+
+        var kickoff = Span(today.AddDays(1), 9, 30, 1);
         db.Events.AddRange(
             new CalendarEvent
             {
@@ -152,6 +190,14 @@ public static class DatabaseSeeder
                 Title = "Design review · Anna",
                 Start = new DateTimeOffset(today.ToDateTime(new TimeOnly(10, 0)), DateTimeOffset.Now.Offset),
                 End = new DateTimeOffset(today.ToDateTime(new TimeOnly(11, 0)), DateTimeOffset.Now.Offset)
+            },
+            new CalendarEvent
+            {
+                UserId = userId,
+                Title = "Week kickoff",
+                Start = kickoff.Start,
+                End = kickoff.End,
+                Description = "Plan the week"
             }
         );
 
@@ -215,6 +261,7 @@ public static class DatabaseSeeder
                 "Design review · Anna" => Span(today, 10, 0, 1),
                 "Focus block" => Span(today, 14, 0, 2),
                 "Dinner with Pete" => Span(today, 19, 0, 2),
+                "Week planning" => Span(today.AddDays(3), 11, 0, 1),
                 _ => (item.Start, item.End)
             };
         }

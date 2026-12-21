@@ -11,7 +11,20 @@ public static class DiagramRules
     public const int LabelMax = 80;
 
     public const string StarterGraph =
-        """{"nodes":[{"id":"start","type":"step","position":{"x":96,"y":148},"data":{"label":"Start"}}],"edges":[],"viewport":{"x":24,"y":24,"zoom":1}}""";
+        """{"nodes":[{"id":"start","type":"start","position":{"x":96,"y":148},"data":{"label":"Start","tone":"work"}}],"edges":[],"viewport":{"x":24,"y":24,"zoom":1}}""";
+
+    public const string FlowGraph =
+        """{"nodes":[{"id":"start","type":"start","position":{"x":72,"y":168},"data":{"label":"Start","tone":"work"}},{"id":"step","type":"step","position":{"x":292,"y":160},"data":{"label":"Do the work","tone":"plain"}},{"id":"end","type":"end","position":{"x":552,"y":168},"data":{"label":"Done","tone":"health"}}],"edges":[{"id":"e1","source":"start","target":"step"},{"id":"e2","source":"step","target":"end"}],"viewport":{"x":24,"y":24,"zoom":1}}""";
+
+    public const string BranchGraph =
+        """{"nodes":[{"id":"start","type":"start","position":{"x":64,"y":196},"data":{"label":"Start","tone":"work"}},{"id":"ask","type":"decision","position":{"x":284,"y":188},"data":{"label":"Ready?","tone":"warn"}},{"id":"yes","type":"step","position":{"x":532,"y":88},"data":{"label":"Ship it","tone":"health"}},{"id":"no","type":"note","position":{"x":532,"y":292},"data":{"label":"Fix the gap","tone":"plain"}},{"id":"end","type":"end","position":{"x":780,"y":88},"data":{"label":"Done","tone":"health"}}],"edges":[{"id":"e1","source":"start","target":"ask"},{"id":"e2","source":"ask","target":"yes","label":"Yes"},{"id":"e3","source":"ask","target":"no","label":"No"},{"id":"e4","source":"yes","target":"end"}],"viewport":{"x":24,"y":24,"zoom":1}}""";
+
+    public static string GraphFor(string? template) => template?.Trim().ToLowerInvariant() switch
+    {
+        "flow" => FlowGraph,
+        "branch" => BranchGraph,
+        _ => StarterGraph
+    };
 
     public static string Title(string? title, List<string> errors)
     {

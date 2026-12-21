@@ -46,7 +46,7 @@ public sealed class DiagramService(NoteValutDbContext db) : IDiagramService
         {
             UserId = userId,
             Title = title,
-            Graph = DiagramRules.StarterGraph
+            Graph = DiagramRules.GraphFor(request.Template)
         };
         db.Diagrams.Add(diagram);
         await db.SaveChangesAsync(ct);

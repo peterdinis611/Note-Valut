@@ -17,6 +17,16 @@ Identity cookie auth stays on the server, the first milestone does not need a se
 
 ## Setup
 
+From the repository root:
+
+```bash
+./run.sh
+```
+
+The script checks for .NET and Node, installs frontend packages when needed, and starts the app. Use `./run.sh --restart` if port 5269 is already taken.
+
+Manual setup, if you want each step yourself:
+
 ```bash
 cd Note-Valut/src/NoteValut.Web
 npm install

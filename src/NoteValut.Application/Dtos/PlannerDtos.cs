@@ -108,7 +108,7 @@ public sealed record DiagramDto(
     string Graph,
     DateTimeOffset UpdatedAt);
 
-public sealed record CreateDiagramRequest(string Title);
+public sealed record CreateDiagramRequest(string Title, string? Template = null);
 
 public sealed record SaveDiagramRequest(string Title, string Graph);
 

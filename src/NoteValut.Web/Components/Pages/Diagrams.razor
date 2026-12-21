@@ -15,8 +15,23 @@
             <h1 class="nv-title">@L["diagrams.title"]</h1>
             <p class="nv-notes-lead">@Lead</p>
         </div>
-        <button class="nv-btn" type="button" @onclick="Create">@L["diagrams.new"]</button>
+        <button class="nv-btn" type="button" @onclick='() => Create("blank")'>@L["diagrams.new"]</button>
     </header>
+
+    <div class="nv-diagram-templates">
+        <button type="button" @onclick='() => Create("blank")'>
+            <strong>@L["diagrams.blank"]</strong>
+            <span>@L["diagrams.blankLead"]</span>
+        </button>
+        <button type="button" @onclick='() => Create("flow")'>
+            <strong>@L["diagrams.flow"]</strong>
+            <span>@L["diagrams.flowLead"]</span>
+        </button>
+        <button type="button" @onclick='() => Create("branch")'>
+            <strong>@L["diagrams.branch"]</strong>
+            <span>@L["diagrams.branchLead"]</span>
+        </button>
+    </div>
 
     @if (!string.IsNullOrEmpty(error))
     {
@@ -38,7 +53,7 @@
     {
         <div class="nv-notes-empty">
             <p>@(string.IsNullOrWhiteSpace(search) ? L["diagrams.empty"] : L["notes.noMatch"])</p>
-            <button class="nv-btn" type="button" @onclick="Create">@L["diagrams.draw"]</button>
+            <button class="nv-btn" type="button" @onclick='() => Create("blank")'>@L["diagrams.draw"]</button>
         </div>
     }
     else
@@ -106,12 +121,18 @@
         }
     }
 
-    private async Task Create()
+    private async Task Create(string template)
     {
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var created = await DiagramsApi.CreateAsync(userId, new CreateDiagramRequest("Untitled"));
+            var title = template switch
+            {
+                "flow" => L["diagrams.flow"],
+                "branch" => L["diagrams.branch"],
+                _ => "Untitled"
+            };
+            var created = await DiagramsApi.CreateAsync(userId, new CreateDiagramRequest(title, template));
             await UiToast.Success(JS, L["toast.diagramCreated"]);
             Nav.NavigateTo($"/diagrams/{created.Id}");
         }
