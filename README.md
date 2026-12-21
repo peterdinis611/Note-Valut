@@ -33,7 +33,9 @@ dotnet run --project src/NoteValut.Web
 
 Open the URL from `launchSettings.json` (http://localhost:5269). The public landing page is `/`.
 
-Demo login: `hannah.h@example.com` / `NoteValut1!`. Use **Try demo** on the landing page or **Continue as demo** on `/login`.
+New accounts stay locked until the person opens the confirmation link from email. In Development, messages land in `src/NoteValut.Web/App_Data/mail` and the link is also written to the app log. For a real inbox, set `Email:SmtpHost`, `Email:From`, and the SMTP credentials.
+
+Demo login: `hannah.h@example.com` / `NoteValut1!`. Use **Try demo** on the landing page or **Continue as demo** on `/login`. The demo account is already confirmed.
 
 PostgreSQL: set `Database:Provider` to `Postgres` and point `ConnectionStrings:Default` at your server.
 

@@ -21,16 +21,27 @@ public sealed class JwtTokenService(
 
     public async Task<AuthResponse?> LoginAsync(string email, string password, CancellationToken ct = default)
     {
+        var attempt = await TryLoginAsync(email, password, ct);
+        return attempt.Auth;
+    }
+
+    public async Task<LoginAttempt> TryLoginAsync(string email, string password, CancellationToken ct = default)
+    {
         var user = await FindUserAsync(email.Trim());
         if (user is null || !await users.CheckPasswordAsync(user, password))
         {
-            return null;
+            return new LoginAttempt(null, false);
         }
 
-        return await IssueAsync(user, ct);
+        if (!user.EmailConfirmed)
+        {
+            return new LoginAttempt(null, true);
+        }
+
+        return new LoginAttempt(await IssueAsync(user, ct), false);
     }
 
-    public async Task<(AuthResponse? Auth, IReadOnlyList<string> Errors)> RegisterAsync(string email, string password, string? displayName, CancellationToken ct = default)
+    public async Task<(ApplicationUser? User, IReadOnlyList<string> Errors)> RegisterAsync(string email, string password, string? displayName, CancellationToken ct = default)
     {
         var errors = AuthRules.ValidateRegister(email, password, displayName);
         if (errors.Count > 0)
@@ -39,10 +50,22 @@ public sealed class JwtTokenService(
         }
 
         var normalizedEmail = email.Trim();
+        var existing = await FindUserAsync(normalizedEmail);
+        if (existing is not null)
+        {
+            if (!existing.EmailConfirmed)
+            {
+                return (existing, []);
+            }
+
+            return (null, ["That email already has a workspace."]);
+        }
+
         var user = new ApplicationUser
         {
             UserName = normalizedEmail,
             Email = normalizedEmail,
+            EmailConfirmed = false,
             DisplayName = string.IsNullOrWhiteSpace(displayName) ? normalizedEmail : displayName.Trim()
         };
         var created = await users.CreateAsync(user, password);
@@ -59,14 +82,46 @@ public sealed class JwtTokenService(
             return (null, descriptions);
         }
 
-        return (await IssueAsync(user, ct), []);
+        return (user, []);
+    }
+
+    public async Task<ApplicationUser?> FindByEmailAsync(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return null;
+        }
+
+        return await FindUserAsync(email.Trim());
+    }
+
+    public async Task<bool> ConfirmEmailAsync(string userId, string token)
+    {
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
+        {
+            return false;
+        }
+
+        var user = await users.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return false;
+        }
+
+        if (user.EmailConfirmed)
+        {
+            return true;
+        }
+
+        var confirmed = await users.ConfirmEmailAsync(user, token);
+        return confirmed.Succeeded;
     }
 
     public async Task<AuthResponse?> RefreshAsync(string refreshToken, CancellationToken ct = default)
     {
         var hash = Hash(refreshToken);
         var stored = await db.RefreshTokens.Include(x => x.User).FirstOrDefaultAsync(x => x.TokenHash == hash, ct);
-        if (stored is null || stored.User is null)
+        if (stored is null || stored.User is null || !stored.User.EmailConfirmed)
         {
             return null;
         }

@@ -62,5 +62,8 @@
   "Tag can be at most 40 characters.": "Štítok môže mať najviac 40 znakov.",
   "That file is gone.": "Tento súbor už nie je k dispozícii.",
   "Not signed in.": "Nie ste prihlásení.",
-  "The demo password stays fixed.": "Demo heslo ostáva pevné."
+  "The demo password stays fixed.": "Demo heslo ostáva pevné.",
+  "Confirm your email before signing in.": "Pred prihlásením potvrďte e-mail.",
+  "That confirmation link is invalid or expired.": "Potvrdzovací odkaz je neplatný alebo vypršal.",
+  "Could not send the confirmation email.": "Potvrdzovací e-mail sa nepodarilo odoslať."
 }

@@ -1,0 +1,38 @@
+@page "/confirm-email"
+@attribute [AllowAnonymous]
+@layout Layout.LandingLayout
+
+<PageTitle>@L["auth.confirmTitle"]</PageTitle>
+
+<div class="nv-auth">
+    <div class="nv-auth-bar">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <div class="nv-auth-tools">
+            <LanguageSwitch />
+            <ThemeToggle />
+        </div>
+    </div>
+    <div class="nv-auth-card">
+        <AuthArt />
+        <p class="nv-kicker"><a href="/">Note-Valut</a></p>
+        @if (Status == "ok")
+        {
+            <h1>@L["auth.confirmOk"]</h1>
+            <p class="nv-auth-lead">@L["auth.confirmOkLead"]</p>
+            <p class="nv-kicker" style="margin-top:16px"><a href="/login">@L["auth.signIn"]</a></p>
+        }
+        else
+        {
+            <h1>@L["auth.confirmFail"]</h1>
+            <p class="nv-error" role="alert">@L["auth.confirmFailLead"]</p>
+            <p class="nv-kicker" style="margin-top:16px"><a href="/register/check-email">@L["auth.resend"]</a></p>
+        }
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? Status { get; set; }
+}

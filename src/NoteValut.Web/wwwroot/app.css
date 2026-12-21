@@ -4634,6 +4634,15 @@ html.dark .nv-auth .nv-btn {
 .nv-auth .nv-demo {
   margin-top: 12px;
 }
+.nv-auth-lead {
+  margin: 8px 0 0;
+  color: var(--mute);
+  line-height: 1.5;
+}
+.nv-ok {
+  color: #2f7d4a;
+  font-size: 14px;
+}
 .nv-palette {
   position: fixed;
   inset: 0;

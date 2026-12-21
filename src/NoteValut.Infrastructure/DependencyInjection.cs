@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NoteValut.Application.Abstractions;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Email;
 using NoteValut.Infrastructure.Identity;
 using NoteValut.Infrastructure.Services;
 
@@ -33,8 +35,13 @@ public static class DependencyInjection
             {
                 options.Password.RequiredLength = 8;
                 options.User.RequireUniqueEmail = true;
+                options.SignIn.RequireConfirmedEmail = true;
             })
-            .AddEntityFrameworkStores<NoteValutDbContext>();
+            .AddEntityFrameworkStores<NoteValutDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.Configure<EmailOptions>(config.GetSection(EmailOptions.SectionName));
+        services.AddSingleton<IAppEmailSender, SmtpEmailSender>();
 
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IEventService, EventService>();

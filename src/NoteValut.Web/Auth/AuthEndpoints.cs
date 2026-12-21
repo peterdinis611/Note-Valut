@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Validation;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Identity;
 
 namespace NoteValut.Web.Auth;
 
@@ -24,13 +25,18 @@ public static class AuthEndpoints
                 return Results.Redirect($"/login?error={code}");
             }
 
-            var auth = await tokens.LoginAsync(email.Trim(), password);
-            if (auth is null)
+            var attempt = await tokens.TryLoginAsync(email.Trim(), password);
+            if (attempt.Unconfirmed)
+            {
+                return Results.Redirect($"/login?error=confirm&email={Uri.EscapeDataString(email.Trim())}");
+            }
+
+            if (attempt.Auth is null)
             {
                 return Results.Redirect("/login?error=1");
             }
 
-            tokens.WriteCookies(http, auth);
+            tokens.WriteCookies(http, attempt.Auth);
             return Results.Redirect("/dashboard");
         });
 
@@ -49,18 +55,45 @@ public static class AuthEndpoints
         app.MapPost("/account/register", async (
             HttpContext http,
             JwtTokenService tokens,
+            AccountMailer mailer,
             [FromForm] string email,
             [FromForm] string password,
             [FromForm] string? displayName) =>
         {
-            var (auth, errors) = await tokens.RegisterAsync(email, password, displayName);
-            if (auth is null)
+            var (user, errors) = await tokens.RegisterAsync(email, password, displayName);
+            if (user is null)
             {
                 return Results.Redirect($"/register?error={AuthRules.RegisterErrorCode(errors)}");
             }
 
-            tokens.WriteCookies(http, auth);
-            return Results.Redirect("/dashboard");
+            var sent = await TrySendConfirmationAsync(mailer, user, http);
+            return Results.Redirect(CheckEmailPath(user.Email ?? email.Trim(), sent));
+        });
+
+        app.MapGet("/account/confirm-email", async (
+            JwtTokenService tokens,
+            string? userId,
+            string? token) =>
+        {
+            var confirmed = await tokens.ConfirmEmailAsync(userId ?? "", AccountMailer.DecodeToken(token));
+            return Results.Redirect(confirmed ? "/login?confirmed=1" : "/confirm-email?status=invalid");
+        });
+
+        app.MapPost("/account/resend-confirmation", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            AccountMailer mailer,
+            [FromForm] string email) =>
+        {
+            var user = await tokens.FindByEmailAsync(email);
+            var sent = true;
+            if (user is not null && !user.EmailConfirmed)
+            {
+                sent = await TrySendConfirmationAsync(mailer, user, http);
+            }
+
+            var address = string.IsNullOrWhiteSpace(email) ? "" : email.Trim();
+            return Results.Redirect($"{CheckEmailPath(address, sent)}&resent=1");
         });
 
         app.MapPost("/account/logout", async (HttpContext http, JwtTokenService tokens) =>
@@ -145,14 +178,21 @@ public static class AuthEndpoints
                 return Results.BadRequest(new { error = loginErrors[0], errors = loginErrors });
             }
 
-            var auth = await tokens.LoginAsync(request.Email.Trim(), request.Password);
-            if (auth is null)
+            var attempt = await tokens.TryLoginAsync(request.Email.Trim(), request.Password);
+            if (attempt.Unconfirmed)
+            {
+                return Results.Json(
+                    new { error = "Confirm your email before signing in.", code = "unconfirmed" },
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            if (attempt.Auth is null)
             {
                 return Results.Json(new { error = "Email or password did not match." }, statusCode: StatusCodes.Status401Unauthorized);
             }
 
-            tokens.WriteCookies(http, auth);
-            return Results.Ok(auth);
+            tokens.WriteCookies(http, attempt.Auth);
+            return Results.Ok(attempt.Auth);
         });
 
         api.MapPost("/demo", async (HttpContext http, JwtTokenService tokens) =>
@@ -167,16 +207,40 @@ public static class AuthEndpoints
             return Results.Ok(auth);
         });
 
-        api.MapPost("/register", async (HttpContext http, JwtTokenService tokens, RegisterRequest request) =>
+        api.MapPost("/register", async (HttpContext http, JwtTokenService tokens, AccountMailer mailer, RegisterRequest request) =>
         {
-            var (auth, errors) = await tokens.RegisterAsync(request.Email, request.Password, request.DisplayName);
-            if (auth is null)
+            var (user, errors) = await tokens.RegisterAsync(request.Email, request.Password, request.DisplayName);
+            if (user is null)
             {
                 return Results.BadRequest(new { error = string.Join(" ", errors), errors });
             }
 
-            tokens.WriteCookies(http, auth);
-            return Results.Ok(auth);
+            var sent = await TrySendConfirmationAsync(mailer, user, http);
+            return Results.Json(
+                new RegisterPendingResponse(true, user.Email ?? request.Email.Trim(), sent),
+                statusCode: StatusCodes.Status202Accepted);
+        });
+
+        api.MapGet("/confirm-email", async (JwtTokenService tokens, string? userId, string? token) =>
+        {
+            var confirmed = await tokens.ConfirmEmailAsync(userId ?? "", AccountMailer.DecodeToken(token));
+            return confirmed
+                ? Results.Ok(new { confirmed = true })
+                : Results.BadRequest(new { error = "That confirmation link is invalid or expired." });
+        });
+
+        api.MapPost("/resend-confirmation", async (HttpContext http, JwtTokenService tokens, AccountMailer mailer, ResendConfirmationRequest request) =>
+        {
+            var user = await tokens.FindByEmailAsync(request.Email);
+            var sent = true;
+            if (user is not null && !user.EmailConfirmed)
+            {
+                sent = await TrySendConfirmationAsync(mailer, user, http);
+            }
+
+            return sent
+                ? Results.Ok(new { sent = true })
+                : Results.Json(new { error = "Could not send the confirmation email." }, statusCode: StatusCodes.Status503ServiceUnavailable);
         });
 
         api.MapPost("/refresh", async (HttpContext http, JwtTokenService tokens, RefreshRequest? request) =>
@@ -239,4 +303,23 @@ public static class AuthEndpoints
 
         return http.Request.Cookies.TryGetValue(AuthCookies.Access, out var cookie) ? cookie : null;
     }
+
+    private static async Task<bool> TrySendConfirmationAsync(AccountMailer mailer, ApplicationUser user, HttpContext http)
+    {
+        try
+        {
+            await mailer.SendConfirmationAsync(user, http, http.RequestAborted);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            http.RequestServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("NoteValut.Web.Auth")
+                .LogError(ex, "Could not send confirmation email to {Email}", user.Email);
+            return false;
+        }
+    }
+
+    private static string CheckEmailPath(string email, bool sent) =>
+        $"/register/check-email?email={Uri.EscapeDataString(email)}&sent={(sent ? "1" : "0")}";
 }

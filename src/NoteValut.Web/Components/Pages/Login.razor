@@ -32,17 +32,41 @@
         {
             <p class="nv-error" role="alert">@L["auth.mismatch"]</p>
         }
+        else if (Error == "confirm")
+        {
+            <p class="nv-error" role="alert">@L["auth.needConfirm"]</p>
+        }
+        else if (Confirmed == "1")
+        {
+            <p class="nv-ok" role="status">@L["auth.confirmOkLead"]</p>
+        }
         <DemoEntry Label="@L["auth.demoContinue"]" ButtonClass="nv-btn" />
         <form method="post" action="/account/login">
             <AntiforgeryToken />
-            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" value="hannah.h@example.com" required maxlength="256" />
-            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" value="NoteValut1!" required />
+            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" value="@LoginEmail" required maxlength="256" />
+            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" value="@LoginPassword" required />
             <button class="nv-btn nv-btn-ghost" type="submit">@L["auth.signIn"]</button>
         </form>
+        @if (Error == "confirm")
+        {
+            <form method="post" action="/account/resend-confirmation">
+                <AntiforgeryToken />
+                <input type="hidden" name="email" value="@Email" />
+                <button class="nv-btn" type="submit">@L["auth.resend"]</button>
+            </form>
+        }
         <p class="nv-kicker" style="margin-top:16px">@L["auth.new"] <a href="/register">@L["auth.create"]</a></p>
     </div>
 </div>
 
 @code {
     [SupplyParameterFromQuery] public string? Error { get; set; }
+    [SupplyParameterFromQuery] public string? Email { get; set; }
+    [SupplyParameterFromQuery] public string? Confirmed { get; set; }
+
+    private string LoginEmail => Error == "confirm" && !string.IsNullOrWhiteSpace(Email)
+        ? Email
+        : "hannah.h@example.com";
+
+    private string LoginPassword => Error == "confirm" ? "" : "NoteValut1!";
 }
