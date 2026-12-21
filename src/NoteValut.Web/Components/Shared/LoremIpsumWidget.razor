@@ -1,0 +1,174 @@
+@inject ILoremIpsumService Lorem
+@inject IJSRuntime JS
+
+<section class="nv-home-block nv-widget nv-hn-widget nv-lorem-widget" data-widget="lorem">
+    <div class="nv-home-head nv-widget-bar">
+        <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["apps.lorem"])">
+            <Icon Name="grip-vertical" />
+        </button>
+        <span class="nv-hn-mark nv-lorem-mark" aria-hidden="true">Li</span>
+        <h2>@L["apps.lorem"]</h2>
+        <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["apps.lorem"])" aria-pressed="false">
+            <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+            <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+        </button>
+        <button type="button" class="nv-hn-drop" @onclick="Remove" aria-label="@L["dash.removeLorem"]">
+            <Icon Name="x" />
+        </button>
+    </div>
+    <div class="nv-widget-body">
+        <div class="nv-hn-feeds" role="group" aria-label="@L["apps.loremLengths"]">
+            @foreach (var item in Lengths)
+            {
+                <button type="button" class="nv-chip @(length == item ? "hot" : null)" @onclick="() => SetLength(item)">@L[$"apps.loremLength.{item}"]</button>
+            }
+            <button type="button" class="nv-hn-refresh" disabled="@loading" @onclick="Refresh">@L["apps.loremAgain"]</button>
+        </div>
+        <div class="nv-hn-feeds nv-wire-tags" role="group" aria-label="@L["apps.loremCounts"]">
+            @foreach (var item in Counts)
+            {
+                <button type="button" class="nv-chip @(count == item ? "hot" : null)" @onclick="() => SetCount(item)">@L.T("apps.loremCount", item)</button>
+            }
+            <button type="button" class="nv-hn-refresh" disabled="@(loading || paragraphs.Count == 0)" @onclick="Copy">@L["apps.loremCopy"]</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+        else if (loading)
+        {
+            <p class="nv-hn-wait" role="status">@L["apps.loremLoading"]</p>
+        }
+        else if (paragraphs.Count == 0)
+        {
+            <p class="nv-home-empty">@L["apps.loremEmpty"]</p>
+        }
+        else
+        {
+            <p class="nv-hn-count">@L.T("apps.loremShown", paragraphs.Count, words)</p>
+            <div class="nv-lorem-copy">
+                @foreach (var (paragraph, index) in paragraphs.Select((text, index) => (text, index)))
+                {
+                    <p @key="index">@paragraph</p>
+                }
+            </div>
+        }
+    </div>
+    <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["apps.lorem"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["apps.lorem"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["apps.lorem"])"></button>
+</section>
+
+@code {
+    private static readonly string[] Lengths = ["short", "medium", "long"];
+    private static readonly int[] Counts = [2, 3, 5];
+
+    [Parameter] public EventCallback OnRemoved { get; set; }
+
+    private bool loading = true;
+    private string length = "medium";
+    private int count = 3;
+    private int words;
+    private string? error;
+    private List<string> paragraphs = [];
+    private bool laidOut;
+
+    protected override async Task OnInitializedAsync() => await Load(false);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (laidOut && !firstRender)
+        {
+            return;
+        }
+
+        laidOut = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.applyDashboard");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task Remove() => await OnRemoved.InvokeAsync();
+
+    private async Task SetLength(string next)
+    {
+        if (length == next)
+        {
+            return;
+        }
+
+        length = next;
+        await Load(false);
+    }
+
+    private async Task SetCount(int next)
+    {
+        if (count == next)
+        {
+            return;
+        }
+
+        count = next;
+        await Load(false);
+    }
+
+    private async Task Refresh() => await Load(true);
+
+    private async Task Copy()
+    {
+        if (paragraphs.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.copyText", string.Join("\n\n", paragraphs));
+            await UiToast.Success(JS, L["toast.loremCopied"]);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+            await UiToast.Error(JS, L["apps.loremCopyFailed"]);
+        }
+    }
+
+    private async Task Load(bool refresh)
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            var result = await Lorem.GenerateAsync(new LoremQuery
+            {
+                Length = length,
+                Count = count,
+                Refresh = refresh
+            });
+            paragraphs = result.Paragraphs.ToList();
+            words = result.Words;
+            length = result.Length;
+        }
+        catch (Exception ex)
+        {
+            paragraphs = [];
+            words = 0;
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+            laidOut = false;
+        }
+    }
+}

@@ -1,0 +1,261 @@
+@inject IBbcWorldService Bbc
+@inject IJSRuntime JS
+@implements IDisposable
+
+<section class="nv-home-block nv-widget nv-hn-widget nv-bbc-widget" data-widget="bbc">
+    <div class="nv-home-head nv-widget-bar">
+        <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["apps.bbc"])">
+            <Icon Name="grip-vertical" />
+        </button>
+        <span class="nv-hn-mark nv-bbc-mark" aria-hidden="true">Bw</span>
+        <h2>@L["apps.bbc"]</h2>
+        <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["apps.bbc"])" aria-pressed="false">
+            <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+            <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+        </button>
+        <button type="button" class="nv-hn-drop" @onclick="Remove" aria-label="@L["dash.removeBbc"]">
+            <Icon Name="x" />
+        </button>
+    </div>
+    <div class="nv-widget-body">
+        <form class="nv-hn-find" @onsubmit="SearchNow" @onsubmit:preventDefault>
+            <Icon Name="search" />
+            <input value="@draft"
+                   maxlength="80"
+                   autocomplete="off"
+                   spellcheck="false"
+                   placeholder="@L["apps.bbcSearch"]"
+                   aria-label="@L["apps.bbcSearch"]"
+                   @oninput="OnDraft" />
+            @if (!string.IsNullOrWhiteSpace(draft))
+            {
+                <button type="button" class="nv-hn-clear" @onclick="ClearSearch">@L["apps.clearSearch"]</button>
+            }
+        </form>
+
+        <div class="nv-hn-feeds" role="group" aria-label="@L["apps.bbc"]">
+            <a class="nv-bbc-source" href="https://www.bbc.co.uk/news/world" target="_blank" rel="noopener noreferrer">@L["apps.bbcSource"]</a>
+            <button type="button" class="nv-hn-refresh" disabled="@loading" @onclick="Refresh">@L["apps.refresh"]</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+        else if (loading)
+        {
+            <p class="nv-hn-wait" role="status">@L["apps.bbcLoading"]</p>
+        }
+        else if (stories.Count == 0)
+        {
+            <p class="nv-home-empty">@(searching ? L["apps.noHits"] : L["apps.bbcEmpty"])</p>
+        }
+        else
+        {
+            <p class="nv-hn-count">@Lead</p>
+            @if (Featured is { } featured)
+            {
+                <a class="nv-bbc-lead" href="@featured.Href" target="_blank" rel="noopener noreferrer">
+                    @if (!string.IsNullOrEmpty(featured.Image))
+                    {
+                        <img src="@featured.Image" alt="" width="240" height="134" />
+                    }
+                    <span>
+                        <small>@featured.Rank.ToString("00")</small>
+                        <strong>@featured.Title</strong>
+                        @if (!string.IsNullOrEmpty(featured.Summary))
+                        {
+                            <em>@featured.Summary</em>
+                        }
+                        <time datetime="@featured.PostedAt.ToString("O")">@When(featured.PostedAt)</time>
+                    </span>
+                </a>
+            }
+            <ol class="nv-bbc-list">
+                @foreach (var story in Rest)
+                {
+                    <li @key="story.Id">
+                        <a class="nv-bbc-item" href="@story.Href" target="_blank" rel="noopener noreferrer">
+                            <span class="nv-hn-rank">@story.Rank.ToString("00")</span>
+                            <span class="nv-bbc-copy">
+                                <strong>@story.Title</strong>
+                                @if (!string.IsNullOrEmpty(story.Summary))
+                                {
+                                    <em>@story.Summary</em>
+                                }
+                                <time datetime="@story.PostedAt.ToString("O")">@When(story.PostedAt)</time>
+                            </span>
+                            @if (!string.IsNullOrEmpty(story.Image))
+                            {
+                                <img src="@story.Image" alt="" width="240" height="134" loading="lazy" />
+                            }
+                        </a>
+                    </li>
+                }
+            </ol>
+            @if (totalPages > 1)
+            {
+                <div class="nv-hn-pages">
+                    <button type="button" disabled="@(page <= 1)" @onclick="() => Go(page - 1)">@L["pager.prev"]</button>
+                    <span>@L.T("pager.status", page, totalPages)</span>
+                    <button type="button" disabled="@(page >= totalPages)" @onclick="() => Go(page + 1)">@L["pager.next"]</button>
+                </div>
+            }
+        }
+    </div>
+    <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["apps.bbc"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["apps.bbc"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["apps.bbc"])"></button>
+</section>
+
+@code {
+    [Parameter] public EventCallback OnRemoved { get; set; }
+
+    private bool loading = true;
+    private string draft = "";
+    private string query = "";
+    private string? error;
+    private int page = 1;
+    private int totalPages = 1;
+    private int totalCount;
+    private List<BbcStoryDto> stories = [];
+    private CancellationTokenSource? searchCts;
+    private bool laidOut;
+
+    private bool searching => !string.IsNullOrWhiteSpace(query);
+    private bool showLead => !searching && page == 1 && stories.Count > 0;
+    private BbcStoryDto? Featured => showLead ? stories[0] : null;
+    private IEnumerable<BbcStoryDto> Rest => showLead ? stories.Skip(1) : stories;
+    private string Lead => searching
+        ? L.T("apps.searchShown", query, totalCount)
+        : L.T("apps.shown", stories.Count, totalCount);
+
+    protected override async Task OnInitializedAsync() => await Load(false);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (laidOut && !firstRender)
+        {
+            return;
+        }
+
+        laidOut = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.applyDashboard");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    public void Dispose() => searchCts?.Cancel();
+
+    private async Task Remove() => await OnRemoved.InvokeAsync();
+
+    private async Task Refresh() => await Load(true);
+
+    private async Task Go(int next)
+    {
+        page = next;
+        await Load(false);
+    }
+
+    private void OnDraft(ChangeEventArgs args)
+    {
+        draft = args.Value?.ToString() ?? "";
+        searchCts?.Cancel();
+        searchCts = new CancellationTokenSource();
+        _ = Debounce(searchCts.Token);
+    }
+
+    private async Task Debounce(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(320, token);
+            await InvokeAsync(async () =>
+            {
+                var next = draft.Trim();
+                if (next == query)
+                {
+                    return;
+                }
+
+                query = next;
+                page = 1;
+                await Load(false);
+                StateHasChanged();
+                laidOut = false;
+            });
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task SearchNow()
+    {
+        searchCts?.Cancel();
+        query = draft.Trim();
+        page = 1;
+        await Load(false);
+        laidOut = false;
+    }
+
+    private async Task ClearSearch()
+    {
+        searchCts?.Cancel();
+        draft = "";
+        query = "";
+        page = 1;
+        await Load(false);
+        laidOut = false;
+    }
+
+    private async Task Load(bool refresh)
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            var result = await Bbc.ListAsync(new BbcQuery
+            {
+                Page = page,
+                PageSize = 6,
+                Refresh = refresh,
+                Search = query
+            });
+            stories = result.Items.ToList();
+            page = result.Page;
+            totalPages = Math.Max(1, result.TotalPages);
+            totalCount = result.TotalCount;
+        }
+        catch (Exception ex)
+        {
+            stories = [];
+            totalCount = 0;
+            totalPages = 1;
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+            laidOut = false;
+        }
+    }
+
+    private string When(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime();
+        var delta = DateTimeOffset.Now - local;
+        if (delta.TotalMinutes < 1) return L["apps.justNow"];
+        if (delta.TotalMinutes < 60) return L.T("apps.minutes", (int)delta.TotalMinutes);
+        if (delta.TotalHours < 24) return L.T("apps.hours", (int)delta.TotalHours);
+        if (delta.TotalDays < 7) return L.T("apps.days", (int)delta.TotalDays);
+        return local.ToString("d MMM", L.Culture);
+    }
+}

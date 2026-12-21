@@ -254,7 +254,7 @@ const noteValut: NoteValutApi = {
   },
   syncDashWidgets() {
     const hidden = new Set(this.readDashHidden());
-    const visible = ["hn", "lobsters", "dev", "osv"].filter((id) => this.isAppLinked(id) && !hidden.has(id));
+    const visible = ["hn", "lobsters", "dev", "osv", "lorem", "picsum", "bbc"].filter((id) => this.isAppLinked(id) && !hidden.has(id));
     localStorage.setItem("nv-dash-widgets", JSON.stringify(visible));
     return visible;
   },
@@ -264,10 +264,51 @@ const noteValut: NoteValutApi = {
   },
   setDashWidget(id, on) {
     const hidden = new Set(this.readDashHidden());
-    if (on) hidden.delete(id);
-    else hidden.add(id);
+    if (on) {
+      hidden.delete(id);
+      this.markDashFocus(id);
+    } else {
+      hidden.add(id);
+      if (sessionStorage.getItem("nv-dash-focus") === id) sessionStorage.removeItem("nv-dash-focus");
+    }
     localStorage.setItem("nv-dash-hidden", JSON.stringify([...hidden]));
     this.syncDashWidgets();
+  },
+  markDashFocus(id) {
+    if (!id) return;
+    sessionStorage.setItem("nv-dash-focus", id);
+  },
+  revealDashWidget(id) {
+    const focus = typeof id === "string" && id ? id : sessionStorage.getItem("nv-dash-focus") || "";
+    if (!focus) return false;
+    const safe = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(focus) : focus.replace(/"/g, "");
+    const widget = document.querySelector(`.nv-board .nv-widget[data-widget="${safe}"]`) as HTMLElement | null;
+    if (!widget) return false;
+    sessionStorage.removeItem("nv-dash-focus");
+    const stage = widget.closest(".nv-stage") as HTMLElement | null;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const bring = () => {
+      if (!widget.isConnected) return;
+      if (stage) {
+        const stageBox = stage.getBoundingClientRect();
+        const box = widget.getBoundingClientRect();
+        const top = stage.scrollTop + (box.top - stageBox.top) - Math.max(16, (stage.clientHeight - Math.min(box.height, stage.clientHeight - 32)) / 2);
+        stage.scrollTo({ top: Math.max(0, top), behavior: reduced ? "auto" : "smooth" });
+      } else {
+        widget.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+      }
+      widget.classList.add("is-revealed");
+    };
+    bring();
+    window.setTimeout(bring, 320);
+    window.setTimeout(() => {
+      if (!widget.isConnected || !stage) return;
+      const stageBox = stage.getBoundingClientRect();
+      const box = widget.getBoundingClientRect();
+      if (box.bottom < stageBox.top + 24 || box.top > stageBox.bottom - 24) bring();
+    }, 900);
+    window.setTimeout(() => widget.classList.remove("is-revealed"), 1800);
+    return true;
   },
   applyDashboard() {
     const board = document.querySelector(".nv-board") as HTMLElement | null;
@@ -277,6 +318,7 @@ const noteValut: NoteValutApi = {
     if (window.noteValutMotion && typeof window.noteValutMotion.dashboard === "function") {
       window.noteValutMotion.dashboard();
     }
+    this.revealDashWidget();
     if (!window.__nvDashResize) {
       window.__nvDashResize = true;
       window.addEventListener("resize", () => {
@@ -1031,7 +1073,23 @@ const noteValut: NoteValutApi = {
     el.style.height = el.scrollHeight + "px";
   },
   async copyText(text: string) {
-    await navigator.clipboard.writeText(text);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+    } catch {
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.left = "-9999px";
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    area.remove();
+    if (!copied) throw new Error("copy failed");
   },
   confirm(options: { title: string; body: string; detail?: string; confirmLabel?: string; cancelLabel?: string }) {
     return new Promise<boolean>((resolve) => {

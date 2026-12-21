@@ -30,6 +30,21 @@ public interface IOsvService
     Task<OsvLookupDto> QueryAsync(OsvQuery query, CancellationToken ct = default);
 }
 
+public interface ILoremIpsumService
+{
+    Task<LoremPassageDto> GenerateAsync(LoremQuery query, CancellationToken ct = default);
+}
+
+public interface IPicsumService
+{
+    Task<PagedResult<PicsumPhotoDto>> ListAsync(PicsumQuery query, CancellationToken ct = default);
+}
+
+public interface IBbcWorldService
+{
+    Task<PagedResult<BbcStoryDto>> ListAsync(BbcQuery query, CancellationToken ct = default);
+}
+
 public interface ITaskService
 {
     Task<PagedResult<TaskDto>> ListAsync(string userId, TaskQuery query, CancellationToken ct = default);

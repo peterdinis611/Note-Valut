@@ -149,6 +149,8 @@ interface NoteValutApi {
   resetDashboard(): void;
   hasDashWidget(id: string): boolean;
   setDashWidget(id: string, on: boolean): void;
+  markDashFocus(id: string): void;
+  revealDashWidget(id?: string): boolean;
   readDashHidden(): string[];
   syncDashWidgets(): string[];
   isAppLinked(id: string): boolean;

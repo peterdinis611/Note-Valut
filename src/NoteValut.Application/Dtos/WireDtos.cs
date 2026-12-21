@@ -75,3 +75,54 @@ public sealed class OsvLookupDto
     public string? Version { get; init; }
     public required IReadOnlyList<OsvVulnDto> Items { get; init; }
 }
+
+public sealed class LoremQuery
+{
+    public string Length { get; set; } = "medium";
+    public int Count { get; set; } = 3;
+    public bool Refresh { get; set; }
+}
+
+public sealed class LoremPassageDto
+{
+    public required string Length { get; init; }
+    public required IReadOnlyList<string> Paragraphs { get; init; }
+    public int Words { get; init; }
+}
+
+public sealed class PicsumQuery
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 6;
+    public bool Grayscale { get; set; }
+    public bool Refresh { get; set; }
+}
+
+public sealed class PicsumPhotoDto
+{
+    public required string Id { get; init; }
+    public required string Author { get; init; }
+    public int Width { get; init; }
+    public int Height { get; init; }
+    public required string Thumb { get; init; }
+    public required string Href { get; init; }
+}
+
+public sealed class BbcQuery
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 6;
+    public bool Refresh { get; set; }
+    public string? Search { get; set; }
+}
+
+public sealed class BbcStoryDto
+{
+    public required string Id { get; init; }
+    public int Rank { get; init; }
+    public required string Title { get; init; }
+    public required string Href { get; init; }
+    public string? Summary { get; init; }
+    public string? Image { get; init; }
+    public DateTimeOffset PostedAt { get; init; }
+}

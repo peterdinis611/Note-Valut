@@ -1,0 +1,151 @@
+@inject IPicsumService Picsum
+@inject IJSRuntime JS
+
+<section class="nv-home-block nv-widget nv-hn-widget nv-picsum-widget" data-widget="picsum">
+    <div class="nv-home-head nv-widget-bar">
+        <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["apps.picsum"])">
+            <Icon Name="grip-vertical" />
+        </button>
+        <span class="nv-hn-mark nv-picsum-mark" aria-hidden="true">Lp</span>
+        <h2>@L["apps.picsum"]</h2>
+        <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["apps.picsum"])" aria-pressed="false">
+            <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+            <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+        </button>
+        <button type="button" class="nv-hn-drop" @onclick="Remove" aria-label="@L["dash.removePicsum"]">
+            <Icon Name="x" />
+        </button>
+    </div>
+    <div class="nv-widget-body">
+        <div class="nv-hn-feeds" role="group" aria-label="@L["apps.picsumLooks"]">
+            <button type="button" class="nv-chip @(!grayscale ? "hot" : null)" @onclick="() => SetLook(false)">@L["apps.picsumColor"]</button>
+            <button type="button" class="nv-chip @(grayscale ? "hot" : null)" @onclick="() => SetLook(true)">@L["apps.picsumGray"]</button>
+            <button type="button" class="nv-hn-refresh" disabled="@loading" @onclick="Refresh">@L["apps.refresh"]</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+        else if (loading)
+        {
+            <p class="nv-hn-wait" role="status">@L["apps.picsumLoading"]</p>
+        }
+        else if (photos.Count == 0)
+        {
+            <p class="nv-home-empty">@L["apps.picsumEmpty"]</p>
+        }
+        else
+        {
+            <p class="nv-hn-count">@L.T("apps.picsumShown", photos.Count)</p>
+            <div class="nv-picsum-grid">
+                @foreach (var photo in photos)
+                {
+                    <a @key="photo.Id" class="nv-picsum-card" href="@photo.Href" target="_blank" rel="noopener noreferrer">
+                        <img src="@photo.Thumb" alt="@L.T("apps.picsumAlt", photo.Author)" width="640" height="420" loading="lazy" />
+                        <span>
+                            <strong>@photo.Author</strong>
+                            <small>@photo.Width × @photo.Height</small>
+                        </span>
+                    </a>
+                }
+            </div>
+            @if (totalPages > 1)
+            {
+                <div class="nv-hn-pages">
+                    <button type="button" disabled="@(page <= 1)" @onclick="() => Go(page - 1)">@L["pager.prev"]</button>
+                    <span>@L.T("pager.status", page, totalPages)</span>
+                    <button type="button" disabled="@(page >= totalPages)" @onclick="() => Go(page + 1)">@L["pager.next"]</button>
+                </div>
+            }
+        }
+    </div>
+    <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["apps.picsum"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["apps.picsum"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["apps.picsum"])"></button>
+</section>
+
+@code {
+    [Parameter] public EventCallback OnRemoved { get; set; }
+
+    private bool loading = true;
+    private bool grayscale;
+    private string? error;
+    private int page = 1;
+    private int totalPages = 1;
+    private List<PicsumPhotoDto> photos = [];
+    private bool laidOut;
+
+    protected override async Task OnInitializedAsync() => await Load(false);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (laidOut && !firstRender)
+        {
+            return;
+        }
+
+        laidOut = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.applyDashboard");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task Remove() => await OnRemoved.InvokeAsync();
+
+    private async Task SetLook(bool next)
+    {
+        if (grayscale == next)
+        {
+            return;
+        }
+
+        grayscale = next;
+        await Load(false);
+    }
+
+    private async Task Refresh() => await Load(true);
+
+    private async Task Go(int next)
+    {
+        page = next;
+        await Load(false);
+    }
+
+    private async Task Load(bool refresh)
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            var result = await Picsum.ListAsync(new PicsumQuery
+            {
+                Page = page,
+                PageSize = 6,
+                Grayscale = grayscale,
+                Refresh = refresh
+            });
+            photos = result.Items.ToList();
+            page = result.Page;
+            totalPages = Math.Max(1, result.TotalPages);
+        }
+        catch (Exception ex)
+        {
+            photos = [];
+            totalPages = 1;
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+            laidOut = false;
+        }
+    }
+}

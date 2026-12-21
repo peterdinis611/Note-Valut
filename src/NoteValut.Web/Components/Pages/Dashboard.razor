@@ -269,6 +269,18 @@
         {
             <OsvWidget OnRemoved="@(() => RemoveWire("osv"))" />
         }
+        @if (IsLinked("lorem") && IsOnDash("lorem"))
+        {
+            <LoremIpsumWidget OnRemoved="@(() => RemoveWire("lorem"))" />
+        }
+        @if (IsLinked("picsum") && IsOnDash("picsum"))
+        {
+            <PicsumWidget OnRemoved="@(() => RemoveWire("picsum"))" />
+        }
+        @if (IsLinked("bbc") && IsOnDash("bbc"))
+        {
+            <BbcWorldWidget OnRemoved="@(() => RemoveWire("bbc"))" />
+        }
     </div>
 </div>
 
@@ -278,7 +290,10 @@
         new("hn", "Y", "nv-hn-mark", "nv-offer-hn", "apps.hn", "dash.hnOffer", "dash.hnOff"),
         new("lobsters", "L", "nv-lob-mark", "nv-offer-lob", "apps.lobsters", "dash.lobstersOffer", "dash.lobstersOff"),
         new("dev", "D", "nv-dev-mark", "nv-offer-dev", "apps.dev", "dash.devOffer", "dash.devOff"),
-        new("osv", "O", "nv-osv-mark", "nv-offer-osv", "apps.osv", "dash.osvOffer", "dash.osvOff")
+        new("osv", "O", "nv-osv-mark", "nv-offer-osv", "apps.osv", "dash.osvOffer", "dash.osvOff"),
+        new("lorem", "Li", "nv-lorem-mark", "nv-offer-lorem", "apps.lorem", "dash.loremOffer", "dash.loremOff"),
+        new("picsum", "Lp", "nv-picsum-mark", "nv-offer-picsum", "apps.picsum", "dash.picsumOffer", "dash.picsumOff"),
+        new("bbc", "Bw", "nv-bbc-mark", "nv-offer-bbc", "apps.bbc", "dash.bbcOffer", "dash.bbcOff")
     ];
 
     private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
@@ -358,6 +373,7 @@
         {
             await JS.InvokeVoidAsync("noteValut.applyDashboard");
             await JS.InvokeVoidAsync("noteValutWidgets.mountAll", VaultPayload());
+            await JS.InvokeVoidAsync("noteValut.revealDashWidget");
         }
         catch (JSDisconnectedException)
         {

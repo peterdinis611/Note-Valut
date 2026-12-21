@@ -91,10 +91,32 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(12);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
         });
+        services.AddHttpClient("LoremIpsum", client =>
+        {
+            client.BaseAddress = new Uri("https://www.loremly.com/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
+        services.AddHttpClient("Picsum", client =>
+        {
+            client.BaseAddress = new Uri("https://picsum.photos/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
+        services.AddHttpClient("BbcWorld", client =>
+        {
+            client.BaseAddress = new Uri("https://feeds.bbci.co.uk/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/rss+xml, application/xml, text/xml");
+        });
         services.AddScoped<IHackerNewsService, HackerNewsService>();
         services.AddScoped<ILobstersService, LobstersService>();
         services.AddScoped<IDevService, DevService>();
         services.AddScoped<IOsvService, OsvService>();
+        services.AddScoped<ILoremIpsumService, LoremIpsumService>();
+        services.AddScoped<IPicsumService, PicsumService>();
+        services.AddScoped<IBbcWorldService, BbcWorldService>();
         return services;
     }
 }

@@ -111,6 +111,7 @@
     private string? packageName;
     private bool enabled = true;
     private bool compiled;
+    private bool shownOnDash;
     private bool loading = true;
     private bool missing;
     private bool busy;
@@ -160,6 +161,7 @@
             replaces = widget.Replaces ?? "";
             enabled = widget.Enabled;
             compiled = widget.Compiled;
+            shownOnDash = widget.Enabled && widget.Compiled;
             dirty = false;
             lastSaveToast = null;
             error = null;
@@ -347,6 +349,23 @@
             status = dirty ? L["editor.saving"] : L["widgets.saved"];
             error = null;
             lastSaveToast = null;
+            var visible = snapshotEnabled && snapshotCompiled;
+            if (visible && !shownOnDash)
+            {
+                var slot = string.IsNullOrWhiteSpace(snapshotReplaces) ? $"custom-{Id}" : snapshotReplaces;
+                try
+                {
+                    await JS.InvokeVoidAsync("noteValut.markDashFocus", slot);
+                }
+                catch (JSDisconnectedException)
+                {
+                }
+                catch (JSException)
+                {
+                }
+            }
+
+            shownOnDash = visible;
             if (announce)
             {
                 await UiToast.Success(JS, L["toast.widgetSaved"]);
