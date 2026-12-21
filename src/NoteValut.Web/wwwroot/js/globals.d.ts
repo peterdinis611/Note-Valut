@@ -192,6 +192,7 @@ interface NoteValutApi {
   confirm(options: { title: string; body: string; detail?: string; confirmLabel?: string; cancelLabel?: string }): Promise<boolean>;
   mountCalendar?: () => boolean;
   unmountCalendar?: () => void;
+  reloadCalendar?: () => boolean;
   mountDiagram?: () => boolean;
   unmountDiagram?: () => void;
 }

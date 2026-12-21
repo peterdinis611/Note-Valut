@@ -1,0 +1,297 @@
+@inject IGoogleCalendarService Google
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IConfiguration Config
+@inject IJSRuntime JS
+
+<section class="nv-gcal @(status?.Connected == true ? "is-live" : null)" aria-labelledby="nv-gcal-title">
+    <div class="nv-gcal-head">
+        <span class="nv-gcal-mark" aria-hidden="true">31</span>
+        <div>
+            <p class="nv-kicker">@L["gcal.kicker"]</p>
+            <h2 id="nv-gcal-title">@L["gcal.title"]</h2>
+            <p>@Lead</p>
+        </div>
+        <div class="nv-gcal-actions">
+            @if (status?.Connected == true)
+            {
+                <button type="button" class="nv-btn" disabled="@busy" @onclick="Sync">@L["gcal.sync"]</button>
+                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["gcal.disconnect"]</button>
+            }
+            else
+            {
+                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["gcal.hide"] : L["gcal.setup"])</button>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <p class="nv-error" role="alert">@error</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(status?.LastError))
+    {
+        <p class="nv-error" role="alert">@UiError.From(new InvalidOperationException(status.LastError))</p>
+    }
+
+    @if (status?.Connected == true && status.Calendars.Count > 0)
+    {
+        <div class="nv-gcal-cals" role="group" aria-label="@L["gcal.calendars"]">
+            @foreach (var calendar in status.Calendars)
+            {
+                <button type="button" class="nv-chip @(calendar.Selected ? "hot" : null)" disabled="@busy" @onclick="() => ToggleCalendar(calendar.Id)">@calendar.Name</button>
+            }
+        </div>
+    }
+
+    @if (setupOpen && status?.Connected != true)
+    {
+        <div class="nv-gcal-setup">
+            <ol>
+                <li>@L["gcal.step1"]</li>
+                <li>@L["gcal.step2"]</li>
+                <li>@L["gcal.step3"]</li>
+            </ol>
+            <div class="nv-gcal-redirect">
+                <span>@L["gcal.redirect"]</span>
+                <code>@RedirectUri</code>
+                <button type="button" class="nv-ghost" @onclick="CopyRedirect">@L["gcal.copy"]</button>
+            </div>
+            <label>
+                @L["gcal.clientId"]
+                <input class="nv-input" maxlength="200" autocomplete="off" @bind="clientId" />
+            </label>
+            <label>
+                @L["gcal.clientSecret"]
+                <input class="nv-input" type="password" maxlength="200" autocomplete="new-password" placeholder="@(status?.HasCredentials == true ? L["gcal.secretKept"] : null)" @bind="clientSecret" />
+            </label>
+            <div class="nv-gcal-actions">
+                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Save">@L["gcal.save"]</button>
+                <button type="button" class="nv-btn" disabled="@(busy || status?.HasCredentials != true)" @onclick="Connect">@L["gcal.connect"]</button>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public string? Result { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private GoogleCalendarStatusDto? status;
+    private string clientId = "";
+    private string clientSecret = "";
+    private string? error;
+    private bool setupOpen;
+    private bool busy;
+    private bool loaded;
+    private string? handledResult;
+
+    private string RedirectUri
+    {
+        get
+        {
+            var configured = Config["Email:PublicBaseUrl"];
+            var origin = string.IsNullOrWhiteSpace(configured) ? Nav.BaseUri.TrimEnd('/') : configured.TrimEnd('/');
+            return origin + "/calendar/google/callback";
+        }
+    }
+
+    private string Lead => status?.Connected == true
+        ? L.T("gcal.connectedLead", status.AccountEmail ?? L["gcal.account"])
+        : L["gcal.lead"];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!loaded)
+        {
+            loaded = true;
+            await Reload();
+        }
+
+        if (string.IsNullOrWhiteSpace(Result) || Result == handledResult)
+        {
+            return;
+        }
+
+        handledResult = Result;
+        if (Result == "connected")
+        {
+            await UiToast.Success(JS, L["gcal.connectedToast"], status?.AccountEmail);
+            await Changed.InvokeAsync();
+        }
+        else
+        {
+            error = L["gcal.failed"];
+            await UiToast.Error(JS, error);
+        }
+
+        Nav.NavigateTo("/calendar", replace: true);
+    }
+
+    private async Task Reload()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Google.GetStatusAsync(userId, RedirectUri);
+            clientId = status.ClientId ?? "";
+            setupOpen = false;
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Save()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Google.SaveCredentialsAsync(userId, RedirectUri, new SaveGoogleCalendarRequest
+            {
+                ClientId = clientId,
+                ClientSecret = clientSecret
+            });
+            clientSecret = "";
+            error = null;
+            await UiToast.Success(JS, L["gcal.saved"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Connect()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var url = await Google.CreateAuthorizationUrlAsync(userId, RedirectUri);
+            Nav.NavigateTo(url, forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+            busy = false;
+        }
+    }
+
+    private async Task Sync()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Google.SyncAsync(userId, RedirectUri);
+            error = null;
+            await Changed.InvokeAsync();
+            await UiToast.Success(JS, L["gcal.synced"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+            await Reload();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ToggleCalendar(string id)
+    {
+        if (status is null)
+        {
+            return;
+        }
+
+        var selected = status.Calendars.Where(item => item.Selected).Select(item => item.Id).ToList();
+        if (selected.Contains(id))
+        {
+            selected.Remove(id);
+        }
+        else
+        {
+            selected.Add(id);
+        }
+
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Google.SaveCalendarsAsync(userId, RedirectUri, new SaveGoogleCalendarsRequest { CalendarIds = selected });
+            error = null;
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Disconnect()
+    {
+        var ok = await JS.InvokeAsync<bool>("noteValut.confirm", new
+        {
+            title = L["gcal.disconnectTitle"],
+            body = L["gcal.disconnectBody"],
+            confirmLabel = L["gcal.disconnect"],
+            cancelLabel = L["gcal.keep"]
+        });
+        if (!ok)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await Google.DisconnectAsync(userId);
+            clientId = "";
+            clientSecret = "";
+            await Reload();
+            await Changed.InvokeAsync();
+            await UiToast.Info(JS, L["gcal.disconnected"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CopyRedirect()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.copyText", RedirectUri);
+            await UiToast.Success(JS, L["gcal.copied"]);
+        }
+        catch (JSException)
+        {
+            error = L["gcal.copyFailed"];
+        }
+    }
+}

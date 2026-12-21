@@ -7,15 +7,35 @@
 
 <div class="nv-cal-page">
     <PageReload Label="@L["calendar.loading"]" />
-    <div id="nv-calendar" class="nv-cal" data-calendar></div>
+    <div class="nv-cal-stack">
+        <GoogleCalendarConnector Result="@GoogleResult" Changed="ReloadCalendar" />
+        <div id="nv-calendar" class="nv-cal" data-calendar></div>
+    </div>
 </div>
 
 @code {
+    [SupplyParameterFromQuery(Name = "google")]
+    public string? GoogleResult { get; set; }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         try
         {
             await JS.InvokeVoidAsync("noteValut.mountCalendar");
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task ReloadCalendar()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.reloadCalendar");
         }
         catch (JSException)
         {

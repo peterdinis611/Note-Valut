@@ -143,3 +143,33 @@ public interface IVaultService
 {
     Task<VaultSummaryDto> GetSummaryAsync(string userId, CancellationToken ct = default);
 }
+
+public interface IGoogleCalendarService
+{
+    Task<GoogleCalendarStatusDto> GetStatusAsync(string userId, string redirectUri, CancellationToken ct = default);
+    Task<GoogleCalendarStatusDto> SaveCredentialsAsync(string userId, string redirectUri, SaveGoogleCalendarRequest request, CancellationToken ct = default);
+    Task<string> CreateAuthorizationUrlAsync(string userId, string redirectUri, CancellationToken ct = default);
+    Task CompleteAuthorizationAsync(string userId, string code, string state, string redirectUri, CancellationToken ct = default);
+    Task<GoogleCalendarStatusDto> SaveCalendarsAsync(string userId, string redirectUri, SaveGoogleCalendarsRequest request, CancellationToken ct = default);
+    Task<GoogleCalendarStatusDto> SyncAsync(string userId, string redirectUri, CancellationToken ct = default);
+    Task DisconnectAsync(string userId, CancellationToken ct = default);
+    Task<IReadOnlyList<EventDto>> ListEventsAsync(string userId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
+}
+
+public interface IJiraService
+{
+    Task<JiraStatusDto> GetStatusAsync(string userId, CancellationToken ct = default);
+    Task<JiraStatusDto> ConnectAsync(string userId, ConnectJiraRequest request, CancellationToken ct = default);
+    Task DisconnectAsync(string userId, CancellationToken ct = default);
+    Task<IReadOnlyList<JiraIssueDto>> ListIssuesAsync(string userId, CancellationToken ct = default);
+    Task<JiraStatusDto> SyncAsync(string userId, CancellationToken ct = default);
+    Task<TaskDto> ImportAsync(string userId, string issueKey, CancellationToken ct = default);
+}
+
+public interface IAiService
+{
+    Task<AiStatusDto> GetStatusAsync(string userId, CancellationToken ct = default);
+    Task<AiStatusDto> SaveAsync(string userId, SaveAiRequest request, CancellationToken ct = default);
+    Task DisconnectAsync(string userId, CancellationToken ct = default);
+    Task<AiAskDto> AskAsync(string userId, AiAskRequest request, CancellationToken ct = default);
+}

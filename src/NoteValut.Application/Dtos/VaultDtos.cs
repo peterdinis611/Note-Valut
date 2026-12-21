@@ -9,4 +9,5 @@ public sealed record VaultSummaryDto(
     int Tags,
     int Habits,
     int Files,
-    int Diagrams);
+    int Diagrams
+);

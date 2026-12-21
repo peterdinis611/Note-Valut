@@ -462,14 +462,14 @@
         todayItems = [];
         todayItems.AddRange(todayTasks.Select(t => new DayItem("task", t.Id, t.Title, t.Status == WorkStatus.Done, L["common.task"])));
         todayItems.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, L["common.habit"])));
-        todayItems.AddRange(todayEvents.Select(e => new DayItem("event", e.Id, e.Title, false, e.Start.ToLocalTime().ToString("HH:mm"))));
+        todayItems.AddRange(todayEvents.Select(e => new DayItem("event", e.Id, e.Title, false, e.AllDay ? L["calendar.allDay"] : e.Start.ToLocalTime().ToString("HH:mm"))));
         todayItems = todayItems.OrderBy(i => i.Kind == "event" ? 1 : 0).ThenBy(i => i.Done).ToList();
 
         var weekTasks = openTasks
             .Where(t => t.DueDate is { } due && due > today && due <= today.AddDays(7))
             .Select(t => new UpcomingItem(t.Title, DueLabel(t.DueDate), "/tasks", t.DueDate!.Value.ToDateTime(TimeOnly.MinValue)));
         var weekMeetings = weekEvents
-            .Select(e => new UpcomingItem(e.Title, e.Start.ToLocalTime().ToString("ddd d MMM · HH:mm", L.Culture), "/calendar", e.Start.LocalDateTime));
+            .Select(e => new UpcomingItem(e.Title, e.AllDay ? $"{e.Start.ToLocalTime().ToString("ddd d MMM", L.Culture)} · {L["calendar.allDay"]}" : e.Start.ToLocalTime().ToString("ddd d MMM · HH:mm", L.Culture), "/calendar", e.Start.LocalDateTime));
         upcoming = weekTasks.Concat(weekMeetings).OrderBy(i => i.Sort).Take(6).ToList();
     }
 

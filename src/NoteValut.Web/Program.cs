@@ -167,6 +167,9 @@ app.MapAuthEndpoints();
 app.MapPlannerApi();
 app.MapDiagramApi();
 app.MapFileApi();
+app.MapGoogleCalendarApi();
+app.MapJiraApi();
+app.MapAiApi();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

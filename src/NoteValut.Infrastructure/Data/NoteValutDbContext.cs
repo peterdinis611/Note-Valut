@@ -24,6 +24,9 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<Diagram> Diagrams => Set<Diagram>();
     public DbSet<CustomWidget> CustomWidgets => Set<CustomWidget>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<GoogleCalendarConnection> GoogleCalendarConnections => Set<GoogleCalendarConnection>();
+    public DbSet<JiraConnection> JiraConnections => Set<JiraConnection>();
+    public DbSet<AiConnection> AiConnections => Set<AiConnection>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -124,6 +127,39 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasIndex(x => new { x.UserId, x.ExpiresAtUtc });
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.TokenHash).HasMaxLength(64);
+        });
+
+        builder.Entity<GoogleCalendarConnection>(e =>
+        {
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.Property(x => x.ClientId).HasMaxLength(200);
+            e.Property(x => x.ProtectedClientSecret).HasMaxLength(2000);
+            e.Property(x => x.ProtectedRefreshToken).HasMaxLength(4000);
+            e.Property(x => x.ProtectedAccessToken).HasMaxLength(4000);
+            e.Property(x => x.AccountEmail).HasMaxLength(200);
+            e.Property(x => x.CalendarIds).HasMaxLength(2000);
+            e.Property(x => x.LastError).HasMaxLength(400);
+        });
+
+        builder.Entity<JiraConnection>(e =>
+        {
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.Property(x => x.SiteUrl).HasMaxLength(200);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.ProtectedApiToken).HasMaxLength(4000);
+            e.Property(x => x.DisplayName).HasMaxLength(200);
+            e.Property(x => x.AccountId).HasMaxLength(128);
+            e.Property(x => x.ProjectKey).HasMaxLength(24);
+            e.Property(x => x.LastError).HasMaxLength(400);
+        });
+
+        builder.Entity<AiConnection>(e =>
+        {
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.Property(x => x.BaseUrl).HasMaxLength(200);
+            e.Property(x => x.Model).HasMaxLength(80);
+            e.Property(x => x.ProtectedApiKey).HasMaxLength(4000);
+            e.Property(x => x.LastError).HasMaxLength(400);
         });
     }
 }

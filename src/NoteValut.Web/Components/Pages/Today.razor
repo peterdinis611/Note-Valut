@@ -3,6 +3,7 @@
 @inject ITaskService TaskApi
 @inject IEventService Events
 @inject IHabitService Habits
+@inject IJiraService Jira
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
@@ -40,7 +41,34 @@
             <span class="nv-chip hot">@L.T("today.events", events.Count)</span>
             <span class="nv-chip">@(habits.Count(h => !h.Done) == 1 ? L["today.habitOne"] : L.T("today.habitMany", habits.Count(h => !h.Done)))</span>
             <span class="nv-chip">@L.T("today.tasks", tasks.Count(t => t.Status != WorkStatus.Done))</span>
+            @if (jiraIssues.Count > 0)
+            {
+                <span class="nv-chip">@L.T("today.jira", jiraIssues.Count)</span>
+            }
         </div>
+
+        @if (jiraIssues.Count > 0)
+        {
+            <section class="nv-today-jira" aria-label="@L["jira.title"]">
+                <p class="nv-kicker">@L["jira.title"]</p>
+                @foreach (var issue in jiraIssues)
+                {
+                    <article class="nv-item">
+                        <span class="nv-dot"></span>
+                        <div>
+                            <h3><a href="@issue.Url" target="_blank" rel="noreferrer">@issue.Key · @issue.Title</a></h3>
+                            <div class="nv-meta">
+                                <span>@issue.Status</span>
+                                @if (issue.DueDate is { } due)
+                                {
+                                    <span>@due.ToString("d", L.Culture)</span>
+                                }
+                            </div>
+                        </div>
+                    </article>
+                }
+            </section>
+        }
 
         @if (items.Count == 0)
         {
@@ -86,6 +114,7 @@
     private List<TaskDto> tasks = [];
     private List<EventDto> events = [];
     private List<HabitTodayDto> habits = [];
+    private List<JiraIssueDto> jiraIssues = [];
     private List<DayItem> items = [];
     private string? error;
     private bool loading = true;
@@ -133,6 +162,18 @@
         var from = LocalDayStart(selected);
         events = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = from, To = from.AddDays(1) })).ToList();
         habits = (await Habits.ListForDateAsync(userId, selected)).ToList();
+        try
+        {
+            var issues = await Jira.ListIssuesAsync(userId);
+            jiraIssues = issues
+                .Where(issue => issue.DueDate == selected || (issue.DueDate is null && issue.StatusCategory == "indeterminate"))
+                .Take(8)
+                .ToList();
+        }
+        catch (Exception)
+        {
+            jiraIssues = [];
+        }
 
         var dayLabel = selected.ToDateTime(TimeOnly.MinValue).ToString("ddd, MMM d", L.Culture);
         items = [];
@@ -140,7 +181,7 @@
             dayLabel, t.Tags.FirstOrDefault())));
         items.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, $"{dayLabel} · {L["today.habitMeta"]}", "Health")));
         items.AddRange(events.Select(e => new DayItem("event", e.Id, e.Title, false,
-            $"{dayLabel} · {e.Start.ToLocalTime():HH:mm}–{e.End.ToLocalTime():HH:mm}", null)));
+            e.AllDay ? $"{dayLabel} · {L["calendar.allDay"]}" : $"{dayLabel} · {e.Start.ToLocalTime():HH:mm}–{e.End.ToLocalTime():HH:mm}", null)));
         items = items
             .OrderBy(i => i.Kind == "event" ? 1 : 0)
             .ThenBy(i => i.Done)

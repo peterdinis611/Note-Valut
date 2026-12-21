@@ -29,6 +29,9 @@
     end: string;
     description?: string | null;
     tags?: CalTag[];
+    source?: string;
+    externalUrl?: string | null;
+    allDay?: boolean;
   };
 
   type CalDraft = {
@@ -68,6 +71,7 @@
     events: CalEvent[];
     tags: CalTag[];
     draft: CalDraft | null;
+    google: CalEvent | null;
     error: string;
     loading: boolean;
   } = {
@@ -77,6 +81,7 @@
     events: [],
     tags: [],
     draft: null,
+    google: null,
     error: "",
     loading: false
   };
@@ -195,6 +200,7 @@
   }
 
   function openDraft(partial: DraftPartial) {
+    state.google = null;
     state.draft = {
       id: partial.id || null,
       title: partial.title || "",
@@ -236,6 +242,7 @@
 
   function closeDraft() {
     state.draft = null;
+    state.google = null;
     state.error = "";
     render();
   }
@@ -328,7 +335,7 @@
         <span class="nv-cal-events">`;
       items.slice(0, 3).forEach((event) => {
         const start = new Date(event.start);
-        html += `<span class="nv-cal-chip" data-cal-event="${event.id}"><small>${timeKey(start)}</small>${escapeHtml(event.title)}</span>`;
+        html += `<span class="nv-cal-chip${event.source === "google" ? " is-google" : ""}" data-cal-event="${event.id}"><small>${event.allDay ? window.nvT("js.allDay") : timeKey(start)}</small>${escapeHtml(event.title)}</span>`;
       });
       if (items.length > 3) html += `<span class="nv-cal-more">${window.nvT("js.more", items.length - 3)}</span>`;
       html += `</span></button>`;
@@ -362,7 +369,7 @@
         const endMin = Math.min(24 * 60, (to.getTime() - dayStart.getTime()) / 60000);
         const top = (topMin / 60) * hourHeight;
         const height = Math.max(22, ((endMin - topMin) / 60) * hourHeight - 2);
-        body += `<button type="button" class="nv-cal-block" data-cal-event="${event.id}" style="top:${top}px;height:${height}px"><small>${timeKey(from)}–${timeKey(to)}</small><strong>${escapeHtml(event.title)}</strong></button>`;
+        body += `<button type="button" class="nv-cal-block${event.source === "google" ? " is-google" : ""}" data-cal-event="${event.id}" style="top:${top}px;height:${height}px"><small>${event.allDay ? window.nvT("js.allDay") : `${timeKey(from)}–${timeKey(to)}`}</small><strong>${escapeHtml(event.title)}</strong></button>`;
       });
       body += `</div>`;
     }
@@ -370,7 +377,30 @@
     return `<div class="nv-cal-week">${head}${body}</div>`;
   }
 
+  function renderGoogle(event: CalEvent) {
+    const start = new Date(event.start);
+    const end = new Date(event.end);
+    const when = event.allDay
+      ? window.nvT("js.allDay")
+      : `${dateKey(start)} · ${timeKey(start)}–${timeKey(end)}`;
+    const link = event.externalUrl
+      ? `<a class="nv-cal-save" href="${escapeAttr(event.externalUrl)}" target="_blank" rel="noreferrer">${window.nvT("js.openGoogle")}</a>`
+      : "";
+    return `<aside class="nv-cal-panel" role="dialog" aria-label="${window.nvT("js.googleEvent")}">
+      <div class="nv-cal-panel-head">
+        <h2>${escapeHtml(event.title)}</h2>
+        <button type="button" class="nv-cal-icon" data-cal-close aria-label="${window.nvT("js.close")}">${ico("x")}</button>
+      </div>
+      <p class="nv-cal-kicker">${window.nvT("js.googleEvent")}</p>
+      <p>${escapeHtml(when)}</p>
+      ${event.description ? `<p>${escapeHtml(event.description)}</p>` : ""}
+      <p class="nv-cal-kicker">${window.nvT("js.googleReadOnly")}</p>
+      <div class="nv-cal-panel-actions">${link}<button type="button" data-cal-close>${window.nvT("js.close")}</button></div>
+    </aside>`;
+  }
+
   function renderPanel() {
+    if (state.google) return renderGoogle(state.google);
     if (!state.draft) return "";
     const editing = Boolean(state.draft.id);
     return `<aside class="nv-cal-panel" role="dialog" aria-label="${editing ? window.nvT("js.editEvent") : window.nvT("js.newEvent")}">
@@ -520,6 +550,12 @@
     if (eventId) {
       event.stopPropagation();
       const found = state.events.find((item) => item.id === eventId);
+      if (found?.source === "google") {
+        state.draft = null;
+        state.google = found;
+        render();
+        return;
+      }
       if (found) draftFromEvent(found);
       return;
     }
@@ -546,7 +582,7 @@
   }
 
   function onKey(event: KeyboardEvent) {
-    if (event.key === "Escape" && state.draft) closeDraft();
+    if (event.key === "Escape" && (state.draft || state.google)) closeDraft();
   }
 
   function mountCalendar() {
@@ -575,11 +611,19 @@
     state.host.dataset.ready = "";
     state.host = null;
     state.draft = null;
+    state.google = null;
+  }
+
+  function reloadCalendar() {
+    if (!state.host) return false;
+    void loadEvents();
+    return true;
   }
 
   window.noteValut = window.noteValut || ({} as NoteValutApi);
   window.noteValut.mountCalendar = mountCalendar;
   window.noteValut.unmountCalendar = unmountCalendar;
+  window.noteValut.reloadCalendar = reloadCalendar;
 
   const observer = new MutationObserver(() => {
     if (document.querySelector("[data-calendar]")) mountCalendar();

@@ -1,0 +1,247 @@
+@inject IJiraService Jira
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+
+<section class="nv-jira @(status?.Connected == true ? "is-live" : null)" aria-labelledby="nv-jira-title">
+    <div class="nv-jira-head">
+        <span class="nv-jira-mark" aria-hidden="true">Ji</span>
+        <div>
+            <p class="nv-kicker">@L["jira.kicker"]</p>
+            <h2 id="nv-jira-title">@L["jira.title"]</h2>
+            <p>@Lead</p>
+        </div>
+        <div class="nv-jira-actions">
+            @if (status?.Connected == true)
+            {
+                <button type="button" class="nv-btn" disabled="@busy" @onclick="Sync">@L["jira.sync"]</button>
+                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["jira.disconnect"]</button>
+            }
+            else
+            {
+                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["jira.hide"] : L["jira.setup"])</button>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <p class="nv-error" role="alert">@error</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(status?.LastError))
+    {
+        <p class="nv-error" role="alert">@UiError.From(new InvalidOperationException(status.LastError))</p>
+    }
+
+    @if (setupOpen && status?.Connected != true)
+    {
+        <div class="nv-jira-setup">
+            <ol>
+                <li>@L["jira.step1"]</li>
+                <li>@L["jira.step2"]</li>
+                <li>@L["jira.step3"]</li>
+            </ol>
+            <label>
+                @L["jira.site"]
+                <input class="nv-input" maxlength="200" autocomplete="off" placeholder="https://firma.atlassian.net" @bind="siteUrl" />
+            </label>
+            <label>
+                @L["jira.email"]
+                <input class="nv-input" maxlength="200" autocomplete="username" @bind="email" />
+            </label>
+            <label>
+                @L["jira.token"]
+                <input class="nv-input" type="password" maxlength="400" autocomplete="new-password" @bind="apiToken" />
+            </label>
+            <label>
+                @L["jira.project"]
+                <input class="nv-input" maxlength="24" autocomplete="off" placeholder="@L["jira.projectHint"]" @bind="projectKey" />
+            </label>
+            <div class="nv-jira-actions">
+                <button type="button" class="nv-btn" disabled="@busy" @onclick="Connect">@L["jira.connect"]</button>
+            </div>
+        </div>
+    }
+
+    @if (status?.Connected == true)
+    {
+        <div class="nv-jira-board" aria-label="@L["jira.issues"]">
+            @if (issues.Count == 0)
+            {
+                <p class="nv-home-empty">@L["jira.empty"]</p>
+            }
+            else
+            {
+                @foreach (var issue in issues)
+                {
+                    <article class="nv-jira-issue">
+                        <div>
+                            <a href="@issue.Url" target="_blank" rel="noreferrer">@issue.Key</a>
+                            <strong>@issue.Title</strong>
+                            <small>@issue.Status · @issue.Project · @(issue.DueDate?.ToString("d", L.Culture) ?? L["common.noDue"])</small>
+                        </div>
+                        <button type="button" class="nv-ghost" disabled="@busy" @onclick="() => Import(issue.Key)">@L["jira.import"]</button>
+                    </article>
+                }
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private JiraStatusDto? status;
+    private List<JiraIssueDto> issues = [];
+    private string siteUrl = "";
+    private string email = "";
+    private string apiToken = "";
+    private string projectKey = "";
+    private string? error;
+    private bool setupOpen;
+    private bool busy;
+    private bool loaded;
+
+    private string Lead => status?.Connected == true
+        ? L.T("jira.connectedLead", status.DisplayName ?? status.Email ?? L["jira.account"])
+        : L["jira.lead"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!loaded)
+        {
+            loaded = true;
+            await Reload();
+        }
+    }
+
+    private async Task Reload()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Jira.GetStatusAsync(userId);
+            siteUrl = status.SiteUrl ?? "";
+            email = status.Email ?? "";
+            projectKey = status.ProjectKey ?? "";
+            setupOpen = false;
+            error = null;
+            issues = status.Connected ? (await Jira.ListIssuesAsync(userId)).ToList() : [];
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            issues = [];
+        }
+    }
+
+    private async Task Connect()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Jira.ConnectAsync(userId, new ConnectJiraRequest
+            {
+                SiteUrl = siteUrl,
+                Email = email,
+                ApiToken = apiToken,
+                ProjectKey = projectKey
+            });
+            apiToken = "";
+            setupOpen = false;
+            error = null;
+            issues = (await Jira.ListIssuesAsync(userId)).ToList();
+            await UiToast.Success(JS, L["jira.connectedToast"], status.DisplayName);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Sync()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Jira.SyncAsync(userId);
+            issues = (await Jira.ListIssuesAsync(userId)).ToList();
+            error = null;
+            await Changed.InvokeAsync();
+            await UiToast.Success(JS, L["jira.synced"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Import(string key)
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var task = await Jira.ImportAsync(userId, key);
+            await UiToast.Success(JS, L["jira.imported"], task.Title);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Disconnect()
+    {
+        var ok = await JS.InvokeAsync<bool>("noteValut.confirm", new
+        {
+            title = L["jira.disconnectTitle"],
+            body = L["jira.disconnectBody"],
+            confirmLabel = L["jira.disconnect"],
+            cancelLabel = L["jira.keep"]
+        });
+        if (!ok)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await Jira.DisconnectAsync(userId);
+            apiToken = "";
+            issues = [];
+            await Reload();
+            await Changed.InvokeAsync();
+            await UiToast.Info(JS, L["jira.disconnected"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

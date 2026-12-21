@@ -1,0 +1,103 @@
+@page "/assistant"
+@attribute [Authorize]
+@inject IAiService Ai
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+
+<PageTitle>@L["nav.assistant"] · Note-Valut</PageTitle>
+
+<div class="nv-main nv-assistant">
+    <header class="nv-assistant-head">
+        <Icon Name="sparkles" Class="nv-page-icon" />
+        <p class="nv-kicker">@L["ai.kicker"]</p>
+        <h1 class="nv-title">@L["ai.pageTitle"]</h1>
+        <p class="nv-kicker">@L["ai.pageLead"]</p>
+    </header>
+
+    <AiConnector Changed="ReloadStatus" />
+
+    <section class="nv-assistant-desk" aria-label="@L["ai.pageTitle"]">
+        <div class="nv-assistant-log" role="log">
+            @if (turns.Count == 0)
+            {
+                <p class="nv-home-empty">@L["ai.empty"]</p>
+            }
+            @foreach (var turn in turns)
+            {
+                <article class="nv-assistant-turn @(turn.Mine ? "is-mine" : null)">
+                    <span>@(turn.Mine ? L["ai.you"] : L["ai.assistant"])</span>
+                    <p>@turn.Text</p>
+                </article>
+            }
+        </div>
+        <form class="nv-assistant-form" @onsubmit="Ask" @onsubmit:preventDefault="true">
+            <textarea class="nv-input" maxlength="4000" rows="3" placeholder="@L["ai.ask"]" @bind="prompt" disabled="@(!ready || busy)"></textarea>
+            <button class="nv-btn" type="submit" disabled="@(!ready || busy || string.IsNullOrWhiteSpace(prompt))">@(busy ? L["ai.thinking"] : L["ai.send"])</button>
+        </form>
+        @if (!string.IsNullOrWhiteSpace(error))
+        {
+            <p class="nv-error" role="alert">@error</p>
+        }
+    </section>
+</div>
+
+@code {
+    private readonly List<Turn> turns = [];
+    private string prompt = "";
+    private string? error;
+    private bool ready;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync() => await ReloadStatus();
+
+    private async Task ReloadStatus()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            ready = (await Ai.GetStatusAsync(userId)).Connected;
+            error = ready ? null : L["ai.needSetup"];
+        }
+        catch (Exception ex)
+        {
+            ready = false;
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Ask()
+    {
+        if (!ready || busy || string.IsNullOrWhiteSpace(prompt))
+        {
+            return;
+        }
+
+        var question = prompt.Trim();
+        prompt = "";
+        turns.Add(new Turn(true, question));
+        busy = true;
+        error = null;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var answer = await Ai.AskAsync(userId, new AiAskRequest
+            {
+                Action = "chat",
+                Prompt = question,
+                Language = L.Lang
+            });
+            turns.Add(new Turn(false, answer.Text));
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed record Turn(bool Mine, string Text);
+}

@@ -1,0 +1,164 @@
+@inject IAiService Ai
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+
+<section class="nv-ai @(status?.Connected == true ? "is-live" : null)" aria-labelledby="nv-ai-title">
+    <div class="nv-ai-head">
+        <span class="nv-ai-mark" aria-hidden="true">Ai</span>
+        <div>
+            <p class="nv-kicker">@L["ai.kicker"]</p>
+            <h2 id="nv-ai-title">@L["ai.title"]</h2>
+            <p>@Lead</p>
+        </div>
+        <div class="nv-ai-actions">
+            @if (status?.Connected == true)
+            {
+                <a class="nv-btn" href="/assistant">@L["ai.open"]</a>
+                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["ai.disconnect"]</button>
+            }
+            <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["ai.hide"] : L["ai.setup"])</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <p class="nv-error" role="alert">@error</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(status?.LastError))
+    {
+        <p class="nv-error" role="alert">@UiError.From(new InvalidOperationException(status.LastError))</p>
+    }
+
+    @if (setupOpen)
+    {
+        <div class="nv-ai-setup">
+            <ol>
+                <li>@L["ai.step1"]</li>
+                <li>@L["ai.step2"]</li>
+                <li>@L["ai.step3"]</li>
+            </ol>
+            <label>
+                @L["ai.baseUrl"]
+                <input class="nv-input" maxlength="200" autocomplete="off" @bind="baseUrl" />
+            </label>
+            <label>
+                @L["ai.model"]
+                <input class="nv-input" maxlength="80" autocomplete="off" @bind="model" />
+            </label>
+            <label>
+                @L["ai.key"]
+                <input class="nv-input" type="password" maxlength="400" autocomplete="new-password" placeholder="@(status?.Connected == true ? L["ai.keyKept"] : null)" @bind="apiKey" />
+            </label>
+            <div class="nv-ai-actions">
+                <button type="button" class="nv-btn" disabled="@busy" @onclick="Save">@L["ai.save"]</button>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private AiStatusDto? status;
+    private string baseUrl = "https://api.openai.com/v1";
+    private string model = "gpt-4o-mini";
+    private string apiKey = "";
+    private string? error;
+    private bool setupOpen;
+    private bool busy;
+    private bool loaded;
+
+    private string Lead => status?.Connected == true
+        ? L.T("ai.connectedLead", status.Model)
+        : L["ai.lead"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!loaded)
+        {
+            loaded = true;
+            await Reload();
+        }
+    }
+
+    private async Task Reload()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Ai.GetStatusAsync(userId);
+            baseUrl = status.BaseUrl;
+            model = status.Model;
+            setupOpen = status.Connected != true;
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Save()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Ai.SaveAsync(userId, new SaveAiRequest
+            {
+                BaseUrl = baseUrl,
+                Model = model,
+                ApiKey = apiKey
+            });
+            apiKey = "";
+            setupOpen = false;
+            error = null;
+            await UiToast.Success(JS, L["ai.saved"], status.Model);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Disconnect()
+    {
+        var ok = await JS.InvokeAsync<bool>("noteValut.confirm", new
+        {
+            title = L["ai.disconnectTitle"],
+            body = L["ai.disconnectBody"],
+            confirmLabel = L["ai.disconnect"],
+            cancelLabel = L["ai.keep"]
+        });
+        if (!ok)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await Ai.DisconnectAsync(userId);
+            apiKey = "";
+            await Reload();
+            await Changed.InvokeAsync();
+            await UiToast.Info(JS, L["ai.disconnected"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

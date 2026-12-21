@@ -28,7 +28,89 @@ public sealed record EventDto(
     string? Description,
     Guid? TaskId,
     Guid? NoteId,
-    IReadOnlyList<TagDto> Tags);
+    IReadOnlyList<TagDto> Tags,
+    string Source = "vault",
+    string? ExternalUrl = null,
+    bool AllDay = false);
+
+public sealed record GoogleCalendarChoiceDto(string Id, string Name, bool Selected, bool Primary);
+
+public sealed record GoogleCalendarStatusDto(
+    bool HasCredentials,
+    bool Connected,
+    string? ClientId,
+    string? AccountEmail,
+    string RedirectUri,
+    DateTimeOffset? ConnectedAt,
+    DateTimeOffset? LastSyncAt,
+    string? LastError,
+    IReadOnlyList<GoogleCalendarChoiceDto> Calendars);
+
+public sealed class SaveGoogleCalendarRequest
+{
+    public string ClientId { get; set; } = string.Empty;
+    public string? ClientSecret { get; set; }
+}
+
+public sealed class SaveGoogleCalendarsRequest
+{
+    public List<string> CalendarIds { get; set; } = [];
+}
+
+public sealed record JiraIssueDto(
+    string Id,
+    string Key,
+    string Title,
+    string Status,
+    string StatusCategory,
+    string? Priority,
+    DateOnly? DueDate,
+    string Project,
+    string Type,
+    string Url,
+    string? Description);
+
+public sealed record JiraStatusDto(
+    bool Connected,
+    string? SiteUrl,
+    string? Email,
+    string? DisplayName,
+    string? ProjectKey,
+    DateTimeOffset? ConnectedAt,
+    DateTimeOffset? LastSyncAt,
+    string? LastError);
+
+public sealed class ConnectJiraRequest
+{
+    public string SiteUrl { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string? ApiToken { get; set; }
+    public string? ProjectKey { get; set; }
+}
+
+public sealed record AiStatusDto(
+    bool Connected,
+    string BaseUrl,
+    string Model,
+    DateTimeOffset? ConnectedAt,
+    string? LastError);
+
+public sealed class SaveAiRequest
+{
+    public string BaseUrl { get; set; } = "https://api.openai.com/v1";
+    public string Model { get; set; } = "gpt-4o-mini";
+    public string? ApiKey { get; set; }
+}
+
+public sealed class AiAskRequest
+{
+    public string Action { get; set; } = "chat";
+    public string Prompt { get; set; } = string.Empty;
+    public string? Context { get; set; }
+    public string? Language { get; set; }
+}
+
+public sealed record AiAskDto(string Text, string Html);
 
 public sealed record NoteBlockDto(Guid Id, NoteBlockKind Kind, string Text, bool IsChecked, int SortOrder);
 

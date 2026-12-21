@@ -103,6 +103,21 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(12);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
         });
+        services.AddHttpClient("GoogleCalendar", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
+        services.AddHttpClient("Jira", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
+        services.AddHttpClient("Ai", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(45);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        });
         services.AddHttpClient("BbcWorld", client =>
         {
             client.BaseAddress = new Uri("https://feeds.bbci.co.uk/");
@@ -117,6 +132,9 @@ public static class DependencyInjection
         services.AddScoped<ILoremIpsumService, LoremIpsumService>();
         services.AddScoped<IPicsumService, PicsumService>();
         services.AddScoped<IBbcWorldService, BbcWorldService>();
+        services.AddScoped<IGoogleCalendarService, GoogleCalendarService>();
+        services.AddScoped<IJiraService, JiraService>();
+        services.AddScoped<IAiService, AiService>();
         return services;
     }
 }

@@ -88,7 +88,9 @@ const names = [
   "scroll-text",
   "workflow",
   "newspaper",
-  "message-circle"
+  "message-circle",
+  "sparkles",
+  "pencil"
 ];
 
 type LucideNode = [string, SVGProps?, LucideNode[]?];

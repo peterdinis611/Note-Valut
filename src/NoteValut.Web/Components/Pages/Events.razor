@@ -67,9 +67,13 @@
                         @foreach (var ev in day.Items)
                         {
                             <button type="button" class="nv-agenda-event" @onclick="() => OpenEdit(ev)">
-                                <span class="nv-agenda-time">@ev.Start.ToLocalTime().ToString("HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</span>
+                                <span class="nv-agenda-time">@(ev.AllDay ? L["calendar.allDay"] : $"{ev.Start.ToLocalTime():HH:mm}–{ev.End.ToLocalTime():HH:mm}")</span>
                                 <span class="nv-agenda-copy">
                                     <strong>@ev.Title</strong>
+                                    @if (ev.Source == "google")
+                                    {
+                                        <small>@L["gcal.title"]</small>
+                                    }
                                     @if (!string.IsNullOrWhiteSpace(ev.Description))
                                     {
                                         <small>@ev.Description</small>
@@ -304,8 +308,14 @@
         newTag = "";
     }
 
-    private void OpenEdit(EventDto ev)
+    private async Task OpenEdit(EventDto ev)
     {
+        if (ev.Source == "google")
+        {
+            await UiToast.Info(JS, L["gcal.readOnly"], ev.Title);
+            return;
+        }
+
         var start = ev.Start.ToLocalTime();
         var end = ev.End.ToLocalTime();
         draft = new Draft

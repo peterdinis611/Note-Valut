@@ -9,7 +9,7 @@ using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class EventService(NoteValutDbContext db, RequestGuard validation) : IEventService
+public sealed class EventService(NoteValutDbContext db, RequestGuard validation, IGoogleCalendarService google) : IEventService
 {
     public async Task<IReadOnlyList<EventDto>> ListRangeAsync(string userId, EventRangeQuery query, CancellationToken ct = default)
     {
@@ -24,7 +24,7 @@ public sealed class EventService(NoteValutDbContext db, RequestGuard validation)
             .Where(e => e.UserId == userId)
             .ToListAsync(ct);
 
-        return items
+        var local = items
             .Where(e => e.Start < query.To && e.End > query.From)
             .Where(e => query.TagId is not { } tagId || e.EventTags.Any(link => link.TagId == tagId))
             .Where(e => !query.Untagged || e.EventTags.Count == 0)
@@ -32,9 +32,25 @@ public sealed class EventService(NoteValutDbContext db, RequestGuard validation)
                 || e.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
                 || (e.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
                 || e.EventTags.Any(link => link.Tag?.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
-            .OrderBy(e => e.Start)
             .Select(Map)
             .ToList();
+
+        if (query.TagId is null)
+        {
+            try
+            {
+                var remote = await google.ListEventsAsync(userId, query.From, query.To, ct);
+                local.AddRange(remote.Where(e => search is null
+                    || e.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
+                    || (e.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)));
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                // Local events stay available when Google Calendar cannot be reached.
+            }
+        }
+
+        return local.OrderBy(e => e.Start).ThenBy(e => e.Title).ToList();
     }
 
     public async Task<EventDto> CreateAsync(string userId, CreateEventRequest request, CancellationToken ct = default)
@@ -154,5 +170,6 @@ public sealed class EventService(NoteValutDbContext db, RequestGuard validation)
                 .Where(link => link.Tag is not null)
                 .Select(link => new TagDto(link.Tag!.Id, link.Tag.Name, link.Tag.Color))
                 .OrderBy(tag => tag.Name)
-                .ToList());
+                .ToList(),
+            "vault");
 }

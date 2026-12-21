@@ -262,7 +262,7 @@ function notes(page: Element | null = document.querySelector(".nv-notes")) {
 function editor(page: Element | null = document.querySelector(".nv-editor")) {
   if (!page || !once(page)) return;
   const sheet = page.querySelector(".nv-editor-sheet");
-  const bar = page.querySelector(".nv-editor-bar");
+  const bar = page.querySelector(".nv-editor-chrome");
   if (reduced() || !sheet) {
     (page as HTMLElement).dataset.nvPlayed = "1";
     return;

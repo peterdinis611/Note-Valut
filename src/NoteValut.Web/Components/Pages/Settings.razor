@@ -98,6 +98,10 @@
                     <Icon Name="plug" />
                     <span>@L["settings.apps"]</span>
                 </button>
+                <button type="button" class="@(area == "ai" ? "on" : null)" @onclick='() => SetArea("ai")'>
+                    <Icon Name="sparkles" />
+                    <span>@L["settings.ai"]</span>
+                </button>
             </nav>
 
             <div class="nv-settings-panel">
@@ -236,6 +240,10 @@
                 {
                     <ConnectedApps />
                 }
+                else if (area == "ai")
+                {
+                    <AiConnector />
+                }
                 else if (area == "shortcuts")
                 {
                     <section>
@@ -312,6 +320,13 @@
                                 <span>
                                     <strong>@L["nav.tasks"]</strong>
                                     <small>@L.T("settings.tasksSmall", vault.OpenTasks, vault.Tasks)</small>
+                                </span>
+                            </a>
+                            <a href="/assistant">
+                                <Icon Name="sparkles" />
+                                <span>
+                                    <strong>@L["nav.assistant"]</strong>
+                                    <small>@L["settings.assistantSmall"]</small>
                                 </span>
                             </a>
                             <a href="/events">
@@ -403,7 +418,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        area = Area is "appearance" or "workspace" or "apps" or "shortcuts" ? Area : "account";
+        area = Area is "appearance" or "workspace" or "apps" or "shortcuts" or "ai" ? Area : "account";
         banner = Error switch
         {
             "name" => L["settings.errName"],

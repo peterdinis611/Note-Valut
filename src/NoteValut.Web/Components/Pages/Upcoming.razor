@@ -49,7 +49,7 @@
                         <span class="nv-dot"></span>
                         <div>
                             <h3><a href="/calendar">@ev.Title</a></h3>
-                            <div class="nv-meta"><span>@ev.Start.ToLocalTime().ToString("HH:mm")–@ev.End.ToLocalTime().ToString("HH:mm")</span></div>
+                            <div class="nv-meta"><span>@(ev.AllDay ? L["calendar.allDay"] : $"{ev.Start.ToLocalTime():HH:mm}–{ev.End.ToLocalTime():HH:mm}")</span></div>
                         </div>
                     </article>
                 }

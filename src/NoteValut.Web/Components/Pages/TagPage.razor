@@ -57,7 +57,7 @@
             <div>
                 <h3><a href="@($"/events?Tag={Id}")">@ev.Title</a></h3>
                 <div class="nv-meta">
-                    <span>@ev.Start.ToLocalTime().ToString("ddd, d MMM · HH:mm", L.Culture)–@ev.End.ToLocalTime().ToString("HH:mm")</span>
+                    <span>@(ev.AllDay ? $"{ev.Start.ToLocalTime():ddd, d MMM} · {L["calendar.allDay"]}" : $"{ev.Start.ToLocalTime().ToString("ddd, d MMM · HH:mm", L.Culture)}–{ev.End.ToLocalTime():HH:mm}")</span>
                 </div>
             </div>
         </article>

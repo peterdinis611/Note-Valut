@@ -3,6 +3,8 @@
 @implements IAsyncDisposable
 @inject INoteService NotesApi
 @inject INoteFileService FilesApi
+@inject IAiService Ai
+@inject ITaskService TaskApi
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -25,98 +27,137 @@ else if (missing)
 else if (note is not null)
 {
     <div class="nv-editor" data-note-editor @ref="editorRoot">
-        <div class="nv-editor-bar">
-            <div class="nv-editor-lead">
-                <a class="nv-editor-back" href="/notes">@L["nav.notes"]</a>
-                @foreach (var crumb in ancestors)
-                {
-                    <a class="nv-editor-back" href="@($"/notes/{crumb.Id}")">@crumb.Title</a>
-                }
-                <span class="nv-editor-crumb">@(string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title)</span>
+        <div class="nv-editor-chrome">
+            <div class="nv-editor-bar">
+                <nav class="nv-editor-lead" aria-label="@L["editor.path"]">
+                    <a class="nv-editor-back" href="/notes">
+                        <Icon Name="chevron-left" />
+                        <span>@L["nav.notes"]</span>
+                    </a>
+                    @foreach (var crumb in ancestors)
+                    {
+                        <span class="nv-editor-sep" aria-hidden="true">/</span>
+                        <a class="nv-editor-back nv-editor-ancestor" href="@($"/notes/{crumb.Id}")">@crumb.Title</a>
+                    }
+                    <span class="nv-editor-sep" aria-hidden="true">/</span>
+                    <span class="nv-editor-crumb">@(string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title)</span>
+                </nav>
+                <div class="nv-editor-status">
+                    <span class="nv-editor-stamp @(dirty || saving ? "is-saving" : null)">
+                        <span class="nv-editor-saved">@savedLabel</span>
+                        <span class="nv-editor-meta">
+                            <span>@words @(words == 1 ? L["editor.word"] : L["editor.words"])</span>
+                            <span class="nv-editor-chars"> · @chars @L["editor.chars"]</span>
+                        </span>
+                    </span>
+                    <div class="nv-editor-actions">
+                        <button class="nv-editor-action nv-editor-pdf" type="button" @onclick="ExportPdf" disabled="@exporting" title="@L["editor.export"]" aria-label="@L["editor.export"]">
+                            <Icon Name="download" />
+                            <span>@(exporting ? "PDF…" : "PDF")</span>
+                        </button>
+                        <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
+                            <button type="button" class="nv-editor-action nv-editor-menu-btn nv-editor-ai" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["ai.note"]" aria-label="@L["ai.note"]" disabled="@aiBusy">
+                                <Icon Name="sparkles" />
+                                <span>@(aiBusy ? L["ai.thinking"] : L["ai.note"])</span>
+                            </button>
+                            <div class="nv-editor-pop" data-editor-menu-panel hidden>
+                                <button type="button" disabled="@aiBusy" @onclick='() => RunAi("summarize")'><Icon Name="sparkles" /> @L["ai.summarize"]</button>
+                                <button type="button" disabled="@aiBusy" @onclick='() => RunAi("rewrite")'><Icon Name="pencil" /> @L["ai.rewrite"]</button>
+                                <button type="button" disabled="@aiBusy" @onclick='() => RunAi("continue")'><Icon Name="plus" /> @L["ai.continue"]</button>
+                                <button type="button" disabled="@aiBusy" @onclick='() => RunAi("tasks")'><Icon Name="list-todo" /> @L["ai.extract"]</button>
+                            </div>
+                        </div>
+                        <button class="nv-editor-action nv-editor-delete" type="button" @onclick="AskDelete" title="@L["common.delete"]" aria-label="@L["common.delete"]">
+                            <Icon Name="trash-2" />
+                            <span>@L["common.delete"]</span>
+                        </button>
+                    </div>
+                </div>
             </div>
-            <div class="nv-editor-status">
-                <span class="nv-editor-saved">@savedLabel</span>
-                <span class="nv-editor-meta">@words @(words == 1 ? L["editor.word"] : L["editor.words"]) · @chars @L["editor.chars"]</span>
-                <span class="nv-editor-status-split" aria-hidden="true"></span>
-                <button class="nv-editor-pdf" type="button" @onclick="ExportPdf" disabled="@exporting">@(exporting ? "PDF…" : "PDF")</button>
-                <button class="nv-editor-delete" type="button" @onclick="AskDelete">@L["common.delete"]</button>
-            </div>
-        </div>
 
-        <div class="nv-editor-tools" data-editor-toolbar>
-            <div class="nv-editor-tools-row">
-                <button type="button" data-cmd="undo" title="@L["editor.undo"]" aria-label="@L["editor.undo"]"><Icon Name="undo-2" /></button>
-                <button type="button" data-cmd="redo" title="@L["editor.redo"]" aria-label="@L["editor.redo"]"><Icon Name="redo-2" /></button>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <div class="nv-editor-menu" data-editor-menu>
-                    <button type="button" class="nv-editor-menu-btn nv-editor-style-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.style"]" aria-label="@L["editor.style"]">
-                        <span data-style-label>@L["editor.text"]</span>
-                        <Icon Name="chevron-down" Class="nv-editor-caret" />
-                    </button>
-                    <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                        <button type="button" data-cmd="paragraph"><Icon Name="pilcrow" /> @L["editor.normal"]</button>
-                        <button type="button" data-cmd="heading" data-level="1"><Icon Name="heading-1" /> @L["editor.h1"]</button>
-                        <button type="button" data-cmd="heading" data-level="2"><Icon Name="heading-2" /> @L["editor.h2"]</button>
-                        <button type="button" data-cmd="heading" data-level="3"><Icon Name="heading-3" /> @L["editor.h3"]</button>
+            <div class="nv-editor-tools" data-editor-toolbar>
+                <div class="nv-editor-tools-row">
+                    <span class="nv-editor-group">
+                        <button type="button" data-cmd="undo" title="@L["editor.undo"]" aria-label="@L["editor.undo"]"><Icon Name="undo-2" /></button>
+                        <button type="button" data-cmd="redo" title="@L["editor.redo"]" aria-label="@L["editor.redo"]"><Icon Name="redo-2" /></button>
+                    </span>
+                    <span class="nv-editor-split" aria-hidden="true"></span>
+                    <div class="nv-editor-menu" data-editor-menu>
+                        <button type="button" class="nv-editor-menu-btn nv-editor-style-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.style"]" aria-label="@L["editor.style"]">
+                            <span data-style-label>@L["editor.text"]</span>
+                            <Icon Name="chevron-down" Class="nv-editor-caret" />
+                        </button>
+                        <div class="nv-editor-pop" data-editor-menu-panel hidden>
+                            <button type="button" data-cmd="paragraph"><Icon Name="pilcrow" /> @L["editor.normal"]</button>
+                            <button type="button" data-cmd="heading" data-level="1"><Icon Name="heading-1" /> @L["editor.h1"]</button>
+                            <button type="button" data-cmd="heading" data-level="2"><Icon Name="heading-2" /> @L["editor.h2"]</button>
+                            <button type="button" data-cmd="heading" data-level="3"><Icon Name="heading-3" /> @L["editor.h3"]</button>
+                        </div>
                     </div>
-                </div>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="bold" title="@L["editor.bold"]" aria-label="@L["editor.bold"]"><Icon Name="bold" /></button>
-                <button type="button" data-cmd="italic" title="@L["editor.italic"]" aria-label="@L["editor.italic"]"><Icon Name="italic" /></button>
-                <button type="button" data-cmd="underline" title="@L["editor.underline"]" aria-label="@L["editor.underline"]"><Icon Name="underline" /></button>
-                <button type="button" data-cmd="strike" title="@L["editor.strike"]" aria-label="@L["editor.strike"]"><Icon Name="strikethrough" /></button>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="highlight" title="@L["editor.highlight"]" aria-label="@L["editor.highlight"]"><Icon Name="highlighter" /></button>
-                <button type="button" data-cmd="color" title="@L["editor.color"]" aria-label="@L["editor.color"]"><Icon Name="palette" /></button>
-                <button type="button" data-cmd="link" title="@L["editor.link"]" aria-label="@L["editor.link"]"><Icon Name="link" /></button>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <button type="button" data-cmd="bullet" title="@L["editor.bullet"]" aria-label="@L["editor.bullet"]"><Icon Name="list" /></button>
-                <button type="button" data-cmd="ordered" title="@L["editor.ordered"]" aria-label="@L["editor.ordered"]"><Icon Name="list-ordered" /></button>
-                <button type="button" data-cmd="todo" title="@L["editor.todo"]" aria-label="@L["editor.todo"]"><Icon Name="list-todo" /></button>
-                <button type="button" data-cmd="quote" title="@L["editor.quote"]" aria-label="@L["editor.quote"]"><Icon Name="quote" /></button>
-                <span class="nv-editor-split" aria-hidden="true"></span>
-                <div class="nv-editor-menu" data-editor-menu>
-                    <button type="button" class="nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.align"]" aria-label="@L["editor.align"]">
-                        <span data-align-icon><Icon Name="align-left" /></span>
-                        <Icon Name="chevron-down" Class="nv-editor-caret" />
-                    </button>
-                    <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                        <button type="button" data-cmd="align" data-value="left"><Icon Name="align-left" /> @L["editor.alignLeft"]</button>
-                        <button type="button" data-cmd="align" data-value="center"><Icon Name="align-center" /> @L["editor.alignCenter"]</button>
-                        <button type="button" data-cmd="align" data-value="right"><Icon Name="align-right" /> @L["editor.alignRight"]</button>
-                        <button type="button" data-cmd="align" data-value="justify"><Icon Name="align-justify" /> @L["editor.justify"]</button>
+                    <span class="nv-editor-split" aria-hidden="true"></span>
+                    <span class="nv-editor-group">
+                        <button type="button" data-cmd="bold" title="@L["editor.bold"]" aria-label="@L["editor.bold"]"><Icon Name="bold" /></button>
+                        <button type="button" data-cmd="italic" title="@L["editor.italic"]" aria-label="@L["editor.italic"]"><Icon Name="italic" /></button>
+                        <button type="button" data-cmd="underline" title="@L["editor.underline"]" aria-label="@L["editor.underline"]"><Icon Name="underline" /></button>
+                        <button type="button" data-cmd="strike" title="@L["editor.strike"]" aria-label="@L["editor.strike"]"><Icon Name="strikethrough" /></button>
+                    </span>
+                    <span class="nv-editor-split" aria-hidden="true"></span>
+                    <span class="nv-editor-group">
+                        <button type="button" data-cmd="highlight" title="@L["editor.highlight"]" aria-label="@L["editor.highlight"]"><Icon Name="highlighter" /></button>
+                        <button type="button" data-cmd="color" title="@L["editor.color"]" aria-label="@L["editor.color"]"><Icon Name="palette" /></button>
+                        <button type="button" data-cmd="link" title="@L["editor.link"]" aria-label="@L["editor.link"]"><Icon Name="link" /></button>
+                    </span>
+                    <span class="nv-editor-split" aria-hidden="true"></span>
+                    <span class="nv-editor-group">
+                        <button type="button" data-cmd="bullet" title="@L["editor.bullet"]" aria-label="@L["editor.bullet"]"><Icon Name="list" /></button>
+                        <button type="button" data-cmd="ordered" title="@L["editor.ordered"]" aria-label="@L["editor.ordered"]"><Icon Name="list-ordered" /></button>
+                        <button type="button" data-cmd="todo" title="@L["editor.todo"]" aria-label="@L["editor.todo"]"><Icon Name="list-todo" /></button>
+                        <button type="button" data-cmd="quote" title="@L["editor.quote"]" aria-label="@L["editor.quote"]"><Icon Name="quote" /></button>
+                    </span>
+                    <span class="nv-editor-split" aria-hidden="true"></span>
+                    <div class="nv-editor-menu" data-editor-menu>
+                        <button type="button" class="nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.align"]" aria-label="@L["editor.align"]">
+                            <span data-align-icon><Icon Name="align-left" /></span>
+                            <Icon Name="chevron-down" Class="nv-editor-caret" />
+                        </button>
+                        <div class="nv-editor-pop" data-editor-menu-panel hidden>
+                            <button type="button" data-cmd="align" data-value="left"><Icon Name="align-left" /> @L["editor.alignLeft"]</button>
+                            <button type="button" data-cmd="align" data-value="center"><Icon Name="align-center" /> @L["editor.alignCenter"]</button>
+                            <button type="button" data-cmd="align" data-value="right"><Icon Name="align-right" /> @L["editor.alignRight"]</button>
+                            <button type="button" data-cmd="align" data-value="justify"><Icon Name="align-justify" /> @L["editor.justify"]</button>
+                        </div>
                     </div>
-                </div>
-                <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
-                    <button type="button" class="nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.insert"]" aria-label="@L["editor.insert"]">
-                        <Icon Name="plus" />
-                        <span>@L["editor.insert"]</span>
-                    </button>
-                    <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                        <button type="button" data-cmd="table"><Icon Name="table" /> @L["editor.table"]</button>
-                        <button type="button" data-cmd="image"><Icon Name="image" /> @L["editor.image"]</button>
-                        <button type="button" data-cmd="image-url"><Icon Name="link" /> @L["editor.imageUrl"]</button>
-                        <button type="button" data-cmd="rule"><Icon Name="minus" /> @L["editor.divider"]</button>
-                        <button type="button" data-cmd="codeblock"><Icon Name="square-code" /> @L["editor.codeBlock"]</button>
-                        <button type="button" data-cmd="date"><Icon Name="calendar" /> @L["editor.date"]</button>
-                        <button type="button" data-cmd="time"><Icon Name="clock" /> @L["editor.time"]</button>
+                    <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
+                        <button type="button" class="nv-editor-menu-btn nv-editor-insert" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.insert"]" aria-label="@L["editor.insert"]">
+                            <Icon Name="plus" />
+                            <span>@L["editor.insert"]</span>
+                        </button>
+                        <div class="nv-editor-pop" data-editor-menu-panel hidden>
+                            <button type="button" data-cmd="table"><Icon Name="table" /> @L["editor.table"]</button>
+                            <button type="button" data-cmd="image"><Icon Name="image" /> @L["editor.image"]</button>
+                            <button type="button" data-cmd="image-url"><Icon Name="link" /> @L["editor.imageUrl"]</button>
+                            <button type="button" data-cmd="rule"><Icon Name="minus" /> @L["editor.divider"]</button>
+                            <button type="button" data-cmd="codeblock"><Icon Name="square-code" /> @L["editor.codeBlock"]</button>
+                            <button type="button" data-cmd="date"><Icon Name="calendar" /> @L["editor.date"]</button>
+                            <button type="button" data-cmd="time"><Icon Name="clock" /> @L["editor.time"]</button>
+                        </div>
                     </div>
-                </div>
-                <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
-                    <button type="button" class="nv-editor-menu-btn nv-editor-more-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.more"]" aria-label="@L["editor.more"]"><Icon Name="ellipsis" /></button>
-                    <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                        <p>@L["editor.size"]</p>
-                        <button type="button" data-cmd="size" data-value="">@L["editor.sizeDefault"]</button>
-                        <button type="button" data-cmd="size" data-value="14px">@L["editor.sizeSmall"]</button>
-                        <button type="button" data-cmd="size" data-value="20px">@L["editor.sizeLarge"]</button>
-                        <p>@L["editor.type"]</p>
-                        <button type="button" data-cmd="code"><Icon Name="code" /> @L["editor.inline"]</button>
-                        <button type="button" data-cmd="sub"><Icon Name="subscript" /> @L["editor.sub"]</button>
-                        <button type="button" data-cmd="sup"><Icon Name="superscript" /> @L["editor.sup"]</button>
-                        <button type="button" data-cmd="clear"><Icon Name="eraser" /> @L["editor.clear"]</button>
-                        <p>@L["editor.list"]</p>
-                        <button type="button" data-cmd="indent"><Icon Name="indent-increase" /> @L["editor.indent"]</button>
-                        <button type="button" data-cmd="outdent"><Icon Name="indent-decrease" /> @L["editor.outdent"]</button>
+                    <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
+                        <button type="button" class="nv-editor-menu-btn nv-editor-more-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.more"]" aria-label="@L["editor.more"]"><Icon Name="ellipsis" /></button>
+                        <div class="nv-editor-pop" data-editor-menu-panel hidden>
+                            <p>@L["editor.size"]</p>
+                            <button type="button" data-cmd="size" data-value="">@L["editor.sizeDefault"]</button>
+                            <button type="button" data-cmd="size" data-value="14px">@L["editor.sizeSmall"]</button>
+                            <button type="button" data-cmd="size" data-value="20px">@L["editor.sizeLarge"]</button>
+                            <p>@L["editor.type"]</p>
+                            <button type="button" data-cmd="code"><Icon Name="code" /> @L["editor.inline"]</button>
+                            <button type="button" data-cmd="sub"><Icon Name="subscript" /> @L["editor.sub"]</button>
+                            <button type="button" data-cmd="sup"><Icon Name="superscript" /> @L["editor.sup"]</button>
+                            <button type="button" data-cmd="clear"><Icon Name="eraser" /> @L["editor.clear"]</button>
+                            <p>@L["editor.list"]</p>
+                            <button type="button" data-cmd="indent"><Icon Name="indent-increase" /> @L["editor.indent"]</button>
+                            <button type="button" data-cmd="outdent"><Icon Name="indent-decrease" /> @L["editor.outdent"]</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -137,6 +178,34 @@ else if (note is not null)
         @if (!string.IsNullOrEmpty(saveError))
         {
             <p class="nv-error nv-banner nv-editor-error" role="alert">@saveError</p>
+        }
+        @if (aiResult is not null)
+        {
+            <section class="nv-ai-sheet" aria-label="@L["ai.note"]">
+                <header>
+                    <strong>@aiTitle</strong>
+                    <button type="button" class="nv-ghost" @onclick="() => aiResult = null">@L["ai.close"]</button>
+                </header>
+                <p>@aiResult.Text</p>
+                <div class="nv-ai-sheet-actions">
+                    @if (aiAction == "rewrite")
+                    {
+                        <button type="button" class="nv-btn" @onclick="ApplyRewrite">@L["ai.apply"]</button>
+                    }
+                    else if (aiAction == "continue")
+                    {
+                        <button type="button" class="nv-btn" @onclick="ApplyContinue">@L["ai.append"]</button>
+                    }
+                    else if (aiAction == "tasks")
+                    {
+                        <button type="button" class="nv-btn" @onclick="ApplyTasks">@L["ai.makeTasks"]</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="nv-btn" @onclick="ApplyContinue">@L["ai.append"]</button>
+                    }
+                </div>
+            </section>
         }
 
         <div class="nv-editor-sheet">
@@ -255,6 +324,10 @@ else if (note is not null)
     private ElementReference editorRoot;
     private ElementReference viewHost;
     private string? viewerUrl;
+    private bool aiBusy;
+    private string aiAction = "";
+    private string aiTitle = "";
+    private AiAskDto? aiResult;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -428,6 +501,114 @@ else if (note is not null)
         {
             saving = false;
             await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task RunAi(string action)
+    {
+        if (aiBusy)
+        {
+            return;
+        }
+
+        aiBusy = true;
+        try
+        {
+            if (dirty)
+            {
+                await Save();
+            }
+
+            var html = await JS.InvokeAsync<string>("noteValutEditor.html");
+            var userId = await Auth.RequireUserIdAsync();
+            aiAction = action;
+            aiTitle = action switch
+            {
+                "rewrite" => L["ai.rewrite"],
+                "continue" => L["ai.continue"],
+                "tasks" => L["ai.extract"],
+                _ => L["ai.summarize"]
+            };
+            aiResult = await Ai.AskAsync(userId, new AiAskRequest
+            {
+                Action = action,
+                Context = html,
+                Language = L.Lang
+            });
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+        finally
+        {
+            aiBusy = false;
+        }
+    }
+
+    private async Task ApplyRewrite()
+    {
+        if (aiResult is null || confirm is null)
+        {
+            return;
+        }
+
+        var ok = await confirm.Ask(L["ai.rewriteTitle"], L["ai.rewriteBody"], null, L["ai.apply"], L["ai.keep"]);
+        if (!ok)
+        {
+            return;
+        }
+
+        content = aiResult.Html;
+        await JS.InvokeVoidAsync("noteValutEditor.setContent", content);
+        dirty = true;
+        await Save();
+        aiResult = null;
+    }
+
+    private async Task ApplyContinue()
+    {
+        if (aiResult is null)
+        {
+            return;
+        }
+
+        content = (content ?? "") + aiResult.Html;
+        await JS.InvokeVoidAsync("noteValutEditor.setContent", content);
+        dirty = true;
+        await Save();
+        aiResult = null;
+    }
+
+    private async Task ApplyTasks()
+    {
+        if (aiResult is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = 0;
+            foreach (var line in aiResult.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(12))
+            {
+                var titleText = line.TrimStart('-', '*', ' ', '\t');
+                if (titleText.Length < 2)
+                {
+                    continue;
+                }
+
+                await TaskApi.CreateAsync(userId, new CreateTaskRequest(titleText.Length > 200 ? titleText[..200] : titleText, null, null, TaskPriority.Medium, note?.FolderId, null));
+                created++;
+            }
+
+            await UiToast.Success(JS, L.T("ai.tasksMade", created));
+            aiResult = null;
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
         }
     }
 

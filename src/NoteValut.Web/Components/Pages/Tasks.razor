@@ -21,6 +21,8 @@
         <p class="nv-error nv-banner" role="alert">@error</p>
     }
 
+    <JiraConnector Changed="Reload" />
+
     <div class="nv-filters">
         <input class="nv-input" placeholder="@L["tasks.filter"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
         <select class="nv-select" @bind="priorityFilter" @bind:after="Reload">

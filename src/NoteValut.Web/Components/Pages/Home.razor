@@ -372,7 +372,7 @@
             var start = LocalDayStart(day);
             var end = start.AddDays(1);
             rows.AddRange(events.Where(e => e.Start < end && e.End > start).Select(e =>
-                new DayRow("event", e.Id, e.Title, e.Start.ToLocalTime().ToString("HH:mm"), false, day)));
+                new DayRow("event", e.Id, e.Title, e.AllDay ? L["calendar.allDay"] : e.Start.ToLocalTime().ToString("HH:mm"), false, day)));
             byDay[day] = rows;
         }
     }
