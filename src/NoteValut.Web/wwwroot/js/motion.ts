@@ -355,121 +355,32 @@ function stopConnectedApps() {
   connectedStop = null;
 }
 
-function layoutConnectedApps(root: Element) {
-  const stage = root.querySelector(".nv-connected-stage");
-  const svg = root.querySelector(".nv-connected-svg");
-  const vault = root.querySelector(".nv-connected-mark");
-  const slots = [...root.querySelectorAll(".nv-connected-slot")];
-  const sockets = [...root.querySelectorAll(".nv-connected-socket")];
-  const lines = [...root.querySelectorAll(".nv-connected-line")];
-  const pulse = root.querySelector(".nv-connected-pulse");
-  const hub = root.querySelector(".nv-connected-hub");
-  if (!stage || !svg || !vault || slots.length < 1 || sockets.length !== slots.length || lines.length < slots.length + 1 || !pulse) return null;
-
-  const box = stage.getBoundingClientRect();
-  const width = Math.max(1, box.width);
-  const height = Math.max(1, box.height);
-  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-
-  const vaultBox = vault.getBoundingClientRect();
-  const startX = vaultBox.right - box.left;
-  const startY = vaultBox.top - box.top + vaultBox.height / 2;
-  const ends = slots.map((slot, index) => {
-    const slotBox = slot.getBoundingClientRect();
-    const socketBox = sockets[index].getBoundingClientRect();
-    return {
-      x: slotBox.left - box.left,
-      y: socketBox.top - box.top + socketBox.height / 2
-    };
-  });
-  const mid = ends[Math.min(1, ends.length - 1)];
-  const branchX = startX + Math.max(36, (mid.x - startX) * 0.28);
-  const bend = Math.max(28, (mid.x - branchX) * 0.22);
-
-  lines[0].setAttribute("d", `M${startX} ${startY} H${branchX}`);
-  ends.forEach((end, index) => {
-    lines[index + 1].setAttribute(
-      "d",
-      `M${branchX} ${startY} C${branchX + bend} ${startY} ${end.x - bend} ${end.y} ${end.x} ${end.y}`
-    );
-  });
-  pulse.setAttribute("cx", String(startX));
-  pulse.setAttribute("cy", String(startY));
-  hub?.setAttribute("cx", String(branchX));
-  hub?.setAttribute("cy", String(startY));
-  return { startX, endX: mid.x, startY };
-}
-
 function connectedApps() {
   stopConnectedApps();
   const root = document.querySelector(".nv-connected");
   if (!root) return;
-  const lines = [...root.querySelectorAll(".nv-connected-line")] as SVGGeometryElement[];
-  const vault = root.querySelector(".nv-connected-vault");
-  const slots = [...root.querySelectorAll(".nv-connected-slot")];
-  const pulse = root.querySelector(".nv-connected-pulse");
-  const hub = root.querySelector(".nv-connected-hub");
-  const copy = [...root.querySelectorAll(".nv-connected-copy")];
-  const nodes = [vault, pulse, hub, ...slots, ...copy].filter(Boolean);
-  const layout = layoutConnectedApps(root);
-  const onResize = () => layoutConnectedApps(root);
-  window.addEventListener("resize", onResize);
-
-  if (reduced() || !layout || !vault || !pulse) {
+  const rows = [...root.querySelectorAll(".nv-connected-copy, .nv-wire-filters, .nv-wire-row")];
+  if (reduced() || rows.length === 0) {
     root.classList.add("is-still");
-    connectedStop = () => window.removeEventListener("resize", onResize);
+    connectedStop = () => {};
     return;
   }
 
   root.classList.add("is-playing");
-  lines.forEach((line) => {
-    const length = line.getTotalLength();
-    set(line, { strokeDasharray: length, strokeDashoffset: length });
-  });
-  set(nodes, { opacity: 0 });
-  set(vault, { scale: 0.92 });
-  set(slots, { y: 8 });
-
+  set(rows, { opacity: 0, y: 10 });
   const timeline = createTimeline({
     defaults: { ease: "outCubic" },
     onComplete: () => {
-      lines.forEach((line) => {
-        line.style.removeProperty("stroke-dasharray");
-        line.style.removeProperty("stroke-dashoffset");
-        line.removeAttribute("stroke-dasharray");
-        line.removeAttribute("stroke-dashoffset");
-      });
-      release([vault, ...slots, ...copy]);
+      release(rows);
+      root.classList.remove("is-playing");
       root.classList.add("is-live");
     }
   });
-  timeline
-    .add(vault, { opacity: [0, 1], scale: [0.92, 1], duration: 420 })
-    .add(lines, { strokeDashoffset: 0, duration: 640, delay: stagger(70) }, 120)
-    .add(slots, { opacity: [0, 1], y: [8, 0], duration: 380, delay: stagger(90) }, 280)
-    .add(copy, { opacity: [0, 1], y: [6, 0], duration: 360, delay: stagger(70) }, 520)
-    .add(pulse, { opacity: [0, 1], duration: 220 }, 760);
-  if (hub) timeline.add(hub, { opacity: [0, 1], duration: 220 }, 420);
-
-  const travel = animate(pulse as Element, {
-    cx: [layout.startX, layout.endX],
-    cy: layout.startY,
-    duration: 2800,
-    ease: "inOutSine",
-    loop: true,
-    alternate: true,
-    autoplay: false
-  });
-  const startTravel = window.setTimeout(() => {
-    if (root.isConnected) travel.play();
-  }, 980);
-
+  timeline.add(rows, { opacity: [0, 1], y: [10, 0], duration: 420, delay: stagger(48) });
   connectedStop = () => {
-    window.clearTimeout(startTravel);
-    window.removeEventListener("resize", onResize);
     timeline.pause();
-    travel.pause();
-    remove(root.querySelectorAll(".nv-connected-line, .nv-connected-vault, .nv-connected-slot, .nv-connected-pulse, .nv-connected-hub, .nv-connected-copy"));
+    remove(rows);
+    release(rows);
   };
 }
 

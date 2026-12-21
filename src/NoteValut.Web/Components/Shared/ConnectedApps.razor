@@ -10,140 +10,69 @@
             </div>
             <span>@CountLabel</span>
         </div>
-        <div class="nv-connected-stage">
-            <svg class="nv-connected-svg" viewBox="0 0 640 320" fill="none" preserveAspectRatio="none" aria-hidden="true">
-                <path class="nv-connected-line" d="M108 160 H220" />
-                @for (var i = 0; i < Apps.Length; i++)
-                {
-                    <path class="nv-connected-line @(i == 0 ? "is-main" : null)" d="M220 160 C320 160 320 40 500 40" />
-                }
-                <circle class="nv-connected-hub" r="5" cx="220" cy="160" />
-                <circle class="nv-connected-pulse" r="3.5" cx="108" cy="160" />
-            </svg>
-            <div class="nv-connected-vault" aria-hidden="true">
-                <span class="nv-connected-mark">
-                    <Icon Name="vault" />
-                </span>
-                <span>@L["apps.vault"]</span>
-            </div>
-            <div class="nv-connected-rail">
-                @for (var i = 0; i < Apps.Length; i++)
-                {
-                    var app = Apps[i];
-                    var state = State(app.Id);
-                    <button type="button"
-                            class="nv-connected-slot @(state.Linked == true ? "is-linked" : null) @(state.Linked == true && state.OnDash ? "is-on" : null) @(selectedId == app.Id ? "is-picked" : null)"
-                            data-app="@app.Id"
-                            style="--slot: @i"
-                            aria-pressed="@(selectedId == app.Id)"
-                            aria-label="@L.T("apps.selectApp", L[app.NameKey])"
-                            @onclick="() => Select(app.Id)">
-                        <span class="nv-connected-socket"><span class="nv-hn-mark @app.MarkClass">@app.Mark</span></span>
-                        <span class="nv-connected-slot-copy">
-                            <span>@L[app.NameKey]</span>
-                            <small>@SlotState(state)</small>
-                        </span>
-                    </button>
-                }
-            </div>
-        </div>
 
-        @if (Ready)
+        @if (!Ready)
         {
-            var selected = Apps.First(app => app.Id == selectedId);
-            var selectedState = State(selected.Id);
-            <div class="nv-wire-focus @selected.PlaceClass @(selectedState.Linked == true && selectedState.OnDash ? "is-on" : null) @(selectedState.Linked == false ? "is-off" : null)">
-                <span class="nv-hn-place-mark @selected.MarkClass" aria-hidden="true">@selected.Mark</span>
-                <div class="nv-wire-focus-copy">
-                    <p class="nv-kicker">@L[selected.KickerKey]</p>
-                    <h3>@L[selected.NameKey]</h3>
-                    <p>@PlaceLead(selected, selectedState)</p>
-                </div>
-                <div class="nv-hn-place-actions">
-                    @if (selectedState.Linked == false)
+            <p class="nv-home-empty">@L["apps.pending"]</p>
+        }
+        else
+        {
+            <div class="nv-wire-board" role="list" aria-label="@L["apps.switchboard"]">
+                <div class="nv-wire-filters" role="group" aria-label="@L["apps.filter"]">
+                    @foreach (var item in Filters)
                     {
-                        <button type="button" class="nv-btn" @onclick="() => Connect(selected.Id)">@L["apps.connect"]</button>
-                    }
-                    else if (selectedState.Linked == true && selectedState.OnDash)
-                    {
-                        <a class="nv-btn" href="/dashboard">@L["apps.openDash"]</a>
-                        <button type="button" class="nv-ghost" @onclick="() => Remove(selected.Id)">@L["apps.removeDash"]</button>
-                        <button type="button" class="nv-ghost" @onclick="() => Disconnect(selected)">@L["apps.disconnect"]</button>
-                    }
-                    else if (selectedState.Linked == true)
-                    {
-                        <button type="button" class="nv-btn" @onclick="() => Add(selected.Id)">@L["apps.addDash"]</button>
-                        <button type="button" class="nv-ghost" @onclick="() => Disconnect(selected)">@L["apps.disconnect"]</button>
+                        <button type="button" class="nv-chip @(filter == item ? "hot" : null)" @onclick="() => filter = item">@L[$"apps.filter.{item}"]</button>
                     }
                 </div>
+                @foreach (var app in VisibleApps)
+                {
+                    var state = State(app.Id);
+                    <article class="nv-wire-row nv-wire-place @app.PlaceClass @(selectedId == app.Id ? "is-picked" : null) @(state.Linked == true && state.OnDash ? "is-on" : null) @(state.Linked == false ? "is-off" : null)"
+                             role="listitem">
+                        <button type="button" class="nv-wire-pick" @onclick="() => Select(app.Id)" aria-pressed="@(selectedId == app.Id)">
+                            <span class="nv-hn-place-mark @app.MarkClass" aria-hidden="true">@app.Mark</span>
+                            <span class="nv-wire-pick-copy">
+                                <span class="nv-hn-place-meta">
+                                    <span class="nv-kicker">@L[app.KickerKey]</span>
+                                    @if (state.Linked == true)
+                                    {
+                                        <span class="nv-hn-place-state">@(state.OnDash ? L["apps.onDash"] : L["apps.live"])</span>
+                                    }
+                                    else if (state.Linked == false)
+                                    {
+                                        <span class="nv-hn-place-state is-off">@L["apps.unlinked"]</span>
+                                    }
+                                </span>
+                                <strong>@L[app.NameKey]</strong>
+                                <span class="nv-wire-lead">@PlaceLead(app, state)</span>
+                            </span>
+                        </button>
+                        <div class="nv-hn-place-actions">
+                            @if (state.Linked == false)
+                            {
+                                <button type="button" class="nv-btn" @onclick="() => Connect(app.Id)">@L["apps.connect"]</button>
+                            }
+                            else if (state.Linked == true && state.OnDash)
+                            {
+                                <a class="nv-btn" href="/dashboard">@L["apps.openDash"]</a>
+                                <button type="button" class="nv-ghost" @onclick="() => Remove(app.Id)">@L["apps.removeDash"]</button>
+                                <button type="button" class="nv-ghost" @onclick="() => Disconnect(app)">@L["apps.disconnect"]</button>
+                            }
+                            else if (state.Linked == true)
+                            {
+                                <button type="button" class="nv-btn" @onclick="() => Add(app.Id)">@L["apps.addDash"]</button>
+                                <button type="button" class="nv-ghost" @onclick="() => Disconnect(app)">@L["apps.disconnect"]</button>
+                            }
+                        </div>
+                    </article>
+                }
+                @if (!VisibleApps.Any())
+                {
+                    <p class="nv-home-empty">@L["apps.filterEmpty"]</p>
+                }
             </div>
         }
     </div>
-
-    @if (Ready)
-    {
-        <div class="nv-wire-board" role="list" aria-label="@L["apps.switchboard"]">
-            <div class="nv-wire-board-head">
-                <p class="nv-kicker">@L["apps.switchboard"]</p>
-                <span>@L.T("apps.linkedCount", LinkedCount)</span>
-            </div>
-            <div class="nv-wire-filters" role="group" aria-label="@L["apps.filter"]">
-                @foreach (var item in Filters)
-                {
-                    <button type="button" class="nv-chip @(filter == item ? "hot" : null)" @onclick="() => filter = item">@L[$"apps.filter.{item}"]</button>
-                }
-            </div>
-            @foreach (var app in VisibleApps)
-            {
-                var state = State(app.Id);
-                <article class="nv-wire-row nv-wire-place @app.PlaceClass @(selectedId == app.Id ? "is-picked" : null) @(state.Linked == true && state.OnDash ? "is-on" : null) @(state.Linked == false ? "is-off" : null)"
-                         role="listitem">
-                    <button type="button" class="nv-wire-pick" @onclick="() => Select(app.Id)" aria-pressed="@(selectedId == app.Id)">
-                        <span class="nv-hn-place-mark @app.MarkClass" aria-hidden="true">@app.Mark</span>
-                        <span class="nv-wire-pick-copy">
-                            <span class="nv-hn-place-meta">
-                                <span class="nv-kicker">@L[app.KickerKey]</span>
-                                @if (state.Linked == true)
-                                {
-                                    <span class="nv-hn-place-state">@(state.OnDash ? L["apps.onDash"] : L["apps.live"])</span>
-                                }
-                                else if (state.Linked == false)
-                                {
-                                    <span class="nv-hn-place-state is-off">@L["apps.unlinked"]</span>
-                                }
-                            </span>
-                            <strong>@L[app.NameKey]</strong>
-                            @if (selectedId == app.Id)
-                            {
-                                <span class="nv-wire-lead">@PlaceLead(app, state)</span>
-                            }
-                        </span>
-                    </button>
-                    <div class="nv-hn-place-actions">
-                        @if (state.Linked == false)
-                        {
-                            <button type="button" class="nv-btn" @onclick="() => Connect(app.Id)">@L["apps.connect"]</button>
-                        }
-                        else if (state.Linked == true && state.OnDash)
-                        {
-                            <a href="/dashboard">@L["apps.openDash"]</a>
-                            <button type="button" class="nv-ghost" @onclick="() => Remove(app.Id)">@L["apps.removeDash"]</button>
-                            <button type="button" class="nv-ghost" @onclick="() => Disconnect(app)">@L["apps.disconnect"]</button>
-                        }
-                        else if (state.Linked == true)
-                        {
-                            <button type="button" class="nv-btn" @onclick="() => Add(app.Id)">@L["apps.addDash"]</button>
-                            <button type="button" class="nv-ghost" @onclick="() => Disconnect(app)">@L["apps.disconnect"]</button>
-                        }
-                    </div>
-                </article>
-            }
-            @if (!VisibleApps.Any())
-            {
-                <p class="nv-home-empty">@L["apps.filterEmpty"]</p>
-            }
-        </div>
-    }
 </section>
 
 @code {
@@ -161,6 +90,7 @@
     private static readonly string[] Filters = ["all", "dash", "off"];
 
     private bool started;
+    private bool motioned;
     private string selectedId = "hn";
     private string filter = "all";
     private readonly Dictionary<string, AppState> states = Apps.ToDictionary(app => app.Id, _ => new AppState());
@@ -189,41 +119,60 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || started)
+        if (firstRender && !started)
+        {
+            started = true;
+            try
+            {
+                foreach (var app in Apps)
+                {
+                    var linked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", app.Id);
+                    states[app.Id] = new AppState
+                    {
+                        Linked = linked,
+                        OnDash = linked && await JS.InvokeAsync<bool>("noteValut.hasDashWidget", app.Id)
+                    };
+                }
+
+                selectedId = Apps.FirstOrDefault(app => states[app.Id].Linked == true)?.Id ?? "hn";
+                StateHasChanged();
+            }
+            catch (JSDisconnectedException)
+            {
+                FallbackLinked();
+            }
+            catch (JSException)
+            {
+                FallbackLinked();
+                StateHasChanged();
+            }
+            catch (InvalidOperationException)
+            {
+                FallbackLinked();
+                StateHasChanged();
+            }
+
+            return;
+        }
+
+        if (!Ready || motioned)
         {
             return;
         }
 
-        started = true;
+        motioned = true;
         try
         {
-            foreach (var app in Apps)
-            {
-                var linked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", app.Id);
-                states[app.Id] = new AppState
-                {
-                    Linked = linked,
-                    OnDash = linked && await JS.InvokeAsync<bool>("noteValut.hasDashWidget", app.Id)
-                };
-            }
-
-            selectedId = Apps.FirstOrDefault(app => states[app.Id].Linked == true)?.Id ?? "hn";
             await JS.InvokeVoidAsync("noteValutMotion.connectedApps");
-            StateHasChanged();
         }
         catch (JSDisconnectedException)
         {
-            FallbackLinked();
         }
         catch (JSException)
         {
-            FallbackLinked();
-            StateHasChanged();
         }
         catch (InvalidOperationException)
         {
-            FallbackLinked();
-            StateHasChanged();
         }
     }
 
@@ -248,12 +197,6 @@
 
     private void Select(string id) => selectedId = id;
 
-    private string SlotState(AppState state) => state.Linked is null
-        ? L["apps.pending"]
-        : state.Linked == true
-            ? state.OnDash ? L["apps.onDash"] : L["apps.live"]
-            : L["apps.unlinked"];
-
     private string PlaceLead(AppDef app, AppState state) => state.Linked is null
         ? L["apps.pending"]
         : state.Linked == false
@@ -276,7 +219,6 @@
         states[id] = new AppState { Linked = true, OnDash = true };
         selectedId = id;
         filter = "all";
-        await Replay();
         await UiToast.Success(JS, L.T("toast.appConnected", L[NameKey(id)]), L["toast.appConnectedDetail"]);
     }
 
@@ -302,7 +244,6 @@
             selectedId = Apps.FirstOrDefault(item => states[item.Id].Linked == true)?.Id ?? app.Id;
         }
 
-        await Replay();
         await UiToast.Info(JS, L.T("toast.appDisconnected", L[app.NameKey]), L["toast.appDisconnectedDetail"]);
     }
 
@@ -327,20 +268,6 @@
     }
 
     private string NameKey(string id) => Apps.First(app => app.Id == id).NameKey;
-
-    private async Task Replay()
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("noteValutMotion.connectedApps");
-        }
-        catch (JSDisconnectedException)
-        {
-        }
-        catch (JSException)
-        {
-        }
-    }
 
     private sealed record AppDef(
         string Id,
