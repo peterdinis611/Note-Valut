@@ -1,0 +1,55 @@
+using NoteValut.Infrastructure.Services;
+
+namespace NoteValut.Infrastructure.Tests;
+
+public class NoteHtmlSanitizerTests
+{
+    [Fact]
+    public void Blank_html_becomes_an_empty_paragraph()
+    {
+        Assert.Equal("<p></p>", NoteHtmlSanitizer.Clean("  "));
+    }
+
+    [Fact]
+    public void Safe_formatting_is_kept()
+    {
+        var clean = NoteHtmlSanitizer.Clean("<p>Hello <strong>vault</strong></p>");
+        Assert.Contains("<strong>vault</strong>", clean);
+        Assert.Contains("Hello", clean);
+    }
+
+    [Fact]
+    public void Scripts_and_event_handlers_are_removed()
+    {
+        var clean = NoteHtmlSanitizer.Clean("""<p onclick="alert(1)">Hi</p><script>alert(1)</script><img src="https://example.com/a.png" onerror="alert(1)">""");
+        Assert.DoesNotContain("script", clean, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onclick", clean, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("onerror", clean, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Hi", clean);
+    }
+
+    [Fact]
+    public void Javascript_links_are_removed()
+    {
+        var clean = NoteHtmlSanitizer.Clean("""<p><a href="javascript:alert(1)">click</a></p>""");
+        Assert.DoesNotContain("javascript:", clean, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("click", clean);
+    }
+
+    [Fact]
+    public void File_images_and_https_images_are_kept()
+    {
+        var id = Guid.NewGuid();
+        var clean = NoteHtmlSanitizer.Clean($"""<p><img src="/api/files/{id}" alt="shot"><img src="https://cdn.example/a.png" alt="cdn"></p>""");
+        Assert.Contains($"/api/files/{id}", clean);
+        Assert.Contains("https://cdn.example/a.png", clean);
+    }
+
+    [Fact]
+    public void Unsafe_image_sources_are_stripped()
+    {
+        var clean = NoteHtmlSanitizer.Clean("""<p><img src="javascript:alert(1)" alt="x"><img src="data:text/html,hi" alt="y"></p>""");
+        Assert.DoesNotContain("javascript:", clean, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("data:text/html", clean, StringComparison.OrdinalIgnoreCase);
+    }
+}

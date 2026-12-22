@@ -42,4 +42,28 @@ public class NoteHtmlTests
             new SaveNoteRequest("Page", null, [], new string('a', PlannerRules.NoteContentMax + 1)));
         Assert.Contains($"A page can be at most {PlannerRules.NoteContentMax} characters.", ValidationMessages.From(result));
     }
+
+    [Fact]
+    public void Blank_content_falls_back_to_blocks()
+    {
+        var html = NoteHtml.Resolve("  ",
+        [
+            new NoteBlock { Kind = NoteBlockKind.Paragraph, Text = "Keep me", SortOrder = 0 }
+        ]);
+        Assert.Equal("<p>Keep me</p>", html);
+    }
+
+    [Fact]
+    public void Preview_uses_fallback_and_clips()
+    {
+        Assert.Equal("Untitled page", NoteHtml.Preview("<p></p>", "Untitled page"));
+        var preview = NoteHtml.Preview("<p>" + new string('a', 20) + "</p>", max: 8);
+        Assert.Equal("aaaaaaaa…", preview);
+    }
+
+    [Fact]
+    public void Empty_blocks_render_an_empty_paragraph()
+    {
+        Assert.Equal("<p></p>", NoteHtml.FromBlocks([]));
+    }
 }

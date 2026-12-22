@@ -40,6 +40,30 @@ public class WidgetPackageTests
         Assert.Contains("unsafe path", error.Message);
     }
 
+    [Fact]
+    public void Zip_rejects_disallowed_files()
+    {
+        using var zip = Zip(("widget.exe", "nope"));
+        var error = Assert.Throws<ValidationException>(() => WidgetPackage.Unpack(zip));
+        Assert.Contains(".js, .css, .html, and .json", error.Message);
+    }
+
+    [Fact]
+    public void Zip_needs_script_or_html()
+    {
+        using var zip = Zip(("widget.css", "p { color: red; }"));
+        var error = Assert.Throws<ValidationException>(() => WidgetPackage.Unpack(zip));
+        Assert.Contains(".js or .html", error.Message);
+    }
+
+    [Fact]
+    public void Zip_rejects_script_tags_in_source()
+    {
+        using var zip = Zip(("widget.js", "function render() { return '<script>alert(1)</script>'; }"));
+        var error = Assert.Throws<ValidationException>(() => WidgetPackage.Unpack(zip));
+        Assert.Contains("script tag", error.Message);
+    }
+
     private static MemoryStream Zip(params (string Name, string Body)[] files)
     {
         var stream = new MemoryStream();

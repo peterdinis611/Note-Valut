@@ -30,4 +30,12 @@ public class TaskTransitionsTests
     {
         Assert.True(TaskTransitions.CanMove(WorkStatus.Done, WorkStatus.Done));
     }
+
+    [Fact]
+    public void Todo_can_jump_to_done()
+    {
+        var task = new PlannerTask { Title = "Ship", Status = WorkStatus.Todo };
+        TaskTransitions.Move(task, WorkStatus.Done);
+        Assert.Equal(WorkStatus.Done, task.Status);
+    }
 }

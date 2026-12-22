@@ -8,5 +8,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NoteValut.Domain.Tests/NoteValut.Domain.Tests.csproj" />
+    <Project Path="tests/NoteValut.Infrastructure.Tests/NoteValut.Infrastructure.Tests.csproj" />
+    <Project Path="tests/NoteValut.Web.Tests/NoteValut.Web.Tests.csproj" />
   </Folder>
 </Solution>

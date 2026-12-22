@@ -45,4 +45,19 @@ public class RecurrenceRulesTests
         var days = RecurrenceRules.OccurrencesInRange(habit, new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 27));
         Assert.Equal([new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 21)], days);
     }
+
+    [Fact]
+    public void Weekly_habit_without_weekday_never_occurs()
+    {
+        var habit = new Habit { Recurrence = RecurrenceKind.Weekly, IsActive = true };
+        Assert.False(RecurrenceRules.OccursOn(habit, new DateOnly(2026, 12, 21)));
+        Assert.Null(RecurrenceRules.NextOccurrence(habit, new DateOnly(2026, 12, 21)));
+    }
+
+    [Fact]
+    public void Backwards_range_is_empty()
+    {
+        var habit = new Habit { Recurrence = RecurrenceKind.Daily, IsActive = true };
+        Assert.Empty(RecurrenceRules.OccurrencesInRange(habit, new DateOnly(2026, 12, 22), new DateOnly(2026, 12, 21)));
+    }
 }

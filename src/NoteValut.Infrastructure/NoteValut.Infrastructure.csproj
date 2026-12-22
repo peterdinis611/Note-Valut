@@ -30,4 +30,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="NoteValut.Infrastructure.Tests" />
+  </ItemGroup>
+
 </Project>
