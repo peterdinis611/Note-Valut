@@ -1,0 +1,194 @@
+@using NoteValut.Application.Validation
+@inject ITagService Tags
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+
+@if (open)
+{
+    <div class="nv-palette nv-folder-layer" @onclick="Close">
+        <div class="nv-palette-card nv-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="nv-tag-title" @onclick:stopPropagation="true" @onkeydown="OnDialogKey">
+            <div class="nv-palette-head">
+                <strong id="nv-tag-title">@L["tag.title"]</strong>
+                <span class="nv-kicker">@L["common.esc"]</span>
+            </div>
+            <div class="nv-folder-body">
+                <p class="nv-folder-copy">@L["tag.copy"]</p>
+                <label class="nv-folder-field">
+                    <span>@L["tag.name"]</span>
+                    <input @ref="nameInput" class="nv-input" placeholder="@L["tag.placeholder"]" maxlength="40" autocomplete="off" disabled="@busy" value="@name" @oninput="OnName" @onkeydown="OnInputKey" />
+                </label>
+                <div class="nv-tag-swatches" role="radiogroup" aria-label="@L["tag.color"]">
+                    @foreach (var swatch in PlannerRules.TagColors)
+                    {
+                        <button type="button"
+                                class="nv-tag-swatch @(color == swatch ? "on" : null)"
+                                style="background:@swatch"
+                                role="radio"
+                                aria-checked="@(color == swatch ? "true" : "false")"
+                                aria-label="@swatch"
+                                disabled="@busy"
+                                @onclick="() => color = swatch"></button>
+                    }
+                </div>
+                <div class="nv-folder-meta">
+                    <span>@PlannerRules.RequireTagName(name).Length / 40</span>
+                    @if (!string.IsNullOrEmpty(error))
+                    {
+                        <p class="nv-error" role="alert">@error</p>
+                    }
+                </div>
+                <div class="nv-folder-actions">
+                    <button type="button" class="nv-ghost" disabled="@busy" @onclick="Close">@L["common.cancel"]</button>
+                    <button type="button" class="nv-btn" disabled="@busy" @onpointerdown="MarkPointer" @onclick="Submit">@(busy ? L["tag.creating"] : L["tag.create"])</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback<TagDto> OnCreated { get; set; }
+
+    private bool open;
+    private bool busy;
+    private bool focusPending;
+    private bool nameTouched;
+    private long pointerAt;
+    private string name = "";
+    private string color = PlannerRules.TagColors[0];
+    private string? error;
+    private ElementReference nameInput;
+
+    public async Task Open()
+    {
+        open = true;
+        busy = false;
+        name = "";
+        color = PlannerRules.TagColors[0];
+        error = null;
+        nameTouched = false;
+        pointerAt = 0;
+        focusPending = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var used = (await Tags.ListAsync(userId)).Select(tag => tag.Color).ToList();
+            color = PlannerRules.NormalizeTagColor(null, used);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusPending || !open)
+        {
+            return;
+        }
+
+        focusPending = false;
+        try
+        {
+            await nameInput.FocusAsync();
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private void OnName(ChangeEventArgs e)
+    {
+        name = e.Value?.ToString() ?? "";
+        nameTouched = true;
+        error = null;
+    }
+
+    private void OnDialogKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            Close();
+        }
+    }
+
+    private async Task OnInputKey(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter")
+        {
+            return;
+        }
+
+        await Submit();
+    }
+
+    private void MarkPointer()
+    {
+        pointerAt = Environment.TickCount64;
+    }
+
+    private void Close()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        open = false;
+        name = "";
+        error = null;
+    }
+
+    private async Task Submit()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        var trimmed = PlannerRules.RequireTagName(name);
+        if (trimmed.Length == 0)
+        {
+            var fromPointer = pointerAt != 0 && Environment.TickCount64 - pointerAt < 800;
+            // The Enter that opens the dialog can submit it before the user has typed.
+            if (!fromPointer && !nameTouched)
+            {
+                return;
+            }
+
+            error = L["tag.required"];
+            await UiToast.Error(JS, error);
+            focusPending = true;
+            return;
+        }
+
+        if (trimmed.Length > PlannerRules.TagNameMax)
+        {
+            error = L["tag.max"];
+            await UiToast.Error(JS, error);
+            return;
+        }
+
+        busy = true;
+        error = null;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await Tags.CreateAsync(userId, new CreateTagRequest(trimmed, color));
+            open = false;
+            name = "";
+            busy = false;
+            await UiToast.Success(JS, L["toast.tagCreated"], trimmed);
+            await OnCreated.InvokeAsync(created);
+        }
+        catch (Exception ex)
+        {
+            busy = false;
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+            focusPending = true;
+        }
+    }
+}

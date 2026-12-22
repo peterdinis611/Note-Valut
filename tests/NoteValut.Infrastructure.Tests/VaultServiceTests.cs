@@ -40,6 +40,36 @@ public class VaultServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Nested_pages_stay_with_their_parent_in_the_library()
+    {
+        using var scope = _host.Services.CreateScope();
+        var notes = scope.ServiceProvider.GetRequiredService<INoteService>();
+        var search = scope.ServiceProvider.GetRequiredService<ISearchService>();
+
+        var parent = await notes.CreateAsync("user-nest", new CreateNoteRequest("Meeting notes", null));
+        var child = await notes.CreateAsync("user-nest", new CreateNoteRequest("Untitled", null, parent.Id, "<p>Agenda saffron nest</p>"));
+        await notes.SaveAsync("user-nest", child.Id, new SaveNoteRequest("Untitled", null, [], "<p>Agenda saffron nest</p>"));
+
+        var library = await notes.ListPagedAsync("user-nest", new NoteQuery
+        {
+            RootsOnly = true,
+            IncludeDescendants = true,
+            Page = 1,
+            PageSize = 8
+        });
+
+        Assert.Equal(1, library.TotalCount);
+        Assert.Contains(library.Items, item => item.Id == parent.Id && item.ParentId is null);
+        var nested = Assert.Single(library.Items, item => item.Id == child.Id);
+        Assert.Equal(parent.Id, nested.ParentId);
+        Assert.Equal("Meeting notes", nested.ParentTitle);
+
+        var hits = await search.SearchAsync("user-nest", new SearchQuery { Term = "saffron nest", Limit = 12 });
+        var hit = Assert.Single(hits, item => item.Id == child.Id);
+        Assert.Equal("Meeting notes", hit.Detail);
+    }
+
+    [Fact]
     public async Task Notes_are_isolated_between_users()
     {
         using var scope = _host.Services.CreateScope();
@@ -66,6 +96,25 @@ public class VaultServiceTests : IAsyncLifetime
         Assert.NotNull(saved);
         Assert.Contains("Keep", saved.Content);
         Assert.DoesNotContain("script", saved.Content, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Tags_can_be_created_and_stay_with_their_owner()
+    {
+        using var scope = _host.Services.CreateScope();
+        var tags = scope.ServiceProvider.GetRequiredService<ITagService>();
+
+        var created = await tags.CreateAsync("user-tag", new CreateTagRequest("#Travel", "#3dba7a"));
+        Assert.Equal("Travel", created.Name);
+        Assert.Equal("#3dba7a", created.Color);
+
+        var listed = await tags.ListAsync("user-tag");
+        Assert.Contains(listed, tag => tag.Id == created.Id && tag.Name == "Travel");
+        Assert.DoesNotContain(await tags.ListAsync("user-b"), tag => tag.Id == created.Id);
+
+        var duplicate = await Assert.ThrowsAsync<ValidationException>(() =>
+            tags.CreateAsync("user-tag", new CreateTagRequest("travel")));
+        Assert.Contains("already exists", duplicate.Message);
     }
 
     [Fact]

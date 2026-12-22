@@ -223,12 +223,19 @@ else if (note is not null)
             @if (children.Count > 0)
             {
                 <div class="nv-page-nest">
+                    <div class="nv-page-nest-head">
+                        <span>@L["editor.subpages"]</span>
+                        <small>@children.Count</small>
+                    </div>
                     <div class="nv-page-nest-list">
                         @foreach (var child in children)
                         {
                             <a href="@($"/notes/{child.Id}")">
                                 <Icon Name="file-text" />
-                                <span>@child.Title</span>
+                                <span>
+                                    <strong>@child.Title</strong>
+                                    <em>@(string.IsNullOrWhiteSpace(child.Preview) ? L["common.emptyPage"] : child.Preview)</em>
+                                </span>
                             </a>
                         }
                     </div>
@@ -434,8 +441,8 @@ else if (note is not null)
             missing = note is null;
             files = note is null ? [] : (await FilesApi.ListAsync(userId, Id)).ToList();
             vaultPages = note is null ? [] : (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 80 })).ToList();
-            children = vaultPages.Where(n => n.ParentId == Id).OrderBy(n => n.Title).ToList();
-            ancestors = note is null ? [] : Ancestors(note.ParentId);
+            children = note is null ? [] : (await NotesApi.ListAsync(userId, new NoteQuery { ParentId = Id, Limit = 80 })).OrderBy(n => n.Title).ToList();
+            ancestors = note is null ? [] : await LoadAncestors(userId, note.ParentId);
             saveError = null;
         }
         catch (Exception ex)
@@ -858,19 +865,19 @@ else if (note is not null)
     private IEnumerable<NoteListItemDto> NestTargets =>
         vaultPages.Where(n => n.Id != Id && !IsUnder(n.Id, Id)).OrderBy(n => n.Title);
 
-    private List<NoteListItemDto> Ancestors(Guid? parentId)
+    private async Task<List<NoteListItemDto>> LoadAncestors(string userId, Guid? parentId)
     {
         var path = new List<NoteListItemDto>();
         var seen = new HashSet<Guid> { Id };
         while (parentId is { } id && seen.Add(id))
         {
-            var parent = vaultPages.FirstOrDefault(n => n.Id == id);
+            var parent = await NotesApi.GetAsync(userId, id);
             if (parent is null)
             {
                 break;
             }
 
-            path.Insert(0, parent);
+            path.Insert(0, new NoteListItemDto(parent.Id, parent.Title, parent.FolderId, parent.UpdatedAt, null, null, parent.ParentId));
             parentId = parent.ParentId;
         }
 
@@ -937,8 +944,8 @@ else if (note is not null)
 
             note = moved;
             vaultPages = (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 80 })).ToList();
-            children = vaultPages.Where(n => n.ParentId == Id).OrderBy(n => n.Title).ToList();
-            ancestors = Ancestors(note.ParentId);
+            children = (await NotesApi.ListAsync(userId, new NoteQuery { ParentId = Id, Limit = 80 })).OrderBy(n => n.Title).ToList();
+            ancestors = await LoadAncestors(userId, note.ParentId);
             await UiToast.Success(JS, L["toast.pageNested"]);
         }
         catch (Exception ex)

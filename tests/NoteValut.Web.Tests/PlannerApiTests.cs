@@ -80,6 +80,19 @@ public class PlannerApiTests : IClassFixture<NoteValutAppFactory>
     }
 
     [Fact]
+    public async Task Tags_can_be_created_and_listed()
+    {
+        var (client, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var created = await client.PostAsJsonAsync("/api/tags", new CreateTagRequest("Travel", "#3dba7a"));
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var tag = await created.Content.ReadFromJsonAsync<TagDto>();
+        Assert.Equal("Travel", tag?.Name);
+
+        var list = await client.GetFromJsonAsync<IReadOnlyList<TagDto>>("/api/tags");
+        Assert.Contains(list ?? [], item => item.Name == "Travel");
+    }
+
+    [Fact]
     public async Task Diagrams_can_be_created_and_listed()
     {
         var (client, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);

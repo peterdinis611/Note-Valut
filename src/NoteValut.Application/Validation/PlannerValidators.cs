@@ -166,6 +166,25 @@ public sealed class SaveNoteRequestValidator : AbstractValidator<SaveNoteRequest
     }
 }
 
+public sealed class CreateTagRequestValidator : AbstractValidator<CreateTagRequest>
+{
+    public CreateTagRequestValidator()
+    {
+        RuleFor(request => request.Name)
+            .Must(name => PlannerRules.RequireTagName(name).Length > 0)
+            .WithMessage("Tag name is required.")
+            .Must(name =>
+            {
+                var value = PlannerRules.RequireTagName(name);
+                return value.Length == 0 || value.Length <= PlannerRules.TagNameMax;
+            })
+            .WithMessage($"Tag name can be at most {PlannerRules.TagNameMax} characters.");
+        RuleFor(request => request.Color)
+            .Must(PlannerRules.TagColorIsValid)
+            .WithMessage("Tag color is not valid.");
+    }
+}
+
 public sealed class CreateFolderRequestValidator : AbstractValidator<CreateFolderRequest>
 {
     public CreateFolderRequestValidator()

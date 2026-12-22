@@ -9,6 +9,10 @@
             <span>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</span>
         </span>
         <span class="nv-note-meta">
+            @if (Depth > 0 && !string.IsNullOrWhiteSpace(note.ParentTitle))
+            {
+                <em>@L.T("notes.under", note.ParentTitle)</em>
+            }
             <small>@note.UpdatedAt.ToLocalTime().ToString("d MMM", L.Culture)</small>
         </span>
     </a>

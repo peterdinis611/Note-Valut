@@ -139,7 +139,8 @@ public sealed record NoteListItemDto(
     DateTimeOffset UpdatedAt,
     string? Preview,
     string? FolderName,
-    Guid? ParentId = null);
+    Guid? ParentId = null,
+    string? ParentTitle = null);
 
 public sealed record HabitTodayDto(
     Guid Id,
@@ -251,6 +252,8 @@ public sealed record SaveNoteBlockRequest(Guid? Id, NoteBlockKind Kind, string T
 public sealed record SaveNoteRequest(string Title, Guid? FolderId, IReadOnlyList<SaveNoteBlockRequest> Blocks, string? Content = null);
 
 public sealed record CreateFolderRequest(string Name, Guid? ParentId, FolderKind Kind);
+
+public sealed record CreateTagRequest(string Name, string? Color = null);
 
 public sealed record CaptureRequest(
     string Kind,

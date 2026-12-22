@@ -107,9 +107,15 @@
                 <div class="nv-list">
                     @foreach (var note in recent)
                     {
-                        <NavLink href="@($"/notes/{note.Id}")" class="nv-page" ActiveClass="active" @onclick="CloseNav" title="@note.Title">
+                        <NavLink href="@($"/notes/{note.Id}")" class="@RecentClass(note)" ActiveClass="active" @onclick="CloseNav" title="@RecentTitle(note)">
                             <Icon Name="file-text" Class="nv-ico" />
-                            <span class="nv-label">@note.Title</span>
+                            <span class="nv-page-copy">
+                                <span class="nv-label">@note.Title</span>
+                                @if (!string.IsNullOrWhiteSpace(note.ParentTitle))
+                                {
+                                    <span class="nv-page-under">@L.T("notes.under", note.ParentTitle)</span>
+                                }
+                            </span>
                         </NavLink>
                     }
                     @if (recent.Count == 0)
@@ -143,29 +149,33 @@
             </div>
         </div>
 
-        @if (tags.Count > 0)
-        {
-            <div class="nv-side-group">
-                <div class="nv-side-group-inner">
+        <div class="nv-side-group">
+            <div class="nv-side-group-inner">
+            <div class="nv-section-row">
                 <button class="nv-section" type="button" @onclick="() => tagsOpen = !tagsOpen" aria-expanded="@(tagsOpen ? "true" : "false")">
                     <span>@L["nav.tags"]</span>
                     <Icon Name="chevron-down" Class="@($"nv-chev {(tagsOpen ? "open" : null)}")" />
                 </button>
-                @if (tagsOpen)
-                {
-                    <div class="nv-list">
-                        @foreach (var tag in tags)
-                        {
-                            <NavLink href="@($"/tags/{tag.Id}")" class="nv-page" ActiveClass="active" @onclick="CloseNav" title="@tag.Name">
-                                <span class="nv-tagdot" style="background:@tag.Color"></span>
-                                <span class="nv-label">@tag.Name</span>
-                            </NavLink>
-                        }
-                    </div>
-                }
-                </div>
+                <button class="nv-iconbtn" type="button" @onclick="BeginTag" aria-label="@L["nav.newTag"]"><Icon Name="plus" /></button>
             </div>
-        }
+            @if (tagsOpen)
+            {
+                <div class="nv-list">
+                    @foreach (var tag in tags)
+                    {
+                        <NavLink href="@($"/tags/{tag.Id}")" class="nv-page" ActiveClass="active" @onclick="CloseNav" title="@tag.Name">
+                            <span class="nv-tagdot" style="background:@tag.Color"></span>
+                            <span class="nv-label">@tag.Name</span>
+                        </NavLink>
+                    }
+                    @if (tags.Count == 0)
+                    {
+                        <p class="nv-side-empty">@L["nav.noTags"]</p>
+                    }
+                </div>
+            }
+            </div>
+        </div>
         </div>
 
         <div class="nv-side-foot">
@@ -214,6 +224,7 @@
 </div>
 <QuickCapture OnCreated="ReloadSidebar" />
 <FolderDialog @ref="folderDialog" OnCreated="OnFolderCreated" />
+<TagDialog @ref="tagDialog" OnCreated="OnTagCreated" />
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
@@ -233,6 +244,12 @@
     private string workspaceName = "";
     private string Initial => string.IsNullOrWhiteSpace(workspaceName) ? "N" : workspaceName[..1].ToUpperInvariant();
     private List<NoteListItemDto> recent = [];
+
+    private static string RecentTitle(NoteListItemDto note) =>
+        string.IsNullOrWhiteSpace(note.ParentTitle) ? note.Title : $"{note.ParentTitle} / {note.Title}";
+
+    private static string RecentClass(NoteListItemDto note) =>
+        note.ParentId is null ? "nv-page" : "nv-page is-nested";
     private List<FolderDto> folders = [];
     private HashSet<Guid> openFolders = [];
     private HashSet<Guid> knownParents = [];
@@ -240,6 +257,7 @@
     private List<TagDto> tags = [];
     private DotNetObjectReference<AppShell>? self;
     private FolderDialog? folderDialog;
+    private TagDialog? tagDialog;
 
     protected override async Task OnInitializedAsync()
     {
@@ -368,6 +386,16 @@
         await JS.InvokeVoidAsync("noteValut.setSideCollapsed", collapsed);
     }
 
+    private async Task BeginTag()
+    {
+        navOpen = false;
+        tagsOpen = true;
+        if (tagDialog is not null)
+        {
+            await tagDialog.Open();
+        }
+    }
+
     private async Task BeginFolder(Guid? parentId = null)
     {
         navOpen = false;
@@ -419,6 +447,13 @@
         await ReloadSidebar();
         CloseNav();
         Nav.NavigateTo($"/folders/{created.Id}");
+    }
+
+    private async Task OnTagCreated(TagDto created)
+    {
+        await ReloadSidebar();
+        CloseNav();
+        Nav.NavigateTo($"/tags/{created.Id}");
     }
 
     private string CrumbFor(string path)

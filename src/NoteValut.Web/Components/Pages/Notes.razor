@@ -61,23 +61,23 @@
     else
     {
         <div class="nv-notes-list">
-            @foreach (var note in Visible)
+            @foreach (var row in Visible)
             {
-                <div class="nv-note-item">
-                    <a class="nv-note-row" href="@($"/notes/{note.Id}")">
+                <div class="nv-note-item @(row.Depth > 0 ? "is-child" : null)" style="--nv-depth:@row.Depth">
+                    <a class="nv-note-row" href="@($"/notes/{row.Note.Id}")">
                         <span class="nv-note-mark" aria-hidden="true">
                             <Icon Name="file-text" />
                         </span>
                         <span class="nv-note-copy">
-                            <strong>@note.Title</strong>
-                            <span>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</span>
+                            <strong>@row.Note.Title</strong>
+                            <span>@(string.IsNullOrWhiteSpace(row.Note.Preview) ? L["common.emptyPage"] : row.Note.Preview)</span>
                         </span>
                         <span class="nv-note-meta">
-                            <em>@NotePlace(note)</em>
-                            <small>@When(note.UpdatedAt)</small>
+                            <em>@NotePlace(row.Note)</em>
+                            <small>@When(row.Note.UpdatedAt)</small>
                         </span>
                     </a>
-                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(note)" aria-label="@L.T("notes.delete", note.Title)">
+                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(row.Note)" aria-label="@L.T("notes.delete", row.Note.Title)">
                         <Icon Name="trash-2" />
                     </button>
                 </div>
@@ -104,15 +104,29 @@
     private int totalCount;
     private int searchSeq;
 
-    private List<NoteListItemDto> Visible => notes;
+    private bool Searching => !string.IsNullOrWhiteSpace(search);
+    private bool tree = true;
+
+    private List<NoteRow> Visible => tree ? Nest(null, 0) : notes.Select(note => new NoteRow(note, 0)).ToList();
 
     private NoteQuery CurrentQuery => new()
     {
-        Search = string.IsNullOrWhiteSpace(search) ? null : search,
+        Search = Searching ? search : null,
         FolderId = folderId is { } id && id != Guid.Empty ? id : null,
         UnfiledOnly = folderId == Guid.Empty,
+        RootsOnly = !Searching,
+        IncludeDescendants = !Searching,
         Page = page,
         PageSize = 8
+    };
+
+    private NoteQuery CountQuery => new()
+    {
+        Search = Searching ? search : null,
+        FolderId = folderId is { } id && id != Guid.Empty ? id : null,
+        UnfiledOnly = folderId == Guid.Empty,
+        Page = 1,
+        PageSize = 1
     };
 
     private string Lead => loading
@@ -169,7 +183,10 @@
             notes = result.Items.ToList();
             page = result.Page;
             totalPages = Math.Max(1, result.TotalPages);
-            totalCount = result.TotalCount;
+            tree = !Searching;
+            totalCount = Searching
+                ? result.TotalCount
+                : (await NotesApi.ListPagedAsync(userId, CountQuery)).TotalCount;
             error = null;
         }
         catch (Exception ex)
@@ -301,7 +318,7 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var removed = await NotesApi.DeleteAllAsync(userId, CurrentQuery);
+            var removed = await NotesApi.DeleteAllAsync(userId, CountQuery);
             await UiToast.Success(JS, removed == 1 ? L["toast.pageDeleted"] : L.T("toast.pagesDeleted", removed));
             page = 1;
             await Load();
@@ -337,9 +354,30 @@
         return string.Join(" / ", names);
     }
 
+    private List<NoteRow> Nest(Guid? parentId, int depth)
+    {
+        var ids = notes.Select(n => n.Id).ToHashSet();
+        var rows = new List<NoteRow>();
+        foreach (var note in notes
+            .Where(n => parentId is null
+                ? n.ParentId is null || !ids.Contains(n.ParentId.Value)
+                : n.ParentId == parentId)
+            .OrderByDescending(n => n.UpdatedAt))
+        {
+            rows.Add(new NoteRow(note, depth));
+            rows.AddRange(Nest(note.Id, depth + 1));
+        }
+
+        return rows;
+    }
+
     private string NotePlace(NoteListItemDto note)
     {
-        var folder = note.FolderName ?? L["common.unfiled"];
+        if (!string.IsNullOrWhiteSpace(note.ParentTitle))
+        {
+            return L.T("notes.under", note.ParentTitle);
+        }
+
         if (note.ParentId is { } parentId)
         {
             var parent = notes.FirstOrDefault(n => n.Id == parentId);
@@ -349,8 +387,10 @@
             }
         }
 
-        return folder;
+        return note.FolderName ?? L["common.unfiled"];
     }
+
+    private sealed record NoteRow(NoteListItemDto Note, int Depth);
 
     private string When(DateTimeOffset value)
     {

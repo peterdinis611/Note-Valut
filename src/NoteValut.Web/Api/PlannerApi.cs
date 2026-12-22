@@ -40,6 +40,9 @@ public static class PlannerApi
         api.MapGet("/tags", async (ICurrentUser user, ITagService tags) =>
             Results.Ok(await tags.ListAsync(user.UserId)));
 
+        api.MapPost("/tags", async (ICurrentUser user, ITagService tags, CreateTagRequest request) =>
+            Results.Ok(await tags.CreateAsync(user.UserId, request)));
+
         api.MapPost("/events", async (ICurrentUser user, IEventService events, CreateEventRequest request) =>
             Results.Ok(await events.CreateAsync(user.UserId, request)));
 

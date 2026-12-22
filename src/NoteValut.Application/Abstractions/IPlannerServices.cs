@@ -131,6 +131,7 @@ public interface IFolderService
 public interface ITagService
 {
     Task<IReadOnlyList<TagDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<TagDto> CreateAsync(string userId, CreateTagRequest request, CancellationToken ct = default);
 }
 
 public interface IHabitService

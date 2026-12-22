@@ -27,6 +27,64 @@ public static class PlannerRules
 
     public static string RequireFolderName(string? name) => name?.Trim() ?? "";
 
+    public static readonly string[] TagColors =
+    [
+        "#5b8def",
+        "#3dba7a",
+        "#9a3412",
+        "#c27a3a",
+        "#0f7b6c",
+        "#8a4b2f",
+        "#2eaadc"
+    ];
+
+    public static string RequireTagName(string? name)
+    {
+        var trimmed = name?.Trim() ?? "";
+        return trimmed.StartsWith('#') ? trimmed[1..].Trim() : trimmed;
+    }
+
+    public static bool TagColorIsValid(string? color)
+    {
+        if (string.IsNullOrWhiteSpace(color))
+        {
+            return true;
+        }
+
+        var value = color.Trim();
+        if (value.Length is not (4 or 7) || value[0] != '#')
+        {
+            return false;
+        }
+
+        for (var i = 1; i < value.Length; i++)
+        {
+            if (!Uri.IsHexDigit(value[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static string NormalizeTagColor(string? color, IReadOnlyCollection<string> used)
+    {
+        if (!string.IsNullOrWhiteSpace(color))
+        {
+            var value = color.Trim();
+            if (value.Length == 4)
+            {
+                return $"#{value[1]}{value[1]}{value[2]}{value[2]}{value[3]}{value[3]}".ToLowerInvariant();
+            }
+
+            return value.ToLowerInvariant();
+        }
+
+        var taken = used.Select(item => item.Trim().ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
+        return TagColors.FirstOrDefault(item => !taken.Contains(item)) ?? TagColors[used.Count % TagColors.Length];
+    }
+
     public static string NoteTitle(string? title) =>
         string.IsNullOrWhiteSpace(title) ? "Untitled" : title.Trim();
 

@@ -240,13 +240,57 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             ? []
             : await db.Notes.AsNoTracking().Include(n => n.Folder).Where(n => ids.Contains(n.Id)).ToListAsync(ct);
         var byId = notes.ToDictionary(n => n.Id);
+        var listed = ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
+        if (query.IncludeDescendants && listed.Count > 0)
+        {
+            listed.AddRange(await LoadDescendantsAsync(userId, listed.Select(n => n.Id).ToList(), ct));
+        }
+
         return new PagedResult<NoteListItemDto>
         {
-            Items = ids.Where(byId.ContainsKey).Select(id => ToListItem(byId[id])).ToList(),
+            Items = await MapListedAsync(userId, listed, ct),
             Page = page,
             PageSize = size,
             TotalCount = total
         };
+    }
+
+    private async Task<List<Note>> LoadDescendantsAsync(string userId, List<Guid> rootIds, CancellationToken ct)
+    {
+        var found = new List<Note>();
+        var seen = rootIds.ToHashSet();
+        var frontier = rootIds;
+        while (frontier.Count > 0)
+        {
+            var children = await db.Notes.AsNoTracking()
+                .Include(n => n.Folder)
+                .Where(n => n.UserId == userId && n.ParentId != null && frontier.Contains(n.ParentId.Value))
+                .ToListAsync(ct);
+            frontier = [];
+            foreach (var child in children)
+            {
+                if (!seen.Add(child.Id))
+                {
+                    continue;
+                }
+
+                found.Add(child);
+                frontier.Add(child.Id);
+            }
+        }
+
+        return found;
+    }
+
+    private async Task<List<NoteListItemDto>> MapListedAsync(string userId, IReadOnlyList<Note> notes, CancellationToken ct)
+    {
+        var parentIds = notes.Where(n => n.ParentId is not null).Select(n => n.ParentId!.Value).Distinct().ToList();
+        var titles = parentIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Notes.AsNoTracking()
+                .Where(n => n.UserId == userId && parentIds.Contains(n.Id))
+                .ToDictionaryAsync(n => n.Id, n => n.Title, ct);
+        return notes.Select(n => ToListItem(n, n.ParentId is { } parentId && titles.TryGetValue(parentId, out var title) ? title : null)).ToList();
     }
 
     private IQueryable<Note> ListedQuery(string userId, NoteQuery query)
@@ -281,14 +325,15 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         return q;
     }
 
-    private static NoteListItemDto ToListItem(Note n) => new(
+    private static NoteListItemDto ToListItem(Note n, string? parentTitle = null) => new(
         n.Id,
         n.Title,
         n.FolderId,
         n.UpdatedAt,
         NoteHtml.Preview(n.Content),
         n.Folder?.Name,
-        n.ParentId);
+        n.ParentId,
+        parentTitle);
 
     private async Task<List<Note>> MatchAsync(string userId, NoteQuery query, CancellationToken ct)
     {
@@ -608,7 +653,7 @@ public sealed class FolderService(NoteValutDbContext db, RequestGuard validation
     }
 }
 
-public sealed class TagService(NoteValutDbContext db) : ITagService
+public sealed class TagService(NoteValutDbContext db, RequestGuard validation) : ITagService
 {
     public async Task<IReadOnlyList<TagDto>> ListAsync(string userId, CancellationToken ct = default)
     {
@@ -617,6 +662,33 @@ public sealed class TagService(NoteValutDbContext db) : ITagService
             .OrderBy(t => t.Name)
             .Select(t => new TagDto(t.Id, t.Name, t.Color))
             .ToListAsync(ct);
+    }
+
+    public async Task<TagDto> CreateAsync(string userId, CreateTagRequest request, CancellationToken ct = default)
+    {
+        validation.Check(request);
+        var name = PlannerRules.RequireTagName(request.Name);
+        var taken = await db.Tags.AnyAsync(
+            t => t.UserId == userId && t.Name.ToLower() == name.ToLower(),
+            ct);
+        if (taken)
+        {
+            throw new ValidationException("A tag with that name already exists.");
+        }
+
+        var used = await db.Tags.AsNoTracking()
+            .Where(t => t.UserId == userId)
+            .Select(t => t.Color)
+            .ToListAsync(ct);
+        var tag = new Tag
+        {
+            UserId = userId,
+            Name = name,
+            Color = PlannerRules.NormalizeTagColor(request.Color, used)
+        };
+        db.Tags.Add(tag);
+        await db.SaveChangesAsync(ct);
+        return new TagDto(tag.Id, tag.Name, tag.Color);
     }
 }
 
@@ -697,8 +769,9 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Where(n => n.UserId == userId && EF.Functions.Like(n.SearchText, like, "\\"))
             .OrderBy(n => n.Title)
             .Take(limit)
-            .Select(n => new SearchHitDto("note", n.Id, n.Title, NoteHtml.Preview(n.Content)))
+            .Select(n => new { n.Id, n.Title, n.Content, n.ParentId })
             .ToListAsync(ct);
+        var noteHits = await MapNoteHitsAsync(userId, notes.Select(n => (n.Id, n.Title, (string?)n.Content, n.ParentId)).ToList(), ct);
 
         var diagrams = await db.Diagrams.AsNoTracking()
             .Where(d => d.UserId == userId && EF.Functions.Like(d.Title, like, "\\"))
@@ -729,7 +802,7 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Take(limit)
             .ToList();
 
-        return tasks.Concat(events).Concat(notes).Concat(diagramHits).Concat(templateHits).Take(limit).ToList();
+        return tasks.Concat(events).Concat(noteHits).Concat(diagramHits).Concat(templateHits).Take(limit).ToList();
     }
 
     public async Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, string? language = null, CancellationToken ct = default)
@@ -747,13 +820,22 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
 
         var notes = await db.Notes.AsNoTracking()
             .Where(n => n.UserId == userId)
-            .Select(n => new { n.Id, n.Title, n.Content, n.SearchText })
+            .Select(n => new { n.Id, n.Title, n.Content, n.SearchText, n.ParentId })
             .ToListAsync(ct);
+        var parentIds = notes.Where(n => n.ParentId is not null).Select(n => n.ParentId!.Value).Distinct().ToList();
+        var parentTitles = parentIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Notes.AsNoTracking()
+                .Where(n => n.UserId == userId && parentIds.Contains(n.Id))
+                .ToDictionaryAsync(n => n.Id, n => n.Title, ct);
 
         var noteItems = notes.Select(n =>
         {
             var preview = NoteHtml.Preview(n.Content);
-            return new SearchCatalogItemDto("note", n.Id, n.Title, preview, SearchIndex.Clip(n.SearchText));
+            var detail = n.ParentId is { } parentId && parentTitles.TryGetValue(parentId, out var parentTitle)
+                ? parentTitle
+                : preview;
+            return new SearchCatalogItemDto("note", n.Id, n.Title, detail, SearchIndex.Clip(n.SearchText));
         });
 
         var diagrams = await db.Diagrams.AsNoTracking()
@@ -771,6 +853,27 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Concat(customTemplates.Select(t => new SearchCatalogItemDto("template", t.Id, t.Title, t.Summary, SearchIndex.Clip(t.SearchText))));
 
         return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).Concat(templateItems).ToList();
+    }
+
+    private async Task<List<SearchHitDto>> MapNoteHitsAsync(
+        string userId,
+        IReadOnlyList<(Guid Id, string Title, string? Content, Guid? ParentId)> notes,
+        CancellationToken ct)
+    {
+        var parentIds = notes.Where(n => n.ParentId is not null).Select(n => n.ParentId!.Value).Distinct().ToList();
+        var parentTitles = parentIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Notes.AsNoTracking()
+                .Where(n => n.UserId == userId && parentIds.Contains(n.Id))
+                .ToDictionaryAsync(n => n.Id, n => n.Title, ct);
+        return notes.Select(n =>
+        {
+            var preview = NoteHtml.Preview(n.Content);
+            var detail = n.ParentId is { } parentId && parentTitles.TryGetValue(parentId, out var parentTitle)
+                ? parentTitle
+                : preview;
+            return new SearchHitDto("note", n.Id, n.Title, detail);
+        }).ToList();
     }
 }
 

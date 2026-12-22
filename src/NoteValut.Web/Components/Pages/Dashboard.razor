@@ -95,7 +95,7 @@
                 {
                     <a @key="note.Id" class="nv-home-card" href="@($"/notes/{note.Id}")">
                         <div class="nv-home-sheet">
-                            <span>@FolderName(note.FolderId)</span>
+                            <span>@(string.IsNullOrWhiteSpace(note.ParentTitle) ? FolderName(note.FolderId) : L.T("notes.under", note.ParentTitle))</span>
                             <p>@(string.IsNullOrWhiteSpace(note.Preview) ? L["common.emptyPage"] : note.Preview)</p>
                         </div>
                         <strong>@note.Title</strong>

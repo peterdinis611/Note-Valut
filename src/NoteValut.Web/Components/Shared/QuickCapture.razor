@@ -51,7 +51,13 @@
                     @foreach (var hit in hits)
                     {
                         <button type="button" class="nv-hit" @onclick="() => OpenHit(hit)">
-                            <span>@hit.Title</span>
+                            <span class="nv-hit-copy">
+                                <span>@hit.Title</span>
+                                @if (hit.Kind == "note" && !string.IsNullOrWhiteSpace(hit.Detail) && catalogParents.Contains(hit.Detail))
+                                {
+                                    <span class="nv-hit-under">@L.T("notes.under", hit.Detail)</span>
+                                }
+                            </span>
                             <span class="nv-kicker">@HitKind(hit.Kind)</span>
                         </button>
                     }
@@ -88,6 +94,7 @@
     private DateTime endLocal = DateTime.Today.AddHours(10);
     private string? error;
     private List<SearchHitDto> hits = [];
+    private HashSet<string> catalogParents = [];
     private DotNetObjectReference<QuickCapture>? self;
     private int searchSeq;
 
@@ -176,6 +183,7 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             var catalog = (await Search.CatalogAsync(userId, L.Lang)).ToList();
+            catalogParents = catalog.Where(item => item.Kind == "note").Select(item => item.Title).ToHashSet(StringComparer.Ordinal);
             catalog.Add(new SearchCatalogItemDto("settings", Guid.Empty, L["nav.settings"], L["capture.settingsBody"], L["capture.settingsKeys"]));
             catalog.Add(new SearchCatalogItemDto("diagrams", Guid.Empty, L["nav.diagrams"], L["capture.diagramsBody"], "diagrams flow canvas xyflow"));
             catalog.Add(new SearchCatalogItemDto("templates", Guid.Empty, L["nav.templates"], L["capture.templatesBody"], L["capture.templatesKeys"]));

@@ -55,6 +55,13 @@ public class PlannerRulesTests
     }
 
     [Fact]
+    public void Tag_name_is_required()
+    {
+        var result = new CreateTagRequestValidator().Validate(new CreateTagRequest(" # "));
+        Assert.Contains("Tag name is required.", ValidationMessages.From(result));
+    }
+
+    [Fact]
     public void Search_rejects_long_terms()
     {
         var result = new SearchQueryValidator().Validate(new SearchQuery { Term = new string('a', 121) });
