@@ -28,19 +28,11 @@
             </div>
         }
         <div class="nv-ai-actions">
-            @if (status?.Connected == true && !OnPage)
-            {
-                <a class="nv-btn" href="/assistant">@L["ai.open"]</a>
-                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["ai.disconnect"]</button>
-            }
-            @if (status?.Connected == true && OnPage)
+            @if (status?.Connected == true)
             {
                 <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["ai.disconnect"]</button>
             }
-            @if (status?.Connected == true || !OnPage)
-            {
-                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["ai.hide"] : L["ai.setup"])</button>
-            }
+            <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["ai.hide"] : L["ai.setup"])</button>
         </div>
     </div>
 

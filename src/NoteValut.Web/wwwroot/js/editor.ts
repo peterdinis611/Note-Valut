@@ -143,6 +143,7 @@ const state: {
   root: Element | null;
   dotNet: DotNetRef | null;
   timer: number;
+  saveSeq: number;
   slash: HTMLElement | null;
   bubble: HTMLElement | null;
   toolbar: Element | null;
@@ -160,6 +161,7 @@ const state: {
   root: null,
   dotNet: null,
   timer: 0,
+  saveSeq: 0,
   slash: null,
   bubble: null,
   toolbar: null,
@@ -194,11 +196,15 @@ function paintCounts() {
   if (charsEl) charsEl.textContent = String(chars);
 }
 
-function paintSaving() {
+function paintStatus(label: string, saving: boolean) {
   const stamp = state.root?.querySelector("[data-editor-stamp]");
   const saved = state.root?.querySelector("[data-editor-saved]");
-  stamp?.classList.add("is-saving");
-  if (saved) saved.textContent = window.nvT("js.saving");
+  stamp?.classList.toggle("is-saving", saving);
+  if (saved) saved.textContent = label;
+}
+
+function paintSaving() {
+  paintStatus(window.nvT("js.saving"), true);
 }
 
 function notify() {
@@ -206,13 +212,23 @@ function notify() {
   paintCounts();
   paintSaving();
   window.clearTimeout(state.timer);
+  const seq = ++state.saveSeq;
   state.timer = window.setTimeout(() => {
-    void state.dotNet?.invokeMethodAsync(
+    const dotNet = state.dotNet;
+    const editor = state.editor;
+    if (!dotNet || !editor) return;
+    void dotNet.invokeMethodAsync<string>(
       "OnEditorChanged",
-      state.editor?.getHTML(),
-      state.editor ? wordCount(state.editor) : 0,
-      state.editor ? charCount(state.editor) : 0
-    );
+      editor.getHTML(),
+      wordCount(editor),
+      charCount(editor)
+    ).then((label) => {
+      if (seq !== state.saveSeq || !state.editor) return;
+      paintStatus(label || window.nvT("js.saved"), false);
+    }).catch(() => {
+      if (seq !== state.saveSeq || !state.editor) return;
+      paintStatus(window.nvT("js.failed"), true);
+    });
   }, 560);
 }
 
@@ -1144,6 +1160,7 @@ window.noteValutEditor = {
   words: () => (state.editor ? wordCount(state.editor) : 0),
   alive: () => Boolean(state.editor && state.host?.querySelector(".ProseMirror")),
   sync: syncEditor,
+  paintSaved: (label: string, pending = false) => paintStatus(label || window.nvT("js.saved"), pending),
   insertImage,
   paintCode
 };

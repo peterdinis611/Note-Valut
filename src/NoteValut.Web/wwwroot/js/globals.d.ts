@@ -33,6 +33,7 @@ interface NoteValutEditor {
   words(): number;
   alive(): boolean;
   sync(): boolean;
+  paintSaved(label: string, pending?: boolean): void;
   insertImage(src: string, alt?: string): void;
   paintCode(root: ParentNode): void;
 }

@@ -246,16 +246,25 @@ else if (template is not null)
     private bool saving;
     private bool dirty;
     private Guid mountedId;
+    private Guid loadedId;
     private bool mounting;
+    private readonly SemaphoreSlim saveGate = new(1, 1);
+    private CancellationTokenSource? fieldSaveCts;
     private DotNetObjectReference<TemplatePage>? self;
     private ConfirmDialog? confirm;
     private ElementReference editorRoot;
 
     protected override async Task OnParametersSetAsync()
     {
+        if (loadedId == Id && (template is not null || missing))
+        {
+            return;
+        }
+
         loading = true;
         await Load();
         loading = false;
+        loadedId = Id;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -331,59 +340,106 @@ else if (template is not null)
     {
         dirty = true;
         savedLabel = L["editor.saving"];
+        QueueFieldSave();
+    }
+
+    private void QueueFieldSave()
+    {
+        fieldSaveCts?.Cancel();
+        fieldSaveCts?.Dispose();
+        fieldSaveCts = new CancellationTokenSource();
+        var token = fieldSaveCts.Token;
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await Task.Delay(560, token);
+                await Save();
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        });
     }
 
     [JSInvokable]
-    public Task OnEditorChanged(string html, int wordCount, int charCount)
+    public async Task<string> OnEditorChanged(string html, int wordCount, int charCount)
     {
         content = html ?? "<p></p>";
         words = wordCount;
         chars = charCount;
         dirty = true;
         savedLabel = L["editor.saving"];
-        return InvokeAsync(async () =>
-        {
-            StateHasChanged();
-            await Save();
-        });
+        await Save();
+        return savedLabel;
     }
 
     private async Task Save()
     {
-        if (template is null || template.BuiltIn || saving)
+        if (template is null || template.BuiltIn)
         {
             return;
         }
 
-        saving = true;
+        await saveGate.WaitAsync();
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
-            var saved = await TemplatesApi.SaveAsync(userId, Id, new SaveTemplateRequest(title, summary, category, content));
-            if (saved is null)
+            while (dirty && template is not null && !template.BuiltIn)
             {
-                missing = true;
-                template = null;
-                saveError = L["templates.gone"];
-                await UiToast.Error(JS, saveError);
-                return;
-            }
+                saving = true;
+                var titleSnapshot = title;
+                var summarySnapshot = summary;
+                var categorySnapshot = category;
+                var contentSnapshot = content;
+                try
+                {
+                    var userId = await Auth.RequireUserIdAsync();
+                    var saved = await TemplatesApi.SaveAsync(userId, Id, new SaveTemplateRequest(titleSnapshot, summarySnapshot, categorySnapshot, contentSnapshot));
+                    if (saved is null)
+                    {
+                        missing = true;
+                        template = null;
+                        saveError = L["templates.gone"];
+                        savedLabel = L["editor.failed"];
+                        await UiToast.Error(JS, saveError);
+                        return;
+                    }
 
-            template = saved;
-            savedLabel = L.T("editor.savedAt", DateTime.Now.ToString("HH:mm"));
-            saveError = null;
-            dirty = false;
-        }
-        catch (Exception ex)
-        {
-            savedLabel = L["editor.failed"];
-            saveError = UiError.From(ex);
-            await UiToast.Error(JS, saveError);
+                    template = saved;
+                    saveError = null;
+                    if (title == titleSnapshot && summary == summarySnapshot && category == categorySnapshot && content == contentSnapshot)
+                    {
+                        dirty = false;
+                        savedLabel = L.T("editor.savedAt", DateTime.Now.ToString("HH:mm"));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    savedLabel = L["editor.failed"];
+                    saveError = UiError.From(ex);
+                    await UiToast.Error(JS, saveError);
+                    break;
+                }
+            }
         }
         finally
         {
             saving = false;
+            saveGate.Release();
             await InvokeAsync(StateHasChanged);
+            try
+            {
+                await JS.InvokeVoidAsync("noteValutEditor.paintSaved", savedLabel, dirty);
+            }
+            catch (JSException)
+            {
+            }
+            catch (JSDisconnectedException)
+            {
+            }
         }
     }
 
@@ -487,7 +543,10 @@ else if (template is not null)
         {
         }
 
+        fieldSaveCts?.Cancel();
+        fieldSaveCts?.Dispose();
         self?.Dispose();
+        saveGate.Dispose();
     }
 
     private static int CountWords(string html)
