@@ -35,6 +35,10 @@ interface NoteValutEditor {
   paintCode(root: ParentNode): void;
 }
 
+interface NoteValutMath {
+  evaluate(source: string): { ok: true; value: string; raw: unknown } | { ok: false; error: string };
+}
+
 interface NoteValutFile {
   id: string;
   fileName: string;
@@ -215,6 +219,7 @@ interface Window {
   nvT(key: string, ...args: Array<string | number>): string;
   nvErr(message: string): string;
   noteValutEditor?: NoteValutEditor;
+  noteValutMath?: NoteValutMath;
   noteValutFiles?: NoteValutFiles;
   noteValutMotion?: NoteValutMotion;
   noteValutToast?: NoteValutToast;

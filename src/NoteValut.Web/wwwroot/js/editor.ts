@@ -15,6 +15,12 @@ import CharacterCount from "@tiptap/extension-character-count";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { all, createLowlight } from "lowlight";
 
+function evaluateExpression(source: string) {
+  const math = window.noteValutMath;
+  if (!math) return { ok: false as const, error: "missing" };
+  return math.evaluate(source);
+}
+
 const lowlight = createLowlight(all);
 const codeLanguages = lowlight.listLanguages().slice().sort((a, b) => a.localeCompare(b));
 const languageAliases: Record<string, string> = {
@@ -103,7 +109,8 @@ const slashItems: SlashItem[] = [
   { id: "rule", icon: "minus", labelKey: "js.divider", hintKey: "js.hline", run: (editor) => editor.chain().focus().setHorizontalRule().run() },
   { id: "text", icon: "pilcrow", labelKey: "js.normal", hintKey: "js.plain", run: (editor) => editor.chain().focus().setParagraph().run() },
   { id: "date", icon: "calendar", labelKey: "js.dateToday", hintKey: "js.insertDate", run: (editor) => editor.chain().focus().insertContent(todayLabel()).run() },
-  { id: "time", icon: "clock", labelKey: "js.timeNow", hintKey: "js.insertTime", run: (editor) => editor.chain().focus().insertContent(timeLabel()).run() }
+  { id: "time", icon: "clock", labelKey: "js.timeNow", hintKey: "js.insertTime", run: (editor) => editor.chain().focus().insertContent(timeLabel()).run() },
+  { id: "calc", icon: "calculator", labelKey: "js.calc", hintKey: "js.calcHint", run: (editor) => editor.chain().focus().insertContent("=").run() }
 ];
 
 function locale() {
@@ -247,6 +254,73 @@ function renderToolbar() {
   }
 }
 
+function mathErrorMessage(code: string) {
+  if (code === "empty") return window.nvT("js.calcEmpty");
+  if (code === "long") return window.nvT("js.calcLong");
+  if (code === "missing") return window.nvT("js.calcMissing");
+  if (code === "unsafe" || code === "function") return window.nvT("js.calcUnsafe");
+  return window.nvT("js.calcFailed", code);
+}
+
+function calcLineMatch() {
+  const editor = state.editor;
+  if (!editor || editor.isActive("codeBlock") || editor.isActive("code")) return null;
+  const { $from, empty } = editor.state.selection;
+  if (!empty || !$from.parent.isTextblock) return null;
+  const text = $from.parent.textContent;
+  const match = text.match(/^=\s*(.+)$/);
+  if (!match) return null;
+  if ($from.parentOffset !== $from.parent.content.size) return null;
+  return {
+    expr: match[1],
+    from: $from.start(),
+    to: $from.end()
+  };
+}
+
+function applyMathResult(from: number, to: number, value: string, splitAfter: boolean) {
+  const editor = state.editor;
+  if (!editor) return;
+  const chain = editor.chain().focus().insertContentAt({ from, to }, value);
+  if (splitAfter) chain.splitBlock();
+  chain.run();
+  renderToolbar();
+  notify();
+}
+
+function tryEvaluateCalcLine(splitAfter: boolean) {
+  const found = calcLineMatch();
+  if (!found) return false;
+  const result = evaluateExpression(found.expr);
+  if (!result.ok) {
+    window.noteValutToast?.warning(mathErrorMessage(result.error));
+    return true;
+  }
+  applyMathResult(found.from, found.to, result.value, splitAfter);
+  return true;
+}
+
+function evaluateSelectionOrLine() {
+  const editor = state.editor;
+  if (!editor) return;
+  const { from, to, empty } = editor.state.selection;
+  if (!empty) {
+    const selected = editor.state.doc.textBetween(from, to, " ", " ");
+    const result = evaluateExpression(selected);
+    if (!result.ok) {
+      window.noteValutToast?.warning(mathErrorMessage(result.error));
+      return;
+    }
+    editor.chain().focus().insertContentAt({ from, to }, result.value).run();
+    renderToolbar();
+    notify();
+    return;
+  }
+  if (!tryEvaluateCalcLine(false)) {
+    editor.chain().focus().insertContent("=").run();
+  }
+}
+
 async function runEditorCommand(cmd: string | null, level: string | null, value: string | null) {
   if (cmd === "table-del" || cmd === "row-del" || cmd === "col-del") {
     const copy = cmd === "table-del"
@@ -280,6 +354,7 @@ function runCommand(cmd: string | null, level: string | null, value: string | nu
   else if (cmd === "outdent") chain.liftListItem(listItemName(editor)).run();
   else if (cmd === "date") chain.insertContent(todayLabel()).run();
   else if (cmd === "time") chain.insertContent(timeLabel()).run();
+  else if (cmd === "calc") evaluateSelectionOrLine();
   else if (cmd === "align") chain.setTextAlign(value || "left").run();
   else if (cmd === "sub") chain.toggleSubscript().run();
   else if (cmd === "sup") chain.toggleSuperscript().run();
@@ -865,6 +940,15 @@ function onKey(event: Event) {
     hideSlash();
     return;
   }
+
+  if (!state.slash && (keyEvent.key === " " || keyEvent.key === "Tab" || keyEvent.key === "Enter") && !keyEvent.shiftKey && !keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey) {
+    if (tryEvaluateCalcLine(keyEvent.key === "Enter")) {
+      keyEvent.preventDefault();
+      keyEvent.stopPropagation();
+      return;
+    }
+  }
+
   if (!state.slash) return;
   const buttons = [...state.slash.querySelectorAll("button")];
   const current = buttons.findIndex((button) => button.classList.contains("on"));

@@ -4,14 +4,17 @@
 @inject IConfiguration Config
 @inject IJSRuntime JS
 
-<section class="nv-gcal @(status?.Connected == true ? "is-live" : null)" aria-labelledby="nv-gcal-title">
-    <div class="nv-gcal-head">
-        <span class="nv-gcal-mark" aria-hidden="true">31</span>
-        <div>
-            <p class="nv-kicker">@L["gcal.kicker"]</p>
-            <h2 id="nv-gcal-title">@L["gcal.title"]</h2>
-            <p>@Lead</p>
-        </div>
+<section class="nv-gcal @(status?.Connected == true ? "is-live" : null)" aria-labelledby="@(Embedded ? null : "nv-gcal-title")" aria-label="@(Embedded ? L["gcal.title"] : null)">
+    <div class="nv-gcal-head @(Embedded ? "is-embedded" : null)">
+        @if (!Embedded)
+        {
+            <span class="nv-gcal-mark" aria-hidden="true">31</span>
+            <div>
+                <p class="nv-kicker">@L["gcal.kicker"]</p>
+                <h2 id="nv-gcal-title">@L["gcal.title"]</h2>
+                <p>@Lead</p>
+            </div>
+        }
         <div class="nv-gcal-actions">
             @if (status?.Connected == true)
             {
@@ -76,6 +79,7 @@
 @code {
     [Parameter] public string? Result { get; set; }
     [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public bool Embedded { get; set; }
 
     private GoogleCalendarStatusDto? status;
     private string clientId = "";
@@ -135,7 +139,7 @@
             var userId = await Auth.RequireUserIdAsync();
             status = await Google.GetStatusAsync(userId, RedirectUri);
             clientId = status.ClientId ?? "";
-            setupOpen = false;
+            setupOpen = Embedded && status.Connected != true;
             error = null;
         }
         catch (Exception ex)

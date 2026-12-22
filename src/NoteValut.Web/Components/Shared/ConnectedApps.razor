@@ -1,4 +1,10 @@
 @inject IJSRuntime JS
+@inject IJiraService Jira
+@inject IGoogleCalendarService Google
+@inject IAiService Ai
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IConfiguration Config
 @implements IAsyncDisposable
 
 <section class="nv-connected" aria-labelledby="nv-connected-title">
@@ -11,6 +17,11 @@
             <span>@CountLabel</span>
         </div>
 
+        @if (!string.IsNullOrWhiteSpace(accountError))
+        {
+            <p class="nv-error" role="alert">@accountError</p>
+        }
+
         @if (!Ready)
         {
             <p class="nv-home-empty">@L["apps.pending"]</p>
@@ -21,52 +32,116 @@
                 <div class="nv-wire-filters" role="group" aria-label="@L["apps.filter"]">
                     @foreach (var item in Filters)
                     {
-                        <button type="button" class="nv-chip @(filter == item ? "hot" : null)" @onclick="() => filter = item">@L[$"apps.filter.{item}"]</button>
+                        <button type="button" class="nv-chip @(filter == item ? "hot" : null)" @onclick="() => SetFilter(item)">@L[$"apps.filter.{item}"]</button>
                     }
                 </div>
-                @foreach (var app in VisibleApps)
+
+                @if (VisibleAccounts.Any())
                 {
-                    var state = State(app.Id);
-                    <article class="nv-wire-row nv-wire-place @app.PlaceClass @(selectedId == app.Id ? "is-picked" : null) @(state.Linked == true && state.OnDash ? "is-on" : null) @(state.Linked == false ? "is-off" : null)"
-                             role="listitem">
-                        <button type="button" class="nv-wire-pick" @onclick="() => Select(app.Id)" aria-pressed="@(selectedId == app.Id)">
-                            <span class="nv-hn-place-mark @app.MarkClass" aria-hidden="true">@app.Mark</span>
-                            <span class="nv-wire-pick-copy">
-                                <span class="nv-hn-place-meta">
-                                    <span class="nv-kicker">@L[app.KickerKey]</span>
-                                    @if (state.Linked == true)
-                                    {
-                                        <span class="nv-hn-place-state">@(state.OnDash ? L["apps.onDash"] : L["apps.live"])</span>
-                                    }
-                                    else if (state.Linked == false)
-                                    {
-                                        <span class="nv-hn-place-state is-off">@L["apps.unlinked"]</span>
-                                    }
+                    <div class="nv-wire-group">
+                        <p class="nv-kicker">@L["apps.accounts"]</p>
+                        <span>@L.T("apps.accountCount", AccountLinked, Accounts.Length)</span>
+                    </div>
+                    @foreach (var account in VisibleAccounts)
+                    {
+                        var linked = AccountLinkedState(account.Id);
+                        <article class="nv-wire-row nv-wire-place @account.PlaceClass @(selectedAccount == account.Id ? "is-picked" : null) @(linked ? "is-on" : "is-off")"
+                                 role="listitem">
+                            <button type="button" class="nv-wire-pick" @onclick="() => SelectAccount(account.Id)" aria-pressed="@(selectedAccount == account.Id)">
+                                <span class="nv-hn-place-mark" aria-hidden="true">@account.Mark</span>
+                                <span class="nv-wire-pick-copy">
+                                    <span class="nv-hn-place-meta">
+                                        <span class="nv-kicker">@L[account.KickerKey]</span>
+                                        <span class="nv-hn-place-state @(linked ? null : "is-off")">@(linked ? L[account.LiveKey] : L["apps.unlinked"])</span>
+                                    </span>
+                                    <strong>@L[account.NameKey]</strong>
+                                    <span class="nv-wire-lead">@AccountLead(account, linked)</span>
                                 </span>
-                                <strong>@L[app.NameKey]</strong>
-                                <span class="nv-wire-lead">@PlaceLead(app, state)</span>
-                            </span>
-                        </button>
-                        <div class="nv-hn-place-actions">
-                            @if (state.Linked == false)
+                            </button>
+                            <div class="nv-hn-place-actions">
+                                @if (linked)
+                                {
+                                    <a class="nv-btn" href="@account.Href">@L[account.OpenKey]</a>
+                                    <button type="button" class="nv-ghost" @onclick="() => SelectAccount(account.Id)">@L["apps.manage"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="nv-btn" @onclick="() => SelectAccount(account.Id)">@L["apps.connect"]</button>
+                                }
+                            </div>
+                        </article>
+                    }
+
+                    @if (selectedAccount is not null && VisibleAccounts.Any(account => account.Id == selectedAccount))
+                    {
+                        <div class="nv-account-panel">
+                            @if (selectedAccount == "jira")
                             {
-                                <button type="button" class="nv-btn" @onclick="() => Connect(app.Id)">@L["apps.connect"]</button>
+                                <JiraConnector Embedded="true" Changed="ReloadAccounts" />
                             }
-                            else if (state.Linked == true && state.OnDash)
+                            else if (selectedAccount == "gcal")
                             {
-                                <a class="nv-btn" href="/dashboard">@L["apps.openDash"]</a>
-                                <button type="button" class="nv-ghost" @onclick="() => Remove(app.Id)">@L["apps.removeDash"]</button>
-                                <button type="button" class="nv-ghost" @onclick="() => Disconnect(app)">@L["apps.disconnect"]</button>
+                                <GoogleCalendarConnector Embedded="true" Changed="ReloadAccounts" />
                             }
-                            else if (state.Linked == true)
+                            else if (selectedAccount == "ai")
                             {
-                                <button type="button" class="nv-btn" @onclick="() => Add(app.Id)">@L["apps.addDash"]</button>
-                                <button type="button" class="nv-ghost" @onclick="() => Disconnect(app)">@L["apps.disconnect"]</button>
+                                <AiConnector Embedded="true" Changed="ReloadAccounts" />
                             }
                         </div>
-                    </article>
+                    }
                 }
-                @if (!VisibleApps.Any())
+
+                @if (VisibleApps.Any())
+                {
+                    <div class="nv-wire-group">
+                        <p class="nv-kicker">@L["apps.widgets"]</p>
+                        <span>@L.T("apps.widgetCount", WidgetLinked, Apps.Length)</span>
+                    </div>
+                    @foreach (var app in VisibleApps)
+                    {
+                        var state = State(app.Id);
+                        <article class="nv-wire-row nv-wire-place @app.PlaceClass @(selectedId == app.Id ? "is-picked" : null) @(state.Linked == true && state.OnDash ? "is-on" : null) @(state.Linked == false ? "is-off" : null)"
+                                 role="listitem">
+                            <button type="button" class="nv-wire-pick" @onclick="() => Select(app.Id)" aria-pressed="@(selectedId == app.Id)">
+                                <span class="nv-hn-place-mark @app.MarkClass" aria-hidden="true">@app.Mark</span>
+                                <span class="nv-wire-pick-copy">
+                                    <span class="nv-hn-place-meta">
+                                        <span class="nv-kicker">@L[app.KickerKey]</span>
+                                        @if (state.Linked == true)
+                                        {
+                                            <span class="nv-hn-place-state">@(state.OnDash ? L["apps.onDash"] : L["apps.live"])</span>
+                                        }
+                                        else if (state.Linked == false)
+                                        {
+                                            <span class="nv-hn-place-state is-off">@L["apps.unlinked"]</span>
+                                        }
+                                    </span>
+                                    <strong>@L[app.NameKey]</strong>
+                                    <span class="nv-wire-lead">@PlaceLead(app, state)</span>
+                                </span>
+                            </button>
+                            <div class="nv-hn-place-actions">
+                                @if (state.Linked == false)
+                                {
+                                    <button type="button" class="nv-btn" @onclick="() => Connect(app.Id)">@L["apps.connect"]</button>
+                                }
+                                else if (state.Linked == true && state.OnDash)
+                                {
+                                    <a class="nv-btn" href="/dashboard">@L["apps.openDash"]</a>
+                                    <button type="button" class="nv-ghost" @onclick="() => Remove(app.Id)">@L["apps.removeDash"]</button>
+                                    <button type="button" class="nv-ghost" @onclick="() => Disconnect(app)">@L["apps.disconnect"]</button>
+                                }
+                                else if (state.Linked == true)
+                                {
+                                    <button type="button" class="nv-btn" @onclick="() => Add(app.Id)">@L["apps.addDash"]</button>
+                                    <button type="button" class="nv-ghost" @onclick="() => Disconnect(app)">@L["apps.disconnect"]</button>
+                                }
+                            </div>
+                        </article>
+                    }
+                }
+
+                @if (!VisibleAccounts.Any() && !VisibleApps.Any())
                 {
                     <p class="nv-home-empty">@L["apps.filterEmpty"]</p>
                 }
@@ -76,6 +151,13 @@
 </section>
 
 @code {
+    private static readonly AccountDef[] Accounts =
+    [
+        new("jira", "Ji", "nv-place-jira", "jira.title", "apps.jiraKicker", "apps.jiraPlace", "apps.jiraOff", "apps.onTasks", "/tasks", "apps.openTasks"),
+        new("gcal", "31", "nv-place-gcal", "gcal.title", "apps.gcalKicker", "apps.gcalPlace", "apps.gcalOff", "apps.onCalendar", "/calendar", "apps.openCalendar"),
+        new("ai", "Ai", "nv-place-ai", "ai.title", "apps.aiKicker", "apps.aiPlace", "apps.aiOff", "apps.onAssistant", "/assistant", "apps.openAssistant")
+    ];
+
     private static readonly AppDef[] Apps =
     [
         new("hn", "Y", "nv-hn-mark", "nv-place-hn", "apps.hn", "apps.hnKicker", "apps.placeLead", "apps.placeIdle", "apps.offLead", "apps.disconnectTitle", "apps.disconnectBody"),
@@ -87,27 +169,45 @@
         new("bbc", "Bw", "nv-bbc-mark", "nv-place-bbc", "apps.bbc", "apps.bbcKicker", "apps.bbcPlace", "apps.bbcIdle", "apps.bbcOff", "apps.bbcDisconnectTitle", "apps.bbcDisconnectBody")
     ];
 
-    private static readonly string[] Filters = ["all", "dash", "off"];
+    private static readonly string[] Filters = ["all", "accounts", "dash", "off"];
 
     private bool started;
     private bool motioned;
+    private bool accountsReady;
     private string selectedId = "hn";
+    private string? selectedAccount = "jira";
     private string filter = "all";
+    private string? accountError;
+    private JiraStatusDto? jira;
+    private GoogleCalendarStatusDto? gcal;
+    private AiStatusDto? ai;
     private readonly Dictionary<string, AppState> states = Apps.ToDictionary(app => app.Id, _ => new AppState());
 
-    private int LinkedCount => states.Values.Count(state => state.Linked == true);
-    private bool Ready => states.Values.All(state => state.Linked is not null);
+    private int WidgetLinked => states.Values.Count(state => state.Linked == true);
+    private int AccountLinked => Accounts.Count(account => AccountLinkedState(account.Id));
+    private int LinkedCount => WidgetLinked + AccountLinked;
+    private bool WidgetsReady => states.Values.All(state => state.Linked is not null);
+    private bool Ready => accountsReady && WidgetsReady;
 
-    private IEnumerable<AppDef> VisibleApps => Apps.Where(app =>
-    {
-        var state = State(app.Id);
-        return filter switch
+    private bool ShowAccounts => filter is "all" or "accounts" or "off";
+    private bool ShowWidgets => filter is "all" or "dash" or "off";
+
+    private IEnumerable<AccountDef> VisibleAccounts => !ShowAccounts
+        ? []
+        : Accounts.Where(account => filter != "off" || !AccountLinkedState(account.Id));
+
+    private IEnumerable<AppDef> VisibleApps => !ShowWidgets
+        ? []
+        : Apps.Where(app =>
         {
-            "dash" => state.Linked == true && state.OnDash,
-            "off" => state.Linked == false,
-            _ => true
-        };
-    });
+            var state = State(app.Id);
+            return filter switch
+            {
+                "dash" => state.Linked == true && state.OnDash,
+                "off" => state.Linked == false,
+                _ => true
+            };
+        });
 
     private string CountLabel => !Ready
         ? "—"
@@ -116,6 +216,21 @@
     private string Lead => !Ready
         ? L["apps.pending"]
         : LinkedCount == 0 ? L["apps.leadNone"] : L["apps.lead"];
+
+    private string RedirectUri
+    {
+        get
+        {
+            var configured = Config["Email:PublicBaseUrl"];
+            var origin = string.IsNullOrWhiteSpace(configured) ? Nav.BaseUri.TrimEnd('/') : configured.TrimEnd('/');
+            return origin + "/calendar/google/callback";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAccounts();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -193,9 +308,79 @@
         }
     }
 
+    private async Task ReloadAccounts()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            jira = await Jira.GetStatusAsync(userId);
+            gcal = await Google.GetStatusAsync(userId, RedirectUri);
+            ai = await Ai.GetStatusAsync(userId);
+            accountError = null;
+        }
+        catch (Exception ex)
+        {
+            accountError = UiError.From(ex);
+            jira ??= new JiraStatusDto(false, null, null, null, null, null, null, null);
+            gcal ??= new GoogleCalendarStatusDto(false, false, null, null, RedirectUri, null, null, null, []);
+            ai ??= new AiStatusDto(false, "https://api.openai.com/v1", "gpt-4o-mini", null, null);
+        }
+        finally
+        {
+            accountsReady = true;
+        }
+    }
+
     private AppState State(string id) => states[id];
 
-    private void Select(string id) => selectedId = id;
+    private void Select(string id)
+    {
+        selectedId = id;
+        selectedAccount = null;
+    }
+
+    private void SelectAccount(string id)
+    {
+        selectedAccount = id;
+        selectedId = "";
+    }
+
+    private void SetFilter(string next)
+    {
+        filter = next;
+        if (filter == "dash")
+        {
+            selectedAccount = null;
+        }
+        else if (filter == "accounts" && selectedAccount is null)
+        {
+            selectedAccount = "jira";
+        }
+    }
+
+    private bool AccountLinkedState(string id) => id switch
+    {
+        "jira" => jira?.Connected == true,
+        "gcal" => gcal?.Connected == true,
+        "ai" => ai?.Connected == true,
+        _ => false
+    };
+
+    private string AccountLead(AccountDef account, bool linked)
+    {
+        if (!linked)
+        {
+            return L[account.OffKey];
+        }
+
+        return account.Id switch
+        {
+            "jira" => L.T("jira.connectedLead", jira?.DisplayName ?? jira?.Email ?? L["jira.account"]),
+            "gcal" => L.T("gcal.connectedLead", gcal?.AccountEmail ?? L["gcal.account"]),
+            "ai" => L.T("ai.connectedLead", ai?.Model ?? L["ai.title"]),
+            _ => L[account.PlaceKey]
+        };
+    }
 
     private string PlaceLead(AppDef app, AppState state) => state.Linked is null
         ? L["apps.pending"]
@@ -218,6 +403,7 @@
         await JS.InvokeVoidAsync("noteValut.setAppLinked", id, true);
         states[id] = new AppState { Linked = true, OnDash = true };
         selectedId = id;
+        selectedAccount = null;
         filter = "all";
         await UiToast.Success(JS, L.T("toast.appConnected", L[NameKey(id)]), L["toast.appConnectedDetail"]);
     }
@@ -268,6 +454,18 @@
     }
 
     private string NameKey(string id) => Apps.First(app => app.Id == id).NameKey;
+
+    private sealed record AccountDef(
+        string Id,
+        string Mark,
+        string PlaceClass,
+        string NameKey,
+        string KickerKey,
+        string PlaceKey,
+        string OffKey,
+        string LiveKey,
+        string Href,
+        string OpenKey);
 
     private sealed record AppDef(
         string Id,

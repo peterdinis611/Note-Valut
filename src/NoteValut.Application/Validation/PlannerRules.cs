@@ -44,8 +44,21 @@ public static class PlannerRules
 
     public static string? ValidateContent(string? content) => content;
 
-    public static string? NormalizeSearch(string? term) =>
-        string.IsNullOrWhiteSpace(term) ? null : term.Trim();
+    public static string? NormalizeSearch(string? term)
+    {
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            return null;
+        }
+
+        var clean = term.Replace("\0", string.Empty, StringComparison.Ordinal).Trim();
+        if (clean.Length == 0)
+        {
+            return null;
+        }
+
+        return clean.Length <= SearchMax ? clean : clean[..SearchMax];
+    }
 
     public static void Ensure(List<string> errors) => ValidationException.ThrowIfAny(errors);
 

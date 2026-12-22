@@ -8,6 +8,7 @@
     "copy:toast": "mkdir -p wwwroot/build && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs wwwroot/build/pdf.worker.min.mjs",
     "typecheck": "tsc --noEmit",
     "editor": "esbuild wwwroot/js/editor.ts --bundle --format=iife --outfile=wwwroot/build/editor.js",
+    "math": "esbuild wwwroot/js/math.ts --bundle --format=iife --outfile=wwwroot/build/math.js --minify",
     "motion": "esbuild wwwroot/js/motion.ts --bundle --format=iife --outfile=wwwroot/build/motion.js",
     "files": "esbuild wwwroot/js/files.ts --bundle --format=iife --outfile=wwwroot/build/files.js",
     "diagrams": "esbuild wwwroot/js/diagrams.ts --bundle --format=iife --outfile=wwwroot/build/diagrams.js",
@@ -16,7 +17,7 @@
     "app": "esbuild wwwroot/js/toast.ts wwwroot/js/notevalut.ts wwwroot/js/tasks.ts wwwroot/js/folders.ts wwwroot/js/calendar.ts wwwroot/js/icons.ts --bundle --outdir=wwwroot/build --format=iife --target=es2020",
     "reconnect": "esbuild Components/Layout/ReconnectModal.razor.ts --format=esm --outfile=Components/Layout/ReconnectModal.razor.js",
     "icons": "node Scripts/build-icons.ts",
-    "js": "npm run icons && npm run typecheck && npm run editor && npm run motion && npm run files && npm run diagrams && npm run widgets && npm run code && npm run app && npm run reconnect"
+    "js": "npm run icons && npm run typecheck && npm run math && npm run editor && npm run motion && npm run files && npm run diagrams && npm run widgets && npm run code && npm run app && npm run reconnect"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",
@@ -53,6 +54,7 @@
     "html2pdf.js": "^0.14.0",
     "lowlight": "^3.3.0",
     "lucide": "^1.94.0",
+    "mathjs": "^15.3.0",
     "pdfjs-dist": "^6.5.438",
     "xlsx": "^0.18.5"
   }

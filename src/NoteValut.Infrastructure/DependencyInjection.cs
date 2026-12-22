@@ -37,8 +37,12 @@ public static class DependencyInjection
         services.AddIdentity<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole>(options =>
             {
                 options.Password.RequiredLength = 8;
+                options.Password.RequiredUniqueChars = 1;
                 options.User.RequireUniqueEmail = true;
                 options.SignIn.RequireConfirmedEmail = true;
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddEntityFrameworkStores<NoteValutDbContext>()
             .AddDefaultTokenProviders();

@@ -2,21 +2,45 @@
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
-<section class="nv-ai @(status?.Connected == true ? "is-live" : null)" aria-labelledby="nv-ai-title">
-    <div class="nv-ai-head">
-        <span class="nv-ai-mark" aria-hidden="true">Ai</span>
-        <div>
-            <p class="nv-kicker">@L["ai.kicker"]</p>
-            <h2 id="nv-ai-title">@L["ai.title"]</h2>
-            <p>@Lead</p>
-        </div>
+<section class="nv-ai @(status?.Connected == true ? "is-live" : null) @(OnPage ? "is-page" : null) @(setupOpen ? "is-open" : null)"
+         aria-labelledby="@(Embedded || OnPage ? null : "nv-ai-title")"
+         aria-label="@(Embedded || OnPage ? L["ai.title"] : null)">
+    <div class="nv-ai-head @(Embedded ? "is-embedded" : null) @(OnPage ? "is-rail" : null)">
+        @if (!Embedded)
+        {
+            <span class="nv-ai-mark" aria-hidden="true">Ai</span>
+            <div class="nv-ai-copy">
+                @if (OnPage)
+                {
+                    <p class="nv-kicker">@(status?.Connected == true ? L["ai.ready"] : L["ai.setupNeeded"])</p>
+                    <h2 id="nv-ai-title">@(status?.Connected == true ? status.Model : L["ai.setupTitle"])</h2>
+                    @if (status?.Connected != true)
+                    {
+                        <p>@L["ai.lead"]</p>
+                    }
+                }
+                else
+                {
+                    <p class="nv-kicker">@L["ai.kicker"]</p>
+                    <h2 id="nv-ai-title">@L["ai.title"]</h2>
+                    <p>@Lead</p>
+                }
+            </div>
+        }
         <div class="nv-ai-actions">
-            @if (status?.Connected == true)
+            @if (status?.Connected == true && !OnPage)
             {
                 <a class="nv-btn" href="/assistant">@L["ai.open"]</a>
                 <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["ai.disconnect"]</button>
             }
-            <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["ai.hide"] : L["ai.setup"])</button>
+            @if (status?.Connected == true && OnPage)
+            {
+                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["ai.disconnect"]</button>
+            }
+            @if (status?.Connected == true || !OnPage)
+            {
+                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["ai.hide"] : L["ai.setup"])</button>
+            }
         </div>
     </div>
 
@@ -32,23 +56,32 @@
     @if (setupOpen)
     {
         <div class="nv-ai-setup">
-            <ol>
-                <li>@L["ai.step1"]</li>
-                <li>@L["ai.step2"]</li>
-                <li>@L["ai.step3"]</li>
-            </ol>
-            <label>
-                @L["ai.baseUrl"]
-                <input class="nv-input" maxlength="200" autocomplete="off" @bind="baseUrl" />
-            </label>
-            <label>
-                @L["ai.model"]
-                <input class="nv-input" maxlength="80" autocomplete="off" @bind="model" />
-            </label>
-            <label>
-                @L["ai.key"]
-                <input class="nv-input" type="password" maxlength="400" autocomplete="new-password" placeholder="@(status?.Connected == true ? L["ai.keyKept"] : null)" @bind="apiKey" />
-            </label>
+            @if (!OnPage)
+            {
+                <ol>
+                    <li>@L["ai.step1"]</li>
+                    <li>@L["ai.step2"]</li>
+                    <li>@L["ai.step3"]</li>
+                </ol>
+            }
+            else
+            {
+                <p class="nv-ai-setup-lead">@L["ai.setupLead"]</p>
+            }
+            <div class="nv-ai-fields">
+                <label>
+                    @L["ai.baseUrl"]
+                    <input class="nv-input" maxlength="200" autocomplete="off" @bind="baseUrl" />
+                </label>
+                <label>
+                    @L["ai.model"]
+                    <input class="nv-input" maxlength="80" autocomplete="off" @bind="model" />
+                </label>
+                <label class="nv-ai-key">
+                    @L["ai.key"]
+                    <input class="nv-input" type="password" maxlength="400" autocomplete="new-password" placeholder="@(status?.Connected == true ? L["ai.keyKept"] : null)" @bind="apiKey" />
+                </label>
+            </div>
             <div class="nv-ai-actions">
                 <button type="button" class="nv-btn" disabled="@busy" @onclick="Save">@L["ai.save"]</button>
             </div>
@@ -58,6 +91,8 @@
 
 @code {
     [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public bool Embedded { get; set; }
+    [Parameter] public bool OnPage { get; set; }
 
     private AiStatusDto? status;
     private string baseUrl = "https://api.openai.com/v1";

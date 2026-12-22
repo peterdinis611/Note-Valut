@@ -6,6 +6,7 @@ namespace NoteValut.Application.Validation;
 public static class AuthRules
 {
     public const int PasswordMin = 8;
+    public const int PasswordMax = 128;
     public const int DisplayNameMax = 80;
     public const int EmailMax = 256;
 
@@ -77,6 +78,9 @@ public sealed class LoginInputValidator : AbstractValidator<LoginInput>
         RuleFor(input => input.Email)
             .Must(AuthRules.IsEmail)
             .WithMessage("Enter a valid email.");
+        RuleFor(input => input.Password)
+            .Must(password => string.IsNullOrWhiteSpace(password) || password.Length <= AuthRules.PasswordMax)
+            .WithMessage($"Password can be at most {AuthRules.PasswordMax} characters.");
     }
 }
 
@@ -95,7 +99,9 @@ public sealed class RegisterInputValidator : AbstractValidator<RegisterInput>
                 .WithMessage("Enter a valid email.");
             RuleFor(input => input.Password)
                 .Must(password => password!.Length >= AuthRules.PasswordMin)
-                .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.");
+                .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.")
+                .Must(password => password!.Length <= AuthRules.PasswordMax)
+                .WithMessage($"Password can be at most {AuthRules.PasswordMax} characters.");
         });
 
         When(input => !string.IsNullOrWhiteSpace(input.DisplayName), () =>
@@ -139,7 +145,9 @@ public sealed class PasswordChangeInputValidator : AbstractValidator<PasswordCha
         {
             RuleFor(input => input.Next)
                 .Must(password => password!.Length >= AuthRules.PasswordMin)
-                .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.");
+                .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.")
+                .Must(password => password!.Length <= AuthRules.PasswordMax)
+                .WithMessage($"Password can be at most {AuthRules.PasswordMax} characters.");
             RuleFor(input => input)
                 .Must(input => string.Equals(input.Next, input.Confirm, StringComparison.Ordinal))
                 .WithMessage("The new passwords do not match.");

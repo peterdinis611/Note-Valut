@@ -234,6 +234,6 @@ public sealed class WorkStatusInputValidator : AbstractValidator<WorkStatusInput
 internal static class SearchTermRules
 {
     public static IRuleBuilderOptions<T, string?> SearchTerm<T>(this IRuleBuilder<T, string?> rule) =>
-        rule.Must(term => string.IsNullOrWhiteSpace(term) || term.Trim().Length <= PlannerRules.SearchMax)
+        rule.Must(term => string.IsNullOrWhiteSpace(term) || (!term.Contains('\0') && term.Trim().Length <= PlannerRules.SearchMax))
             .WithMessage($"Search can be at most {PlannerRules.SearchMax} characters.");
 }

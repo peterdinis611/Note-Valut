@@ -359,7 +359,7 @@ function connectedApps() {
   stopConnectedApps();
   const root = document.querySelector(".nv-connected");
   if (!root) return;
-  const rows = [...root.querySelectorAll(".nv-connected-copy, .nv-wire-filters, .nv-wire-row")];
+  const rows = [...root.querySelectorAll(".nv-connected-copy, .nv-wire-filters, .nv-wire-group, .nv-wire-row, .nv-account-panel")];
   if (reduced() || rows.length === 0) {
     root.classList.add("is-still");
     connectedStop = () => {};

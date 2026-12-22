@@ -2,14 +2,17 @@
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 
-<section class="nv-jira @(status?.Connected == true ? "is-live" : null)" aria-labelledby="nv-jira-title">
-    <div class="nv-jira-head">
-        <span class="nv-jira-mark" aria-hidden="true">Ji</span>
-        <div>
-            <p class="nv-kicker">@L["jira.kicker"]</p>
-            <h2 id="nv-jira-title">@L["jira.title"]</h2>
-            <p>@Lead</p>
-        </div>
+<section class="nv-jira @(status?.Connected == true ? "is-live" : null)" aria-labelledby="@(Embedded ? null : "nv-jira-title")" aria-label="@(Embedded ? L["jira.title"] : null)">
+    <div class="nv-jira-head @(Embedded ? "is-embedded" : null)">
+        @if (!Embedded)
+        {
+            <span class="nv-jira-mark" aria-hidden="true">Ji</span>
+            <div>
+                <p class="nv-kicker">@L["jira.kicker"]</p>
+                <h2 id="nv-jira-title">@L["jira.title"]</h2>
+                <p>@Lead</p>
+            </div>
+        }
         <div class="nv-jira-actions">
             @if (status?.Connected == true)
             {
@@ -89,6 +92,7 @@
 
 @code {
     [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public bool Embedded { get; set; }
 
     private JiraStatusDto? status;
     private List<JiraIssueDto> issues = [];
@@ -123,7 +127,7 @@
             siteUrl = status.SiteUrl ?? "";
             email = status.Email ?? "";
             projectKey = status.ProjectKey ?? "";
-            setupOpen = false;
+            setupOpen = Embedded && status.Connected != true;
             error = null;
             issues = status.Connected ? (await Jira.ListIssuesAsync(userId)).ToList() : [];
         }

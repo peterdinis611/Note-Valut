@@ -7,7 +7,7 @@
 
 <PageTitle>@L["widgets.title"] · Note-Valut</PageTitle>
 
-<div class="nv-main nv-notes">
+<div class="nv-main nv-widgets-page">
     <header class="nv-notes-head">
         <div>
             <Icon Name="code" Class="nv-page-icon" />
@@ -15,7 +15,10 @@
             <h1 class="nv-title">@L["widgets.title"]</h1>
             <p class="nv-notes-lead">@L["widgets.lead"]</p>
         </div>
-        <button class="nv-btn" type="button" @onclick="Create">@L["widgets.new"]</button>
+        @if (!loading && widgets.Count > 0)
+        {
+            <button class="nv-btn" type="button" @onclick="Create">@L["widgets.new"]</button>
+        }
     </header>
 
     @if (!string.IsNullOrEmpty(error))
@@ -29,19 +32,57 @@
     }
     else if (widgets.Count == 0)
     {
-        <div class="nv-notes-empty">
-            <p>@L["widgets.empty"]</p>
-            <button class="nv-btn" type="button" @onclick="Create">@L["widgets.new"]</button>
-        </div>
+        <section class="nv-widgets-empty" aria-labelledby="nv-widgets-empty-title">
+            <div class="nv-widgets-empty-copy">
+                <span class="nv-widget-crate" aria-hidden="true">
+                    <span class="nv-widget-crate-fold"></span>
+                    <span class="nv-widget-crate-stamp">ZIP</span>
+                    <Icon Name="upload" />
+                </span>
+                <div>
+                    <p class="nv-kicker">@L["widgets.emptyKicker"]</p>
+                    <h2 id="nv-widgets-empty-title">@L["widgets.emptyTitle"]</h2>
+                    <p>@L["widgets.emptyLead"]</p>
+                </div>
+            </div>
+
+            <ol class="nv-widgets-empty-steps">
+                <li>@L["widgets.stepDrop"]</li>
+                <li>@L["widgets.stepCheck"]</li>
+                <li>@L["widgets.stepDash"]</li>
+            </ol>
+
+            <div class="nv-widgets-empty-actions">
+                <button class="nv-btn" type="button" @onclick="Create">@L["widgets.new"]</button>
+                <a class="nv-ghost" href="/settings?area=apps">@L["widgets.openApps"]</a>
+                <a class="nv-ghost" href="/dashboard">@L["widgets.openDash"]</a>
+            </div>
+
+            <p class="nv-widgets-empty-kinds">
+                <em>.zip</em>
+                <em>.js</em>
+                <em>widget.js</em>
+                <em>widget.css</em>
+                <em>widget.json</em>
+            </p>
+        </section>
     }
     else
     {
-        <div class="nv-widget-list">
+        <div class="nv-widget-list" role="list">
             @foreach (var widget in widgets)
             {
-                <a class="nv-widget-card" href="@($"/widgets/{widget.Id}")">
-                    <strong>@widget.Name</strong>
-                    <span>@Status(widget)</span>
+                <a class="nv-widget-card" role="listitem" href="@($"/widgets/{widget.Id}")">
+                    <span class="nv-widget-card-mark" aria-hidden="true">
+                        <Icon Name="code" />
+                    </span>
+                    <span class="nv-widget-card-copy">
+                        <strong>@widget.Name</strong>
+                        <span>@Status(widget)</span>
+                    </span>
+                    <span class="nv-widget-card-go" aria-hidden="true">
+                        <Icon Name="chevron-right" />
+                    </span>
                 </a>
             }
         </div>
