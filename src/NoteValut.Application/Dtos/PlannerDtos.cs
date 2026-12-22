@@ -176,7 +176,41 @@ public sealed record UpdateEventRequest(
     string? Description,
     IReadOnlyList<string>? Tags = null);
 
-public sealed record CreateNoteRequest(string Title, Guid? FolderId, Guid? ParentId = null);
+public sealed record CreateNoteRequest(string Title, Guid? FolderId, Guid? ParentId = null, string? Content = null);
+
+public sealed record TemplateListItemDto(
+    Guid Id,
+    string Title,
+    string? Summary,
+    string Category,
+    string? Preview,
+    bool BuiltIn,
+    string? Key,
+    DateTimeOffset UpdatedAt);
+
+public sealed record TemplateDto(
+    Guid Id,
+    string Title,
+    string? Summary,
+    string Category,
+    string Content,
+    DateTimeOffset UpdatedAt,
+    bool BuiltIn,
+    string? Key);
+
+public sealed record CreateTemplateRequest(
+    string Title,
+    string? Summary = null,
+    string? Category = null,
+    string? Content = null,
+    string? FromPreset = null,
+    string? Language = null);
+
+public sealed record SaveTemplateRequest(
+    string Title,
+    string? Summary,
+    string? Category,
+    string Content);
 
 public sealed record DiagramListItemDto(
     Guid Id,

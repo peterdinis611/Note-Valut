@@ -15,6 +15,8 @@ public static class PlannerRules
     public const int NoteBlockMax = 200;
     public const int NoteBlockTextMax = 8000;
     public const int NoteContentMax = 100_000;
+    public const int TemplateSummaryMax = 240;
+    public const int TemplateCountMax = 40;
     public const int EventRangeDaysMax = 366;
     public const int NestingMax = 8;
 

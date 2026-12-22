@@ -1,8 +1,11 @@
-<section class="nv-files" aria-label="@L["files.aria"]">
+<section class="nv-files @(Compact ? "is-compact" : null)" aria-label="@L["files.aria"]">
     <div class="nv-files-head">
         <div>
-            <p class="nv-kicker">@L["files.kicker"]</p>
-            <h2>@L["files.title"]</h2>
+            @if (!Compact)
+            {
+                <p class="nv-kicker">@L["files.kicker"]</p>
+            }
+            <h2>@(Compact ? L["files.kicker"] : L["files.title"])</h2>
         </div>
         <span class="nv-files-count">@(Files.Count == 1 ? L["files.one"] : L.T("files.many", Files.Count))</span>
     </div>
@@ -10,17 +13,20 @@
     <div class="nv-uploader @(Busy ? "is-busy" : null)" data-uploader>
         <label class="nv-uploader-well">
             <span class="nv-uploader-mark" aria-hidden="true"><Icon Name="upload" /></span>
-            <strong>@(Busy ? L["files.busy"] : L["files.drop"])</strong>
-            <span>@L["files.browse"]</span>
-            <span class="nv-uploader-kinds">
-                <em>@L["files.images"]</em>
-                <em>@L["files.video"]</em>
-                <em>@L["files.pdf"]</em>
-                <em>@L["files.sheets"]</em>
-                <em>CSV</em>
-                <em>XML</em>
-                <em>@L["files.text"]</em>
-            </span>
+            <strong>@(Busy ? L["files.busy"] : Compact ? L["files.add"] : L["files.drop"])</strong>
+            @if (!Compact)
+            {
+                <span>@L["files.browse"]</span>
+                <span class="nv-uploader-kinds">
+                    <em>@L["files.images"]</em>
+                    <em>@L["files.video"]</em>
+                    <em>@L["files.pdf"]</em>
+                    <em>@L["files.sheets"]</em>
+                    <em>CSV</em>
+                    <em>XML</em>
+                    <em>@L["files.text"]</em>
+                </span>
+            }
             <small>@L["files.limit"]</small>
             <InputFile OnChange="OnBrowse" multiple disabled="@Busy" accept=".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm,.ogg,.ogv,.mov,.m4v,.pdf,.xlsx,.xls,.csv,.xml,.txt,.md,.json,.zip,.docx" />
         </label>
@@ -56,6 +62,7 @@
 @code {
     [Parameter] public IReadOnlyList<NoteFileDto> Files { get; set; } = [];
     [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Compact { get; set; }
     [Parameter] public EventCallback<InputFileChangeEventArgs> OnBrowse { get; set; }
     [Parameter] public EventCallback<InputFileChangeEventArgs> OnImage { get; set; }
     [Parameter] public EventCallback<NoteFileDto> OnOpen { get; set; }

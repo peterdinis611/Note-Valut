@@ -79,6 +79,34 @@ public class FileAndAppsApiTests : IClassFixture<NoteValutAppFactory>
     }
 
     [Fact]
+    public async Task Png_upload_with_wrong_contents_is_rejected()
+    {
+        var (client, _, userId) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var noteId = await TestAccounts.FirstNoteIdAsync(_factory, userId);
+
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent("not-a-png"u8.ToArray());
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(file, "file", "shot.png");
+
+        var uploaded = await client.PostAsync($"/api/notes/{noteId}/files", form);
+        Assert.Equal(HttpStatusCode.BadRequest, uploaded.StatusCode);
+    }
+
+    [Fact]
+    public async Task Ai_connection_rejects_private_network_addresses()
+    {
+        var client = await TestAccounts.DemoAsync(_factory);
+        var saved = await client.PutAsJsonAsync("/api/ai", new SaveAiRequest
+        {
+            BaseUrl = "https://10.1.2.3/v1",
+            Model = "gpt-4o-mini",
+            ApiKey = "sk-test-key-123"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, saved.StatusCode);
+    }
+
+    [Fact]
     public async Task Jira_connection_rejects_loopback_https()
     {
         var client = await TestAccounts.DemoAsync(_factory);

@@ -25,6 +25,10 @@ public class RemoteSiteTests
     [InlineData("https://169.254.169.254/latest/meta-data")]
     [InlineData("https://metadata.google.internal")]
     [InlineData("https://service.internal")]
+    [InlineData("https://10.0.0.8")]
+    [InlineData("https://192.168.1.20")]
+    [InlineData("https://172.16.0.4")]
+    [InlineData("https://100.64.1.1")]
     public void Dangerous_or_invalid_addresses_are_rejected(string raw)
     {
         var error = Assert.Throws<ValidationException>(() => RemoteSite.Require(raw, "Enter a site address.", allowLocalHttp: false));

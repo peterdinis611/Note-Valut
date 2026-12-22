@@ -1,0 +1,231 @@
+@page "/templates"
+@attribute [Authorize]
+@inject INoteTemplateService TemplatesApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@L["templates.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main nv-notes nv-templates">
+    <header class="nv-notes-head">
+        <div>
+            <Icon Name="layout-template" Class="nv-page-icon" />
+            <p class="nv-kicker">@L["templates.kicker"]</p>
+            <h1 class="nv-title">@L["templates.title"]</h1>
+            <p class="nv-notes-lead">@Lead</p>
+        </div>
+        <button class="nv-btn" type="button" @onclick="Create">@L["templates.new"]</button>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    <div class="nv-notes-tools">
+        <label class="nv-notes-search">
+            <Icon Name="search" />
+            <input class="nv-input" placeholder="@L["templates.search"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="SearchChanged" />
+        </label>
+        <div class="nv-notes-chips" role="group" aria-label="@L["templates.categories"]">
+            <button type="button" class="@(category is null ? "on" : null)" @onclick="() => Filter(null)">@L["common.all"]</button>
+            <button type="button" class="@(category == "work" ? "on" : null)" @onclick='() => Filter("work")'>@L["templates.work"]</button>
+            <button type="button" class="@(category == "personal" ? "on" : null)" @onclick='() => Filter("personal")'>@L["templates.personal"]</button>
+            <button type="button" class="@(category == "study" ? "on" : null)" @onclick='() => Filter("study")'>@L["templates.study"]</button>
+            <button type="button" class="@(category == "custom" ? "on" : null)" @onclick='() => Filter("custom")'>@L["templates.mine"]</button>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <PageReload Label="@L["templates.loading"]" />
+    }
+    else if (Visible.Count == 0)
+    {
+        <div class="nv-notes-empty">
+            <p>@(string.IsNullOrWhiteSpace(search) ? L["templates.empty"] : L["notes.noMatch"])</p>
+            <button class="nv-btn" type="button" @onclick="Create">@L["templates.new"]</button>
+        </div>
+    }
+    else
+    {
+        <section class="nv-stencil-board" aria-label="@L["templates.title"]">
+            @foreach (var (template, index) in Visible.Select((item, i) => (item, i)))
+            {
+                <article class="nv-stencil @(template.BuiltIn ? "is-preset" : "is-mine") @(index == 0 ? "is-lead" : null)">
+                    <a class="nv-stencil-sheet" href="@($"/templates/{template.Id}")">
+                        <span class="nv-stencil-stamp">@(template.BuiltIn ? L["templates.preset"] : L["templates.mine"])</span>
+                        <span class="nv-stencil-cat">@CategoryLabel(template.Category)</span>
+                        <strong>@template.Title</strong>
+                        <span class="nv-stencil-lead">@(template.Summary ?? template.Preview ?? L["common.emptyPage"])</span>
+                        @if (!string.IsNullOrWhiteSpace(template.Preview) && template.Preview != template.Summary)
+                        {
+                            <em>@template.Preview</em>
+                        }
+                    </a>
+                    <div class="nv-stencil-actions">
+                        <button class="nv-btn" type="button" @onclick="() => Use(template)">@L["templates.use"]</button>
+                        @if (template.BuiltIn)
+                        {
+                            <button class="nv-ghost" type="button" @onclick="() => Copy(template)">@L["templates.copy"]</button>
+                        }
+                        else
+                        {
+                            <a class="nv-ghost" href="@($"/templates/{template.Id}")">@L["templates.edit"]</a>
+                            <button class="nv-ghost nv-stencil-delete" type="button" @onclick="() => AskDelete(template)">@L["common.delete"]</button>
+                        }
+                    </div>
+                </article>
+            }
+        </section>
+    }
+
+    <ConfirmDialog @ref="confirm" />
+</div>
+
+@code {
+    private List<TemplateListItemDto> templates = [];
+    private string search = "";
+    private string? category;
+    private string? error;
+    private bool loading = true;
+    private ConfirmDialog? confirm;
+
+    private List<TemplateListItemDto> Visible =>
+        category is null
+            ? templates
+            : category == "custom"
+                ? templates.Where(t => !t.BuiltIn).ToList()
+                : templates.Where(t => string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private string Lead => loading
+        ? L["templates.one"]
+        : templates.Count == 1 ? L["templates.one"] : L.T("templates.many", templates.Count);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        loading = templates.Count == 0;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            templates = (await TemplatesApi.ListAsync(userId, new TemplateQuery
+            {
+                Search = string.IsNullOrWhiteSpace(search) ? null : search,
+                Language = L.Lang,
+                Limit = 80
+            })).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SearchChanged() => await Load();
+
+    private void Filter(string? next) => category = next;
+
+    private async Task Create()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await TemplatesApi.CreateAsync(userId, new CreateTemplateRequest(L["common.untitled"]));
+            await UiToast.Success(JS, L["toast.templateCreated"]);
+            Nav.NavigateTo($"/templates/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task Use(TemplateListItemDto template)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var note = await TemplatesApi.ApplyAsync(userId, template.Id, L.Lang);
+            await UiToast.Success(JS, L["toast.templateUsed"]);
+            Nav.NavigateTo($"/notes/{note.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task Copy(TemplateListItemDto template)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await TemplatesApi.CreateAsync(userId, new CreateTemplateRequest(
+                template.Title,
+                template.Summary,
+                template.Category,
+                FromPreset: template.Key,
+                Language: L.Lang));
+            await UiToast.Success(JS, L["toast.templateCopied"]);
+            Nav.NavigateTo($"/templates/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task AskDelete(TemplateListItemDto template)
+    {
+        if (confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            L["confirm.templateTitle"],
+            L.T("confirm.pageBody", template.Title),
+            L["confirm.templateDetail"]);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        confirm.SetBusy(true);
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await TemplatesApi.DeleteAsync(userId, template.Id);
+            await Load();
+            await UiToast.Success(JS, L["toast.templateDeleted"]);
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+        finally
+        {
+            confirm.SetBusy(false);
+        }
+    }
+
+    private string CategoryLabel(string value) => value switch
+    {
+        "work" => L["templates.work"],
+        "personal" => L["templates.personal"],
+        "study" => L["templates.study"],
+        _ => L["templates.mine"]
+    };
+}

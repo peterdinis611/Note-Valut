@@ -142,5 +142,13 @@
   "Enter a workday start as HH:mm.": "Zadajte začiatok dňa ako HH:mm.",
   "Enter a workday end as HH:mm.": "Zadajte koniec dňa ako HH:mm.",
   "The workday needs to end after it starts.": "Deň musí skončiť neskôr, ako začal.",
-  "Choose what this vault is for.": "Vyberte, na čo tento trezor bude."
+  "Choose what this vault is for.": "Vyberte, na čo tento trezor bude.",
+  "Template title can be at most 200 characters.": "Názov šablóny môže mať najviac 200 znakov.",
+  "Template summary can be at most 240 characters.": "Zhrnutie šablóny môže mať najviac 240 znakov.",
+  "A template can be at most 100000 characters.": "Šablóna môže mať najviac 100000 znakov.",
+  "That built-in template is gone.": "Táto vstavaná šablóna už nie je.",
+  "You can keep at most 40 templates.": "Môžete mať najviac 40 šablón.",
+  "Built-in templates stay as they are. Copy one to edit it.": "Vstavané šablóny ostávajú ako sú. Skopírujte si jednu, ak ju chcete upraviť.",
+  "Built-in templates stay in the vault.": "Vstavané šablóny ostávajú v trezore.",
+  "That template is gone.": "Táto šablóna už nie je."
 }

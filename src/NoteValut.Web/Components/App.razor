@@ -13,30 +13,7 @@
     <link rel="stylesheet" href="@Assets["NoteValut.Web.styles.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="InteractiveServer" />
-    <script>
-        (function () {
-            var stored = localStorage.getItem('nv-theme');
-            var dark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
-            document.documentElement.classList.toggle('dark', dark);
-            document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-            document.documentElement.classList.toggle('nv-side-pre', localStorage.getItem('nv-side') === 'collapsed');
-            document.documentElement.classList.add('nv-booting');
-            var lang = localStorage.getItem('nv-lang');
-            if ((lang === 'sk' || lang === 'en') && lang !== document.documentElement.lang) {
-                document.cookie = 'nv-lang=' + lang + ';path=/;max-age=31536000;samesite=lax';
-                location.reload();
-            }
-            if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                document.documentElement.classList.add('nv-anime');
-                window.setTimeout(function () {
-                    if (!window.noteValutMotion || !window.noteValutMotion.ready) {
-                        document.documentElement.classList.remove('nv-anime');
-                    }
-                }, 2500);
-            }
-            window.setTimeout(function () { document.documentElement.classList.remove('nv-booting'); }, 8000);
-        })();
-    </script>
+    <script src="js/boot.js?v=1"></script>
 </head>
 
 <body>
@@ -53,18 +30,15 @@
     <script src="build/icons.js?v=17"></script>
     <script src="build/toast.js?v=9"></script>
     <script src="build/motion.js?v=12"></script>
-    <script src="build/notevalut.js?v=44"></script>
+    <script src="build/notevalut.js?v=45"></script>
     <script src="build/tasks.js?v=3"></script>
     <script src="build/folders.js?v=2"></script>
     <script src="build/calendar.js?v=12"></script>
-    <script src="build/diagrams.js?v=4"></script>
+    <script src="build/diagrams.js?v=5"></script>
     <script src="build/widgets.js?v=3"></script>
     <script src="build/code-editor.js?v=1"></script>
-    <script src="build/math.js?v=1"></script>
-    <script src="build/editor.js?v=20"></script>
-    <script src="build/files.js?v=8"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script>window.noteValut && window.noteValut.watchTheme(); window.noteValut && window.noteValut.bindSideTips(); window.noteValut && window.noteValut.bindScrollTop(); if (document.querySelector('.nv-folio')) document.documentElement.classList.remove('nv-booting');</script>
+    <script src="js/boot-ready.js?v=1"></script>
 </body>
 
 </html>

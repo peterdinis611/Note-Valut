@@ -21,6 +21,7 @@
             {
                 <button class="nv-ghost nv-notes-delete-all" type="button" disabled="@deleting" @onclick="AskDeleteAll">@L["notes.deleteAll"]</button>
             }
+            <a class="nv-ghost" href="/templates">@L["notes.fromTemplate"]</a>
             <button class="nv-btn" type="button" disabled="@deleting" @onclick="Create">@L["nav.newPage"]</button>
         </div>
     </header>
@@ -54,6 +55,7 @@
         <div class="nv-notes-empty">
             <p>@(string.IsNullOrWhiteSpace(search) ? L["notes.empty"] : L["notes.noMatch"])</p>
             <button class="nv-btn" type="button" @onclick="Create">@L["notes.write"]</button>
+            <a class="nv-ghost" href="/templates">@L["notes.fromTemplate"]</a>
         </div>
     }
     else

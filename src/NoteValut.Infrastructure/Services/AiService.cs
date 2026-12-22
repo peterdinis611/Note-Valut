@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
@@ -19,10 +20,12 @@ public sealed class AiService(
     INoteService notes,
     ITaskService tasks,
     IEventService events,
-    IDataProtectionProvider protection) : IAiService
+    IDataProtectionProvider protection,
+    IHostEnvironment environment) : IAiService
 {
     private static readonly HashSet<string> Actions = ["chat", "summarize", "rewrite", "continue", "tasks"];
     private readonly IDataProtector protector = protection.CreateProtector("NoteValut.Ai.v1");
+    private bool AllowLocalHttp => environment.IsDevelopment();
 
     public async Task<AiStatusDto> GetStatusAsync(string userId, CancellationToken ct = default) =>
         ToStatus(await FindAsync(userId, ct));
@@ -32,7 +35,7 @@ public sealed class AiService(
         var site = RemoteSite.Require(
             string.IsNullOrWhiteSpace(request.BaseUrl) ? "https://api.openai.com/v1" : request.BaseUrl,
             "Enter an AI API address.",
-            allowLocalHttp: true);
+            allowLocalHttp: AllowLocalHttp);
         var model = (request.Model ?? string.Empty).Trim();
         if (model.Length is < 1 or > 80)
         {
@@ -164,7 +167,8 @@ public sealed class AiService(
 
         try
         {
-            return await CompleteRawAsync(new Uri(row.BaseUrl), row.Model, Unprotect(row.ProtectedApiKey), system, user, ct);
+            var site = RemoteSite.Recheck(row.BaseUrl, "Enter an AI API address.", AllowLocalHttp);
+            return await CompleteRawAsync(site, row.Model, Unprotect(row.ProtectedApiKey), system, user, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -210,6 +214,11 @@ public sealed class AiService(
             if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
             {
                 throw new ValidationException("The AI API key was refused.");
+            }
+
+            if ((int)response.StatusCode is >= 300 and < 400)
+            {
+                throw new InvalidOperationException("AI could not be reached.");
             }
 
             if (!response.IsSuccessStatusCode)

@@ -34,6 +34,9 @@ internal static class RemoteSite
         throw new ValidationException(invalidMessage);
     }
 
+    public static Uri Recheck(string raw, string invalidMessage, bool allowLocalHttp) =>
+        Require(raw, invalidMessage, allowLocalHttp);
+
     public static string Combine(Uri site, string path) =>
         site.GetLeftPart(UriPartial.Authority).TrimEnd('/') + (path.StartsWith('/') ? path : "/" + path);
 
@@ -68,12 +71,13 @@ internal static class RemoteSite
         var hostIsLoopback = IsLoopbackHost(uri);
         foreach (var address in addresses)
         {
-            if (IsMetadata(address) || IsLinkLocal(address))
+            var ip = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+            if (IsMetadata(ip) || IsLinkLocal(ip) || IsPrivate(ip))
             {
                 throw new ValidationException(invalidMessage);
             }
 
-            if (IPAddress.IsLoopback(address))
+            if (IPAddress.IsLoopback(ip))
             {
                 if (!hostIsLoopback || !allowLocalHttp)
                 {
@@ -83,7 +87,7 @@ internal static class RemoteSite
                 continue;
             }
 
-            if (address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any) || address.IsIPv6Multicast || IsMulticastV4(address))
+            if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any) || ip.IsIPv6Multicast || IsMulticastV4(ip))
             {
                 throw new ValidationException(invalidMessage);
             }
@@ -103,6 +107,27 @@ internal static class RemoteSite
         }
 
         return address.IsIPv6LinkLocal;
+    }
+
+    private static bool IsPrivate(IPAddress address)
+    {
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            var bytes = address.GetAddressBytes();
+            return bytes[0] == 10
+                || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                || (bytes[0] == 192 && bytes[1] == 168)
+                || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
+                || bytes[0] == 0;
+        }
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            var bytes = address.GetAddressBytes();
+            return (bytes[0] & 0xfe) == 0xfc;
+        }
+
+        return false;
     }
 
     private static bool IsMulticastV4(IPAddress address)

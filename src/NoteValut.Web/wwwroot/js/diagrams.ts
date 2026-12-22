@@ -466,20 +466,26 @@ import {
           <span class="nv-flow-status" data-flow-status>${escapeHtml(state.status)}</span>
         </div>
         <div class="nv-flow-tools">
-          <button type="button" data-add="start">${window.nvT("js.startKind")}</button>
-          <button type="button" data-add="step">${icon("plus")} ${window.nvT("js.step")}</button>
-          <button type="button" data-add="decision">${window.nvT("js.decision")}</button>
-          <button type="button" data-add="data">${window.nvT("js.dataNode")}</button>
-          <button type="button" data-add="note">${window.nvT("js.noteNode")}</button>
-          <button type="button" data-add="end">${window.nvT("js.endNode")}</button>
-          <button type="button" data-undo ${state.history.length ? "" : "disabled"}>${icon("undo-2")} ${window.nvT("js.undo")}</button>
-          <button type="button" data-redo ${state.future.length ? "" : "disabled"}>${icon("redo-2")} ${window.nvT("js.redo")}</button>
-          <button type="button" data-duplicate ${state.selected ? "" : "disabled"}>${window.nvT("js.duplicate")}</button>
-          <button type="button" data-zoom="out" aria-label="${window.nvT("js.zoomOut")}">${icon("zoom-out")}</button>
-          <button type="button" data-zoom="in" aria-label="${window.nvT("js.zoomIn")}">${icon("zoom-in")}</button>
-          <button type="button" data-zoom="reset">${window.nvT("js.zoomReset")}</button>
-          <button type="button" data-snap class="${state.snap ? "on" : ""}">${window.nvT("js.snap")}</button>
-          <button type="button" data-fit>${window.nvT("js.fit")}</button>
+          <div class="nv-flow-tools-group">
+            <button type="button" data-add="start">${window.nvT("js.startKind")}</button>
+            <button type="button" data-add="step">${icon("plus")} ${window.nvT("js.step")}</button>
+            <button type="button" data-add="decision">${window.nvT("js.decision")}</button>
+            <button type="button" data-add="data">${window.nvT("js.dataNode")}</button>
+            <button type="button" data-add="note">${window.nvT("js.noteNode")}</button>
+            <button type="button" data-add="end">${window.nvT("js.endNode")}</button>
+          </div>
+          <div class="nv-flow-tools-group">
+            <button type="button" data-undo ${state.history.length ? "" : "disabled"}>${icon("undo-2")}</button>
+            <button type="button" data-redo ${state.future.length ? "" : "disabled"}>${icon("redo-2")}</button>
+            <button type="button" data-duplicate ${state.selected ? "" : "disabled"}>${window.nvT("js.duplicate")}</button>
+          </div>
+          <div class="nv-flow-tools-group">
+            <button type="button" data-zoom="out" aria-label="${window.nvT("js.zoomOut")}">${icon("zoom-out")}</button>
+            <button type="button" data-zoom="in" aria-label="${window.nvT("js.zoomIn")}">${icon("zoom-in")}</button>
+            <button type="button" data-zoom="reset">${window.nvT("js.zoomReset")}</button>
+            <button type="button" data-snap class="${state.snap ? "on" : ""}">${window.nvT("js.snap")}</button>
+            <button type="button" data-fit>${window.nvT("js.fit")}</button>
+          </div>
           <button type="button" data-export>${icon("download")} ${window.nvT("js.exportDiagram")}</button>
           <button type="button" data-delete-selection ${state.selected || state.selectedEdge ? "" : "disabled"}>${window.nvT("js.delete")}</button>
           <button type="button" class="nv-flow-danger" data-delete-diagram>${window.nvT("js.deleteDiagram")}</button>

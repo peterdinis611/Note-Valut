@@ -1,6 +1,29 @@
 import Fuse from "fuse.js";
 import { bindCaptureHotkeys, bindDashboardEscape, bindPagerHotkeys, unbindPagerHotkeys } from "./hotkeys";
 
+const loadedScripts = new Map<string, Promise<void>>();
+
+function loadScript(src: string) {
+  const existing = loadedScripts.get(src);
+  if (existing) return existing;
+  const pending = new Promise<void>((resolve, reject) => {
+    const found = document.querySelector(`script[data-nv-src="${src}"]`);
+    if (found) {
+      resolve();
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.async = false;
+    script.dataset.nvSrc = src;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error(src));
+    document.body.appendChild(script);
+  });
+  loadedScripts.set(src, pending);
+  return pending;
+}
+
 function scrollOffset() {
   const stage = document.querySelector(".nv-stage");
   if (stage instanceof HTMLElement) return stage.scrollTop;
@@ -28,6 +51,12 @@ const noteValut: NoteValutApi = {
   fuse: null,
   fuseReady: null,
   dashGap: 16,
+  async ensureEditor() {
+    if (window.noteValutEditor && window.noteValutFiles && window.noteValutMath) return;
+    await loadScript("/build/math.js?v=2");
+    await loadScript("/build/editor.js?v=21");
+    await loadScript("/build/files.js?v=9");
+  },
   async ensureFuse() {
     if (this.fuse) return this.fuse;
     this.fuse = Fuse;

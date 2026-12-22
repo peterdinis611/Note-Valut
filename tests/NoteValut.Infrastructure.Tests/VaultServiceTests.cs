@@ -85,6 +85,10 @@ public class VaultServiceTests : IAsyncLifetime
         await Assert.ThrowsAsync<ValidationException>(() =>
             files.AddAsync("user-a", note.Id, "page.html", "text/html", html, html.Length));
 
+        await using var fakePng = new MemoryStream("not-a-png"u8.ToArray());
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            files.AddAsync("user-a", note.Id, "shot.png", "image/png", fakePng, fakePng.Length));
+
         await using var text = new MemoryStream("hello vault"u8.ToArray());
         var saved = await files.AddAsync("user-a", note.Id, "notes.txt", "text/plain", text, text.Length);
         Assert.Equal("text", saved.Kind);

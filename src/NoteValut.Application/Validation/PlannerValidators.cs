@@ -94,6 +94,53 @@ public sealed class CreateNoteRequestValidator : AbstractValidator<CreateNoteReq
         RuleFor(request => request.Title)
             .Must(title => PlannerRules.NoteTitle(title).Length <= PlannerRules.TitleMax)
             .WithMessage($"Page title can be at most {PlannerRules.TitleMax} characters.");
+        RuleFor(request => request.Content)
+            .Must(content => content is null || content.Length <= PlannerRules.NoteContentMax)
+            .WithMessage($"A page can be at most {PlannerRules.NoteContentMax} characters.");
+    }
+}
+
+public sealed class CreateTemplateRequestValidator : AbstractValidator<CreateTemplateRequest>
+{
+    public CreateTemplateRequestValidator()
+    {
+        RuleFor(request => request.Title)
+            .Must(title => PlannerRules.NoteTitle(title).Length <= PlannerRules.TitleMax)
+            .WithMessage($"Template title can be at most {PlannerRules.TitleMax} characters.");
+        RuleFor(request => request.Summary)
+            .Must(summary => string.IsNullOrWhiteSpace(summary) || summary.Trim().Length <= PlannerRules.TemplateSummaryMax)
+            .WithMessage($"Template summary can be at most {PlannerRules.TemplateSummaryMax} characters.");
+        RuleFor(request => request.Content)
+            .Must(content => content is null || content.Length <= PlannerRules.NoteContentMax)
+            .WithMessage($"A template can be at most {PlannerRules.NoteContentMax} characters.");
+        RuleFor(request => request.FromPreset)
+            .Must(key => string.IsNullOrWhiteSpace(key) || TemplateCatalog.Find(key) is not null)
+            .WithMessage("That built-in template is gone.");
+    }
+}
+
+public sealed class SaveTemplateRequestValidator : AbstractValidator<SaveTemplateRequest>
+{
+    public SaveTemplateRequestValidator()
+    {
+        RuleFor(request => request.Title)
+            .Must(title => PlannerRules.NoteTitle(title).Length <= PlannerRules.TitleMax)
+            .WithMessage($"Template title can be at most {PlannerRules.TitleMax} characters.");
+        RuleFor(request => request.Summary)
+            .Must(summary => string.IsNullOrWhiteSpace(summary) || summary.Trim().Length <= PlannerRules.TemplateSummaryMax)
+            .WithMessage($"Template summary can be at most {PlannerRules.TemplateSummaryMax} characters.");
+        RuleFor(request => request.Content)
+            .Must(content => content is null || content.Length <= PlannerRules.NoteContentMax)
+            .WithMessage($"A template can be at most {PlannerRules.NoteContentMax} characters.");
+    }
+}
+
+public sealed class TemplateQueryValidator : AbstractValidator<TemplateQuery>
+{
+    public TemplateQueryValidator()
+    {
+        RuleFor(query => query.Search).SearchTerm();
+        RuleFor(query => query.Limit).InclusiveBetween(1, 80);
     }
 }
 

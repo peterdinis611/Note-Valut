@@ -31,6 +31,8 @@ interface NoteValutEditor {
   unmount(): void;
   html(): string;
   words(): number;
+  alive(): boolean;
+  sync(): boolean;
   insertImage(src: string, alt?: string): void;
   paintCode(root: ParentNode): void;
 }
@@ -130,6 +132,7 @@ interface NoteValutApi {
   searchIndex?: import("fuse.js").default<SearchItem>;
   dashGap: number;
   ensureFuse(): Promise<typeof import("fuse.js").default>;
+  ensureEditor(): Promise<void>;
   setSearchIndex(items: SearchItem[] | null | undefined): Promise<void>;
   fuzzySearch(term: string, limit?: number): Promise<SearchItem[]>;
   bindCapture(dotNet: DotNetRef): void;

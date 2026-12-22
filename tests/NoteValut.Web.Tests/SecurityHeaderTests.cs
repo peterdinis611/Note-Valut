@@ -25,6 +25,8 @@ public class SecurityHeaderTests : IClassFixture<NoteValutAppFactory>
         Assert.Contains("default-src 'self'", csp);
         Assert.Contains("frame-ancestors 'none'", csp);
         Assert.Contains("object-src 'none'", csp);
+        Assert.Contains("img-src 'self' data: blob: https:", csp);
+        Assert.DoesNotContain("img-src 'self' data: blob: https: http:", csp);
         Assert.False(response.Headers.Contains("Server"));
     }
 
@@ -41,9 +43,8 @@ public class SecurityHeaderTests : IClassFixture<NoteValutAppFactory>
     {
         var client = TestAccounts.Client(_factory);
         var response = await client.GetAsync("/locale/sk?redirect=https://evil.example");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("location.replace(\"/\")", html);
-        Assert.DoesNotContain("evil.example", html);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/", response.Headers.Location?.OriginalString);
+        Assert.DoesNotContain("evil.example", response.Headers.Location?.OriginalString ?? "");
     }
 }

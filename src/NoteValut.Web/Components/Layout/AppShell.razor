@@ -62,6 +62,10 @@
                 <Icon Name="file-text" Class="nv-ico" />
                 <span class="nv-label">@L["nav.notes"]</span>
             </NavLink>
+            <NavLink href="/templates" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.templates"]">
+                <Icon Name="layout-template" Class="nv-ico" />
+                <span class="nv-label">@L["nav.templates"]</span>
+            </NavLink>
             <NavLink href="/tasks" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.tasks"]">
                 <Icon Name="square-check" Class="nv-ico" />
                 <span class="nv-label">@L["nav.tasks"]</span>
@@ -421,6 +425,7 @@
     {
         path = path.Split('?', '#')[0].Trim('/');
         if (path.StartsWith("notes/", StringComparison.OrdinalIgnoreCase)) return L["crumb.page"];
+        if (path.StartsWith("templates/", StringComparison.OrdinalIgnoreCase)) return L["crumb.template"];
         if (path.StartsWith("diagrams/", StringComparison.OrdinalIgnoreCase)) return L["crumb.diagram"];
         if (path.StartsWith("widgets/", StringComparison.OrdinalIgnoreCase)) return L["crumb.widget"];
         if (path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase)) return L["crumb.folder"];
@@ -432,6 +437,7 @@
             "upcoming" => L["crumb.upcoming"],
             "calendar" => L["crumb.calendar"],
             "notes" => L["crumb.notes"],
+            "templates" => L["crumb.templates"],
             "tasks" => L["crumb.tasks"],
             "events" => L["crumb.events"],
             "diagrams" => L["crumb.diagrams"],

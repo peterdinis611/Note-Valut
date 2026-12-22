@@ -22,6 +22,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<NoteTag> NoteTags => Set<NoteTag>();
     public DbSet<NoteFile> NoteFiles => Set<NoteFile>();
     public DbSet<Diagram> Diagrams => Set<Diagram>();
+    public DbSet<NoteTemplate> NoteTemplates => Set<NoteTemplate>();
     public DbSet<CustomWidget> CustomWidgets => Set<CustomWidget>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<GoogleCalendarConnection> GoogleCalendarConnections => Set<GoogleCalendarConnection>();
@@ -112,6 +113,15 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasIndex(x => x.UserId);
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.Graph).HasMaxLength(200_000);
+        });
+
+        builder.Entity<NoteTemplate>(e =>
+        {
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Summary).HasMaxLength(240);
+            e.Property(x => x.Category).HasMaxLength(16);
+            e.Property(x => x.Content).HasMaxLength(100_000);
         });
 
         builder.Entity<CustomWidget>(e =>

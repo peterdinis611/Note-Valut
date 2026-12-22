@@ -67,15 +67,25 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
 
         await EnsureFolderAsync(userId, folderId, ct);
 
+        var html = string.IsNullOrWhiteSpace(request.Content)
+            ? "<p></p>"
+            : NoteHtmlSanitizer.Clean(request.Content);
         var note = new Note
         {
             UserId = userId,
             Title = title,
             FolderId = folderId,
             ParentId = parentId,
-            Content = "<p></p>"
+            Content = html
         };
-        note.Blocks.Add(new NoteBlock { Note = note, Kind = NoteBlockKind.Paragraph, Text = string.Empty, SortOrder = 0 });
+        var plain = NoteHtml.PlainText(html);
+        note.Blocks.Add(new NoteBlock
+        {
+            Note = note,
+            Kind = NoteBlockKind.Paragraph,
+            Text = plain.Length > PlannerRules.NoteBlockTextMax ? plain[..PlannerRules.NoteBlockTextMax] : plain,
+            SortOrder = 0
+        });
         db.Notes.Add(note);
         await db.SaveChangesAsync(ct);
         return Map(note);
@@ -723,7 +733,22 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Select(d => new SearchHitDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph)))
             .ToList();
 
-        return tasks.Concat(events).Concat(notes).Concat(diagramHits).Take(limit).ToList();
+        var templates = await db.NoteTemplates.AsNoTracking()
+            .Where(t => t.UserId == userId)
+            .ToListAsync(ct);
+        var templateHits = TemplateCatalog.All(null)
+            .Select(TemplateCatalog.ToListItem)
+            .Concat(templates.Select(t => new TemplateListItemDto(
+                t.Id, t.Title, t.Summary, t.Category, NoteHtml.Preview(t.Content), false, null, t.UpdatedAt)))
+            .Where(t =>
+                t.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+                || (t.Summary?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
+            .OrderBy(t => t.Title)
+            .Take(limit)
+            .Select(t => new SearchHitDto("template", t.Id, t.Title, t.BuiltIn ? t.Key : t.Summary))
+            .ToList();
+
+        return tasks.Concat(events).Concat(notes).Concat(diagramHits).Concat(templateHits).Take(limit).ToList();
     }
 
     public async Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, CancellationToken ct = default)
@@ -756,7 +781,14 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .ToListAsync(ct);
         var diagramItems = diagrams.Select(d => new SearchCatalogItemDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph), d.Title));
 
-        return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).ToList();
+        var customTemplates = await db.NoteTemplates.AsNoTracking()
+            .Where(t => t.UserId == userId)
+            .ToListAsync(ct);
+        var templateItems = TemplateCatalog.All(null)
+            .Select(p => new SearchCatalogItemDto("template", p.Id, p.Title, p.Summary, p.Content))
+            .Concat(customTemplates.Select(t => new SearchCatalogItemDto("template", t.Id, t.Title, t.Summary, NoteHtml.PlainText(t.Content))));
+
+        return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).Concat(templateItems).ToList();
     }
 }
 

@@ -13,10 +13,12 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
     public const long MaxBytes = 12 * 1024 * 1024;
     public const int MaxFiles = 40;
 
-    private static readonly HashSet<string> Blocked = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> Allowed = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".exe", ".dll", ".bat", ".cmd", ".com", ".msi", ".scr", ".js", ".mjs", ".html", ".htm", ".sh", ".ps1",
-        ".svg", ".svgz", ".xhtml", ".shtml", ".hta", ".jar", ".apk", ".psm1", ".vbs", ".wsf"
+        ".png", ".jpg", ".jpeg", ".gif", ".webp",
+        ".mp4", ".webm", ".ogg", ".ogv", ".mov", ".m4v",
+        ".pdf", ".xlsx", ".xls", ".csv", ".xml", ".txt", ".md", ".json",
+        ".zip", ".docx"
     };
 
     public async Task<IReadOnlyList<NoteFileDto>> ListAsync(string userId, Guid noteId, CancellationToken ct = default)
@@ -33,7 +35,7 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
         await EnsureNoteAsync(userId, noteId, ct);
         var safeName = SafeName(fileName);
         var extension = Path.GetExtension(safeName);
-        if (string.IsNullOrWhiteSpace(extension) || Blocked.Contains(extension))
+        if (string.IsNullOrWhiteSpace(extension) || !Allowed.Contains(extension))
         {
             throw new ValidationException("That file type cannot be attached.");
         }
@@ -49,13 +51,24 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
             throw new ValidationException("A page can hold at most 40 files.");
         }
 
+        await using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct);
+        if (buffer.Length <= 0 || buffer.Length > MaxBytes)
+        {
+            throw new ValidationException("A file can be at most 12 MB.");
+        }
+
+        buffer.Position = 0;
+        EnsureContentMatches(extension, buffer);
+        buffer.Position = 0;
+
         var file = new NoteFile
         {
             UserId = userId,
             NoteId = noteId,
             FileName = safeName,
             ContentType = SafeType(contentType, extension),
-            Size = size,
+            Size = buffer.Length,
             Kind = KindOf(extension)
         };
 
@@ -63,7 +76,7 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await using (var output = File.Create(path))
         {
-            await content.CopyToAsync(output, ct);
+            await buffer.CopyToAsync(output, ct);
         }
 
         db.NoteFiles.Add(file);
@@ -132,8 +145,55 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
         ".csv" => "csv",
         ".xml" => "xml",
         ".txt" or ".md" or ".json" => "text",
+        ".zip" or ".docx" => "file",
         _ => "file"
     };
+
+    private static void EnsureContentMatches(string extension, Stream content)
+    {
+        Span<byte> header = stackalloc byte[16];
+        var read = content.Read(header);
+        var kind = extension.ToLowerInvariant();
+        var ok = kind switch
+        {
+            ".png" => read >= 8 && header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47,
+            ".jpg" or ".jpeg" => read >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
+            ".gif" => read >= 6 && header[0] == (byte)'G' && header[1] == (byte)'I' && header[2] == (byte)'F',
+            ".webp" => read >= 12 && header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F'
+                       && header[8] == (byte)'W' && header[9] == (byte)'E' && header[10] == (byte)'B' && header[11] == (byte)'P',
+            ".pdf" => read >= 4 && header[0] == (byte)'%' && header[1] == (byte)'P' && header[2] == (byte)'D' && header[3] == (byte)'F',
+            ".zip" or ".docx" or ".xlsx" => read >= 2 && header[0] == (byte)'P' && header[1] == (byte)'K',
+            ".xls" => read >= 8 && header[0] == 0xD0 && header[1] == 0xCF && header[2] == 0x11 && header[3] == 0xE0,
+            ".mp4" or ".m4v" or ".mov" => read >= 8 && header[4] == (byte)'f' && header[5] == (byte)'t' && header[6] == (byte)'y' && header[7] == (byte)'p',
+            ".webm" => read >= 4 && header[0] == 0x1A && header[1] == 0x45 && header[2] == 0xDF && header[3] == 0xA3,
+            ".ogg" or ".ogv" => read >= 4 && header[0] == (byte)'O' && header[1] == (byte)'g' && header[2] == (byte)'g' && header[3] == (byte)'S',
+            ".txt" or ".md" or ".csv" or ".json" or ".xml" => LooksLikeText(header[..read]),
+            _ => false
+        };
+
+        if (!ok)
+        {
+            throw new ValidationException("That file type cannot be attached.");
+        }
+    }
+
+    private static bool LooksLikeText(ReadOnlySpan<byte> header)
+    {
+        if (header.Length >= 2 && header[0] == (byte)'M' && header[1] == (byte)'Z')
+        {
+            return false;
+        }
+
+        foreach (var value in header)
+        {
+            if (value == 0)
+            {
+                return false;
+            }
+        }
+
+        return header.Length > 0;
+    }
 
     private async Task EnsureNoteAsync(string userId, Guid noteId, CancellationToken ct)
     {
@@ -185,6 +245,8 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
             ".json" => "application/json",
             ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             ".xls" => "application/vnd.ms-excel",
+            ".zip" => "application/zip",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             _ => "application/octet-stream"
         };
 

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Ganss.Xss;
 
 namespace NoteValut.Infrastructure.Services;
@@ -5,6 +6,12 @@ namespace NoteValut.Infrastructure.Services;
 internal static class NoteHtmlSanitizer
 {
     private static readonly HtmlSanitizer Sanitizer = Create();
+    private static readonly Regex ClassAttr = new(
+        "\\sclass\\s*=\\s*([\"'])(.*?)\\1",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex SafeClass = new(
+        "^(language-[a-z0-9_+-]+|hljs(-[a-z0-9_-]+)?)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     public static string Clean(string? html)
     {
@@ -14,6 +21,7 @@ internal static class NoteHtmlSanitizer
         }
 
         var clean = Sanitizer.Sanitize(html).Trim();
+        clean = RestrictClasses(clean);
         clean = RestrictImages(clean);
         return string.IsNullOrWhiteSpace(clean) ? "<p></p>" : clean;
     }
@@ -63,7 +71,6 @@ internal static class NoteHtmlSanitizer
         sanitizer.AllowedCssProperties.Add("min-width");
 
         sanitizer.AllowedSchemes.Clear();
-        sanitizer.AllowedSchemes.Add("http");
         sanitizer.AllowedSchemes.Add("https");
         sanitizer.AllowedSchemes.Add("mailto");
 
@@ -71,19 +78,28 @@ internal static class NoteHtmlSanitizer
         return sanitizer;
     }
 
+    private static string RestrictClasses(string html) =>
+        ClassAttr.Replace(html, match =>
+        {
+            var kept = match.Groups[2].Value
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(token => SafeClass.IsMatch(token))
+                .ToArray();
+            return kept.Length == 0 ? "" : " class=\"" + string.Join(' ', kept) + "\"";
+        });
+
     private static string RestrictImages(string html)
     {
-        return System.Text.RegularExpressions.Regex.Replace(
+        return Regex.Replace(
             html,
             "(<img\\b[^>]*?\\bsrc\\s*=\\s*[\"'])([^\"']+)([\"'])",
             match =>
             {
                 var src = match.Groups[2].Value.Trim();
                 var ok = src.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-                         || src.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                         || System.Text.RegularExpressions.Regex.IsMatch(src, "^/api/files/[0-9a-fA-F-]{36}$");
+                         || Regex.IsMatch(src, "^/api/files/[0-9a-fA-F-]{36}$");
                 return ok ? match.Value : match.Groups[1].Value + match.Groups[3].Value;
             },
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            RegexOptions.IgnoreCase);
     }
 }

@@ -120,7 +120,7 @@ public static class AuthEndpoints
             await tokens.RevokeAsync(refresh);
             tokens.ClearCookies(http);
             return Results.Redirect("/");
-        });
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/profile", async (
             HttpContext http,
@@ -149,7 +149,7 @@ public static class AuthEndpoints
 
             tokens.WriteCookies(http, auth);
             return Results.Redirect("/settings?area=account&saved=name");
-        }).RequireAuthorization();
+        }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/password", async (
             HttpContext http,
@@ -184,7 +184,7 @@ public static class AuthEndpoints
 
             tokens.WriteCookies(http, auth);
             return Results.Redirect("/settings?area=account&saved=password");
-        }).RequireAuthorization();
+        }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         var api = app.MapGroup("/api/auth").RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 

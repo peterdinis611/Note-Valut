@@ -208,8 +208,20 @@ app.MapGet("/locale/{lang}", (string lang, string? redirect, HttpContext http) =
     var chosen = lang == "sk" ? "sk" : "en";
     LocaleCookie.Write(http.Response, chosen);
     var target = string.IsNullOrWhiteSpace(redirect) || !redirect.StartsWith('/') || redirect.StartsWith("//") ? "/" : redirect;
-    var html = "<!DOCTYPE html><html><body><script>localStorage.setItem('nv-lang','" + chosen + "');location.replace(" + System.Text.Json.JsonSerializer.Serialize(target) + ");</script></body></html>";
-    return Results.Content(html, "text/html");
+    http.Response.Cookies.Append("nv-lang-sync", chosen, new CookieOptions
+    {
+        Path = "/",
+        MaxAge = TimeSpan.FromMinutes(5),
+        SameSite = SameSiteMode.Lax,
+        IsEssential = true,
+        HttpOnly = false
+    });
+    return Results.Redirect(target);
+});
+app.MapGet("/i18n.js", (HttpContext http) =>
+{
+    var lang = LocaleCookie.Read(http);
+    return Results.Content(Locale.ScriptBody(lang), "text/javascript; charset=utf-8");
 });
 app.Use(async (http, next) =>
 {
@@ -225,6 +237,7 @@ app.UseAntiforgery();
 app.MapAuthEndpoints();
 app.MapPlannerApi();
 app.MapDiagramApi();
+app.MapTemplateApi();
 app.MapFileApi();
 app.MapGoogleCalendarApi();
 app.MapJiraApi();

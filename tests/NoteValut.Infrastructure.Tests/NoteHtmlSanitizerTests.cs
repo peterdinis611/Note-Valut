@@ -52,4 +52,21 @@ public class NoteHtmlSanitizerTests
         Assert.DoesNotContain("javascript:", clean, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("data:text/html", clean, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Http_images_are_stripped()
+    {
+        var clean = NoteHtmlSanitizer.Clean("""<p><img src="http://cdn.example/a.png" alt="cdn"></p>""");
+        Assert.DoesNotContain("http://cdn.example/a.png", clean);
+    }
+
+    [Fact]
+    public void Editor_color_styles_are_kept_and_unknown_classes_are_removed()
+    {
+        var clean = NoteHtmlSanitizer.Clean("""<p><span class="evil" style="color: #d44c47">Red</span><code class="language-js">const x = 1;</code></p>""");
+        Assert.Contains("color", clean, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("language-js", clean);
+        Assert.DoesNotContain("evil", clean);
+        Assert.Contains("Red", clean);
+    }
 }

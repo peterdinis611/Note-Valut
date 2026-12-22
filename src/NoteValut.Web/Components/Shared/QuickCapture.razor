@@ -294,6 +294,7 @@
             "logs" => "/logs",
             "diagrams" => "/diagrams",
             "diagram" => $"/diagrams/{hit.Id}",
+            "template" => $"/templates/{hit.Id}",
             _ => "/tasks"
         });
     }
@@ -313,6 +314,7 @@
         "settings" => L["nav.settings"],
         "logs" => L["nav.logs"],
         "diagrams" or "diagram" => L["nav.diagrams"],
+        "template" => L["nav.templates"],
         _ => L["common.task"]
     };
 

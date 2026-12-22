@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Hosting;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
@@ -20,16 +21,18 @@ public sealed class JiraService(
     IHttpClientFactory http,
     IMemoryCache cache,
     ITaskService tasks,
-    IDataProtectionProvider protection) : IJiraService
+    IDataProtectionProvider protection,
+    IHostEnvironment environment) : IJiraService
 {
     private readonly IDataProtector protector = protection.CreateProtector("NoteValut.Jira.v1");
+    private bool AllowLocalHttp => environment.IsDevelopment();
 
     public async Task<JiraStatusDto> GetStatusAsync(string userId, CancellationToken ct = default) =>
         ToStatus(await FindAsync(userId, ct));
 
     public async Task<JiraStatusDto> ConnectAsync(string userId, ConnectJiraRequest request, CancellationToken ct = default)
     {
-        var site = RemoteSite.Require(request.SiteUrl, "Enter a Jira site address.", allowLocalHttp: true);
+        var site = RemoteSite.Require(request.SiteUrl, "Enter a Jira site address.", AllowLocalHttp);
         var email = (request.Email ?? string.Empty).Trim();
         if (email.Length is < 3 or > 200 || !email.Contains('@', StringComparison.Ordinal))
         {
@@ -143,7 +146,7 @@ public sealed class JiraService(
         }
 
         var row = await RequireConnectedAsync(userId, ct);
-        var site = new Uri(row.SiteUrl);
+        var site = RemoteSite.Recheck(row.SiteUrl, "Enter a Jira site address.", AllowLocalHttp);
         var token = Unprotect(row.ProtectedApiToken);
         var payload = await SendAsync(site, row.Email, token, HttpMethod.Get, $"/rest/api/3/issue/{Uri.EscapeDataString(key)}", null, ct);
         if (payload.ValueKind == JsonValueKind.Undefined)
@@ -172,7 +175,7 @@ public sealed class JiraService(
 
     private async Task<IReadOnlyList<JiraIssueDto>> FetchIssuesAsync(JiraConnection row, CancellationToken ct)
     {
-        var site = new Uri(row.SiteUrl);
+        var site = RemoteSite.Recheck(row.SiteUrl, "Enter a Jira site address.", AllowLocalHttp);
         var token = Unprotect(row.ProtectedApiToken);
         var jql = string.IsNullOrWhiteSpace(row.ProjectKey)
             ? "assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC"
@@ -243,7 +246,7 @@ public sealed class JiraService(
                 return default;
             }
 
-            if (!response.IsSuccessStatusCode)
+            if ((int)response.StatusCode is >= 300 and < 400 || !response.IsSuccessStatusCode)
             {
                 throw new InvalidOperationException("Jira could not be reached.");
             }

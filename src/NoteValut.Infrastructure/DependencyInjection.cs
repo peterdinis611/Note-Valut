@@ -1,4 +1,5 @@
 using FluentValidation;
+using System.Net.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -55,6 +56,7 @@ public static class DependencyInjection
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<INoteService, NoteService>();
+        services.AddScoped<INoteTemplateService, NoteTemplateService>();
         services.AddScoped<IDiagramService, DiagramService>();
         services.AddScoped<ICustomWidgetService, CustomWidgetService>();
         services.AddScoped<INoteFileService, NoteFileService>();
@@ -116,12 +118,12 @@ public static class DependencyInjection
         {
             client.Timeout = TimeSpan.FromSeconds(15);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient("Ai", client =>
         {
             client.Timeout = TimeSpan.FromSeconds(45);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
-        });
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient("BbcWorld", client =>
         {
             client.BaseAddress = new Uri("https://feeds.bbci.co.uk/");

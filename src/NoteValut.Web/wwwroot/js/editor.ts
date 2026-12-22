@@ -13,7 +13,7 @@ import Superscript from "@tiptap/extension-superscript";
 import Typography from "@tiptap/extension-typography";
 import CharacterCount from "@tiptap/extension-character-count";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
-import { all, createLowlight } from "lowlight";
+import { common, createLowlight } from "lowlight";
 
 function evaluateExpression(source: string) {
   const math = window.noteValutMath;
@@ -21,7 +21,7 @@ function evaluateExpression(source: string) {
   return math.evaluate(source);
 }
 
-const lowlight = createLowlight(all);
+const lowlight = createLowlight(common);
 const codeLanguages = lowlight.listLanguages().slice().sort((a, b) => a.localeCompare(b));
 const languageAliases: Record<string, string> = {
   js: "javascript",
@@ -151,6 +151,9 @@ const state: {
   codeMenu: HTMLElement | null;
   palette: HTMLElement | null;
   chromeAbort: AbortController | null;
+  handle: HTMLElement | null;
+  hoverBlock: HTMLElement | null;
+  toolbarFrame: number;
 } = {
   editor: null,
   host: null,
@@ -164,7 +167,10 @@ const state: {
   codeBar: null,
   codeMenu: null,
   palette: null,
-  chromeAbort: null
+  chromeAbort: null,
+  handle: null,
+  hoverBlock: null,
+  toolbarFrame: 0
 };
 
 function wordCount(editor: Editor) {
@@ -178,8 +184,27 @@ function charCount(editor: Editor) {
   return characters?.() ?? editor.getText().length;
 }
 
+function paintCounts() {
+  if (!state.editor || !state.root) return;
+  const words = wordCount(state.editor);
+  const chars = charCount(state.editor);
+  const wordsEl = state.root.querySelector("[data-editor-words]");
+  const charsEl = state.root.querySelector("[data-editor-chars]");
+  if (wordsEl) wordsEl.textContent = String(words);
+  if (charsEl) charsEl.textContent = String(chars);
+}
+
+function paintSaving() {
+  const stamp = state.root?.querySelector("[data-editor-stamp]");
+  const saved = state.root?.querySelector("[data-editor-saved]");
+  stamp?.classList.add("is-saving");
+  if (saved) saved.textContent = window.nvT("js.saving");
+}
+
 function notify() {
   if (!state.editor || !state.dotNet) return;
+  paintCounts();
+  paintSaving();
   window.clearTimeout(state.timer);
   state.timer = window.setTimeout(() => {
     void state.dotNet?.invokeMethodAsync(
@@ -188,7 +213,15 @@ function notify() {
       state.editor ? wordCount(state.editor) : 0,
       state.editor ? charCount(state.editor) : 0
     );
-  }, 280);
+  }, 560);
+}
+
+function queueToolbar() {
+  if (state.toolbarFrame) return;
+  state.toolbarFrame = window.requestAnimationFrame(() => {
+    state.toolbarFrame = 0;
+    renderToolbar();
+  });
 }
 
 function renderToolbar() {
@@ -674,13 +707,18 @@ function activeCodeLanguage() {
   return String(editor.getAttributes("codeBlock").language || "");
 }
 
+let detectCache = { text: "", language: "" };
+
 function detectedCodeLanguage() {
   const editor = state.editor;
   if (!editor?.isActive("codeBlock")) return "";
   const text = editor.state.selection.$from.parent.textContent;
   if (!text.trim()) return "";
+  if (detectCache.text === text) return detectCache.language;
   try {
-    return String(lowlight.highlightAuto(text).data?.language || "");
+    const language = String(lowlight.highlightAuto(text).data?.language || "");
+    detectCache = { text, language };
+    return language;
   } catch {
     return "";
   }
@@ -825,6 +863,83 @@ function bindChrome(root: Element) {
       if (first) setCodeLanguage(first.getAttribute("data-code-language") || "");
     }
   }, { signal });
+  root.querySelector("[data-format-toggle]")?.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
+  root.querySelector("[data-format-toggle]")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    toggleFormat();
+  }, { signal });
+  root.querySelector("[data-editor-title]")?.addEventListener("input", (event) => {
+    const value = (event.target as HTMLInputElement).value.trim();
+    const crumb = root.querySelector("[data-editor-crumb]");
+    if (crumb) crumb.textContent = value || window.nvT("js.untitled");
+    paintSaving();
+  }, { signal });
+  state.handle = root.querySelector("[data-block-handle]") as HTMLElement | null;
+  state.handle?.querySelector("[data-block-add]")?.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
+  state.handle?.querySelector("[data-block-add]")?.addEventListener("click", () => insertSlashBlock(), { signal });
+}
+
+let formatOpen = false;
+
+function applyFormat() {
+  const tools = state.toolbar as HTMLElement | null;
+  const button = state.root?.querySelector("[data-format-toggle]");
+  state.root?.classList.toggle("is-format", formatOpen);
+  if (tools) tools.hidden = !formatOpen;
+  button?.setAttribute("aria-pressed", formatOpen ? "true" : "false");
+}
+
+function toggleFormat() {
+  formatOpen = !formatOpen;
+  applyFormat();
+}
+
+function hideHandle() {
+  if (state.handle) state.handle.hidden = true;
+  state.hoverBlock = null;
+}
+
+function placeHandle(block: HTMLElement) {
+  const handle = state.handle;
+  const sheet = state.root?.querySelector(".nv-editor-sheet");
+  if (!handle || !(sheet instanceof HTMLElement)) return;
+  const sheetBox = sheet.getBoundingClientRect();
+  const blockBox = block.getBoundingClientRect();
+  handle.hidden = false;
+  handle.style.top = `${Math.max(0, blockBox.top - sheetBox.top)}px`;
+  handle.style.left = "8px";
+  state.hoverBlock = block;
+}
+
+function onHostMove(event: Event) {
+  const mouse = event as MouseEvent;
+  if (window.matchMedia("(max-width: 900px)").matches) {
+    hideHandle();
+    return;
+  }
+  const target = mouse.target as Element | null;
+  if (target?.closest("[data-block-handle], .nv-bubble, .nv-slash, .nv-code-lang")) return;
+  const prose = state.host?.querySelector(".nv-prose");
+  const block = target?.closest(".nv-prose > *");
+  if (!(prose instanceof HTMLElement) || !(block instanceof HTMLElement) || !prose.contains(block)) {
+    hideHandle();
+    return;
+  }
+  placeHandle(block);
+}
+
+function insertSlashBlock() {
+  const editor = state.editor;
+  const block = state.hoverBlock;
+  if (!editor || !block) return;
+  const pos = editor.view.posAtDOM(block, 0);
+  const resolved = editor.state.doc.resolve(Math.min(Math.max(pos, 0), editor.state.doc.content.size));
+  const after = resolved.depth >= 1 ? resolved.after(1) : editor.state.doc.content.size;
+  editor.chain().focus().insertContentAt(after, "<p>/</p>").run();
+  hideHandle();
+  showSlash();
+  queueToolbar();
+  notify();
 }
 
 function onDocPointer(event: MouseEvent) {
@@ -838,6 +953,36 @@ function onDocPointer(event: MouseEvent) {
   hidePalette();
 }
 
+function bindSurface(root: Element, host: Element) {
+  state.chromeAbort?.abort();
+  state.chromeAbort = new AbortController();
+  bindChrome(root);
+  document.addEventListener("mousedown", onDocPointer, { signal: state.chromeAbort.signal });
+  root.querySelector(".nv-editor-sheet")?.addEventListener("mousedown", onSheetPointer, { signal: state.chromeAbort.signal });
+  root.querySelector(".nv-editor-sheet")?.addEventListener("mousemove", onHostMove, { signal: state.chromeAbort.signal });
+  root.querySelector(".nv-editor-sheet")?.addEventListener("mouseleave", hideHandle, { signal: state.chromeAbort.signal });
+  host.addEventListener("click", (event) => {
+    const image = (event.target as Element | null)?.closest?.("img");
+    if (!(image instanceof HTMLImageElement) || !image.src) return;
+    event.preventDefault();
+    window.noteValutFiles?.previewImage(image.src, image.alt || window.nvT("js.image"));
+  }, { signal: state.chromeAbort.signal });
+  host.addEventListener("keydown", onKey, { signal: state.chromeAbort.signal });
+}
+
+function syncEditor() {
+  const root = document.querySelector("[data-note-editor]");
+  const host = root?.querySelector("[data-editor-host]");
+  if (!root || !host || !state.editor) return false;
+  if (!host.querySelector(".ProseMirror")) return false;
+  state.root = root;
+  state.host = host;
+  bindSurface(root, host);
+  applyFormat();
+  queueToolbar();
+  return true;
+}
+
 function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef) {
   unmountEditor();
   const root = typeof selector === "string" ? document.querySelector(selector) : selector;
@@ -848,17 +993,7 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
   state.root = root;
   state.host = host;
   state.dotNet = dotNet;
-  state.chromeAbort = new AbortController();
-  bindChrome(root);
-  document.addEventListener("mousedown", onDocPointer, { signal: state.chromeAbort.signal });
-
-  root.querySelector(".nv-editor-sheet")?.addEventListener("mousedown", onSheetPointer, { signal: state.chromeAbort.signal });
-  host.addEventListener("click", (event) => {
-    const image = (event.target as Element | null)?.closest?.("img");
-    if (!(image instanceof HTMLImageElement) || !image.src) return;
-    event.preventDefault();
-    window.noteValutFiles?.previewImage(image.src, image.alt || window.nvT("js.image"));
-  }, { signal: state.chromeAbort.signal });
+  bindSurface(root, host);
 
   state.editor = new Editor({
     element: host,
@@ -901,16 +1036,13 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
     },
     onUpdate: () => {
       showSlash();
-      renderToolbar();
+      queueToolbar();
       notify();
-    },
-    onTransaction: () => {
-      showSlash();
     },
     onSelectionUpdate: () => {
       showSlash();
       showBubble();
-      renderToolbar();
+      queueToolbar();
     },
     onBlur: () => {
       window.setTimeout(() => {
@@ -920,7 +1052,7 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
     }
   });
 
-  host.addEventListener("keydown", onKey, { signal: state.chromeAbort.signal });
+  applyFormat();
   renderToolbar();
 }
 
@@ -979,11 +1111,14 @@ function setEditorContent(html: string) {
 }
 
 function unmountEditor() {
+  formatOpen = false;
   window.clearTimeout(state.timer);
+  if (state.toolbarFrame) window.cancelAnimationFrame(state.toolbarFrame);
   hideSlash();
   hidePalette();
   hideMenus();
   hideCodeMenu();
+  hideHandle();
   state.chromeAbort?.abort();
   state.chromeAbort = null;
   state.editor?.destroy();
@@ -996,6 +1131,9 @@ function unmountEditor() {
   state.tableBar = null;
   state.codeBar = null;
   state.codeMenu = null;
+  state.handle = null;
+  state.hoverBlock = null;
+  state.toolbarFrame = 0;
 }
 
 window.noteValutEditor = {
@@ -1004,6 +1142,8 @@ window.noteValutEditor = {
   unmount: unmountEditor,
   html: () => state.editor?.getHTML() ?? "",
   words: () => (state.editor ? wordCount(state.editor) : 0),
+  alive: () => Boolean(state.editor && state.host?.querySelector(".ProseMirror")),
+  sync: syncEditor,
   insertImage,
   paintCode
 };

@@ -74,6 +74,16 @@ public interface INoteService
     Task<int> DeleteAllAsync(string userId, NoteQuery query, CancellationToken ct = default);
 }
 
+public interface INoteTemplateService
+{
+    Task<IReadOnlyList<TemplateListItemDto>> ListAsync(string userId, TemplateQuery query, CancellationToken ct = default);
+    Task<TemplateDto?> GetAsync(string userId, Guid id, string? language = null, CancellationToken ct = default);
+    Task<TemplateDto> CreateAsync(string userId, CreateTemplateRequest request, CancellationToken ct = default);
+    Task<TemplateDto?> SaveAsync(string userId, Guid id, SaveTemplateRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<NoteDto> ApplyAsync(string userId, Guid id, string? language = null, CancellationToken ct = default);
+}
+
 public interface IDiagramService
 {
     Task<IReadOnlyList<DiagramListItemDto>> ListAsync(string userId, DiagramQuery query, CancellationToken ct = default);

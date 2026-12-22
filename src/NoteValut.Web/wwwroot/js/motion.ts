@@ -232,7 +232,7 @@ function dashboard(home: Element | null = document.querySelector(".nv-home")) {
 function notes(page: Element | null = document.querySelector(".nv-notes")) {
   if (!page) return;
   const head = page.querySelector(".nv-notes-head");
-  const rows = page.querySelectorAll(".nv-note-item");
+  const rows = page.querySelectorAll(".nv-note-item, .nv-stencil");
 
   if (once(page)) {
     if (reduced()) {

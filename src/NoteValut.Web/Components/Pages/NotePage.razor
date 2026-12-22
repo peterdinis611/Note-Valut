@@ -40,37 +40,47 @@ else if (note is not null)
                         <a class="nv-editor-back nv-editor-ancestor" href="@($"/notes/{crumb.Id}")">@crumb.Title</a>
                     }
                     <span class="nv-editor-sep" aria-hidden="true">/</span>
-                    <span class="nv-editor-crumb">@(string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title)</span>
+                    <span class="nv-editor-crumb" data-editor-crumb>@(string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title)</span>
                 </nav>
                 <div class="nv-editor-status">
-                    <span class="nv-editor-stamp @(dirty || saving ? "is-saving" : null)">
-                        <span class="nv-editor-saved">@savedLabel</span>
+                    <span class="nv-editor-stamp @(dirty || saving ? "is-saving" : null)" data-editor-stamp>
+                        <span class="nv-editor-saved" data-editor-saved>@savedLabel</span>
                         <span class="nv-editor-meta">
-                            <span>@words @(words == 1 ? L["editor.word"] : L["editor.words"])</span>
-                            <span class="nv-editor-chars"> · @chars @L["editor.chars"]</span>
+                            <span data-editor-words>@words</span>
+                            <span>@(words == 1 ? L["editor.word"] : L["editor.words"])</span>
+                            <span class="nv-editor-chars"> · <span data-editor-chars>@chars</span> @L["editor.chars"]</span>
                         </span>
                     </span>
                     <div class="nv-editor-actions">
-                        <button class="nv-editor-action nv-editor-pdf" type="button" @onclick="ExportPdf" disabled="@exporting" title="@L["editor.export"]" aria-label="@L["editor.export"]">
-                            <Icon Name="download" />
-                            <span>@(exporting ? "PDF…" : "PDF")</span>
+                        <button class="nv-editor-action nv-editor-format" type="button" data-format-toggle title="@L["editor.format"]" aria-label="@L["editor.format"]" aria-pressed="false">
+                            <span aria-hidden="true">Aa</span>
                         </button>
                         <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
-                            <button type="button" class="nv-editor-action nv-editor-menu-btn nv-editor-ai" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["ai.note"]" aria-label="@L["ai.note"]" disabled="@aiBusy">
-                                <Icon Name="sparkles" />
-                                <span>@(aiBusy ? L["ai.thinking"] : L["ai.note"])</span>
+                            <button type="button" class="nv-editor-action nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.pageMenu"]" aria-label="@L["editor.pageMenu"]">
+                                <Icon Name="ellipsis" />
                             </button>
-                            <div class="nv-editor-pop" data-editor-menu-panel hidden>
+                            <div class="nv-editor-pop nv-editor-page-pop" data-editor-menu-panel hidden>
+                                <button type="button" @onclick="ExportPdf" disabled="@exporting"><Icon Name="download" /> @(exporting ? "PDF…" : L["editor.export"])</button>
+                                <p>@L["ai.note"]</p>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("summarize")'><Icon Name="sparkles" /> @L["ai.summarize"]</button>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("rewrite")'><Icon Name="pencil" /> @L["ai.rewrite"]</button>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("continue")'><Icon Name="plus" /> @L["ai.continue"]</button>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("tasks")'><Icon Name="list-todo" /> @L["ai.extract"]</button>
+                                <p>@L["editor.subpages"]</p>
+                                <button type="button" @onclick="NewSubpage"><Icon Name="plus" /> @L["editor.subpage"]</button>
+                                <label class="nv-editor-move">
+                                    <span>@L["editor.nestUnder"]</span>
+                                    <select class="nv-select" value="@(note.ParentId?.ToString() ?? "")" @onchange="NestUnder">
+                                        <option value="">@L["editor.topLevel"]</option>
+                                        @foreach (var candidate in NestTargets)
+                                        {
+                                            <option value="@candidate.Id">@candidate.Title</option>
+                                        }
+                                    </select>
+                                </label>
+                                <button type="button" class="nv-editor-delete" @onclick="AskDelete"><Icon Name="trash-2" /> @L["common.delete"]</button>
                             </div>
                         </div>
-                        <button class="nv-editor-action nv-editor-delete" type="button" @onclick="AskDelete" title="@L["common.delete"]" aria-label="@L["common.delete"]">
-                            <Icon Name="trash-2" />
-                            <span>@L["common.delete"]</span>
-                        </button>
                     </div>
                 </div>
             </div>
@@ -209,18 +219,10 @@ else if (note is not null)
         }
 
         <div class="nv-editor-sheet">
-            <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
-            <div class="nv-page-nest">
-                <div class="nv-page-nest-head">
-                    <span>@L["editor.subpages"]</span>
-                    <button class="nv-ghost" type="button" @onclick="NewSubpage">@L["editor.subpage"]</button>
-                </div>
-                @if (children.Count == 0)
-                {
-                    <p class="nv-page-nest-empty">@L["editor.noSubpages"]</p>
-                }
-                else
-                {
+            <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" value="@title" data-editor-title @oninput="OnTitle" @onblur="Save" />
+            @if (children.Count > 0)
+            {
+                <div class="nv-page-nest">
                     <div class="nv-page-nest-list">
                         @foreach (var child in children)
                         {
@@ -230,27 +232,39 @@ else if (note is not null)
                             </a>
                         }
                     </div>
-                }
-                <label class="nv-page-nest-move">
-                    <span>@L["editor.nestUnder"]</span>
-                    <select class="nv-select" value="@(note.ParentId?.ToString() ?? "")" @onchange="NestUnder">
-                        <option value="">@L["editor.topLevel"]</option>
-                        @foreach (var candidate in NestTargets)
-                        {
-                            <option value="@candidate.Id">@candidate.Title</option>
-                        }
-                    </select>
-                </label>
-            </div>
+                    <button class="nv-page-add" type="button" @onclick="NewSubpage">
+                        <Icon Name="plus" />
+                        <span>@L["editor.addInside"]</span>
+                    </button>
+                </div>
+            }
+            else
+            {
+                <button class="nv-page-add nv-page-add-solo" type="button" @onclick="NewSubpage">
+                    <Icon Name="plus" />
+                    <span>@L["editor.addInside"]</span>
+                </button>
+            }
             <div class="nv-bubble" data-editor-bubble hidden>
+                <button type="button" data-cmd="heading" data-level="1" aria-label="@L["editor.h1"]" title="@L["editor.h1"]"><Icon Name="heading-1" /></button>
+                <button type="button" data-cmd="heading" data-level="2" aria-label="@L["editor.h2"]" title="@L["editor.h2"]"><Icon Name="heading-2" /></button>
+                <span class="nv-editor-split" aria-hidden="true"></span>
                 <button type="button" data-cmd="bold" aria-label="@L["editor.bold"]"><Icon Name="bold" /></button>
                 <button type="button" data-cmd="italic" aria-label="@L["editor.italic"]"><Icon Name="italic" /></button>
                 <button type="button" data-cmd="underline" aria-label="@L["editor.underline"]"><Icon Name="underline" /></button>
                 <button type="button" data-cmd="strike" aria-label="@L["editor.strike"]"><Icon Name="strikethrough" /></button>
+                <span class="nv-editor-split" aria-hidden="true"></span>
+                <button type="button" data-cmd="bullet" aria-label="@L["editor.bullet"]"><Icon Name="list" /></button>
+                <button type="button" data-cmd="todo" aria-label="@L["editor.todo"]"><Icon Name="list-todo" /></button>
+                <button type="button" data-cmd="quote" aria-label="@L["editor.quote"]"><Icon Name="quote" /></button>
+                <span class="nv-editor-split" aria-hidden="true"></span>
                 <button type="button" data-cmd="highlight" aria-label="@L["editor.highlight"]"><Icon Name="highlighter" /></button>
                 <button type="button" data-cmd="color" aria-label="@L["editor.color"]"><Icon Name="palette" /></button>
                 <button type="button" data-cmd="calc" aria-label="@L["editor.calc"]" title="@L["editor.calc"]"><Icon Name="calculator" /></button>
                 <button type="button" data-cmd="link" aria-label="@L["editor.link"]"><Icon Name="link" /></button>
+            </div>
+            <div class="nv-block-handle" data-block-handle hidden>
+                <button type="button" data-block-add title="@L["editor.addBlock"]" aria-label="@L["editor.addBlock"]"><Icon Name="plus" /></button>
             </div>
             <div class="nv-code-lang" data-code-lang hidden>
                 <span>@L["editor.codeLanguage"]</span>
@@ -267,6 +281,7 @@ else if (note is not null)
             <p class="nv-editor-hint">@L["editor.hint"]</p>
             <FileUploader Files="files"
                           Busy="attaching"
+                          Compact="true"
                           OnBrowse="Attach"
                           OnImage="AttachImage"
                           OnOpen="OpenFile"
@@ -357,7 +372,9 @@ else if (note is not null)
 
         try
         {
-            if (mountedId != Id && !mounting)
+            await JS.InvokeVoidAsync("noteValut.ensureEditor");
+            var alive = mountedId == Id && await JS.InvokeAsync<bool>("noteValutEditor.alive");
+            if ((!alive || mountedId != Id) && !mounting)
             {
                 mounting = true;
                 try
@@ -375,6 +392,11 @@ else if (note is not null)
                 {
                     mounting = false;
                 }
+            }
+
+            if (alive)
+            {
+                await JS.InvokeVoidAsync("noteValutEditor.sync");
             }
 
             if (dropBound && self is not null)
@@ -451,8 +473,9 @@ else if (note is not null)
         }
     }
 
-    private void MarkDirty()
+    private void OnTitle(ChangeEventArgs e)
     {
+        title = e.Value?.ToString() ?? "";
         dirty = true;
         savedLabel = L["editor.saving"];
     }
@@ -465,11 +488,7 @@ else if (note is not null)
         chars = charCount;
         dirty = true;
         savedLabel = L["editor.saving"];
-        return InvokeAsync(async () =>
-        {
-            StateHasChanged();
-            await Save();
-        });
+        return Save();
     }
 
     private async Task Save()
@@ -836,6 +855,9 @@ else if (note is not null)
             await JS.InvokeVoidAsync("noteValutEditor.unmount");
         }
         catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
         {
         }
         catch (InvalidOperationException)
