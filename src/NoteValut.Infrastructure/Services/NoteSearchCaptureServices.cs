@@ -16,30 +16,14 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
     public async Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {
         var limit = Math.Clamp(query.Limit, 1, 80);
-        var notes = await QueryListedAsync(userId, query, ct);
-        return notes
-            .OrderByDescending(n => n.UpdatedAt)
-            .Take(limit)
-            .Select(ToListItem)
-            .ToList();
+        var notes = await LoadListedPageAsync(userId, query, 1, limit, ct);
+        return notes.Items;
     }
 
     public async Task<PagedResult<NoteListItemDto>> ListPagedAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {
         var size = Math.Clamp(query.PageSize, 1, 80);
-        var notes = (await QueryListedAsync(userId, query, ct))
-            .OrderByDescending(n => n.UpdatedAt)
-            .ToList();
-        var total = notes.Count;
-        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
-        var page = Math.Clamp(query.Page, 1, pages);
-        return new PagedResult<NoteListItemDto>
-        {
-            Items = notes.Skip((page - 1) * size).Take(size).Select(ToListItem).ToList(),
-            Page = page,
-            PageSize = size,
-            TotalCount = total
-        };
+        return await LoadListedPageAsync(userId, query, query.Page, size, ct);
     }
 
     public async Task<NoteDto?> GetAsync(string userId, Guid id, CancellationToken ct = default)
@@ -237,10 +221,37 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         return notes.Count;
     }
 
-    private async Task<List<Note>> QueryListedAsync(string userId, NoteQuery query, CancellationToken ct)
+    private async Task<PagedResult<NoteListItemDto>> LoadListedPageAsync(
+        string userId,
+        NoteQuery query,
+        int requestedPage,
+        int size,
+        CancellationToken ct)
     {
         validation.Check(query);
-        var q = db.Notes.AsNoTracking().Include(n => n.Blocks).Include(n => n.Folder).Where(n => n.UserId == userId);
+        var filtered = ListedQuery(userId, query);
+        var keys = await filtered.Select(n => new { n.Id, n.UpdatedAt }).ToListAsync(ct);
+        var ordered = keys.OrderByDescending(n => n.UpdatedAt).ToList();
+        var total = ordered.Count;
+        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var page = Math.Clamp(requestedPage, 1, pages);
+        var ids = ordered.Skip((page - 1) * size).Take(size).Select(n => n.Id).ToList();
+        var notes = ids.Count == 0
+            ? []
+            : await db.Notes.AsNoTracking().Include(n => n.Folder).Where(n => ids.Contains(n.Id)).ToListAsync(ct);
+        var byId = notes.ToDictionary(n => n.Id);
+        return new PagedResult<NoteListItemDto>
+        {
+            Items = ids.Where(byId.ContainsKey).Select(id => ToListItem(byId[id])).ToList(),
+            Page = page,
+            PageSize = size,
+            TotalCount = total
+        };
+    }
+
+    private IQueryable<Note> ListedQuery(string userId, NoteQuery query)
+    {
+        var q = db.Notes.AsNoTracking().Where(n => n.UserId == userId);
 
         if (query.UnfiledOnly)
         {
@@ -260,17 +271,14 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             q = q.Where(n => n.ParentId == null);
         }
 
-        // SQLite cannot ORDER BY DateTimeOffset; sort in memory for a personal vault.
-        var notes = await q.ToListAsync(ct);
         var term = PlannerRules.NormalizeSearch(query.Search);
         if (term is not null)
         {
-            notes = notes.Where(n =>
-                n.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || NoteHtml.PlainText(NoteHtml.Resolve(n.Content, n.Blocks)).Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+            var like = SearchIndex.LikePattern(term);
+            q = q.Where(n => EF.Functions.Like(n.SearchText, like, "\\"));
         }
 
-        return notes;
+        return q;
     }
 
     private static NoteListItemDto ToListItem(Note n) => new(
@@ -278,44 +286,17 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         n.Title,
         n.FolderId,
         n.UpdatedAt,
-        NoteHtml.Preview(
-            NoteHtml.Resolve(n.Content, n.Blocks),
-            n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t))),
+        NoteHtml.Preview(n.Content),
         n.Folder?.Name,
         n.ParentId);
 
     private async Task<List<Note>> MatchAsync(string userId, NoteQuery query, CancellationToken ct)
     {
-        var q = db.Notes.Include(n => n.Blocks).Where(n => n.UserId == userId);
-
-        if (query.UnfiledOnly)
-        {
-            q = q.Where(n => n.FolderId == null);
-        }
-        else if (query.FolderId is { } folderId)
-        {
-            q = q.Where(n => n.FolderId == folderId);
-        }
-
-        if (query.ParentId is { } parentId)
-        {
-            q = q.Where(n => n.ParentId == parentId);
-        }
-        else if (query.RootsOnly)
-        {
-            q = q.Where(n => n.ParentId == null);
-        }
-
-        var notes = await q.ToListAsync(ct);
-        var term = PlannerRules.NormalizeSearch(query.Search);
-        if (term is not null)
-        {
-            notes = notes.Where(n =>
-                n.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || NoteHtml.PlainText(NoteHtml.Resolve(n.Content, n.Blocks)).Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
-        }
-
-        return notes;
+        validation.Check(query);
+        var ids = await ListedQuery(userId, query).Select(n => n.Id).ToListAsync(ct);
+        return ids.Count == 0
+            ? []
+            : await db.Notes.Where(n => ids.Contains(n.Id)).ToListAsync(ct);
     }
 
     internal static NoteDto Map(Note note) => new(
@@ -696,56 +677,56 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
         }
 
         var limit = Math.Clamp(query.Limit, 1, 40);
+        var like = SearchIndex.LikePattern(term);
         var tasks = await db.Tasks.AsNoTracking()
-            .Where(t => t.UserId == userId && t.Title.Contains(term))
+            .Where(t => t.UserId == userId && (EF.Functions.Like(t.Title, like, "\\") || (t.Description != null && EF.Functions.Like(t.Description, like, "\\"))))
             .OrderBy(t => t.Title)
             .Take(limit)
             .Select(t => new SearchHitDto("task", t.Id, t.Title, t.Status.ToString()))
             .ToListAsync(ct);
 
         var events = (await db.Events.AsNoTracking()
-            .Where(e => e.UserId == userId && e.Title.Contains(term))
+            .Where(e => e.UserId == userId && (EF.Functions.Like(e.Title, like, "\\") || (e.Description != null && EF.Functions.Like(e.Description, like, "\\"))))
             .ToListAsync(ct))
             .OrderBy(e => e.Start)
             .Take(limit)
             .Select(e => new SearchHitDto("event", e.Id, e.Title, e.Start.ToString("g")))
             .ToList();
 
-        var notes = (await db.Notes.AsNoTracking()
-            .Include(n => n.Blocks)
-            .Where(n => n.UserId == userId)
-            .ToListAsync(ct))
-            .Where(n =>
-                n.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || NoteHtml.PlainText(NoteHtml.Resolve(n.Content, n.Blocks)).Contains(term, StringComparison.OrdinalIgnoreCase))
+        var notes = await db.Notes.AsNoTracking()
+            .Where(n => n.UserId == userId && EF.Functions.Like(n.SearchText, like, "\\"))
             .OrderBy(n => n.Title)
             .Take(limit)
-            .Select(n => new SearchHitDto("note", n.Id, n.Title, NoteHtml.Preview(NoteHtml.Resolve(n.Content, n.Blocks))))
-            .ToList();
+            .Select(n => new SearchHitDto("note", n.Id, n.Title, NoteHtml.Preview(n.Content)))
+            .ToListAsync(ct);
 
         var diagrams = await db.Diagrams.AsNoTracking()
-            .Where(d => d.UserId == userId)
-            .ToListAsync(ct);
-        var diagramHits = diagrams
-            .Where(d => d.Title.Contains(query.Term, StringComparison.OrdinalIgnoreCase))
+            .Where(d => d.UserId == userId && EF.Functions.Like(d.Title, like, "\\"))
             .OrderBy(d => d.Title)
             .Take(limit)
+            .Select(d => new { d.Id, d.Title, d.Graph })
+            .ToListAsync(ct);
+        var diagramHits = diagrams
             .Select(d => new SearchHitDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph)))
             .ToList();
 
         var templates = await db.NoteTemplates.AsNoTracking()
-            .Where(t => t.UserId == userId)
+            .Where(t => t.UserId == userId && EF.Functions.Like(t.SearchText, like, "\\"))
+            .OrderBy(t => t.Title)
+            .Take(limit)
+            .Select(t => new SearchHitDto("template", t.Id, t.Title, t.Summary))
             .ToListAsync(ct);
         var templateHits = TemplateCatalog.All(query.Language)
             .Select(TemplateCatalog.ToListItem)
-            .Concat(templates.Select(t => new TemplateListItemDto(
-                t.Id, t.Title, t.Summary, t.Category, NoteHtml.Preview(t.Content), false, null, t.UpdatedAt)))
             .Where(t =>
                 t.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || (t.Summary?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
+                || (t.Summary?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (t.Preview?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
             .OrderBy(t => t.Title)
             .Take(limit)
             .Select(t => new SearchHitDto("template", t.Id, t.Title, t.BuiltIn ? t.Key : t.Summary))
+            .Concat(templates)
+            .Take(limit)
             .ToList();
 
         return tasks.Concat(events).Concat(notes).Concat(diagramHits).Concat(templateHits).Take(limit).ToList();
@@ -765,28 +746,29 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .ToList();
 
         var notes = await db.Notes.AsNoTracking()
-            .Include(n => n.Blocks)
             .Where(n => n.UserId == userId)
+            .Select(n => new { n.Id, n.Title, n.Content, n.SearchText })
             .ToListAsync(ct);
 
         var noteItems = notes.Select(n =>
         {
-            var html = NoteHtml.Resolve(n.Content, n.Blocks);
-            var preview = NoteHtml.Preview(html, n.Blocks.OrderBy(b => b.SortOrder).Select(b => b.Text).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)));
-            return new SearchCatalogItemDto("note", n.Id, n.Title, preview, NoteHtml.PlainText(html));
+            var preview = NoteHtml.Preview(n.Content);
+            return new SearchCatalogItemDto("note", n.Id, n.Title, preview, SearchIndex.Clip(n.SearchText));
         });
 
         var diagrams = await db.Diagrams.AsNoTracking()
             .Where(d => d.UserId == userId)
+            .Select(d => new { d.Id, d.Title, d.Graph })
             .ToListAsync(ct);
         var diagramItems = diagrams.Select(d => new SearchCatalogItemDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph), d.Title));
 
         var customTemplates = await db.NoteTemplates.AsNoTracking()
             .Where(t => t.UserId == userId)
+            .Select(t => new { t.Id, t.Title, t.Summary, t.SearchText })
             .ToListAsync(ct);
         var templateItems = TemplateCatalog.All(language)
-            .Select(p => new SearchCatalogItemDto("template", p.Id, p.Title, p.Summary, p.Content))
-            .Concat(customTemplates.Select(t => new SearchCatalogItemDto("template", t.Id, t.Title, t.Summary, NoteHtml.PlainText(t.Content))));
+            .Select(p => new SearchCatalogItemDto("template", p.Id, p.Title, p.Summary, SearchIndex.Clip(NoteHtml.PlainText(p.Content))))
+            .Concat(customTemplates.Select(t => new SearchCatalogItemDto("template", t.Id, t.Title, t.Summary, SearchIndex.Clip(t.SearchText))));
 
         return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).Concat(templateItems).ToList();
     }

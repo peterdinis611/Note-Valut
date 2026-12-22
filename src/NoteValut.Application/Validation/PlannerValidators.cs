@@ -141,6 +141,8 @@ public sealed class TemplateQueryValidator : AbstractValidator<TemplateQuery>
     {
         RuleFor(query => query.Search).SearchTerm();
         RuleFor(query => query.Limit).InclusiveBetween(1, 80);
+        RuleFor(query => query.Page).InclusiveBetween(1, 10_000);
+        RuleFor(query => query.PageSize).InclusiveBetween(1, 80);
     }
 }
 

@@ -23,6 +23,7 @@ public class SecurityHeaderTests : IClassFixture<NoteValutAppFactory>
         Assert.Contains("same-origin", response.Headers.GetValues("Cross-Origin-Resource-Policy"));
         var csp = string.Join(" ", response.Headers.GetValues("Content-Security-Policy"));
         Assert.Contains("default-src 'self'", csp);
+        Assert.Contains("wasm-unsafe-eval", csp);
         Assert.Contains("frame-ancestors 'none'", csp);
         Assert.Contains("object-src 'none'", csp);
         Assert.Contains("img-src 'self' data: blob: https:", csp);

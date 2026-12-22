@@ -1,23 +1,25 @@
 import html2pdf from "html2pdf.js";
-import * as pdfjs from "pdfjs-dist";
-import type { PDFDocumentProxy } from "pdfjs-dist";
 import * as XLSX from "xlsx";
 
-pdfjs.GlobalWorkerOptions.workerSrc = "/build/pdf.worker.min.mjs";
+type EmbedPdfViewer = HTMLElement & {
+  config?: Record<string, unknown>;
+};
 
 const state: {
   root: Element | null;
   page: number;
   pages: number;
   zoom: number;
-  pdf: PDFDocumentProxy | null;
+  pdfUrl: string | null;
 } = {
   root: null,
   page: 1,
   pages: 1,
   zoom: 1,
-  pdf: null
+  pdfUrl: null
 };
+
+let embedPdfReady: Promise<void> | null = null;
 
 let escapeHandler: ((event: KeyboardEvent) => void) | null = null;
 
@@ -361,21 +363,38 @@ function renderVideo(host: HTMLElement, file: NoteValutFile) {
   host.append(shell);
 }
 
-async function renderPdf(host: HTMLElement) {
-  if (!state.pdf) return;
+async function ensureEmbedPdf() {
+  if (customElements.get("embedpdf-viewer")) return;
+  embedPdfReady ??= new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = "/build/embedpdf/embedpdf.js";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error(window.nvT("js.fileOpen")));
+    document.head.append(script);
+  });
+  await embedPdfReady;
+}
+
+async function renderEmbeddedPdf(host: HTMLElement, file: NoteValutFile) {
   clear(host);
-  const page = await state.pdf.getPage(state.page);
-  const viewport = page.getViewport({ scale: state.zoom });
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  canvas.className = "nv-pdf-page";
-  host.append(canvas);
-  const canvasContext = canvas.getContext("2d");
-  if (!canvasContext) throw new Error(window.nvT("js.fileOpen"));
-  await page.render({ canvas, canvasContext, viewport }).promise;
-  const label = state.root?.querySelector("[data-view-page]");
-  if (label) label.textContent = `${state.page} / ${state.pages}`;
+  await ensureEmbedPdf();
+  const data = await fetchBuffer(file.id);
+  const viewer = document.createElement("embedpdf-viewer") as EmbedPdfViewer;
+  viewer.className = "nv-embed-pdf";
+  const dark = document.documentElement.classList.contains("dark");
+  viewer.config = {
+    src: new Blob([data], { type: "application/pdf" }),
+    readOnly: true,
+    locale: document.documentElement.lang || "en",
+    theme: { preference: dark ? "dark" : "light", accent: "#2c4a3e" },
+    engine: {
+      assetsUrl: "/build/embedpdf/",
+      worker: "/build/embedpdf/embedpdf-worker.js",
+      encoderWorker: "/build/embedpdf/encoder-worker.js"
+    }
+  };
+  host.append(viewer);
 }
 
 function bindEscape() {
@@ -393,7 +412,10 @@ async function render(host: HTMLElement, file: NoteValutFile) {
   state.root = host.closest("[data-file-viewer]") || host;
   state.page = 1;
   state.zoom = 1;
-  state.pdf = null;
+  if (state.pdfUrl) {
+    URL.revokeObjectURL(state.pdfUrl);
+    state.pdfUrl = null;
+  }
   clear(host);
   bindEscape();
   message(host, window.nvT("js.openingFile"));
@@ -409,10 +431,7 @@ async function render(host: HTMLElement, file: NoteValutFile) {
       return;
     }
     if (file.kind === "pdf") {
-      const data = await fetchBuffer(file.id);
-      state.pdf = await pdfjs.getDocument({ data }).promise;
-      state.pages = state.pdf.numPages;
-      await renderPdf(host);
+      await renderEmbeddedPdf(host, file);
       return;
     }
     if (file.kind === "csv") {
@@ -501,24 +520,17 @@ function close() {
     document.removeEventListener("keydown", escapeHandler);
     escapeHandler = null;
   }
-  state.pdf = null;
+  if (state.pdfUrl) {
+    URL.revokeObjectURL(state.pdfUrl);
+    state.pdfUrl = null;
+  }
   state.root = null;
 }
 
-async function pdfStep(delta: number) {
-  if (!state.pdf) return;
-  const next = Math.min(state.pages, Math.max(1, state.page + delta));
-  if (next === state.page) return;
-  state.page = next;
-  const host = state.root?.querySelector("[data-view-host]");
-  if (host instanceof HTMLElement) await renderPdf(host);
+async function pdfStep(_delta: number) {
 }
 
-async function pdfZoom(delta: number) {
-  if (!state.pdf) return;
-  state.zoom = Math.min(2.4, Math.max(0.6, +(state.zoom + delta).toFixed(2)));
-  const host = state.root?.querySelector("[data-view-host]");
-  if (host instanceof HTMLElement) await renderPdf(host);
+async function pdfZoom(_delta: number) {
 }
 
 async function exportPdf(title: string, html: string) {

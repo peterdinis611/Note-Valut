@@ -8,12 +8,12 @@ public static class SecurityHeaders
         "form-action 'self'; " +
         "frame-ancestors 'none'; " +
         "object-src 'none'; " +
-        "script-src 'self' 'unsafe-inline'; " +
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
         "font-src 'self' https://fonts.gstatic.com data:; " +
         "img-src 'self' data: blob: https:; " +
         "media-src 'self' blob:; " +
-        "connect-src 'self' ws: wss:; " +
+        "connect-src 'self' blob: ws: wss:; " +
         "worker-src 'self' blob:; " +
         "frame-src 'self'";
 

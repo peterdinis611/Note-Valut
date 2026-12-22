@@ -15,6 +15,31 @@ public class VaultServiceTests : IAsyncLifetime
     public Task DisposeAsync() => _host.DisposeAsync().AsTask();
 
     [Fact]
+    public async Task Notes_are_paged_and_searchable_by_body()
+    {
+        using var scope = _host.Services.CreateScope();
+        var notes = scope.ServiceProvider.GetRequiredService<INoteService>();
+        var search = scope.ServiceProvider.GetRequiredService<ISearchService>();
+
+        for (var i = 1; i <= 9; i++)
+        {
+            var created = await notes.CreateAsync("user-a", new CreateNoteRequest($"Page {i}", null, Content: $"<p>Body {i} saffron</p>"));
+            await notes.SaveAsync("user-a", created.Id, new SaveNoteRequest($"Page {i}", null, [], $"<p>Body {i} saffron</p>"));
+        }
+
+        var first = await notes.ListPagedAsync("user-a", new NoteQuery { Page = 1, PageSize = 4 });
+        Assert.Equal(4, first.Items.Count);
+        Assert.Equal(9, first.TotalCount);
+        Assert.Equal(3, first.TotalPages);
+
+        var found = await notes.ListPagedAsync("user-a", new NoteQuery { Search = "saffron", Page = 1, PageSize = 8 });
+        Assert.Equal(9, found.TotalCount);
+
+        var hits = await search.SearchAsync("user-a", new SearchQuery { Term = "saffron", Limit = 12 });
+        Assert.Contains(hits, hit => hit.Kind == "note" && hit.Title == "Page 1");
+    }
+
+    [Fact]
     public async Task Notes_are_isolated_between_users()
     {
         using var scope = _host.Services.CreateScope();

@@ -89,6 +89,7 @@
     private string? error;
     private List<SearchHitDto> hits = [];
     private DotNetObjectReference<QuickCapture>? self;
+    private int searchSeq;
 
     private string Placeholder => kind switch
     {
@@ -142,10 +143,19 @@
 
     private async Task OnTitleChanged()
     {
-        if (kind == "search")
+        if (kind != "search")
         {
-            await RunSearch();
+            return;
         }
+
+        var seq = ++searchSeq;
+        await Task.Delay(160);
+        if (seq != searchSeq)
+        {
+            return;
+        }
+
+        await RunSearch();
     }
 
     private async Task OnKey(KeyboardEventArgs e)
@@ -210,7 +220,15 @@
 
         try
         {
-            hits = (await JS.InvokeAsync<List<SearchHitDto>>("noteValut.fuzzySearch", title, 12)).ToList();
+            var local = (await JS.InvokeAsync<List<SearchHitDto>>("noteValut.fuzzySearch", title, 12)).ToList();
+            var userId = await Auth.RequireUserIdAsync();
+            var remote = await Search.SearchAsync(userId, new SearchQuery { Term = title, Limit = 12, Language = L.Lang });
+            hits = local
+                .Concat(remote)
+                .GroupBy(hit => (hit.Kind, hit.Id))
+                .Select(group => group.First())
+                .Take(12)
+                .ToList();
             error = null;
         }
         catch (Exception ex)

@@ -6,6 +6,7 @@ public class Note : Entity
 {
     public string Title { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
+    public string SearchText { get; set; } = string.Empty;
     public Guid? FolderId { get; set; }
     public Folder? Folder { get; set; }
     public Guid? ParentId { get; set; }

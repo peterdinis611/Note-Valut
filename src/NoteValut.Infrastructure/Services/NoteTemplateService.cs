@@ -16,27 +16,67 @@ public sealed class NoteTemplateService(
 {
     public async Task<IReadOnlyList<TemplateListItemDto>> ListAsync(string userId, TemplateQuery query, CancellationToken ct = default)
     {
+        var page = await ListPagedAsync(userId, new TemplateQuery
+        {
+            Search = query.Search,
+            Language = query.Language,
+            Category = query.Category,
+            Page = 1,
+            PageSize = Math.Clamp(query.Limit, 1, 80)
+        }, ct);
+        return page.Items;
+    }
+
+    public async Task<PagedResult<TemplateListItemDto>> ListPagedAsync(string userId, TemplateQuery query, CancellationToken ct = default)
+    {
         validation.Check(query);
-        var limit = Math.Clamp(query.Limit, 1, 80);
+        var size = Math.Clamp(query.PageSize, 1, 80);
+        var items = await MatchingAsync(userId, query, ct);
+        var total = items.Count;
+        var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
+        var page = Math.Clamp(query.Page, 1, pages);
+        return new PagedResult<TemplateListItemDto>
+        {
+            Items = items.Skip((page - 1) * size).Take(size).ToList(),
+            Page = page,
+            PageSize = size,
+            TotalCount = total
+        };
+    }
+
+    private async Task<List<TemplateListItemDto>> MatchingAsync(string userId, TemplateQuery query, CancellationToken ct)
+    {
         var term = PlannerRules.NormalizeSearch(query.Search);
-        var language = query.Language;
+        var category = string.IsNullOrWhiteSpace(query.Category) ? null : query.Category.Trim().ToLowerInvariant();
 
-        var presets = TemplateCatalog.All(language)
-            .Select(TemplateCatalog.ToListItem)
-            .Where(item => Matches(item.Title, item.Summary, item.Preview, term))
-            .ToList();
+        var presets = category == "custom"
+            ? []
+            : TemplateCatalog.All(query.Language)
+                .Select(TemplateCatalog.ToListItem)
+                .Where(item => Matches(item.Title, item.Summary, item.Preview, term))
+                .Where(item => category is null || string.Equals(item.Category, category, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
-        var custom = await db.NoteTemplates.AsNoTracking()
-            .Where(t => t.UserId == userId)
-            .ToListAsync(ct);
+        var customQuery = db.NoteTemplates.AsNoTracking().Where(t => t.UserId == userId);
+        if (category is not null && category != "custom")
+        {
+            customQuery = customQuery.Where(t => t.Category == category);
+        }
 
+        if (term is not null)
+        {
+            var like = SearchIndex.LikePattern(term);
+            customQuery = customQuery.Where(t => EF.Functions.Like(t.SearchText, like, "\\"));
+        }
+
+        var custom = await customQuery.ToListAsync(ct);
         var mine = custom
-            .Where(t => Matches(t.Title, t.Summary, NoteHtml.Preview(t.Content), term))
+            .Where(t => term is null || t.SearchText.Contains(term, StringComparison.OrdinalIgnoreCase) || t.Title.Contains(term, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(t => t.UpdatedAt)
             .Select(MapList)
             .ToList();
 
-        return presets.Concat(mine).Take(limit).ToList();
+        return presets.Concat(mine).ToList();
     }
 
     public async Task<TemplateDto?> GetAsync(string userId, Guid id, string? language = null, CancellationToken ct = default)

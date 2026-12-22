@@ -564,6 +564,11 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasMaxLength(120000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -580,6 +585,8 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.HasIndex("FolderId");
 
                     b.HasIndex("ParentId");
+
+                    b.HasIndex("UserId", "FolderId");
 
                     b.ToTable("Notes");
                 });
@@ -691,6 +698,11 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SearchText")
+                        .IsRequired()
+                        .HasMaxLength(120000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Summary")

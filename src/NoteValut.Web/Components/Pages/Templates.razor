@@ -1,5 +1,6 @@
 @page "/templates"
 @attribute [Authorize]
+@implements IAsyncDisposable
 @inject INoteTemplateService TemplatesApi
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
@@ -41,7 +42,7 @@
     {
         <PageReload Label="@L["templates.loading"]" />
     }
-    else if (Visible.Count == 0)
+    else if (templates.Count == 0)
     {
         <div class="nv-notes-empty">
             <p>@(string.IsNullOrWhiteSpace(search) ? L["templates.empty"] : L["notes.noMatch"])</p>
@@ -51,7 +52,7 @@
     else
     {
         <section class="nv-stencil-board" aria-label="@L["templates.title"]">
-            @foreach (var (template, index) in Visible.Select((item, i) => (item, i)))
+            @foreach (var (template, index) in templates.Select((item, i) => (item, i)))
             {
                 <article class="nv-stencil @(template.BuiltIn ? "is-preset" : "is-mine") @(index == 0 ? "is-lead" : null)">
                     <a class="nv-stencil-sheet" href="@($"/templates/{template.Id}")">
@@ -79,6 +80,7 @@
                 </article>
             }
         </section>
+        <Pager Page="page" TotalPages="totalPages" PageChanged="Go" />
     }
 
     <ConfirmDialog @ref="confirm" />
@@ -91,19 +93,37 @@
     private string? error;
     private bool loading = true;
     private ConfirmDialog? confirm;
-
-    private List<TemplateListItemDto> Visible =>
-        category is null
-            ? templates
-            : category == "custom"
-                ? templates.Where(t => !t.BuiltIn).ToList()
-                : templates.Where(t => string.Equals(t.Category, category, StringComparison.OrdinalIgnoreCase)).ToList();
+    private DotNetObjectReference<Templates>? self;
+    private int page = 1;
+    private int totalPages = 1;
+    private int totalCount;
+    private int searchSeq;
 
     private string Lead => loading
         ? L["templates.one"]
-        : templates.Count == 1 ? L["templates.one"] : L.T("templates.many", templates.Count);
+        : totalCount == 1 ? L["templates.one"] : L.T("templates.many", totalCount);
 
     protected override async Task OnInitializedAsync() => await Load();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValut.bindPager", self);
+        }
+        catch (JSException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
 
     private async Task Load()
     {
@@ -111,12 +131,18 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            templates = (await TemplatesApi.ListAsync(userId, new TemplateQuery
+            var result = await TemplatesApi.ListPagedAsync(userId, new TemplateQuery
             {
                 Search = string.IsNullOrWhiteSpace(search) ? null : search,
                 Language = L.Lang,
-                Limit = 80
-            })).ToList();
+                Category = category,
+                Page = page,
+                PageSize = 8
+            });
+            templates = result.Items.ToList();
+            page = result.Page;
+            totalPages = Math.Max(1, result.TotalPages);
+            totalCount = result.TotalCount;
             error = null;
         }
         catch (Exception ex)
@@ -130,9 +156,56 @@
         }
     }
 
-    private async Task SearchChanged() => await Load();
+    private async Task SearchChanged()
+    {
+        var seq = ++searchSeq;
+        await Task.Delay(180);
+        if (seq != searchSeq)
+        {
+            return;
+        }
 
-    private void Filter(string? next) => category = next;
+        page = 1;
+        await Load();
+    }
+
+    private async Task Filter(string? next)
+    {
+        category = next;
+        page = 1;
+        await Load();
+    }
+
+    private async Task Go(int next)
+    {
+        page = next;
+        await Load();
+        await JS.InvokeVoidAsync("noteValut.scrollStageTop");
+    }
+
+    [JSInvokable]
+    public async Task PrevPage()
+    {
+        if (page <= 1)
+        {
+            return;
+        }
+
+        await Go(page - 1);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public async Task NextPage()
+    {
+        if (page >= totalPages)
+        {
+            return;
+        }
+
+        await Go(page + 1);
+        await InvokeAsync(StateHasChanged);
+    }
 
     private async Task Create()
     {
@@ -228,4 +301,23 @@
         "study" => L["templates.study"],
         _ => L["templates.mine"]
     };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (self is not null)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("noteValut.unbindPager");
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        self?.Dispose();
+    }
 }

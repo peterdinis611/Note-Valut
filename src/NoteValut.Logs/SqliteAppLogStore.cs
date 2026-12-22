@@ -63,12 +63,13 @@ public sealed class SqliteAppLogStore : IAppLogStore
                 WHERE (UserId IS NULL OR UserId = $userId)
                   AND ($level = '' OR Level = $level OR ($level = 'Error' AND Level = 'Critical'))
                   AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
-                  AND ($search = '' OR Message LIKE $like ESCAPE '\\' OR Category LIKE $like ESCAPE '\\' OR IFNULL(Path, '') LIKE $like ESCAPE '\\' OR IFNULL(Method, '') LIKE $like ESCAPE '\\' OR IFNULL(Query, '') LIKE $like ESCAPE '\\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\\')
+                  AND ($search = '' OR Message LIKE $like ESCAPE '\' OR Category LIKE $like ESCAPE '\' OR IFNULL(Path, '') LIKE $like ESCAPE '\' OR IFNULL(Method, '') LIKE $like ESCAPE '\' OR IFNULL(Query, '') LIKE $like ESCAPE '\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\')
                 ORDER BY Id DESC
-                LIMIT $limit;
+                LIMIT $limit OFFSET $offset;
                 """;
             BindFilter(command, query.UserId, query.Level, query.Search, query.Source);
             command.Parameters.AddWithValue("$limit", Math.Clamp(query.Limit, 1, 500));
+            command.Parameters.AddWithValue("$offset", Math.Max(0, query.Offset));
 
             var rows = new List<AppLogEntry>();
             using var reader = command.ExecuteReader();
@@ -94,6 +95,26 @@ public sealed class SqliteAppLogStore : IAppLogStore
         }
     }
 
+    public int Count(AppLogQuery query)
+    {
+        lock (gate)
+        {
+            using var connection = Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                """
+                SELECT COUNT(*)
+                FROM Logs
+                WHERE (UserId IS NULL OR UserId = $userId)
+                  AND ($level = '' OR Level = $level OR ($level = 'Error' AND Level = 'Critical'))
+                  AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
+                  AND ($search = '' OR Message LIKE $like ESCAPE '\' OR Category LIKE $like ESCAPE '\' OR IFNULL(Path, '') LIKE $like ESCAPE '\' OR IFNULL(Method, '') LIKE $like ESCAPE '\' OR IFNULL(Query, '') LIKE $like ESCAPE '\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\');
+                """;
+            BindFilter(command, query.UserId, query.Level, query.Search, query.Source);
+            return Convert.ToInt32(command.ExecuteScalar());
+        }
+    }
+
     public AppLogSummary Summarize(string? userId, string? search, string? source)
     {
         lock (gate)
@@ -110,7 +131,7 @@ public sealed class SqliteAppLogStore : IAppLogStore
                 FROM Logs
                 WHERE (UserId IS NULL OR UserId = $userId)
                   AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
-                  AND ($search = '' OR Message LIKE $like ESCAPE '\\' OR Category LIKE $like ESCAPE '\\' OR IFNULL(Path, '') LIKE $like ESCAPE '\\' OR IFNULL(Method, '') LIKE $like ESCAPE '\\' OR IFNULL(Query, '') LIKE $like ESCAPE '\\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\\');
+                  AND ($search = '' OR Message LIKE $like ESCAPE '\' OR Category LIKE $like ESCAPE '\' OR IFNULL(Path, '') LIKE $like ESCAPE '\' OR IFNULL(Method, '') LIKE $like ESCAPE '\' OR IFNULL(Query, '') LIKE $like ESCAPE '\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\');
                 """;
             BindFilter(command, userId, null, search, source);
             using var reader = command.ExecuteReader();

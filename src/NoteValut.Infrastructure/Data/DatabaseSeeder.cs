@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NoteValut.Application.Common;
 using NoteValut.Domain.Entities;
 using NoteValut.Domain.Enums;
 using NoteValut.Infrastructure.Identity;
@@ -17,6 +18,7 @@ public static class DatabaseSeeder
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<NoteValutDbContext>();
         await db.Database.MigrateAsync();
+        await BackfillSearchTextAsync(db);
 
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var demo = await users.FindByEmailAsync(DemoEmail);
@@ -356,8 +358,28 @@ public static class DatabaseSeeder
             note.Blocks.Add(block);
         }
 
-        note.Content = NoteValut.Application.Common.NoteHtml.FromBlocks(note.Blocks);
+        note.Content = NoteHtml.FromBlocks(note.Blocks);
         return note;
+    }
+
+    private static async Task BackfillSearchTextAsync(NoteValutDbContext db)
+    {
+        var notes = await db.Notes.Where(note => note.SearchText == "").ToListAsync();
+        foreach (var note in notes)
+        {
+            note.SearchText = SearchIndex.ForNote(note.Title, note.Content);
+        }
+
+        var templates = await db.NoteTemplates.Where(template => template.SearchText == "").ToListAsync();
+        foreach (var template in templates)
+        {
+            template.SearchText = SearchIndex.ForTemplate(template.Title, template.Summary, template.Content);
+        }
+
+        if (notes.Count > 0 || templates.Count > 0)
+        {
+            await db.SaveChangesAsync();
+        }
     }
 
     private static NoteBlock Heading(string text) => new() { Kind = NoteBlockKind.Heading, Text = text };

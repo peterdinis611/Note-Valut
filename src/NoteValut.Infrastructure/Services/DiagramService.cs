@@ -17,17 +17,13 @@ public sealed class DiagramService(NoteValutDbContext db, RequestGuard validatio
         validation.Check(query);
         var term = PlannerRules.NormalizeSearch(query.Search);
 
-        var diagrams = await db.Diagrams.AsNoTracking().Where(d => d.UserId == userId).ToListAsync(ct);
-        if (term is not null)
+        var page = await ListPagedAsync(userId, new DiagramQuery
         {
-            diagrams = diagrams.Where(d => d.Title.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
-        }
-
-        return diagrams
-            .OrderByDescending(d => d.UpdatedAt)
-            .Take(limit)
-            .Select(MapList)
-            .ToList();
+            Search = query.Search,
+            Page = 1,
+            PageSize = limit
+        }, ct);
+        return page.Items;
     }
 
     public async Task<PagedResult<DiagramListItemDto>> ListPagedAsync(string userId, DiagramQuery query, CancellationToken ct = default)
@@ -35,20 +31,30 @@ public sealed class DiagramService(NoteValutDbContext db, RequestGuard validatio
         validation.Check(query);
         var size = Math.Clamp(query.PageSize, 1, 80);
         var term = PlannerRules.NormalizeSearch(query.Search);
-
-        var diagrams = await db.Diagrams.AsNoTracking().Where(d => d.UserId == userId).ToListAsync(ct);
+        var q = db.Diagrams.AsNoTracking().Where(d => d.UserId == userId);
         if (term is not null)
         {
-            diagrams = diagrams.Where(d => d.Title.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+            q = q.Where(d => EF.Functions.Like(d.Title, SearchIndex.LikePattern(term), "\\") || d.Title.Contains(term));
         }
 
-        var ordered = diagrams.OrderByDescending(d => d.UpdatedAt).ToList();
+        var keys = await q.Select(d => new { d.Id, d.UpdatedAt, d.Title }).ToListAsync(ct);
+        if (term is not null)
+        {
+            keys = keys.Where(d => d.Title.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        var ordered = keys.OrderByDescending(d => d.UpdatedAt).ToList();
         var total = ordered.Count;
         var pages = Math.Max(1, (int)Math.Ceiling(total / (double)size));
         var page = Math.Clamp(query.Page, 1, pages);
+        var ids = ordered.Skip((page - 1) * size).Take(size).Select(d => d.Id).ToList();
+        var diagrams = ids.Count == 0
+            ? []
+            : await db.Diagrams.AsNoTracking().Where(d => ids.Contains(d.Id)).ToListAsync(ct);
+        var byId = diagrams.ToDictionary(d => d.Id);
         return new PagedResult<DiagramListItemDto>
         {
-            Items = ordered.Skip((page - 1) * size).Take(size).Select(MapList).ToList(),
+            Items = ids.Where(byId.ContainsKey).Select(id => MapList(byId[id])).ToList(),
             Page = page,
             PageSize = size,
             TotalCount = total

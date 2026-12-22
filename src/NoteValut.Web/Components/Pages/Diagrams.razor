@@ -98,6 +98,7 @@
     private int page = 1;
     private int totalPages = 1;
     private int totalCount;
+    private int searchSeq;
 
     private string Lead => loading
         ? L["diagrams.one"]
@@ -156,6 +157,13 @@
 
     private async Task SearchChanged()
     {
+        var seq = ++searchSeq;
+        await Task.Delay(180);
+        if (seq != searchSeq)
+        {
+            return;
+        }
+
         page = 1;
         await Load();
     }

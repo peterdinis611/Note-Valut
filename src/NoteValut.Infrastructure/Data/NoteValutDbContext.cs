@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using NoteValut.Application.Common;
 using NoteValut.Domain.Entities;
 using NoteValut.Infrastructure.Identity;
 
@@ -100,6 +101,8 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         builder.Entity<Note>(e =>
         {
             e.HasIndex(x => x.ParentId);
+            e.HasIndex(x => new { x.UserId, x.FolderId });
+            e.Property(x => x.SearchText).HasMaxLength(120_000);
             e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -122,6 +125,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.Summary).HasMaxLength(240);
             e.Property(x => x.Category).HasMaxLength(16);
             e.Property(x => x.Content).HasMaxLength(100_000);
+            e.Property(x => x.SearchText).HasMaxLength(120_000);
         });
 
         builder.Entity<CustomWidget>(e =>
@@ -181,5 +185,36 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.ProtectedApiKey).HasMaxLength(4000);
             e.Property(x => x.LastError).HasMaxLength(400);
         });
+    }
+
+    public override int SaveChanges()
+    {
+        StampSearchText();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        StampSearchText();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void StampSearchText()
+    {
+        foreach (var entry in ChangeTracker.Entries<Note>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                entry.Entity.SearchText = SearchIndex.ForNote(entry.Entity.Title, entry.Entity.Content);
+            }
+        }
+
+        foreach (var entry in ChangeTracker.Entries<NoteTemplate>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified)
+            {
+                entry.Entity.SearchText = SearchIndex.ForTemplate(entry.Entity.Title, entry.Entity.Summary, entry.Entity.Content);
+            }
+        }
     }
 }

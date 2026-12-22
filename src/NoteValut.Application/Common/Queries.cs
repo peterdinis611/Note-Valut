@@ -56,5 +56,8 @@ public sealed class TemplateQuery
 {
     public string? Search { get; set; }
     public string? Language { get; set; }
+    public string? Category { get; set; }
     public int Limit { get; set; } = 80;
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 8;
 }

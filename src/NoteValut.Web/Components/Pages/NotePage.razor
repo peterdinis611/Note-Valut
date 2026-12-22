@@ -298,14 +298,6 @@ else if (note is not null)
                     <strong>@viewer.FileName</strong>
                 </div>
                 <div class="nv-viewer-tools">
-                    @if (viewer.Kind == "pdf")
-                    {
-                        <button type="button" @onclick="() => PdfStep(-1)" aria-label="@L["editor.prev"]"><Icon Name="chevron-left" /></button>
-                        <span data-view-page>1 / 1</span>
-                        <button type="button" @onclick="() => PdfStep(1)" aria-label="@L["editor.next"]"><Icon Name="chevron-right" /></button>
-                        <button type="button" @onclick="() => PdfZoom(-0.15)" aria-label="@L["editor.zoomOut"]"><Icon Name="zoom-out" /></button>
-                        <button type="button" @onclick="() => PdfZoom(0.15)" aria-label="@L["editor.zoomIn"]"><Icon Name="zoom-in" /></button>
-                    }
                     @if (viewer.Id != Guid.Empty)
                     {
                         <a href="@($"/api/files/{viewer.Id}/download")" aria-label="@L["editor.download"]"><Icon Name="download" /></a>
@@ -313,7 +305,7 @@ else if (note is not null)
                     <button type="button" @onclick="CloseViewer" aria-label="@L["common.close"]"><Icon Name="x" /></button>
                 </div>
             </div>
-            <div class="nv-viewer-stage" data-view-host @ref="viewHost"></div>
+            <div class="nv-viewer-stage @(viewer.Kind == "pdf" ? "is-pdf" : null)" data-view-host @ref="viewHost"></div>
         </div>
     }
 
@@ -754,10 +746,6 @@ else if (note is not null)
         viewerDirty = false;
         await InvokeAsync(StateHasChanged);
     }
-
-    private async Task PdfStep(int delta) => await JS.InvokeVoidAsync("noteValutFiles.pdfStep", delta);
-
-    private async Task PdfZoom(double delta) => await JS.InvokeVoidAsync("noteValutFiles.pdfZoom", delta);
 
     private async Task AskRemoveFile(NoteFileDto file)
     {

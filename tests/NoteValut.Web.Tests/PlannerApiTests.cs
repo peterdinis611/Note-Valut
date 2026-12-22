@@ -33,7 +33,7 @@ public class PlannerApiTests : IClassFixture<NoteValutAppFactory>
         Assert.Equal("Cover the vault", task?.Title);
         Assert.Equal(WorkStatus.Todo, task?.Status);
 
-        var found = await client.GetFromJsonAsync<IReadOnlyList<SearchHitDto>>("/api/search?q=Cover&limit=12");
+        var found = await client.GetFromJsonAsync<IReadOnlyList<SearchHitDto>>("/api/search?q=cover&limit=12");
         Assert.Contains(found ?? [], hit => hit.Title == "Cover the vault");
     }
 

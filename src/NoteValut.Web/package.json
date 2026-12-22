@@ -5,7 +5,7 @@
   "scripts": {
     "css": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css",
     "css:watch": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css --watch",
-    "copy:toast": "mkdir -p wwwroot/build && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs wwwroot/build/pdf.worker.min.mjs",
+    "copy:toast": "mkdir -p wwwroot/build/embedpdf && cp node_modules/@embedpdf/viewer/dist/embedpdf.js node_modules/@embedpdf/viewer/dist/embedpdf.wasm node_modules/@embedpdf/viewer/dist/embedpdf-worker.js node_modules/@embedpdf/viewer/dist/encoder-worker.js wwwroot/build/embedpdf/ && rm -rf wwwroot/build/embedpdf/chunks && cp -R node_modules/@embedpdf/viewer/dist/chunks wwwroot/build/embedpdf/chunks",
     "typecheck": "tsc --noEmit",
     "editor": "esbuild wwwroot/js/editor.ts --bundle --format=iife --outfile=wwwroot/build/editor.js --minify",
     "math": "esbuild wwwroot/js/math.ts --bundle --format=iife --outfile=wwwroot/build/math.js --minify",
@@ -26,6 +26,7 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
+    "@embedpdf/viewer": "^3.9.0",
     "@tanstack/hotkeys": "^1.1.0",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-character-count": "^3.35.3",

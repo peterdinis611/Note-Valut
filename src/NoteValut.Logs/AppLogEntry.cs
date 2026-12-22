@@ -20,6 +20,7 @@ public sealed record AppLogQuery(
     string? Level,
     string? Search,
     string? Source = null,
-    int Limit = 200);
+    int Limit = 200,
+    int Offset = 0);
 
 public sealed record AppLogSummary(int Total, int Info, int Warning, int Error);

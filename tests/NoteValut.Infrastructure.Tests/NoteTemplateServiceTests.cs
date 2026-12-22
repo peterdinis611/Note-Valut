@@ -59,6 +59,20 @@ public class NoteTemplateServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Templates_are_paged()
+    {
+        using var scope = _host.Services.CreateScope();
+        var templates = scope.ServiceProvider.GetRequiredService<INoteTemplateService>();
+        var page = await templates.ListPagedAsync("user-a", new TemplateQuery { Language = "en", Page = 1, PageSize = 4 });
+        Assert.Equal(4, page.Items.Count);
+        Assert.True(page.TotalCount >= 10);
+        Assert.True(page.TotalPages >= 3);
+        var second = await templates.ListPagedAsync("user-a", new TemplateQuery { Language = "en", Page = 2, PageSize = 4 });
+        Assert.Equal(2, second.Page);
+        Assert.DoesNotContain(second.Items, item => page.Items.Any(first => first.Id == item.Id));
+    }
+
+    [Fact]
     public async Task Blank_copy_of_unknown_preset_is_rejected()
     {
         using var scope = _host.Services.CreateScope();

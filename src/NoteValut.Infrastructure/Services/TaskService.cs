@@ -63,7 +63,8 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
         var term = PlannerRules.NormalizeSearch(query.Search);
         if (term is not null)
         {
-            q = q.Where(t => t.Title.Contains(term) || (t.Description != null && t.Description.Contains(term)));
+            var like = SearchIndex.LikePattern(term);
+            q = q.Where(t => EF.Functions.Like(t.Title, like, "\\") || (t.Description != null && EF.Functions.Like(t.Description, like, "\\")));
         }
 
         var total = await q.CountAsync(ct);
