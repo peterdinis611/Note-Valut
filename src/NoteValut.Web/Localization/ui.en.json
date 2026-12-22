@@ -1296,7 +1296,7 @@
   "ai.append": "Add to the end",
   "ai.makeTasks": "Create tasks",
   "ai.rewriteTitle": "Replace the page text?",
-  "ai.rewriteBody": "The current content is replaced with the assistant answer.",
+  "ai.rewriteBody": "The current content is replaced with the AI answer.",
   "ai.tasksMade": "Tasks created: {0}",
   "onboard.title": "First page of the vault",
   "onboard.spine": "First page",
