@@ -134,5 +134,13 @@
   "Write a question for the assistant.": "Napíšte otázku pre asistenta.",
   "The AI prompt can be at most 4000 characters.": "Otázka pre AI môže mať najviac 4000 znakov.",
   "This page has no text for the assistant.": "Táto stránka nemá text pre asistenta.",
-  "The assistant returned an empty answer.": "Asistent vrátil prázdnu odpoveď."
+  "The assistant returned an empty answer.": "Asistent vrátil prázdnu odpoveď.",
+  "Choose Slovak or English.": "Vyberte slovenčinu alebo angličtinu.",
+  "Choose a light or dark vault.": "Vyberte svetlý alebo tmavý trezor.",
+  "Choose a valid time zone.": "Vyberte platné časové pásmo.",
+  "Choose the day your week starts.": "Vyberte deň, ktorým začína týždeň.",
+  "Enter a workday start as HH:mm.": "Zadajte začiatok dňa ako HH:mm.",
+  "Enter a workday end as HH:mm.": "Zadajte koniec dňa ako HH:mm.",
+  "The workday needs to end after it starts.": "Deň musí skončiť neskôr, ako začal.",
+  "Choose what this vault is for.": "Vyberte, na čo tento trezor bude."
 }

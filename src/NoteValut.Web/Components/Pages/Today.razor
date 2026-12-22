@@ -5,6 +5,7 @@
 @inject IHabitService Habits
 @inject IJiraService Jira
 @inject AuthenticationStateProvider Auth
+@inject UserClock Clock
 @inject IJSRuntime JS
 
 <PageTitle>@L["today.title"] · Note-Valut</PageTitle>
@@ -111,6 +112,8 @@
 @code {
     private DateOnly selected = DateOnly.FromDateTime(DateTime.Today);
     private DateOnly stripStart = DateOnly.FromDateTime(DateTime.Today);
+    private TimeZoneInfo clockZone = TimeZoneInfo.Local;
+    private bool clockReady;
     private List<TaskDto> tasks = [];
     private List<EventDto> events = [];
     private List<HabitTodayDto> habits = [];
@@ -123,7 +126,7 @@
     {
         get
         {
-            var hour = DateTime.Now.Hour;
+            var hour = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, clockZone).Hour;
             return hour < 12 ? L["greeting.morning"] : hour < 18 ? L["greeting.afternoon"] : L["greeting.evening"];
         }
     }
@@ -141,6 +144,15 @@
         loading = true;
         try
         {
+            if (!clockReady)
+            {
+                var clock = await Clock.LoadAsync();
+                selected = clock.Today;
+                stripStart = clock.Today;
+                clockZone = clock.Zone;
+                clockReady = true;
+            }
+
             await LoadCore();
             error = null;
         }
@@ -225,10 +237,10 @@
         }
     }
 
-    private static DateTimeOffset LocalDayStart(DateOnly day)
+    private DateTimeOffset LocalDayStart(DateOnly day)
     {
         var local = day.ToDateTime(TimeOnly.MinValue);
-        return new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+        return new DateTimeOffset(local, clockZone.GetUtcOffset(local));
     }
 
     private static string TagClass(string tag) => tag.Equals("Health", StringComparison.OrdinalIgnoreCase) ? "health"

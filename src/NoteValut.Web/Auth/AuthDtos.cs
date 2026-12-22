@@ -10,7 +10,29 @@ public sealed record RegisterPendingResponse(bool PendingConfirmation, string Em
 
 public sealed record RefreshRequest(string? RefreshToken);
 
-public sealed record AuthUserDto(string Id, string Email, string DisplayName);
+public sealed record AuthUserDto(string Id, string Email, string DisplayName, bool OnboardingCompleted = true);
+
+public sealed record OnboardingRequest(
+    string? DisplayName,
+    string? Language,
+    string? Theme,
+    string? TimeZoneId,
+    int WeekStartsOn,
+    string? WorkdayStart,
+    string? WorkdayEnd,
+    string? Focus);
+
+public sealed record OnboardingProfileDto(
+    string DisplayName,
+    string Email,
+    bool OnboardingCompleted,
+    string TimeZoneId,
+    int WeekStartsOn,
+    string WorkdayStart,
+    string WorkdayEnd,
+    string Focus,
+    string Language,
+    string Theme);
 
 public sealed record AuthResponse(
     string AccessToken,

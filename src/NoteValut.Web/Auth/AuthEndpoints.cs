@@ -3,6 +3,7 @@ using NoteValut.Application.Abstractions;
 using NoteValut.Application.Validation;
 using NoteValut.Infrastructure.Data;
 using NoteValut.Infrastructure.Identity;
+using NoteValut.Web.Localization;
 
 namespace NoteValut.Web.Auth;
 
@@ -42,7 +43,7 @@ public static class AuthEndpoints
             }
 
             tokens.WriteCookies(http, attempt.Auth);
-            return Results.Redirect("/dashboard");
+            return Results.Redirect(attempt.Auth.User.OnboardingCompleted ? "/dashboard" : "/onboarding");
         }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/demo", async (HttpContext http, JwtTokenService tokens) =>
@@ -314,6 +315,36 @@ public static class AuthEndpoints
             tokens.ClearCookies(http);
             return Results.NoContent();
         });
+
+        api.MapPost("/onboarding", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            ICurrentUser current,
+            OnboardingRequest request) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var errors = await tokens.CompleteOnboardingAsync(current.UserId, request);
+            if (errors.Count > 0)
+            {
+                return Results.BadRequest(new { error = errors[0], errors });
+            }
+
+            http.Request.Cookies.TryGetValue(AuthCookies.Refresh, out var refresh);
+            var auth = await tokens.ReissueAsync(current.UserId, refresh);
+            if (auth is null)
+            {
+                tokens.ClearCookies(http);
+                return Results.Unauthorized();
+            }
+
+            tokens.WriteCookies(http, auth);
+            LocaleCookie.Write(http.Response, request.Language == "sk" ? "sk" : "en");
+            return Results.Ok(auth);
+        }).RequireAuthorization().DisableAntiforgery();
 
         api.MapGet("/me", async (ICurrentUser current, JwtTokenService tokens) =>
         {

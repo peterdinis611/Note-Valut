@@ -10,4 +10,14 @@ public sealed record PasswordChangeInput(string? Current, string? Next, string? 
 
 public sealed record ResendConfirmationInput(string? Email);
 
+public sealed record OnboardingInput(
+    string? DisplayName,
+    string? Language,
+    string? Theme,
+    string? TimeZoneId,
+    int WeekStartsOn,
+    string? WorkdayStart,
+    string? WorkdayEnd,
+    string? Focus);
+
 public sealed record WorkStatusInput(Domain.Enums.WorkStatus Status);

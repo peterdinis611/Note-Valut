@@ -92,7 +92,8 @@ public sealed class JwtTokenService(
             UserName = normalizedEmail,
             Email = normalizedEmail,
             EmailConfirmed = false,
-            DisplayName = string.IsNullOrWhiteSpace(displayName) ? normalizedEmail : displayName.Trim()
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? normalizedEmail : displayName.Trim(),
+            OnboardingCompleted = false
         };
         var created = await users.CreateAsync(user, password);
         if (!created.Succeeded)
@@ -235,6 +236,54 @@ public sealed class JwtTokenService(
     {
         var user = await users.FindByIdAsync(userId);
         return user is null ? null : ToDto(user);
+    }
+
+    public async Task<bool> NeedsOnboardingAsync(string userId)
+    {
+        var user = await users.FindByIdAsync(userId);
+        return user is not null && !user.OnboardingCompleted;
+    }
+
+    public async Task<OnboardingProfileDto?> GetOnboardingProfileAsync(string userId)
+    {
+        var user = await users.FindByIdAsync(userId);
+        return user is null ? null : ToOnboarding(user);
+    }
+
+    public async Task<IReadOnlyList<string>> CompleteOnboardingAsync(string userId, OnboardingRequest request)
+    {
+        var input = new OnboardingInput(
+            request.DisplayName,
+            request.Language,
+            request.Theme,
+            request.TimeZoneId,
+            request.WeekStartsOn,
+            request.WorkdayStart,
+            request.WorkdayEnd,
+            request.Focus);
+        var errors = AuthRules.ValidateOnboarding(input);
+        if (errors.Count > 0)
+        {
+            return errors;
+        }
+
+        var user = await users.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return ["Sign in again to change this vault."];
+        }
+
+        user.DisplayName = request.DisplayName!.Trim();
+        user.Language = request.Language!;
+        user.Theme = request.Theme!;
+        user.TimeZoneId = request.TimeZoneId!.Trim();
+        user.WeekStartsOn = request.WeekStartsOn;
+        user.WorkdayStart = request.WorkdayStart!;
+        user.WorkdayEnd = request.WorkdayEnd!;
+        user.Focus = request.Focus!;
+        user.OnboardingCompleted = true;
+        var updated = await users.UpdateAsync(user);
+        return updated.Succeeded ? [] : updated.Errors.Select(error => error.Description).ToList();
     }
 
     public async Task<IReadOnlyList<string>> UpdateDisplayNameAsync(string userId, string? displayName)
@@ -389,7 +438,20 @@ public sealed class JwtTokenService(
     };
 
     private static AuthUserDto ToDto(ApplicationUser user) =>
-        new(user.Id, user.Email ?? string.Empty, user.DisplayName);
+        new(user.Id, user.Email ?? string.Empty, user.DisplayName, user.OnboardingCompleted);
+
+    private static OnboardingProfileDto ToOnboarding(ApplicationUser user) =>
+        new(
+            user.DisplayName,
+            user.Email ?? string.Empty,
+            user.OnboardingCompleted,
+            user.TimeZoneId,
+            user.WeekStartsOn,
+            string.IsNullOrWhiteSpace(user.WorkdayStart) ? "09:00" : user.WorkdayStart,
+            string.IsNullOrWhiteSpace(user.WorkdayEnd) ? "17:00" : user.WorkdayEnd,
+            string.IsNullOrWhiteSpace(user.Focus) ? "mixed" : user.Focus,
+            user.Language,
+            user.Theme);
 
     private static string CreateRefreshToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
 

@@ -1,8 +1,18 @@
 ﻿@inherits LayoutComponentBase
+@inject AuthenticationStateProvider Auth
+@inject JwtTokenService Tokens
+@inject NavigationManager Nav
 
 <AuthorizeView>
     <Authorized>
-        <AppShell>@Body</AppShell>
+        @if (checking)
+        {
+            <p class="nv-kicker" style="padding:32px">@L["boot.open"]</p>
+        }
+        else
+        {
+            <AppShell>@Body</AppShell>
+        }
     </Authorized>
     <NotAuthorized>
         @Body
@@ -15,3 +25,23 @@
     <a href="." class="reload">@L["reconnect.action"]</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private bool checking = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        if (state.User.Identity?.IsAuthenticated == true)
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            if (await Tokens.NeedsOnboardingAsync(userId))
+            {
+                Nav.NavigateTo("/onboarding", replace: true);
+                return;
+            }
+        }
+
+        checking = false;
+    }
+}

@@ -25,6 +25,7 @@ builder.Services.AddScoped<Locale>();
 builder.Services.AddScoped<CircuitHandler, CultureCircuitHandler>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddScoped<JwtTokenService>();
+builder.Services.AddScoped<UserClock>();
 builder.Services.AddScoped<AccountMailer>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));

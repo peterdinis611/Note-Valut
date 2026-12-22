@@ -27,7 +27,15 @@ public static class DatabaseSeeder
                 UserName = DemoEmail,
                 Email = DemoEmail,
                 EmailConfirmed = true,
-                DisplayName = "Demo"
+                DisplayName = "Demo",
+                OnboardingCompleted = true,
+                TimeZoneId = "Europe/Bratislava",
+                WeekStartsOn = 1,
+                WorkdayStart = "09:00",
+                WorkdayEnd = "17:00",
+                Focus = "mixed",
+                Language = "en",
+                Theme = "dark"
             };
             var created = await users.CreateAsync(demo, DemoPassword);
             if (!created.Succeeded)
@@ -39,6 +47,7 @@ public static class DatabaseSeeder
         {
             demo.EmailConfirmed = true;
             demo.DisplayName = "Demo";
+            demo.OnboardingCompleted = true;
             await users.SetLockoutEndDateAsync(demo, null);
             await users.ResetAccessFailedCountAsync(demo);
             if (!await users.CheckPasswordAsync(demo, DemoPassword))

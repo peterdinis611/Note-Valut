@@ -1050,6 +1050,37 @@ const noteValut: NoteValutApi = {
     board.addEventListener("dragstart", (e) => e.preventDefault());
     bindDashboardEscape(onKey);
   },
+  browserTimeZone() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    } catch {
+      return "";
+    }
+  },
+  async completeOnboarding(payload) {
+    const response = await fetch("/api/auth/onboarding", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      let error = "";
+      try {
+        const body = await response.json() as { error?: string };
+        error = body.error || "";
+      } catch {
+        error = "";
+      }
+      return { ok: false, error };
+    }
+    const lang = payload.language === "en" ? "en" : "sk";
+    const theme = payload.theme === "dark" ? "dark" : "light";
+    localStorage.setItem("nv-lang", lang);
+    this.setTheme(theme === "dark");
+    location.replace("/dashboard");
+    return { ok: true };
+  },
   watchTheme() {
     if (window.__nvThemeWatch) return;
     window.__nvThemeWatch = true;

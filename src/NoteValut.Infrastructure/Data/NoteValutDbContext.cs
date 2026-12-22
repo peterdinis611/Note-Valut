@@ -32,6 +32,16 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     {
         base.OnModelCreating(builder);
 
+        builder.Entity<ApplicationUser>(e =>
+        {
+            e.Property(x => x.TimeZoneId).HasMaxLength(80);
+            e.Property(x => x.WorkdayStart).HasMaxLength(5);
+            e.Property(x => x.WorkdayEnd).HasMaxLength(5);
+            e.Property(x => x.Focus).HasMaxLength(16);
+            e.Property(x => x.Language).HasMaxLength(8);
+            e.Property(x => x.Theme).HasMaxLength(8);
+        });
+
         builder.Entity<Folder>(e =>
         {
             e.HasIndex(x => new { x.UserId, x.Name });

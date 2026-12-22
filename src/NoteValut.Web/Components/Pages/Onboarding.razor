@@ -1,0 +1,337 @@
+@page "/onboarding"
+@attribute [Authorize]
+@layout Layout.LandingLayout
+@inject JwtTokenService Tokens
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@L["onboard.title"] · Note-Valut</PageTitle>
+
+<div class="nv-onboard">
+    <div class="nv-auth-bar">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <div class="nv-auth-tools">
+            <LanguageSwitch />
+            <ThemeToggle />
+        </div>
+    </div>
+
+    <div class="nv-onboard-stage">
+        <aside class="nv-onboard-spine" aria-hidden="true">
+            <p>@L["onboard.spine"]</p>
+            <ol>
+                @for (var i = 0; i < Steps.Length; i++)
+                {
+                    var index = i;
+                    <li class="@(index == step ? "now" : index < step ? "done" : null)">
+                        <span>@((index + 1).ToString("00"))</span>
+                        <em>@L[Steps[index]]</em>
+                    </li>
+                }
+            </ol>
+            <div class="nv-onboard-seal @(step == Steps.Length - 1 ? "ready" : null)">
+                <span>NV</span>
+                <small>@L["onboard.seal"]</small>
+            </div>
+        </aside>
+
+        <section class="nv-onboard-sheet" aria-labelledby="nv-onboard-heading">
+            <p class="nv-onboard-index">@((step + 1).ToString("00")) <span>/ @Steps.Length.ToString("00")</span></p>
+            <p class="nv-kicker">@L["onboard.kicker"]</p>
+            <h1 id="nv-onboard-heading">@L[Headings[step]]</h1>
+            <p class="nv-onboard-lead">@L[Leads[step]]</p>
+
+            @if (!string.IsNullOrEmpty(error))
+            {
+                <p class="nv-error" role="alert">@error</p>
+            }
+
+            @if (step == 0)
+            {
+                <label class="nv-onboard-field">
+                    <span>@L["onboard.name"]</span>
+                    <input class="nv-input" @bind="displayName" @bind:event="oninput" maxlength="80" autocomplete="nickname" placeholder="@L["onboard.namePh"]" />
+                </label>
+                <p class="nv-onboard-mail">@email</p>
+            }
+            else if (step == 1)
+            {
+                <div class="nv-onboard-picks" role="group" aria-label="@L["lang.label"]">
+                    <button type="button" class="nv-onboard-pick @(language == "sk" ? "on" : null)" @onclick='() => language = "sk"'>
+                        <strong>@L["lang.slovak"]</strong>
+                        <small>Slovenčina</small>
+                    </button>
+                    <button type="button" class="nv-onboard-pick @(language == "en" ? "on" : null)" @onclick='() => language = "en"'>
+                        <strong>@L["lang.english"]</strong>
+                        <small>English</small>
+                    </button>
+                </div>
+                <div class="nv-onboard-picks" role="group" aria-label="@L["settings.theme"]">
+                    <button type="button" class="nv-onboard-pick @(theme == "light" ? "on" : null)" @onclick='() => SetTheme("light")'>
+                        <span class="nv-onboard-swatch light" aria-hidden="true"></span>
+                        <strong>@L["settings.light"]</strong>
+                        <small>@L["settings.lightHelp"]</small>
+                    </button>
+                    <button type="button" class="nv-onboard-pick @(theme == "dark" ? "on" : null)" @onclick='() => SetTheme("dark")'>
+                        <span class="nv-onboard-swatch dark" aria-hidden="true"></span>
+                        <strong>@L["settings.dark"]</strong>
+                        <small>@L["settings.darkHelp"]</small>
+                    </button>
+                </div>
+            }
+            else if (step == 2)
+            {
+                <label class="nv-onboard-field">
+                    <span>@L["onboard.timezone"]</span>
+                    <select class="nv-input" @bind="timeZoneId">
+                        @foreach (var zone in zones)
+                        {
+                            <option value="@zone">@zone.Replace('_', ' ')</option>
+                        }
+                    </select>
+                </label>
+                <div class="nv-onboard-picks compact" role="group" aria-label="@L["onboard.week"]">
+                    <button type="button" class="nv-onboard-pick @(weekStartsOn == 1 ? "on" : null)" @onclick="() => weekStartsOn = 1">
+                        <strong>@L["onboard.monday"]</strong>
+                    </button>
+                    <button type="button" class="nv-onboard-pick @(weekStartsOn == 0 ? "on" : null)" @onclick="() => weekStartsOn = 0">
+                        <strong>@L["onboard.sunday"]</strong>
+                    </button>
+                </div>
+                <div class="nv-onboard-hours">
+                    <label class="nv-onboard-field">
+                        <span>@L["onboard.dayStart"]</span>
+                        <input class="nv-input" type="time" @bind="workStart" />
+                    </label>
+                    <label class="nv-onboard-field">
+                        <span>@L["onboard.dayEnd"]</span>
+                        <input class="nv-input" type="time" @bind="workEnd" />
+                    </label>
+                </div>
+            }
+            else if (step == 3)
+            {
+                <div class="nv-onboard-focus" role="group" aria-label="@L["onboard.focus"]">
+                    @foreach (var choice in FocusChoices)
+                    {
+                        <button type="button" class="nv-onboard-pick @(focus == choice.Id ? "on" : null)" @onclick="() => focus = choice.Id">
+                            <strong>@L[choice.Title]</strong>
+                            <small>@L[choice.Help]</small>
+                        </button>
+                    }
+                </div>
+            }
+            else
+            {
+                <dl class="nv-onboard-review">
+                    <div><dt>@L["onboard.name"]</dt><dd>@displayName</dd></div>
+                    <div><dt>@L["lang.label"]</dt><dd>@(language == "sk" ? L["lang.slovak"] : L["lang.english"])</dd></div>
+                    <div><dt>@L["settings.theme"]</dt><dd>@(theme == "dark" ? L["settings.dark"] : L["settings.light"])</dd></div>
+                    <div><dt>@L["onboard.timezone"]</dt><dd>@timeZoneId.Replace('_', ' ')</dd></div>
+                    <div><dt>@L["onboard.week"]</dt><dd>@(weekStartsOn == 0 ? L["onboard.sunday"] : L["onboard.monday"])</dd></div>
+                    <div><dt>@L["onboard.hours"]</dt><dd>@WorkStartText – @WorkEndText</dd></div>
+                    <div><dt>@L["onboard.focus"]</dt><dd>@L[FocusChoices.First(item => item.Id == focus).Title]</dd></div>
+                </dl>
+            }
+
+            <div class="nv-onboard-nav">
+                @if (step > 0)
+                {
+                    <button type="button" class="nv-btn nv-btn-ghost" @onclick="Back" disabled="@busy">@L["onboard.back"]</button>
+                }
+                @if (step < Steps.Length - 1)
+                {
+                    <button type="button" class="nv-btn" @onclick="Next">@L["onboard.next"]</button>
+                }
+                else
+                {
+                    <button type="button" class="nv-btn" @onclick="Finish" disabled="@busy">@(busy ? L["onboard.saving"] : L["onboard.finish"])</button>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    private static readonly string[] Steps = ["onboard.stepYou", "onboard.stepLook", "onboard.stepDay", "onboard.stepFocus", "onboard.stepSeal"];
+    private static readonly string[] Headings = ["onboard.youTitle", "onboard.lookTitle", "onboard.dayTitle", "onboard.focusTitle", "onboard.sealTitle"];
+    private static readonly string[] Leads = ["onboard.youLead", "onboard.lookLead", "onboard.dayLead", "onboard.focusLead", "onboard.sealLead"];
+    private static readonly (string Id, string Title, string Help)[] FocusChoices =
+    [
+        ("work", "onboard.focusWork", "onboard.focusWorkHelp"),
+        ("study", "onboard.focusStudy", "onboard.focusStudyHelp"),
+        ("personal", "onboard.focusPersonal", "onboard.focusPersonalHelp"),
+        ("mixed", "onboard.focusMixed", "onboard.focusMixedHelp")
+    ];
+
+    private static readonly string[] KnownZones =
+    [
+        "Europe/Bratislava", "Europe/Prague", "Europe/Vienna", "Europe/Warsaw", "Europe/Budapest",
+        "Europe/Berlin", "Europe/London", "Europe/Paris", "Europe/Madrid", "Europe/Rome",
+        "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
+        "Asia/Tokyo", "Australia/Sydney", "UTC"
+    ];
+
+    private int step;
+    private bool busy;
+    private string? error;
+    private string displayName = "";
+    private string email = "";
+    private string language = "sk";
+    private string theme = "light";
+    private string timeZoneId = "Europe/Bratislava";
+    private int weekStartsOn = 1;
+    private TimeOnly workStart = new(9, 0);
+    private TimeOnly workEnd = new(17, 0);
+    private string focus = "mixed";
+    private List<string> zones = [.. KnownZones];
+
+    private string WorkStartText => workStart.ToString("HH:mm");
+    private string WorkEndText => workEnd.ToString("HH:mm");
+
+    protected override async Task OnInitializedAsync()
+    {
+        var userId = await Auth.RequireUserIdAsync();
+        var profile = await Tokens.GetOnboardingProfileAsync(userId);
+        if (profile is null)
+        {
+            Nav.NavigateTo("/login", replace: true);
+            return;
+        }
+
+        if (profile.OnboardingCompleted)
+        {
+            Nav.NavigateTo("/dashboard", replace: true);
+            return;
+        }
+
+        displayName = LooksLikeEmail(profile.DisplayName) ? "" : profile.DisplayName;
+        email = profile.Email;
+        language = L.Lang == "en" ? "en" : "sk";
+        theme = "light";
+        if (!string.IsNullOrWhiteSpace(profile.TimeZoneId) && UserClock.Resolve(profile.TimeZoneId).Id == profile.TimeZoneId)
+        {
+            timeZoneId = profile.TimeZoneId;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            theme = await JS.InvokeAsync<bool>("noteValut.isDark") ? "dark" : "light";
+            var detected = await JS.InvokeAsync<string>("noteValut.browserTimeZone");
+            if (!string.IsNullOrWhiteSpace(detected) && UserClock.Resolve(detected).Id == detected)
+            {
+                timeZoneId = detected;
+                if (!zones.Contains(detected))
+                {
+                    zones.Insert(0, detected);
+                }
+            }
+
+            StateHasChanged();
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task SetTheme(string next)
+    {
+        theme = next;
+        await JS.InvokeVoidAsync("noteValut.setTheme", next == "dark");
+    }
+
+    private void Back()
+    {
+        error = null;
+        if (step > 0)
+        {
+            step--;
+        }
+    }
+
+    private void Next()
+    {
+        error = ValidateStep();
+        if (error is null)
+        {
+            step++;
+        }
+    }
+
+    private string? ValidateStep() => step switch
+    {
+        0 when string.IsNullOrWhiteSpace(displayName) => L["onboard.needName"],
+        0 when displayName.Trim().Length > 80 => L["onboard.nameMax"],
+        2 when workEnd <= workStart => L["onboard.needHours"],
+        2 when string.IsNullOrWhiteSpace(timeZoneId) => L["onboard.needZone"],
+        _ => null
+    };
+
+    private async Task Finish()
+    {
+        error = ValidateAll();
+        if (error is not null)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await JS.InvokeAsync<OnboardJsResult>("noteValut.completeOnboarding", new
+            {
+                displayName = displayName.Trim(),
+                language,
+                theme,
+                timeZoneId,
+                weekStartsOn,
+                workdayStart = WorkStartText,
+                workdayEnd = WorkEndText,
+                focus
+            });
+            if (!result.Ok)
+            {
+                error = string.IsNullOrWhiteSpace(result.Error) ? L["onboard.fail"] : L.Error(result.Error);
+                busy = false;
+            }
+        }
+        catch (JSException)
+        {
+            error = L["onboard.fail"];
+            busy = false;
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private string? ValidateAll()
+    {
+        if (string.IsNullOrWhiteSpace(displayName)) return L["onboard.needName"];
+        if (workEnd <= workStart) return L["onboard.needHours"];
+        return null;
+    }
+
+    private static bool LooksLikeEmail(string value) => value.Contains('@');
+
+    private sealed class OnboardJsResult
+    {
+        public bool Ok { get; set; }
+        public string? Error { get; set; }
+    }
+}

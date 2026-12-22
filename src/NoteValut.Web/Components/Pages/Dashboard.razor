@@ -8,6 +8,7 @@
 @inject IFolderService Folders
 @inject ICustomWidgetService CustomWidgets
 @inject AuthenticationStateProvider Auth
+@inject UserClock Clock
 @inject IJSRuntime JS
 
 <PageTitle>@L["nav.dashboard"] · Note-Valut</PageTitle>
@@ -296,7 +297,9 @@
         new("bbc", "Bw", "nv-bbc-mark", "nv-offer-bbc", "apps.bbc", "dash.bbcOffer", "dash.bbcOff")
     ];
 
-    private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+    private int clockHour = DateTime.Now.Hour;
+    private TimeZoneInfo clockZone = TimeZoneInfo.Local;
     private string displayName = "";
     private bool settled;
     private bool pickerOpen;
@@ -323,7 +326,7 @@
     {
         get
         {
-            var hour = DateTime.Now.Hour;
+            var hour = clockHour;
             return hour < 12 ? L["greeting.morning"] : hour < 18 ? L["greeting.afternoon"] : L["greeting.evening"];
         }
     }
@@ -443,6 +446,10 @@
     {
         var state = await Auth.GetAuthenticationStateAsync();
         displayName = state.User.Identity?.Name ?? "";
+        var clock = await Clock.LoadAsync();
+        today = clock.Today;
+        clockHour = clock.Hour;
+        clockZone = clock.Zone;
         var userId = await Auth.RequireUserIdAsync();
 
         todayTasks = (await TaskApi.ListAsync(userId, new TaskQuery { PageSize = 40, DueOn = today })).Items.ToList();
@@ -455,7 +462,7 @@
         customWidgets = (await CustomWidgets.ListAsync(userId)).ToList();
 
         var localStart = today.ToDateTime(TimeOnly.MinValue);
-        var start = new DateTimeOffset(localStart, TimeZoneInfo.Local.GetUtcOffset(localStart));
+        var start = new DateTimeOffset(localStart, clockZone.GetUtcOffset(localStart));
         todayEvents = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = start, To = start.AddDays(1) })).ToList();
         weekEvents = (await Events.ListRangeAsync(userId, new EventRangeQuery { From = start.AddDays(1), To = start.AddDays(8) })).ToList();
 
@@ -568,11 +575,11 @@
 
     private string Visited(DateTimeOffset at)
     {
-        var local = at.ToLocalTime();
-        var age = DateTimeOffset.Now - local;
+        var local = TimeZoneInfo.ConvertTime(at, clockZone);
+        var age = DateTimeOffset.UtcNow - at;
         if (age.TotalMinutes < 2) return L["common.justNow"];
-        if (local.Date == DateTime.Today) return L["common.today"];
-        if (local.Date == DateTime.Today.AddDays(-1)) return L["common.yesterday"];
+        if (DateOnly.FromDateTime(local.Date) == today) return L["common.today"];
+        if (DateOnly.FromDateTime(local.Date) == today.AddDays(-1)) return L["common.yesterday"];
         return local.ToString("d MMM", L.Culture);
     }
 

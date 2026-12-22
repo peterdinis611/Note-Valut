@@ -9,12 +9,15 @@ public static class AuthRules
     public const int PasswordMax = 128;
     public const int DisplayNameMax = 80;
     public const int EmailMax = 256;
+    public const int TimeZoneMax = 80;
+    public static readonly string[] FocusChoices = ["work", "study", "personal", "mixed"];
 
     private static readonly LoginInputValidator LoginValidator = new();
     private static readonly RegisterInputValidator RegisterValidator = new();
     private static readonly DisplayNameInputValidator DisplayNameValidator = new();
     private static readonly PasswordChangeInputValidator PasswordChangeValidator = new();
     private static readonly ResendConfirmationInputValidator ResendValidator = new();
+    private static readonly OnboardingInputValidator OnboardingValidator = new();
 
     public static List<string> ValidateLogin(string? email, string? password) =>
         ValidationMessages.From(LoginValidator.Validate(new LoginInput(email, password)));
@@ -30,6 +33,34 @@ public static class AuthRules
 
     public static List<string> ValidateResend(string? email) =>
         ValidationMessages.From(ResendValidator.Validate(new ResendConfirmationInput(email)));
+
+    public static List<string> ValidateOnboarding(OnboardingInput input) =>
+        ValidationMessages.From(OnboardingValidator.Validate(input));
+
+    public static bool IsClock(string? value) =>
+        TimeOnly.TryParseExact(value, "HH:mm", out _);
+
+    public static bool IsTimeZone(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Trim().Length > TimeZoneMax)
+        {
+            return false;
+        }
+
+        try
+        {
+            _ = TimeZoneInfo.FindSystemTimeZoneById(value.Trim());
+            return true;
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return false;
+        }
+        catch (InvalidTimeZoneException)
+        {
+            return false;
+        }
+    }
 
     public static string RegisterErrorCode(IEnumerable<string> errors)
     {
@@ -165,5 +196,43 @@ public sealed class ResendConfirmationInputValidator : AbstractValidator<ResendC
         RuleFor(input => input.Email)
             .Must(AuthRules.IsEmail)
             .WithMessage("Enter a valid email.");
+    }
+}
+
+public sealed class OnboardingInputValidator : AbstractValidator<OnboardingInput>
+{
+    public OnboardingInputValidator()
+    {
+        ClassLevelCascadeMode = CascadeMode.Stop;
+        RuleFor(input => input.DisplayName)
+            .Must(name => !string.IsNullOrWhiteSpace(name))
+            .WithMessage("Enter a name for this vault.");
+        RuleFor(input => input.DisplayName)
+            .Must(name => name!.Trim().Length <= AuthRules.DisplayNameMax)
+            .WithMessage($"Name can be at most {AuthRules.DisplayNameMax} characters.");
+        RuleFor(input => input.Language)
+            .Must(lang => lang is "sk" or "en")
+            .WithMessage("Choose Slovak or English.");
+        RuleFor(input => input.Theme)
+            .Must(theme => theme is "light" or "dark")
+            .WithMessage("Choose a light or dark vault.");
+        RuleFor(input => input.TimeZoneId)
+            .Must(AuthRules.IsTimeZone)
+            .WithMessage("Choose a valid time zone.");
+        RuleFor(input => input.WeekStartsOn)
+            .InclusiveBetween(0, 6)
+            .WithMessage("Choose the day your week starts.");
+        RuleFor(input => input.WorkdayStart)
+            .Must(AuthRules.IsClock)
+            .WithMessage("Enter a workday start as HH:mm.");
+        RuleFor(input => input.WorkdayEnd)
+            .Must(AuthRules.IsClock)
+            .WithMessage("Enter a workday end as HH:mm.");
+        RuleFor(input => input)
+            .Must(input => TimeOnly.ParseExact(input.WorkdayEnd!, "HH:mm") > TimeOnly.ParseExact(input.WorkdayStart!, "HH:mm"))
+            .WithMessage("The workday needs to end after it starts.");
+        RuleFor(input => input.Focus)
+            .Must(focus => AuthRules.FocusChoices.Contains(focus))
+            .WithMessage("Choose what this vault is for.");
     }
 }
