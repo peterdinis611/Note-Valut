@@ -100,7 +100,7 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = 16 * 1024 * 1024;
     options.AddServerHeader = false;
 });
-builder.Services.AddNoteValutRateLimiting();
+builder.Services.AddNoteValutRateLimiting(builder.Configuration);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

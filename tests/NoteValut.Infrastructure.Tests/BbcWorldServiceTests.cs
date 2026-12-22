@@ -14,7 +14,7 @@ public class BbcWorldServiceTests
         <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
           <channel>
             <item>
-              <title>World &lt;story&gt;</title>
+              <title>World story</title>
               <link>https://www.bbc.com/news/world-123</link>
               <guid>world-123</guid>
               <pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate>

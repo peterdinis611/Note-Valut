@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Configuration;
 
 namespace NoteValut.Web.Security;
 
@@ -10,8 +11,14 @@ public static class RateLimiting
     public const string Ai = "ai";
     public const string Search = "search";
 
-    public static IServiceCollection AddNoteValutRateLimiting(this IServiceCollection services)
+    public static IServiceCollection AddNoteValutRateLimiting(this IServiceCollection services, IConfiguration config)
     {
+        var globalLimit = config.GetValue("RateLimiting:GlobalPermitLimit", 420);
+        var authLimit = config.GetValue("RateLimiting:AuthPermitLimit", 12);
+        var uploadLimit = config.GetValue("RateLimiting:UploadPermitLimit", 20);
+        var aiLimit = config.GetValue("RateLimiting:AiPermitLimit", 30);
+        var searchLimit = config.GetValue("RateLimiting:SearchPermitLimit", 60);
+
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -20,7 +27,7 @@ public static class RateLimiting
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
                 RateLimitPartition.GetFixedWindowLimiter(ClientKey(http), _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 420,
+                    PermitLimit = globalLimit,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                     AutoReplenishment = true
@@ -29,7 +36,7 @@ public static class RateLimiting
             options.AddPolicy(Auth, http =>
                 RateLimitPartition.GetFixedWindowLimiter("auth:" + ClientKey(http), _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 12,
+                    PermitLimit = authLimit,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                     AutoReplenishment = true
@@ -38,7 +45,7 @@ public static class RateLimiting
             options.AddPolicy(Upload, http =>
                 RateLimitPartition.GetFixedWindowLimiter("upload:" + UserOrIp(http), _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 20,
+                    PermitLimit = uploadLimit,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                     AutoReplenishment = true
@@ -47,7 +54,7 @@ public static class RateLimiting
             options.AddPolicy(Ai, http =>
                 RateLimitPartition.GetFixedWindowLimiter("ai:" + UserOrIp(http), _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 30,
+                    PermitLimit = aiLimit,
                     Window = TimeSpan.FromMinutes(5),
                     QueueLimit = 0,
                     AutoReplenishment = true
@@ -56,7 +63,7 @@ public static class RateLimiting
             options.AddPolicy(Search, http =>
                 RateLimitPartition.GetFixedWindowLimiter("search:" + UserOrIp(http), _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 60,
+                    PermitLimit = searchLimit,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                     AutoReplenishment = true
