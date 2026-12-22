@@ -205,7 +205,7 @@ app.Use(async (http, next) =>
     System.Globalization.CultureInfo.CurrentUICulture = culture;
     await next();
 });
-app.MapGet("/locale/{lang}", (string lang, string? redirect, HttpContext http) =>
+app.MapMethods("/locale/{lang}", ["GET", "HEAD"], (string lang, string? redirect, HttpContext http) =>
 {
     var chosen = lang == "sk" ? "sk" : "en";
     LocaleCookie.Write(http.Response, chosen);

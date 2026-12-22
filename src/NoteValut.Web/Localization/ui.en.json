@@ -250,6 +250,7 @@
   "tasks.filter": "Filter by title",
   "tasks.loading": "Opening tasks",
   "tasks.drop": "Drop a task here",
+  "tasks.overdue": "Overdue",
   "tasks.moveTo": "Move to",
   "tasks.move": "Move {0}",
   "tasks.more": "Showing the first {0} of {1} tasks.",

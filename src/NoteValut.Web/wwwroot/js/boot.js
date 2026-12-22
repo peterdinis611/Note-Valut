@@ -1,4 +1,17 @@
 (function () {
+  document.addEventListener("click", function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var target = event.target;
+    if (!(target instanceof Element)) return;
+    var link = target.closest("a[href]");
+    if (!link) return;
+    var href = link.getAttribute("href") || "";
+    if (href.indexOf("/locale/") !== 0 && href.indexOf("/account/entra") !== 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    location.assign(link.href);
+  }, true);
+
   var sync = document.cookie.match(/(?:^|; )nv-lang-sync=([^;]+)/);
   if (sync) {
     localStorage.setItem("nv-lang", decodeURIComponent(sync[1]));

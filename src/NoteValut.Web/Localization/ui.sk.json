@@ -250,6 +250,7 @@
   "tasks.filter": "Filtrovať podľa názvu",
   "tasks.loading": "Otváram úlohy",
   "tasks.drop": "Sem pustite úlohu",
+  "tasks.overdue": "Po termíne",
   "tasks.moveTo": "Presunúť do",
   "tasks.move": "Presunúť {0}",
   "tasks.more": "Zobrazujem prvých {0} z {1} úloh.",

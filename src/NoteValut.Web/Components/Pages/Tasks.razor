@@ -3,14 +3,15 @@
 @implements IAsyncDisposable
 @inject ITaskService TaskApi
 @inject AuthenticationStateProvider Auth
+@inject UserClock Clock
 @inject IJSRuntime JS
 
 <PageTitle>@L["nav.tasks"] · Note-Valut</PageTitle>
 
 <div class="nv-main nv-tasks">
     <header class="nv-tasks-head">
+        <Icon Name="square-check" Class="nv-page-icon" />
         <div>
-            <Icon Name="square-check" Class="nv-page-icon" />
             <p class="nv-kicker">@L["tasks.kicker"]</p>
             <h1 class="nv-title">@L["tasks.title"]</h1>
             <p class="nv-kicker">@L.T("tasks.lead", result.TotalCount)</p>
@@ -43,7 +44,7 @@
             @foreach (var column in Columns)
             {
                 var items = ColumnItems(column.Status);
-                <section class="nv-kanban-col" data-status="@column.Status" aria-label="@column.Label">
+                <section class="nv-kanban-col @column.Tone @(items.Count == 0 ? "is-empty" : null)" data-status="@column.Status" aria-label="@column.Label">
                     <header class="nv-kanban-head">
                         <span class="nv-kanban-dot @column.Tone" aria-hidden="true"></span>
                         <h2>@column.Label</h2>
@@ -56,8 +57,9 @@
                         }
                         @foreach (var task in items)
                         {
+                            var dueTone = DueTone(task);
                             <article @key="task.Id"
-                                     class="nv-kanban-card @(task.Status == WorkStatus.Done ? "done" : null)"
+                                     class="nv-kanban-card @(task.Status == WorkStatus.Done ? "done" : null) @PriorityClass(task.Priority) @(dueTone == "overdue" ? "overdue" : null)"
                                      data-task-id="@task.Id"
                                      data-status="@task.Status"
                                      tabindex="0"
@@ -70,14 +72,16 @@
                                             @onclick:stopPropagation="true"
                                             aria-label="@L.T("dash.toggle", task.Title)"></button>
                                     <h3>@task.Title</h3>
-                                    <button type="button" class="nv-kanban-delete" @onclick="() => AskDelete(task)" @onclick:stopPropagation="true" aria-label="@L.T("notes.delete", task.Title)">
-                                        <Icon Name="trash-2" />
-                                    </button>
-                                    <Icon Name="grip-vertical" Class="nv-kanban-grip" />
+                                    <div class="nv-kanban-tools">
+                                        <button type="button" class="nv-kanban-delete" @onclick="() => AskDelete(task)" @onclick:stopPropagation="true" aria-label="@L.T("notes.delete", task.Title)">
+                                            <Icon Name="trash-2" />
+                                        </button>
+                                        <Icon Name="grip-vertical" Class="nv-kanban-grip" />
+                                    </div>
                                 </div>
-                                <div class="nv-meta">
-                                    <span>@(task.DueDate?.ToDateTime(TimeOnly.MinValue).ToString("ddd, MMM d", L.Culture) ?? L["common.noDue"])</span>
-                                    <span>@PriorityLabel(task.Priority)</span>
+                                <div class="nv-kanban-meta">
+                                    <span class="nv-kanban-due @dueTone">@DueLabel(task)</span>
+                                    <span class="nv-kanban-prio @PriorityClass(task.Priority)">@PriorityLabel(task.Priority)</span>
                                     @foreach (var tag in task.Tags)
                                     {
                                         <span class="nv-tag @(tag == "Health" ? "health" : tag == "Work" ? "work" : "plain")">@tag</span>
@@ -121,6 +125,7 @@
     private string priorityFilter = "";
     private string? error;
     private bool loading = true;
+    private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private DotNetObjectReference<Tasks>? self;
     private ConfirmDialog? confirm;
 
@@ -151,6 +156,7 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
+            today = (await Clock.LoadAsync()).Today;
             result = await TaskApi.ListAsync(userId, new TaskQuery
             {
                 Page = 1,
@@ -293,4 +299,56 @@
         TaskPriority.Low => L["priority.low"],
         _ => L["priority.medium"]
     };
+
+    private static string PriorityClass(TaskPriority priority) => priority switch
+    {
+        TaskPriority.High => "high",
+        TaskPriority.Low => "low",
+        _ => "medium"
+    };
+
+    private string DueLabel(TaskDto task)
+    {
+        if (task.DueDate is not { } due)
+        {
+            return L["common.noDue"];
+        }
+
+        if (due == today)
+        {
+            return L["common.today"];
+        }
+
+        if (due == today.AddDays(1))
+        {
+            return L["common.tomorrow"];
+        }
+
+        if (due < today && task.Status != WorkStatus.Done)
+        {
+            return L["tasks.overdue"] + " · " + due.ToDateTime(TimeOnly.MinValue).ToString("d MMM", L.Culture);
+        }
+
+        if (due == today.AddDays(-1))
+        {
+            return L["common.yesterday"];
+        }
+
+        return due.ToDateTime(TimeOnly.MinValue).ToString("ddd, d MMM", L.Culture);
+    }
+
+    private string DueTone(TaskDto task)
+    {
+        if (task.DueDate is not { } due || task.Status == WorkStatus.Done)
+        {
+            return "";
+        }
+
+        if (due < today)
+        {
+            return "overdue";
+        }
+
+        return due == today ? "today" : "";
+    }
 }
