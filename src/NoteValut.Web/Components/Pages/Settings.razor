@@ -137,15 +137,15 @@
                                 <AntiforgeryToken />
                                 <label>
                                     @L["settings.currentPassword"]
-                                    <input class="nv-input" type="password" name="currentPassword" autocomplete="current-password" />
+                                    <input class="nv-input" type="password" name="currentPassword" autocomplete="current-password" maxlength="128" />
                                 </label>
                                 <label>
                                     @L["settings.newPassword"]
-                                    <input class="nv-input" type="password" name="newPassword" autocomplete="new-password" />
+                                    <input class="nv-input" type="password" name="newPassword" autocomplete="new-password" maxlength="128" />
                                 </label>
                                 <label>
                                     @L["settings.repeatPassword"]
-                                    <input class="nv-input" type="password" name="confirmPassword" autocomplete="new-password" />
+                                    <input class="nv-input" type="password" name="confirmPassword" autocomplete="new-password" maxlength="128" />
                                 </label>
                                 <button class="nv-btn" type="submit">@L["settings.changePassword"]</button>
                             </form>

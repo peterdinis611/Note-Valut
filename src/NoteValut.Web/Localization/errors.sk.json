@@ -2,6 +2,7 @@
   "Enter an email and password.": "Zadajte e-mail a heslo.",
   "Enter a valid email.": "Zadajte platný e-mail.",
   "Password must be at least 8 characters.": "Heslo musí mať aspoň 8 znakov.",
+  "Password can be at most 128 characters.": "Heslo môže mať najviac 128 znakov.",
   "Name can be at most 80 characters.": "Meno môže mať najviac 80 znakov.",
   "Enter a name for this vault.": "Zadajte meno pre tento trezor.",
   "Enter the current password and the new one twice.": "Zadajte súčasné heslo a nové dvakrát.",

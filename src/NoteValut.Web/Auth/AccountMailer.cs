@@ -53,12 +53,26 @@ public sealed class AccountMailer(
     private string PublicBase(HttpContext http)
     {
         var configured = options.Value.PublicBaseUrl?.Trim().TrimEnd('/');
-        if (!string.IsNullOrWhiteSpace(configured))
+        if (!string.IsNullOrWhiteSpace(configured)
+            && Uri.TryCreate(configured, UriKind.Absolute, out var configuredUri)
+            && (configuredUri.Scheme == Uri.UriSchemeHttps || configuredUri.Scheme == Uri.UriSchemeHttp)
+            && string.IsNullOrEmpty(configuredUri.UserInfo))
         {
-            return configured;
+            return configuredUri.GetLeftPart(UriPartial.Authority);
         }
 
-        return $"{http.Request.Scheme}://{http.Request.Host.Value}";
+        if (!environment.IsDevelopment())
+        {
+            throw new InvalidOperationException("Email:PublicBaseUrl must be an absolute http(s) URL.");
+        }
+
+        var host = http.Request.Host;
+        if (host.Host.Contains('/') || host.Host.Contains('\\') || host.Host.Contains('@'))
+        {
+            throw new InvalidOperationException("The request host is not valid.");
+        }
+
+        return $"{http.Request.Scheme}://{host.Value}";
     }
 
     private sealed record Copy(string Subject, string Html, string Text)

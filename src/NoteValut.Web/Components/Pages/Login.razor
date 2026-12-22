@@ -32,6 +32,14 @@
         {
             <p class="nv-error" role="alert">@L["auth.mismatch"]</p>
         }
+        else if (Error == "locked")
+        {
+            <p class="nv-error" role="alert">@L["auth.locked"]</p>
+        }
+        else if (Error == "rate")
+        {
+            <p class="nv-error" role="alert">@L["auth.rate"]</p>
+        }
         else if (Error == "confirm")
         {
             <p class="nv-error" role="alert">@L["auth.needConfirm"]</p>
@@ -44,7 +52,7 @@
         <form method="post" action="/account/login">
             <AntiforgeryToken />
             <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" value="@LoginEmail" required maxlength="256" />
-            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" value="@LoginPassword" required />
+            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" value="@LoginPassword" required maxlength="128" />
             <button class="nv-btn nv-btn-ghost" type="submit">@L["auth.signIn"]</button>
         </form>
         @if (Error == "confirm")

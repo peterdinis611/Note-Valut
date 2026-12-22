@@ -53,7 +53,7 @@ internal static class RemoteSite
         IPAddress[] addresses;
         try
         {
-            addresses = Dns.GetHostAddresses(uri.DnsSafeHost);
+            addresses = Dns.GetHostAddresses(uri.IdnHost);
         }
         catch (SocketException)
         {
@@ -65,15 +65,21 @@ internal static class RemoteSite
             throw new ValidationException(invalidMessage);
         }
 
+        var hostIsLoopback = IsLoopbackHost(uri);
         foreach (var address in addresses)
         {
-            if (IsMetadata(address) || IsLinkLocal(address) || IPAddress.IsLoopback(address) && !allowLocalHttp)
+            if (IsMetadata(address) || IsLinkLocal(address))
             {
                 throw new ValidationException(invalidMessage);
             }
 
-            if (IPAddress.IsLoopback(address) && allowLocalHttp)
+            if (IPAddress.IsLoopback(address))
             {
+                if (!hostIsLoopback || !allowLocalHttp)
+                {
+                    throw new ValidationException(invalidMessage);
+                }
+
                 continue;
             }
 

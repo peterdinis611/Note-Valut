@@ -19,4 +19,4 @@ public sealed record AuthResponse(
     DateTimeOffset RefreshExpiresAt,
     AuthUserDto User);
 
-public sealed record LoginAttempt(AuthResponse? Auth, bool Unconfirmed);
+public sealed record LoginAttempt(AuthResponse? Auth, bool Unconfirmed, bool Locked = false);

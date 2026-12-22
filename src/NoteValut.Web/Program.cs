@@ -12,6 +12,7 @@ using NoteValut.Web.Api;
 using NoteValut.Web.Auth;
 using NoteValut.Web.Components;
 using NoteValut.Web.Localization;
+using NoteValut.Web.Security;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Diagnostics;
 
@@ -32,6 +33,12 @@ var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOption
 if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
 {
     throw new InvalidOperationException("Jwt:Key must be configured and at least 32 characters.");
+}
+
+if (!builder.Environment.IsDevelopment()
+    && jwt.Key.Contains("change-me", StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException("Jwt:Key must be replaced before running outside Development.");
 }
 
 builder.Services.AddAuthentication(options =>
@@ -90,7 +97,9 @@ builder.Services.Configure<FormOptions>(options =>
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxRequestBodySize = 16 * 1024 * 1024;
+    options.AddServerHeader = false;
 });
+builder.Services.AddNoteValutRateLimiting();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -183,6 +192,8 @@ app.Use(async (http, next) =>
     }
 });
 app.UseHttpsRedirection();
+app.UseNoteValutSecurityHeaders();
+app.UseRateLimiter();
 app.Use(async (http, next) =>
 {
     var lang = LocaleCookie.Read(http);

@@ -29,7 +29,7 @@ public static class RateLimiting
             options.AddPolicy(Auth, http =>
                 RateLimitPartition.GetFixedWindowLimiter("auth:" + ClientKey(http), _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = 8,
+                    PermitLimit = 12,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                     AutoReplenishment = true

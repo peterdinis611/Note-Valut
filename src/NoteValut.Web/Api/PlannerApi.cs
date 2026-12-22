@@ -53,7 +53,8 @@ public static class PlannerApi
             await events.DeleteAsync(user.UserId, id) ? Results.NoContent() : Results.NotFound(new { error = "That event is gone." }));
 
         api.MapGet("/search", async (ICurrentUser user, ISearchService search, string q, int limit = 12) =>
-            Results.Ok(await search.SearchAsync(user.UserId, new SearchQuery { Term = q, Limit = limit })));
+            Results.Ok(await search.SearchAsync(user.UserId, new SearchQuery { Term = q, Limit = limit })))
+            .RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Search);
 
         api.MapPost("/capture", async (ICurrentUser user, ICaptureService capture, CaptureRequest request) =>
             Results.Ok(await capture.CaptureAsync(user.UserId, request)));

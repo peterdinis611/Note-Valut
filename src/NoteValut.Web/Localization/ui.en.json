@@ -782,6 +782,8 @@
   "auth.missing": "Enter an email and password.",
   "auth.email": "Enter a valid email.",
   "auth.mismatch": "Email or password did not match.",
+  "auth.locked": "This account is locked for a few minutes after failed sign-in attempts.",
+  "auth.rate": "Too many attempts. Wait a moment and try again.",
   "auth.demoContinue": "Continue as demo",
   "auth.emailPh": "Email",
   "auth.passwordPh": "Password",

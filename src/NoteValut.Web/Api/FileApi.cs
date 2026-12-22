@@ -38,7 +38,7 @@ public static class FileApi
             await using var stream = upload.OpenReadStream();
             var saved = await files.AddAsync(user.UserId, noteId, upload.FileName, upload.ContentType, stream, upload.Length);
             return Results.Ok(saved);
-        }).DisableAntiforgery();
+        }).DisableAntiforgery().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Upload);
 
         api.MapGet("/files/{id:guid}", (Guid id, ICurrentUser user, INoteFileService files, HttpContext http, bool download = false) =>
             ServeAsync(id, user, files, http, download));
@@ -61,13 +61,21 @@ public static class FileApi
         }
 
         http.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        var inline = !download && open.File.Kind is "image" or "video" or "pdf" or "text" or "csv" or "xml" or "sheet";
+        http.Response.Headers["X-Download-Options"] = "noopen";
+        var inline = !download && open.File.Kind is "image" or "video" or "pdf" or "text" or "csv";
+        var safeName = SafeDownloadName(open.File.FileName);
         if (inline)
         {
-            http.Response.Headers.ContentDisposition = $"inline; filename=\"{open.File.FileName.Replace("\"", "")}\"";
+            http.Response.Headers.ContentDisposition = $"inline; filename=\"{safeName}\"; filename*=UTF-8''{Uri.EscapeDataString(open.File.FileName)}";
             return Results.Stream(open.Content, open.File.ContentType, enableRangeProcessing: true);
         }
 
-        return Results.File(open.Content, open.File.ContentType, open.File.FileName, enableRangeProcessing: true);
+        return Results.File(open.Content, "application/octet-stream", open.File.FileName, enableRangeProcessing: true);
+    }
+
+    private static string SafeDownloadName(string fileName)
+    {
+        var cleaned = string.Concat((fileName ?? "file").Where(ch => ch is not '"' and not '\\' && !char.IsControl(ch)));
+        return string.IsNullOrWhiteSpace(cleaned) ? "file" : cleaned;
     }
 }

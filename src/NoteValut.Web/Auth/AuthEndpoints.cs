@@ -26,6 +26,11 @@ public static class AuthEndpoints
             }
 
             var attempt = await tokens.TryLoginAsync(email.Trim(), password);
+            if (attempt.Locked)
+            {
+                return Results.Redirect("/login?error=locked");
+            }
+
             if (attempt.Unconfirmed)
             {
                 return Results.Redirect($"/login?error=confirm&email={Uri.EscapeDataString(email.Trim())}");
@@ -38,7 +43,7 @@ public static class AuthEndpoints
 
             tokens.WriteCookies(http, attempt.Auth);
             return Results.Redirect("/dashboard");
-        });
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/demo", async (HttpContext http, JwtTokenService tokens) =>
         {
@@ -50,7 +55,7 @@ public static class AuthEndpoints
 
             tokens.WriteCookies(http, auth);
             return Results.Redirect("/dashboard");
-        });
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/register", async (
             HttpContext http,
@@ -68,7 +73,7 @@ public static class AuthEndpoints
 
             var sent = await TrySendConfirmationAsync(mailer, user, http);
             return Results.Redirect(CheckEmailPath(user.Email ?? email.Trim(), sent));
-        });
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapGet("/account/confirm-email", async (
             JwtTokenService tokens,
@@ -83,7 +88,7 @@ public static class AuthEndpoints
             }
 
             return Results.Redirect(confirmed ? "/login?confirmed=1" : "/confirm-email?status=invalid");
-        });
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/resend-confirmation", async (
             HttpContext http,
@@ -106,7 +111,7 @@ public static class AuthEndpoints
 
             var address = string.IsNullOrWhiteSpace(email) ? "" : email.Trim();
             return Results.Redirect($"{CheckEmailPath(address, sent)}&resent=1");
-        });
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/logout", async (HttpContext http, JwtTokenService tokens) =>
         {
@@ -180,7 +185,7 @@ public static class AuthEndpoints
             return Results.Redirect("/settings?area=account&saved=password");
         }).RequireAuthorization();
 
-        var api = app.MapGroup("/api/auth");
+        var api = app.MapGroup("/api/auth").RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         api.MapPost("/login", async (HttpContext http, JwtTokenService tokens, LoginRequest request) =>
         {
@@ -191,6 +196,13 @@ public static class AuthEndpoints
             }
 
             var attempt = await tokens.TryLoginAsync(request.Email.Trim(), request.Password);
+            if (attempt.Locked)
+            {
+                return Results.Json(
+                    new { error = "This account is locked for a few minutes after failed sign-in attempts.", code = "locked" },
+                    statusCode: StatusCodes.Status423Locked);
+            }
+
             if (attempt.Unconfirmed)
             {
                 return Results.Json(

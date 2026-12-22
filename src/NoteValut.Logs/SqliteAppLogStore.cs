@@ -63,7 +63,7 @@ public sealed class SqliteAppLogStore : IAppLogStore
                 WHERE (UserId IS NULL OR UserId = $userId)
                   AND ($level = '' OR Level = $level OR ($level = 'Error' AND Level = 'Critical'))
                   AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
-                  AND ($search = '' OR Message LIKE $like OR Category LIKE $like OR IFNULL(Path, '') LIKE $like OR IFNULL(Method, '') LIKE $like OR IFNULL(Query, '') LIKE $like OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like)
+                  AND ($search = '' OR Message LIKE $like ESCAPE '\\' OR Category LIKE $like ESCAPE '\\' OR IFNULL(Path, '') LIKE $like ESCAPE '\\' OR IFNULL(Method, '') LIKE $like ESCAPE '\\' OR IFNULL(Query, '') LIKE $like ESCAPE '\\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\\')
                 ORDER BY Id DESC
                 LIMIT $limit;
                 """;
@@ -110,7 +110,7 @@ public sealed class SqliteAppLogStore : IAppLogStore
                 FROM Logs
                 WHERE (UserId IS NULL OR UserId = $userId)
                   AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
-                  AND ($search = '' OR Message LIKE $like OR Category LIKE $like OR IFNULL(Path, '') LIKE $like OR IFNULL(Method, '') LIKE $like OR IFNULL(Query, '') LIKE $like OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like);
+                  AND ($search = '' OR Message LIKE $like ESCAPE '\\' OR Category LIKE $like ESCAPE '\\' OR IFNULL(Path, '') LIKE $like ESCAPE '\\' OR IFNULL(Method, '') LIKE $like ESCAPE '\\' OR IFNULL(Query, '') LIKE $like ESCAPE '\\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\\');
                 """;
             BindFilter(command, userId, null, search, source);
             using var reader = command.ExecuteReader();
@@ -183,6 +183,11 @@ public sealed class SqliteAppLogStore : IAppLogStore
 
         reader.Close();
         using var alter = connection.CreateCommand();
+        if (name is not ("Method" or "Query" or "EventId") || type is not ("TEXT" or "INTEGER"))
+        {
+            throw new InvalidOperationException("Unexpected log schema change.");
+        }
+
         alter.CommandText = $"ALTER TABLE Logs ADD COLUMN {name} {type};";
         alter.ExecuteNonQuery();
     }
@@ -192,9 +197,14 @@ public sealed class SqliteAppLogStore : IAppLogStore
         command.Parameters.AddWithValue("$userId", (object?)userId ?? DBNull.Value);
         command.Parameters.AddWithValue("$level", level ?? "");
         command.Parameters.AddWithValue("$source", source ?? "");
-        var term = search?.Trim() ?? "";
+        var term = (search ?? "").Replace("\0", "", StringComparison.Ordinal).Trim();
+        if (term.Length > 120)
+        {
+            term = term[..120];
+        }
+
         command.Parameters.AddWithValue("$search", term);
-        command.Parameters.AddWithValue("$like", $"%{term}%");
+        command.Parameters.AddWithValue("$like", $"%{EscapeLike(term)}%");
     }
 
     private SqliteConnection Open()
@@ -203,6 +213,11 @@ public sealed class SqliteAppLogStore : IAppLogStore
         connection.Open();
         return connection;
     }
+
+    private static string EscapeLike(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
 
     private static string? Trim(string? value, int max)
     {

@@ -782,6 +782,8 @@
   "auth.missing": "Zadajte e-mail a heslo.",
   "auth.email": "Zadajte platný e-mail.",
   "auth.mismatch": "E-mail alebo heslo nesedí.",
+  "auth.locked": "Účet je na pár minút zamknutý po neúspešných pokusoch.",
+  "auth.rate": "Príliš veľa pokusov. Počkajte chvíľu a skúste znova.",
   "auth.demoContinue": "Pokračovať ako demo",
   "auth.emailPh": "E-mail",
   "auth.passwordPh": "Heslo",

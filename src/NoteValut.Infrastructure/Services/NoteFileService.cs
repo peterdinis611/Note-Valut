@@ -15,7 +15,8 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
 
     private static readonly HashSet<string> Blocked = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".exe", ".dll", ".bat", ".cmd", ".com", ".msi", ".scr", ".js", ".mjs", ".html", ".htm", ".sh", ".ps1"
+        ".exe", ".dll", ".bat", ".cmd", ".com", ".msi", ".scr", ".js", ".mjs", ".html", ".htm", ".sh", ".ps1",
+        ".svg", ".svgz", ".xhtml", ".shtml", ".hta", ".jar", ".apk", ".psm1", ".vbs", ".wsf"
     };
 
     public async Task<IReadOnlyList<NoteFileDto>> ListAsync(string userId, Guid noteId, CancellationToken ct = default)
@@ -166,6 +167,7 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
 
     private static string SafeType(string? contentType, string extension)
     {
+        _ = contentType;
         var mapped = extension.ToLowerInvariant() switch
         {
             ".png" => "image/png",
@@ -185,16 +187,6 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
             ".xls" => "application/vnd.ms-excel",
             _ => "application/octet-stream"
         };
-
-        if (mapped != "application/octet-stream")
-        {
-            return mapped;
-        }
-
-        if (!string.IsNullOrWhiteSpace(contentType) && contentType.Length <= 120 && !contentType.Contains('\n'))
-        {
-            return contentType;
-        }
 
         return mapped;
     }

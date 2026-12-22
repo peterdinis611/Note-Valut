@@ -28,9 +28,35 @@ public sealed class JwtTokenService(
     public async Task<LoginAttempt> TryLoginAsync(string email, string password, CancellationToken ct = default)
     {
         var user = await FindUserAsync(email.Trim());
-        if (user is null || !await users.CheckPasswordAsync(user, password))
+        if (user is null)
         {
+            _ = users.PasswordHasher.HashPassword(new ApplicationUser(), password);
             return new LoginAttempt(null, false);
+        }
+
+        var demo = string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase);
+        if (!demo && await users.IsLockedOutAsync(user))
+        {
+            return new LoginAttempt(null, false, true);
+        }
+
+        if (!await users.CheckPasswordAsync(user, password))
+        {
+            if (!demo)
+            {
+                await users.AccessFailedAsync(user);
+                if (await users.IsLockedOutAsync(user))
+                {
+                    return new LoginAttempt(null, false, true);
+                }
+            }
+
+            return new LoginAttempt(null, false);
+        }
+
+        if (!demo)
+        {
+            await users.ResetAccessFailedCountAsync(user);
         }
 
         if (!user.EmailConfirmed)
