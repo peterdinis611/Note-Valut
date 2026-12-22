@@ -45,6 +45,12 @@ public interface IBbcWorldService
     Task<PagedResult<BbcStoryDto>> ListAsync(BbcQuery query, CancellationToken ct = default);
 }
 
+public interface IWeatherService
+{
+    Task<IReadOnlyList<WeatherPlaceDto>> SearchAsync(WeatherSearchQuery query, CancellationToken ct = default);
+    Task<WeatherForecastDto> GetAsync(WeatherQuery query, CancellationToken ct = default);
+}
+
 public interface ITaskService
 {
     Task<PagedResult<TaskDto>> ListAsync(string userId, TaskQuery query, CancellationToken ct = default);

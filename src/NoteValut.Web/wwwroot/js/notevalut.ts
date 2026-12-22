@@ -273,6 +273,39 @@ const noteValut: NoteValutApi = {
     localStorage.setItem("nv-apps", JSON.stringify(apps));
     this.setDashWidget(id, on);
   },
+  readWeatherPlace() {
+    try {
+      const stored = JSON.parse(localStorage.getItem("nv-weather") || "null") as unknown;
+      if (!stored || typeof stored !== "object") return null;
+      const place = stored as Record<string, unknown>;
+      const latitude = Number(place.latitude);
+      const longitude = Number(place.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+      if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+      return {
+        name: typeof place.name === "string" ? place.name.slice(0, 80) : "",
+        label: typeof place.label === "string" ? place.label.slice(0, 120) : "",
+        latitude,
+        longitude
+      };
+    } catch {
+      return null;
+    }
+  },
+  saveWeatherPlace(place) {
+    if (!place || typeof place !== "object") return;
+    const next = place as { name?: string; label?: string; latitude?: number; longitude?: number };
+    const latitude = Number(next.latitude);
+    const longitude = Number(next.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return;
+    localStorage.setItem("nv-weather", JSON.stringify({
+      name: String(next.name || "").slice(0, 80),
+      label: String(next.label || "").slice(0, 120),
+      latitude,
+      longitude
+    }));
+  },
   readDashHidden() {
     try {
       const stored = JSON.parse(localStorage.getItem("nv-dash-hidden") || "[]") as unknown;
@@ -283,7 +316,7 @@ const noteValut: NoteValutApi = {
   },
   syncDashWidgets() {
     const hidden = new Set(this.readDashHidden());
-    const visible = ["hn", "lobsters", "dev", "osv", "lorem", "picsum", "bbc"].filter((id) => this.isAppLinked(id) && !hidden.has(id));
+    const visible = ["hn", "lobsters", "dev", "osv", "lorem", "picsum", "bbc", "weather"].filter((id) => this.isAppLinked(id) && !hidden.has(id));
     localStorage.setItem("nv-dash-widgets", JSON.stringify(visible));
     return visible;
   },

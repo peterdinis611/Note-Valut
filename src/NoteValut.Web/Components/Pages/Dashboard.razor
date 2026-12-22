@@ -172,7 +172,7 @@
                     <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
                     <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
                 </button>
-                <a href="/today">@L["dash.openToday"]</a>
+                <a href="/calendar">@L["nav.calendar"]</a>
             </div>
             <div class="nv-widget-body">
             @if (todayItems.Count == 0)
@@ -220,7 +220,7 @@
                     <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
                     <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
                 </button>
-                <a href="/upcoming">@L["dash.week"]</a>
+                <a href="/calendar">@L["dash.week"]</a>
             </div>
             <div class="nv-widget-body">
             @if (upcoming.Count == 0)
@@ -282,6 +282,10 @@
         {
             <BbcWorldWidget OnRemoved="@(() => RemoveWire("bbc"))" />
         }
+        @if (IsLinked("weather") && IsOnDash("weather"))
+        {
+            <WeatherWidget OnRemoved="@(() => RemoveWire("weather"))" />
+        }
     </div>
 </div>
 
@@ -294,7 +298,8 @@
         new("osv", "O", "nv-osv-mark", "nv-offer-osv", "apps.osv", "dash.osvOffer", "dash.osvOff"),
         new("lorem", "Li", "nv-lorem-mark", "nv-offer-lorem", "apps.lorem", "dash.loremOffer", "dash.loremOff"),
         new("picsum", "Lp", "nv-picsum-mark", "nv-offer-picsum", "apps.picsum", "dash.picsumOffer", "dash.picsumOff"),
-        new("bbc", "Bw", "nv-bbc-mark", "nv-offer-bbc", "apps.bbc", "dash.bbcOffer", "dash.bbcOff")
+        new("bbc", "Bw", "nv-bbc-mark", "nv-offer-bbc", "apps.bbc", "dash.bbcOffer", "dash.bbcOff"),
+        new("weather", "Wx", "nv-weather-mark", "nv-offer-weather", "apps.weather", "dash.weatherOffer", "dash.weatherOff")
     ];
 
     private DateOnly today = DateOnly.FromDateTime(DateTime.Today);

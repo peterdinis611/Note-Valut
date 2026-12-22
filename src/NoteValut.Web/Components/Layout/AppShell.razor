@@ -46,14 +46,6 @@
                 <Icon Name="house" Class="nv-ico" />
                 <span class="nv-label">@L["nav.dashboard"]</span>
             </NavLink>
-            <NavLink href="/today" class="nv-link" ActiveClass="active" Match="NavLinkMatch.All" @onclick="CloseNav" data-tip="@L["nav.today"]">
-                <Icon Name="sun" Class="nv-ico" />
-                <span class="nv-label">@L["nav.today"]</span>
-            </NavLink>
-            <NavLink href="/upcoming" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.upcoming"]">
-                <Icon Name="clock" Class="nv-ico" />
-                <span class="nv-label">@L["nav.upcoming"]</span>
-            </NavLink>
             <NavLink href="/calendar" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.calendar"]">
                 <Icon Name="calendar-days" Class="nv-ico" />
                 <span class="nv-label">@L["nav.calendar"]</span>
@@ -464,8 +456,6 @@
         return path switch
         {
             "dashboard" => L["crumb.dashboard"],
-            "today" => L["crumb.today"],
-            "upcoming" => L["crumb.upcoming"],
             "calendar" => L["crumb.calendar"],
             "notes" => L["crumb.notes"],
             "templates" => L["crumb.templates"],

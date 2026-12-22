@@ -1,0 +1,377 @@
+@inject IWeatherService Weather
+@inject IJSRuntime JS
+@implements IDisposable
+
+<section class="nv-home-block nv-widget nv-hn-widget nv-weather-widget @(forecast is { IsDay: false } ? "is-night" : null)" data-widget="weather">
+    <div class="nv-home-head nv-widget-bar">
+        <button type="button" class="nv-widget-grip" aria-label="@L.T("dash.move", L["apps.weather"])">
+            <Icon Name="grip-vertical" />
+        </button>
+        <span class="nv-hn-mark nv-weather-mark" aria-hidden="true">Wx</span>
+        <h2>@L["apps.weather"]</h2>
+        <button type="button" class="nv-widget-max" aria-label="@L.T("dash.max", L["apps.weather"])" aria-pressed="false">
+            <span class="nv-widget-max-open"><Icon Name="maximize" /></span>
+            <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
+        </button>
+        <button type="button" class="nv-hn-drop" @onclick="Remove" aria-label="@L["dash.removeWeather"]">
+            <Icon Name="x" />
+        </button>
+    </div>
+    <div class="nv-widget-body">
+        <form class="nv-hn-find nv-weather-find" @onsubmit="SearchNow" @onsubmit:preventDefault>
+            <Icon Name="search" />
+            <input value="@draft"
+                   maxlength="80"
+                   autocomplete="off"
+                   spellcheck="false"
+                   placeholder="@L["apps.weatherSearch"]"
+                   aria-label="@L["apps.weatherSearch"]"
+                   aria-autocomplete="list"
+                   aria-controls="nv-weather-places"
+                   @oninput="OnDraft" />
+            @if (!string.IsNullOrWhiteSpace(draft))
+            {
+                <button type="button" class="nv-hn-clear" @onclick="ClearSearch">@L["apps.clearSearch"]</button>
+            }
+        </form>
+
+        @if (places.Count > 0)
+        {
+            <ul id="nv-weather-places" class="nv-weather-places" role="listbox" aria-label="@L["apps.weatherPlaces"]">
+                @foreach (var place in places)
+                {
+                    <li @key="place.Label">
+                        <button type="button" role="option" @onclick="() => Pick(place)">@place.Label</button>
+                    </li>
+                }
+            </ul>
+        }
+        else if (searched && !searching)
+        {
+            <p class="nv-home-empty">@L["apps.noHits"]</p>
+        }
+
+        <div class="nv-hn-feeds" role="group" aria-label="@L["apps.weather"]">
+            <a class="nv-weather-source" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">@L["apps.weatherSource"]</a>
+            <button type="button" class="nv-hn-refresh" disabled="@loading" @onclick="Refresh">@L["apps.refresh"]</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+        else if (loading || forecast is null)
+        {
+            <p class="nv-hn-wait" role="status">@L["apps.weatherLoading"]</p>
+        }
+        else
+        {
+            <div class="nv-weather-now">
+                <div class="nv-weather-copy">
+                    <p class="nv-kicker">@forecast.Label</p>
+                    <strong class="nv-weather-temp">@Temp(forecast.Temperature)</strong>
+                    <p class="nv-weather-sky">
+                        <Icon Name="@(forecast.IsDay ? "sun" : "moon")" />
+                        <span>@Sky(forecast.WeatherCode)</span>
+                    </p>
+                </div>
+                <dl class="nv-weather-meta">
+                    <div>
+                        <dt>@L["apps.weatherFeels"]</dt>
+                        <dd>@Temp(forecast.Apparent)</dd>
+                    </div>
+                    <div>
+                        <dt>@L["apps.weatherHumidity"]</dt>
+                        <dd>@forecast.Humidity%</dd>
+                    </div>
+                    <div>
+                        <dt>@L["apps.weatherWind"]</dt>
+                        <dd>@L.T("apps.weatherWindValue", Math.Round(forecast.WindKmh))</dd>
+                    </div>
+                </dl>
+            </div>
+            <ol class="nv-weather-days" aria-label="@L["apps.weatherDays"]">
+                @foreach (var day in forecast.Days)
+                {
+                    <li @key="day.Date">
+                        <span>@day.Date.ToString("ddd", L.Culture)</span>
+                        <strong>@Temp(day.High)</strong>
+                        <em>@Temp(day.Low)</em>
+                        <small>@Sky(day.WeatherCode)</small>
+                        @if (day.PrecipitationChance is { } chance)
+                        {
+                            <i>@L.T("apps.weatherRain", chance)</i>
+                        }
+                    </li>
+                }
+            </ol>
+            <p class="nv-weather-stamp">@L.T("apps.weatherUpdated", forecast.ObservedAt.ToString("HH:mm", L.Culture))</p>
+        }
+    </div>
+    <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["apps.weather"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-s" aria-label="@L.T("dash.resizeH", L["apps.weather"])"></button>
+    <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["apps.weather"])"></button>
+</section>
+
+@code {
+    [Parameter] public EventCallback OnRemoved { get; set; }
+
+    private bool loading = true;
+    private bool searched;
+    private string draft = "";
+    private string? error;
+    private string placeName = WeatherDefaults.Place;
+    private double? latitude;
+    private double? longitude;
+    private WeatherForecastDto? forecast;
+    private List<WeatherPlaceDto> places = [];
+    private CancellationTokenSource? searchCts;
+    private bool restored;
+    private bool laidOut;
+
+    private bool searching => searchCts is { IsCancellationRequested: false } && draft.Trim().Length >= 2 && places.Count == 0 && !searched;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !restored)
+        {
+            restored = true;
+            await Restore();
+            await Load(false);
+            await InvokeAsync(StateHasChanged);
+        }
+
+        if (laidOut && !firstRender)
+        {
+            return;
+        }
+
+        laidOut = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.applyDashboard");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    public void Dispose() => searchCts?.Cancel();
+
+    private async Task Remove() => await OnRemoved.InvokeAsync();
+
+    private async Task Refresh() => await Load(true);
+
+    private void OnDraft(ChangeEventArgs args)
+    {
+        draft = args.Value?.ToString() ?? "";
+        searched = false;
+        places = [];
+        searchCts?.Cancel();
+        searchCts = new CancellationTokenSource();
+        _ = Debounce(searchCts.Token);
+    }
+
+    private async Task Debounce(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(280, token);
+            await InvokeAsync(async () =>
+            {
+                await Lookup();
+                StateHasChanged();
+            });
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task SearchNow()
+    {
+        searchCts?.Cancel();
+        await Lookup();
+        if (places.Count == 1)
+        {
+            await Pick(places[0]);
+            return;
+        }
+
+        if (places.Count == 0 && draft.Trim().Length >= 2)
+        {
+            placeName = draft.Trim();
+            latitude = null;
+            longitude = null;
+            await Load(false);
+        }
+    }
+
+    private async Task ClearSearch()
+    {
+        searchCts?.Cancel();
+        draft = "";
+        places = [];
+        searched = false;
+    }
+
+    private async Task Lookup()
+    {
+        var query = draft.Trim();
+        if (query.Length < 2)
+        {
+            places = [];
+            searched = false;
+            return;
+        }
+
+        try
+        {
+            places = (await Weather.SearchAsync(new WeatherSearchQuery
+            {
+                Query = query,
+                Language = L.HtmlLang
+            })).ToList();
+            searched = true;
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            places = [];
+            searched = true;
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Pick(WeatherPlaceDto place)
+    {
+        placeName = place.Label;
+        latitude = place.Latitude;
+        longitude = place.Longitude;
+        draft = "";
+        places = [];
+        searched = false;
+        await Persist();
+        await Load(false);
+    }
+
+    private async Task Restore()
+    {
+        try
+        {
+            var stored = await JS.InvokeAsync<StoredPlace?>("noteValut.readWeatherPlace");
+            if (stored is null || !double.IsFinite(stored.Latitude) || !double.IsFinite(stored.Longitude))
+            {
+                return;
+            }
+
+            placeName = string.IsNullOrWhiteSpace(stored.Label) ? stored.Name : stored.Label;
+            if (string.IsNullOrWhiteSpace(placeName))
+            {
+                placeName = WeatherDefaults.Place;
+            }
+
+            latitude = stored.Latitude;
+            longitude = stored.Longitude;
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task Persist()
+    {
+        if (latitude is not { } lat || longitude is not { } lon)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.saveWeatherPlace", new
+            {
+                name = placeName,
+                label = placeName,
+                latitude = lat,
+                longitude = lon
+            });
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task Load(bool refresh)
+    {
+        loading = true;
+        error = null;
+        laidOut = false;
+        try
+        {
+            forecast = await Weather.GetAsync(new WeatherQuery
+            {
+                Place = placeName,
+                Latitude = latitude,
+                Longitude = longitude,
+                Language = L.HtmlLang,
+                Refresh = refresh
+            });
+            placeName = forecast.Label;
+            latitude = forecast.Latitude;
+            longitude = forecast.Longitude;
+            await Persist();
+        }
+        catch (Exception ex)
+        {
+            forecast = null;
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private string Temp(double value) => $"{Math.Round(value):0}°";
+
+    private string Sky(int code) => L[$"apps.weatherCode.{Group(code)}"];
+
+    private static string Group(int code) => code switch
+    {
+        0 => "clear",
+        1 => "mainlyClear",
+        2 => "partlyCloudy",
+        3 => "overcast",
+        45 or 48 => "fog",
+        51 or 53 or 55 => "drizzle",
+        56 or 57 or 66 or 67 => "freezing",
+        61 or 63 or 65 => "rain",
+        71 or 73 or 75 or 77 => "snow",
+        80 or 81 or 82 => "showers",
+        85 or 86 => "snowShowers",
+        95 or 96 or 99 => "thunder",
+        _ => "unknown"
+    };
+
+    private sealed class StoredPlace
+    {
+        public string Name { get; set; } = "";
+        public string Label { get; set; } = "";
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
+    }
+
+    private static class WeatherDefaults
+    {
+        public const string Place = "Bratislava";
+    }
+}

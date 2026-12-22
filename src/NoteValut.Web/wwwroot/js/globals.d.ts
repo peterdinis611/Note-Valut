@@ -164,6 +164,8 @@ interface NoteValutApi {
   syncDashWidgets(): string[];
   isAppLinked(id: string): boolean;
   setAppLinked(id: string, on: boolean): void;
+  readWeatherPlace(): { name: string; label: string; latitude: number; longitude: number } | null;
+  saveWeatherPlace(place: { name?: string; label?: string; latitude: number; longitude: number }): void;
   readLinkedApps(): Record<string, unknown>;
   readDashboard(): DashLayout | null;
   saveDashboard(board: HTMLElement): void;

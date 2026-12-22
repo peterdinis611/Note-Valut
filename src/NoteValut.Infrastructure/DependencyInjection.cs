@@ -131,6 +131,20 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/rss+xml, application/xml, text/xml");
         });
+        services.AddHttpClient("WeatherGeocode", client =>
+        {
+            client.BaseAddress = new Uri("https://geocoding-api.open-meteo.com/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        });
+        services.AddHttpClient("Weather", client =>
+        {
+            client.BaseAddress = new Uri("https://api.open-meteo.com/");
+            client.Timeout = TimeSpan.FromSeconds(12);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        });
         services.AddScoped<IHackerNewsService, HackerNewsService>();
         services.AddScoped<ILobstersService, LobstersService>();
         services.AddScoped<IDevService, DevService>();
@@ -138,6 +152,7 @@ public static class DependencyInjection
         services.AddScoped<ILoremIpsumService, LoremIpsumService>();
         services.AddScoped<IPicsumService, PicsumService>();
         services.AddScoped<IBbcWorldService, BbcWorldService>();
+        services.AddScoped<IWeatherService, WeatherService>();
         services.AddScoped<IGoogleCalendarService, GoogleCalendarService>();
         services.AddScoped<IJiraService, JiraService>();
         services.AddScoped<IAiService, AiService>();

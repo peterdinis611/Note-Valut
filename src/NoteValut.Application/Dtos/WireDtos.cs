@@ -126,3 +126,53 @@ public sealed class BbcStoryDto
     public string? Image { get; init; }
     public DateTimeOffset PostedAt { get; init; }
 }
+
+public sealed class WeatherSearchQuery
+{
+    public string Query { get; set; } = "";
+    public string Language { get; set; } = "en";
+}
+
+public sealed class WeatherQuery
+{
+    public string? Place { get; set; }
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    public string Language { get; set; } = "en";
+    public bool Refresh { get; set; }
+}
+
+public sealed class WeatherPlaceDto
+{
+    public required string Name { get; init; }
+    public required string Label { get; init; }
+    public string? Country { get; init; }
+    public double Latitude { get; init; }
+    public double Longitude { get; init; }
+}
+
+public sealed class WeatherDayDto
+{
+    public DateOnly Date { get; init; }
+    public int WeatherCode { get; init; }
+    public double High { get; init; }
+    public double Low { get; init; }
+    public int? PrecipitationChance { get; init; }
+}
+
+public sealed class WeatherForecastDto
+{
+    public required string Place { get; init; }
+    public required string Label { get; init; }
+    public double Latitude { get; init; }
+    public double Longitude { get; init; }
+    public string? Timezone { get; init; }
+    public DateTime ObservedAt { get; init; }
+    public double Temperature { get; init; }
+    public double Apparent { get; init; }
+    public int Humidity { get; init; }
+    public double WindKmh { get; init; }
+    public int WeatherCode { get; init; }
+    public bool IsDay { get; init; }
+    public IReadOnlyList<WeatherDayDto> Days { get; init; } = [];
+}
