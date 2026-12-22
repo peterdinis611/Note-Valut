@@ -6169,6 +6169,20 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
   font-weight: 400;
 }
 
+.nv-vault-id .nv-vault-meta,
+.nv-vault-id .nv-vault-bio {
+  white-space: normal;
+}
+
+.nv-vault-id .nv-vault-bio {
+  display: block;
+  margin-top: 4px;
+  max-width: 28ch;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .nv-vault-id small {
   display: block;
   margin-top: 2px;
@@ -6293,9 +6307,42 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
   background: var(--bg-soft);
 }
 
+.nv-settings-form textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.nv-settings-clock {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.nv-settings-clock legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.nv-settings-clock p {
+  margin-top: 4px;
+}
+
+.nv-settings-form .nv-settings-clock label.nv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nv-settings-clock input {
+  accent-color: var(--accent);
+}
+
 .nv-theme-picks {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 180px));
+  grid-template-columns: repeat(3, minmax(0, 180px));
   gap: 10px;
   margin-top: 16px;
 }
@@ -6331,6 +6378,65 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
 .nv-theme-swatch.light { background: #f7f6f3; }
 
 .nv-theme-swatch.dark { background: #191919; }
+
+.nv-theme-swatch.custom {
+  background: linear-gradient(135deg, #f4efe4 0 42%, #c45c26 42% 68%, #24352c 68%);
+}
+
+.nv-custom-theme {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+  margin-top: 16px;
+}
+
+.nv-custom-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px 28px;
+  min-height: 72px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.nv-custom-preview span {
+  display: flex;
+  align-items: flex-end;
+  padding: 12px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+
+.nv-custom-colors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nv-custom-colors label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.nv-custom-colors input[type="color"] {
+  width: 42px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.nv-custom-theme .nv-ghost { justify-self: start; }
 
 .nv-settings-choices,
 .nv-settings-confirm,
@@ -6470,7 +6576,8 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
 
 @media (max-width: 720px) {
   .nv-vault-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .nv-theme-picks { grid-template-columns: 1fr; }
+  .nv-theme-picks,
+  .nv-custom-colors { grid-template-columns: 1fr; }
   .nv-settings-facts { grid-template-columns: 1fr; }
   .nv-settings-keys div { grid-template-columns: 1fr; gap: 2px; }
 }
@@ -9592,4 +9699,59 @@ html.dark .nv-wire-row.nv-place-dev.is-on { box-shadow: inset 2px 0 0 #f3eee4; }
 
 @media (max-width: 520px) {
   .nv-account-panel { margin-left: 0; }
+}
+
+.nv-share-dialog { width: min(460px, calc(100vw - 32px)); }
+.nv-share-block { display: grid; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.nv-share-block:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.nv-share-block h2 { margin: 0; font-size: 15px; font-weight: 650; }
+.nv-share-block p { margin: 0; color: var(--mute); font-size: 13px; line-height: 1.45; }
+.nv-share-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.nv-share-shell { min-height: 100vh; background: var(--bg); color: var(--text); }
+.nv-share { min-height: 100vh; }
+.nv-share-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--line);
+}
+.nv-share-tools { display: flex; align-items: center; gap: 10px; }
+.nv-share-stamp {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--mute);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nv-share-status, .nv-share-missing { max-width: 640px; margin: 18vh auto 0; padding: 0 24px; }
+.nv-share-missing h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: -0.03em; }
+.nv-share-missing p { margin: 0; color: var(--mute); }
+.nv-share-sheet {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 48px 28px 80px;
+}
+.nv-share-sheet h1 {
+  margin: 8px 0 8px;
+  font-size: 40px;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.nv-share-meta { margin: 0 0 28px; color: var(--faint); font-size: 13px; }
+.nv-share-body { min-height: 0; }
+.nv-share-body input[type="checkbox"] { pointer-events: none; }
+.nv-share-files { margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line); }
+.nv-share-files h2 { margin: 0 0 10px; font-size: 14px; }
+.nv-share-files ul { margin: 0; padding: 0; }
+.nv-share-files a { color: var(--accent); }
+
+@media (max-width: 720px) {
+  .nv-share-bar { padding: 14px 16px; }
+  .nv-share-sheet { padding: 28px 18px 56px; }
+  .nv-share-sheet h1 { font-size: 32px; }
 }

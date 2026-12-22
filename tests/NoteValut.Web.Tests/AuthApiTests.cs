@@ -82,6 +82,32 @@ public class AuthApiTests : IClassFixture<NoteValutAppFactory>
     }
 
     [Fact]
+    public async Task Profile_save_round_trips_the_account_details()
+    {
+        var (client, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var saved = await client.PostAsJsonAsync("/api/auth/profile", new ProfileUpdateRequest(
+            "Ada Lovelace", "Archivist", "Keeps the shelves.", "Košice", "12h"));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        var me = await client.GetFromJsonAsync<AuthUserDto>("/api/auth/me");
+        Assert.NotNull(me);
+        Assert.Equal("Ada Lovelace", me.DisplayName);
+        Assert.Equal("Archivist", me.JobTitle);
+        Assert.Equal("Keeps the shelves.", me.Bio);
+        Assert.Equal("Košice", me.City);
+        Assert.Equal("12h", me.ClockFormat);
+    }
+
+    [Fact]
+    public async Task Profile_save_rejects_an_overlong_city()
+    {
+        var (client, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var saved = await client.PostAsJsonAsync("/api/auth/profile", new ProfileUpdateRequest(
+            "Ada", "Archivist", "Notes", new string('C', 81), "24h"));
+        Assert.Equal(HttpStatusCode.BadRequest, saved.StatusCode);
+    }
+
+    [Fact]
     public async Task Logout_clears_the_session()
     {
         var client = await TestAccounts.DemoAsync(_factory);

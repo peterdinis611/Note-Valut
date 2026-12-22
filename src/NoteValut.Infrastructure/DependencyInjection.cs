@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IDiagramService, DiagramService>();
         services.AddScoped<ICustomWidgetService, CustomWidgetService>();
         services.AddScoped<INoteFileService, NoteFileService>();
+        services.AddScoped<INoteShareService, NoteShareService>();
         services.AddScoped<IFolderService, FolderService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IHabitService, HabitService>();

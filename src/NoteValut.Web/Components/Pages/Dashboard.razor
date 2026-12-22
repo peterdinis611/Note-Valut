@@ -305,6 +305,7 @@
     private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private int clockHour = DateTime.Now.Hour;
     private TimeZoneInfo clockZone = TimeZoneInfo.Local;
+    private string clockFormat = "24h";
     private string displayName = "";
     private bool settled;
     private bool pickerOpen;
@@ -455,6 +456,7 @@
         today = clock.Today;
         clockHour = clock.Hour;
         clockZone = clock.Zone;
+        clockFormat = clock.ClockFormat;
         var userId = await Auth.RequireUserIdAsync();
 
         todayTasks = (await TaskApi.ListAsync(userId, new TaskQuery { PageSize = 40, DueOn = today })).Items.ToList();
@@ -474,14 +476,14 @@
         todayItems = [];
         todayItems.AddRange(todayTasks.Select(t => new DayItem("task", t.Id, t.Title, t.Status == WorkStatus.Done, L["common.task"])));
         todayItems.AddRange(habits.Select(h => new DayItem("habit", h.Id, h.Title, h.Done, L["common.habit"])));
-        todayItems.AddRange(todayEvents.Select(e => new DayItem("event", e.Id, e.Title, false, e.AllDay ? L["calendar.allDay"] : e.Start.ToLocalTime().ToString("HH:mm"))));
+        todayItems.AddRange(todayEvents.Select(e => new DayItem("event", e.Id, e.Title, false, e.AllDay ? L["calendar.allDay"] : ClockTime(e.Start))));
         todayItems = todayItems.OrderBy(i => i.Kind == "event" ? 1 : 0).ThenBy(i => i.Done).ToList();
 
         var weekTasks = openTasks
             .Where(t => t.DueDate is { } due && due > today && due <= today.AddDays(7))
             .Select(t => new UpcomingItem(t.Title, DueLabel(t.DueDate), "/tasks", t.DueDate!.Value.ToDateTime(TimeOnly.MinValue)));
         var weekMeetings = weekEvents
-            .Select(e => new UpcomingItem(e.Title, e.AllDay ? $"{e.Start.ToLocalTime().ToString("ddd d MMM", L.Culture)} · {L["calendar.allDay"]}" : e.Start.ToLocalTime().ToString("ddd d MMM · HH:mm", L.Culture), "/calendar", e.Start.LocalDateTime));
+            .Select(e => new UpcomingItem(e.Title, e.AllDay ? $"{e.Start.ToLocalTime().ToString("ddd d MMM", L.Culture)} · {L["calendar.allDay"]}" : $"{e.Start.ToLocalTime().ToString("ddd d MMM", L.Culture)} · {ClockTime(e.Start)}", "/calendar", e.Start.LocalDateTime));
         upcoming = weekTasks.Concat(weekMeetings).OrderBy(i => i.Sort).Take(6).ToList();
     }
 
@@ -577,6 +579,12 @@
 
     private string FolderName(Guid? id) =>
         id is { } folderId && folderNames.TryGetValue(folderId, out var name) ? name : L["common.vault"];
+
+    private string ClockTime(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime().DateTime;
+        return clockFormat == "12h" ? local.ToString("h:mm tt", L.Culture) : local.ToString("HH:mm", L.Culture);
+    }
 
     private string Visited(DateTimeOffset at)
     {

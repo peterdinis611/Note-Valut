@@ -8,6 +8,10 @@ public static class AuthRules
     public const int PasswordMin = 8;
     public const int PasswordMax = 128;
     public const int DisplayNameMax = 80;
+    public const int JobTitleMax = 80;
+    public const int BioMax = 280;
+    public const int CityMax = 80;
+    public static readonly string[] ClockFormats = ["24h", "12h"];
     public const int EmailMax = 256;
     public const int TimeZoneMax = 80;
     public static readonly string[] FocusChoices = ["work", "study", "personal", "mixed"];
@@ -27,6 +31,39 @@ public static class AuthRules
 
     public static List<string> ValidateDisplayName(string? displayName) =>
         ValidationMessages.From(DisplayNameValidator.Validate(new DisplayNameInput(displayName)));
+
+    public static List<string> ValidateProfile(string? displayName, string? jobTitle, string? bio, string? city, string? clockFormat)
+    {
+        var errors = ValidateDisplayName(displayName);
+        if ((jobTitle ?? "").Trim().Length > JobTitleMax)
+        {
+            errors.Add($"Job title can be at most {JobTitleMax} characters.");
+        }
+
+        if ((bio ?? "").Trim().Length > BioMax)
+        {
+            errors.Add($"Bio can be at most {BioMax} characters.");
+        }
+
+        if ((city ?? "").Trim().Length > CityMax)
+        {
+            errors.Add($"City can be at most {CityMax} characters.");
+        }
+
+        var clock = string.IsNullOrWhiteSpace(clockFormat) ? "24h" : clockFormat.Trim();
+        if (!ClockFormats.Contains(clock, StringComparer.Ordinal))
+        {
+            errors.Add("Choose a 24-hour or 12-hour clock.");
+        }
+
+        return errors;
+    }
+
+    public static string NormalizeClock(string? clockFormat)
+    {
+        var clock = string.IsNullOrWhiteSpace(clockFormat) ? "24h" : clockFormat.Trim();
+        return ClockFormats.Contains(clock, StringComparer.Ordinal) ? clock : "24h";
+    }
 
     public static List<string> ValidatePasswordChange(string? current, string? next, string? confirm) =>
         ValidationMessages.From(PasswordChangeValidator.Validate(new PasswordChangeInput(current, next, confirm)));

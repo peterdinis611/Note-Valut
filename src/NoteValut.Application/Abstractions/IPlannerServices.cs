@@ -108,6 +108,16 @@ public interface INoteFileService
     Task<NoteFileOpen?> OpenAsync(string userId, Guid fileId, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid fileId, CancellationToken ct = default);
     Task DeleteForNoteAsync(string userId, Guid noteId, CancellationToken ct = default);
+    Task<NoteFileOpen?> OpenSharedAsync(string token, Guid fileId, CancellationToken ct = default);
+}
+
+public interface INoteShareService
+{
+    Task<NoteShareDto?> GetAsync(string userId, Guid noteId, CancellationToken ct = default);
+    Task<NoteShareDto?> PublishAsync(string userId, Guid noteId, bool rotate = false, CancellationToken ct = default);
+    Task<bool> RevokeAsync(string userId, Guid noteId, CancellationToken ct = default);
+    Task<SharedNoteDto?> ReadAsync(string token, CancellationToken ct = default);
+    Task SendPdfAsync(string userId, Guid noteId, string email, string senderName, string language, byte[] pdf, CancellationToken ct = default);
 }
 
 public sealed class NoteFileOpen : IAsyncDisposable

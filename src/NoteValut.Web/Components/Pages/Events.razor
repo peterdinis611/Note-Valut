@@ -5,6 +5,7 @@
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject UserClock Clock
 
 <PageTitle>@L["events.title"] · Note-Valut</PageTitle>
 
@@ -67,7 +68,7 @@
                         @foreach (var ev in day.Items)
                         {
                             <button type="button" class="nv-agenda-event" @onclick="() => OpenEdit(ev)">
-                                <span class="nv-agenda-time">@(ev.AllDay ? L["calendar.allDay"] : $"{ev.Start.ToLocalTime():HH:mm}–{ev.End.ToLocalTime():HH:mm}")</span>
+                                <span class="nv-agenda-time">@(ev.AllDay ? L["calendar.allDay"] : $"{ClockTime(ev.Start)}–{ClockTime(ev.End)}")</span>
                                 <span class="nv-agenda-copy">
                                     <strong>@ev.Title</strong>
                                     @if (ev.Source == "google")
@@ -171,6 +172,7 @@
     private Draft? draft;
     private Guid? appliedTag;
     private bool tagsReady;
+    private string clockFormat = "24h";
 
     private List<EventDto> Visible => events.Where(Matches).ToList();
 
@@ -268,6 +270,7 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
+            clockFormat = (await Clock.LoadAsync()).ClockFormat;
             tags = (await TagsApi.ListAsync(userId)).ToList();
             var local = DateTime.Today;
             var from = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
@@ -506,6 +509,12 @@
             formError = UiError.From(ex);
             await UiToast.Error(JS, formError);
         }
+    }
+
+    private string ClockTime(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime().DateTime;
+        return clockFormat == "12h" ? local.ToString("h:mm tt", L.Culture) : local.ToString("HH:mm", L.Culture);
     }
 
     private string DayLabel(DateOnly day)

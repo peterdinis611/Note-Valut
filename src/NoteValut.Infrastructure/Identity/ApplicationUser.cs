@@ -13,4 +13,8 @@ public class ApplicationUser : IdentityUser
     public string Focus { get; set; } = "mixed";
     public string Language { get; set; } = string.Empty;
     public string Theme { get; set; } = string.Empty;
+    public string JobTitle { get; set; } = string.Empty;
+    public string Bio { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string ClockFormat { get; set; } = "24h";
 }

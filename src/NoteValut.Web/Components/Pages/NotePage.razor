@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @implements IAsyncDisposable
 @inject INoteService NotesApi
+@inject INoteShareService Shares
 @inject INoteFileService FilesApi
 @inject IAiService Ai
 @inject ITaskService TaskApi
@@ -60,7 +61,7 @@ else if (note is not null)
                                 <Icon Name="ellipsis" />
                             </button>
                             <div class="nv-editor-pop nv-editor-page-pop" data-editor-menu-panel hidden>
-                                <button type="button" @onclick="ExportPdf" disabled="@exporting"><Icon Name="download" /> @(exporting ? "PDF…" : L["editor.export"])</button>
+                                <button type="button" @onclick="OpenShare"><Icon Name="link" /> @L["share.open"]</button>
                                 <p>@L["ai.note"]</p>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("summarize")'><Icon Name="sparkles" /> @L["ai.summarize"]</button>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("rewrite")'><Icon Name="pencil" /> @L["ai.rewrite"]</button>
@@ -317,6 +318,7 @@ else if (note is not null)
     }
 
     <ConfirmDialog @ref="confirm" />
+    <ShareDialog @ref="shareDialog" NoteId="Id" OnDownload="ExportPdf" OnSend="SendPdf" />
 }
 
 @code {
@@ -350,6 +352,7 @@ else if (note is not null)
     private bool attaching;
     private bool dropBound;
     private ConfirmDialog? confirm;
+    private ShareDialog? shareDialog;
     private ElementReference editorRoot;
     private ElementReference viewHost;
     private string? viewerUrl;
@@ -701,6 +704,14 @@ else if (note is not null)
         }
     }
 
+    private async Task OpenShare()
+    {
+        if (shareDialog is not null)
+        {
+            await shareDialog.Open();
+        }
+    }
+
     private async Task ExportPdf()
     {
         if (exporting)
@@ -711,23 +722,51 @@ else if (note is not null)
         exporting = true;
         try
         {
-            if (dirty)
-            {
-                await Save();
-            }
-
-            var html = await JS.InvokeAsync<string>("noteValutEditor.html");
-            await JS.InvokeVoidAsync("noteValutFiles.exportPdf", string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title, html);
-            await UiToast.Success(JS, L["toast.pdf"], string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title);
+            var html = await CurrentHtml();
+            var name = string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title;
+            await JS.InvokeVoidAsync("noteValutFiles.exportPdf", name, html);
+            await UiToast.Success(JS, L["toast.pdf"], name);
         }
         catch (Exception ex)
         {
-            await UiToast.Error(JS, UiError.From(ex));
+            var message = UiError.From(ex);
+            shareDialog?.Fail(message);
+            await UiToast.Error(JS, message);
         }
         finally
         {
             exporting = false;
         }
+    }
+
+    private async Task SendPdf(string email)
+    {
+        try
+        {
+            var html = await CurrentHtml();
+            var name = string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title;
+            var encoded = await JS.InvokeAsync<string>("noteValutFiles.exportPdfBytes", name, html);
+            var pdf = Convert.FromBase64String(encoded);
+            var userId = await Auth.RequireUserIdAsync();
+            await Shares.SendPdfAsync(userId, Id, email, shareDialog?.SenderName ?? "", L.Lang, pdf);
+            await UiToast.Success(JS, L["toast.pdfSent"], email);
+        }
+        catch (Exception ex)
+        {
+            var message = UiError.From(ex);
+            shareDialog?.Fail(message);
+            await UiToast.Error(JS, message);
+        }
+    }
+
+    private async Task<string> CurrentHtml()
+    {
+        if (dirty)
+        {
+            await Save();
+        }
+
+        return await JS.InvokeAsync<string>("noteValutEditor.html");
     }
 
     private async Task Attach(InputFileChangeEventArgs args)

@@ -239,6 +239,7 @@ app.MapPlannerApi();
 app.MapDiagramApi();
 app.MapTemplateApi();
 app.MapFileApi();
+app.MapShareApi();
 app.MapGoogleCalendarApi();
 app.MapJiraApi();
 app.MapAiApi();

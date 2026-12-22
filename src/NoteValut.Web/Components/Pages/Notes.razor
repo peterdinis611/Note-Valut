@@ -5,6 +5,7 @@
 @inject IFolderService Folders
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
+@inject UserClock Clock
 @inject IJSRuntime JS
 
 <PageTitle>@L["notes.title"] · Note-Valut</PageTitle>
@@ -133,8 +134,11 @@
         ? L["notes.pages"]
         : totalCount == 1 ? L["notes.pageOne"] : L.T("notes.pageMany", totalCount);
 
+    private string clockFormat = "24h";
+
     protected override async Task OnInitializedAsync()
     {
+        clockFormat = (await Clock.LoadAsync()).ClockFormat;
         await LoadFolders();
         await Load();
     }
@@ -396,7 +400,7 @@
     {
         var local = value.ToLocalTime();
         var today = DateTime.Today;
-        if (local.Date == today) return local.ToString("HH:mm");
+        if (local.Date == today) return clockFormat == "12h" ? local.ToString("h:mm tt", L.Culture) : local.ToString("HH:mm", L.Culture);
         if (local.Date == today.AddDays(-1)) return L["common.yesterday"];
         if (local.Date > today.AddDays(-7)) return local.ToString("dddd", L.Culture);
         return local.ToString("d MMM", L.Culture);

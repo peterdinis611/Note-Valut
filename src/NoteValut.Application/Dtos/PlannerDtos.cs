@@ -251,6 +251,16 @@ public sealed record SaveNoteBlockRequest(Guid? Id, NoteBlockKind Kind, string T
 
 public sealed record SaveNoteRequest(string Title, Guid? FolderId, IReadOnlyList<SaveNoteBlockRequest> Blocks, string? Content = null);
 
+public sealed record NoteShareDto(string Token, DateTimeOffset SharedAt);
+
+public sealed record SharedFileDto(Guid Id, string FileName, string Kind, long Size);
+
+public sealed record SharedNoteDto(
+    string Title,
+    string Html,
+    DateTimeOffset UpdatedAt,
+    IReadOnlyList<SharedFileDto> Files);
+
 public sealed record CreateFolderRequest(string Name, Guid? ParentId, FolderKind Kind);
 
 public sealed record CreateTagRequest(string Name, string? Color = null);

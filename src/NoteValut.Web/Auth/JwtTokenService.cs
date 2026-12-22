@@ -286,21 +286,47 @@ public sealed class JwtTokenService(
         return updated.Succeeded ? [] : updated.Errors.Select(error => error.Description).ToList();
     }
 
-    public async Task<IReadOnlyList<string>> UpdateDisplayNameAsync(string userId, string? displayName)
-    {
-        var errors = AuthRules.ValidateDisplayName(displayName);
-        if (errors.Count > 0)
-        {
-            return errors;
-        }
+    public async Task<IReadOnlyList<string>> UpdateDisplayNameAsync(string userId, string? displayName) =>
+        await UpdateProfileAsync(userId, displayName, null, null, null, null, keepDetails: true);
 
+    public async Task<IReadOnlyList<string>> UpdateProfileAsync(
+        string userId,
+        string? displayName,
+        string? jobTitle,
+        string? bio,
+        string? city,
+        string? clockFormat,
+        bool keepDetails = false)
+    {
         var user = await users.FindByIdAsync(userId);
         if (user is null)
         {
             return ["Sign in again to change this vault."];
         }
 
+        var nextClock = keepDetails
+            ? AuthRules.NormalizeClock(user.ClockFormat)
+            : AuthRules.NormalizeClock(clockFormat);
+        var errors = AuthRules.ValidateProfile(
+            displayName,
+            keepDetails ? user.JobTitle : jobTitle,
+            keepDetails ? user.Bio : bio,
+            keepDetails ? user.City : city,
+            keepDetails ? nextClock : clockFormat);
+        if (errors.Count > 0)
+        {
+            return errors;
+        }
+
         user.DisplayName = displayName!.Trim();
+        if (!keepDetails)
+        {
+            user.JobTitle = (jobTitle ?? "").Trim();
+            user.Bio = (bio ?? "").Trim();
+            user.City = (city ?? "").Trim();
+            user.ClockFormat = nextClock;
+        }
+
         var updated = await users.UpdateAsync(user);
         return updated.Succeeded ? [] : updated.Errors.Select(error => error.Description).ToList();
     }
@@ -438,7 +464,15 @@ public sealed class JwtTokenService(
     };
 
     private static AuthUserDto ToDto(ApplicationUser user) =>
-        new(user.Id, user.Email ?? string.Empty, user.DisplayName, user.OnboardingCompleted);
+        new(
+            user.Id,
+            user.Email ?? string.Empty,
+            user.DisplayName,
+            user.OnboardingCompleted,
+            user.JobTitle ?? "",
+            user.Bio ?? "",
+            user.City ?? "",
+            string.IsNullOrWhiteSpace(user.ClockFormat) ? "24h" : user.ClockFormat);
 
     private static OnboardingProfileDto ToOnboarding(ApplicationUser user) =>
         new(

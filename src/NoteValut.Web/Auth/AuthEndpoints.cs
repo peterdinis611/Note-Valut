@@ -126,17 +126,22 @@ public static class AuthEndpoints
             HttpContext http,
             JwtTokenService tokens,
             ICurrentUser current,
-            [FromForm] string? displayName) =>
+            [FromForm] string? displayName,
+            [FromForm] string? jobTitle,
+            [FromForm] string? bio,
+            [FromForm] string? city,
+            [FromForm] string? clockFormat) =>
         {
             if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
             {
                 return Results.Redirect("/login");
             }
 
-            var errors = await tokens.UpdateDisplayNameAsync(current.UserId, displayName);
+            var errors = await tokens.UpdateProfileAsync(current.UserId, displayName, jobTitle, bio, city, clockFormat);
             if (errors.Count > 0)
             {
-                return Results.Redirect("/settings?area=account&error=name");
+                var code = errors.Any(error => error.Contains("name", StringComparison.OrdinalIgnoreCase)) ? "name" : "profile";
+                return Results.Redirect($"/settings?area=account&error={code}");
             }
 
             http.Request.Cookies.TryGetValue(AuthCookies.Refresh, out var refresh);
@@ -148,7 +153,7 @@ public static class AuthEndpoints
             }
 
             tokens.WriteCookies(http, auth);
-            return Results.Redirect("/settings?area=account&saved=name");
+            return Results.Redirect("/settings?area=account&saved=profile");
         }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/password", async (
@@ -343,6 +348,41 @@ public static class AuthEndpoints
 
             tokens.WriteCookies(http, auth);
             LocaleCookie.Write(http.Response, request.Language == "sk" ? "sk" : "en");
+            return Results.Ok(auth);
+        }).RequireAuthorization().DisableAntiforgery();
+
+        api.MapPost("/profile", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            ICurrentUser current,
+            ProfileUpdateRequest request) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var errors = await tokens.UpdateProfileAsync(
+                current.UserId,
+                request.DisplayName,
+                request.JobTitle,
+                request.Bio,
+                request.City,
+                request.ClockFormat);
+            if (errors.Count > 0)
+            {
+                return Results.BadRequest(new { error = errors[0], errors });
+            }
+
+            http.Request.Cookies.TryGetValue(AuthCookies.Refresh, out var refresh);
+            var auth = await tokens.ReissueAsync(current.UserId, refresh);
+            if (auth is null)
+            {
+                tokens.ClearCookies(http);
+                return Results.Unauthorized();
+            }
+
+            tokens.WriteCookies(http, auth);
             return Results.Ok(auth);
         }).RequireAuthorization().DisableAntiforgery();
 

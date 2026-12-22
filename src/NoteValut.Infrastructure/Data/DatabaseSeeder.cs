@@ -37,7 +37,11 @@ public static class DatabaseSeeder
                 WorkdayEnd = "17:00",
                 Focus = "mixed",
                 Language = "en",
-                Theme = "dark"
+                Theme = "dark",
+                JobTitle = "Vault keeper",
+                Bio = "Keeps notes, plans, and the week's loose ends in one vault.",
+                City = "Bratislava",
+                ClockFormat = "24h"
             };
             var created = await users.CreateAsync(demo, DemoPassword);
             if (!created.Succeeded)
@@ -50,6 +54,10 @@ public static class DatabaseSeeder
             demo.EmailConfirmed = true;
             demo.DisplayName = "Demo";
             demo.OnboardingCompleted = true;
+            if (string.IsNullOrWhiteSpace(demo.JobTitle)) demo.JobTitle = "Vault keeper";
+            if (string.IsNullOrWhiteSpace(demo.Bio)) demo.Bio = "Keeps notes, plans, and the week's loose ends in one vault.";
+            if (string.IsNullOrWhiteSpace(demo.City)) demo.City = "Bratislava";
+            if (string.IsNullOrWhiteSpace(demo.ClockFormat)) demo.ClockFormat = "24h";
             await users.SetLockoutEndDateAsync(demo, null);
             await users.ResetAccessFailedCountAsync(demo);
             if (!await users.CheckPasswordAsync(demo, DemoPassword))

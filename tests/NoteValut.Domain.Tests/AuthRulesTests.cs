@@ -59,6 +59,21 @@ public class AuthRulesTests
     }
 
     [Fact]
+    public void Profile_accepts_optional_details_and_a_clock()
+    {
+        var errors = AuthRules.ValidateProfile("Ada", "Archivist", "Keeps the shelves.", "Košice", "12h");
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void Profile_rejects_a_long_bio_and_an_unknown_clock()
+    {
+        var errors = AuthRules.ValidateProfile("Ada", "Archivist", new string('x', AuthRules.BioMax + 1), "Košice", "ampm");
+        Assert.Contains($"Bio can be at most {AuthRules.BioMax} characters.", errors);
+        Assert.Contains("Choose a 24-hour or 12-hour clock.", errors);
+    }
+
+    [Fact]
     public void Password_change_requires_matching_new_passwords()
     {
         var errors = AuthRules.ValidatePasswordChange("NoteValut1!", "NoteValut2!", "NoteValut3!");

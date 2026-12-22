@@ -157,5 +157,7 @@
   "You can keep at most 40 templates.": "Môžete mať najviac 40 šablón.",
   "Built-in templates stay as they are. Copy one to edit it.": "Vstavané šablóny ostávajú ako sú. Skopírujte si jednu, ak ju chcete upraviť.",
   "Built-in templates stay in the vault.": "Vstavané šablóny ostávajú v trezore.",
-  "That template is gone.": "Táto šablóna už nie je."
+  "That template is gone.": "Táto šablóna už nie je.",
+  "The PDF could not be sent.": "PDF sa nepodarilo odoslať.",
+  "Send the PDF as a form upload.": "PDF pošlite ako formulár."
 }

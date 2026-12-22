@@ -1,4 +1,7 @@
 @inject IWeatherService Weather
+@inject JwtTokenService Tokens
+@inject AuthenticationStateProvider Auth
+@inject UserClock Clock
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -105,7 +108,7 @@
                     </li>
                 }
             </ol>
-            <p class="nv-weather-stamp">@L.T("apps.weatherUpdated", forecast.ObservedAt.ToString("HH:mm", L.Culture))</p>
+            <p class="nv-weather-stamp">@L.T("apps.weatherUpdated", clock.Format(forecast.ObservedAt, L.Culture))</p>
         }
     </div>
     <button type="button" class="nv-widget-resize nv-widget-resize-e" aria-label="@L.T("dash.resizeW", L["apps.weather"])"></button>
@@ -128,6 +131,7 @@
     private CancellationTokenSource? searchCts;
     private bool restored;
     private bool laidOut;
+    private UserClockSnapshot clock = new(DateOnly.FromDateTime(DateTime.Today), DateTime.Now.Hour, TimeZoneInfo.Local, 1, "09:00", "17:00");
 
     private bool searching => searchCts is { IsCancellationRequested: false } && draft.Trim().Length >= 2 && places.Count == 0 && !searched;
 
@@ -136,6 +140,14 @@
         if (firstRender && !restored)
         {
             restored = true;
+            try
+            {
+                clock = await Clock.LoadAsync();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
             await Restore();
             await Load(false);
             await InvokeAsync(StateHasChanged);
@@ -265,6 +277,7 @@
             var stored = await JS.InvokeAsync<StoredPlace?>("noteValut.readWeatherPlace");
             if (stored is null || !double.IsFinite(stored.Latitude) || !double.IsFinite(stored.Longitude))
             {
+                await UseAccountCity();
                 return;
             }
 
@@ -281,6 +294,42 @@
         {
         }
         catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task UseAccountCity()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var account = await Tokens.GetUserAsync(userId);
+            var city = account?.City?.Trim();
+            if (string.IsNullOrWhiteSpace(city) || city.Length < 2)
+            {
+                return;
+            }
+
+            var hits = await Weather.SearchAsync(new WeatherSearchQuery
+            {
+                Query = city,
+                Language = L.HtmlLang
+            });
+            var match = hits.FirstOrDefault();
+            if (match is null)
+            {
+                placeName = city;
+                return;
+            }
+
+            placeName = match.Label;
+            latitude = match.Latitude;
+            longitude = match.Longitude;
+        }
+        catch (InvalidOperationException)
+        {
+        }
+        catch (Exception)
         {
         }
     }

@@ -42,6 +42,10 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.Focus).HasMaxLength(16);
             e.Property(x => x.Language).HasMaxLength(8);
             e.Property(x => x.Theme).HasMaxLength(8);
+            e.Property(x => x.JobTitle).HasMaxLength(80);
+            e.Property(x => x.Bio).HasMaxLength(280);
+            e.Property(x => x.City).HasMaxLength(80);
+            e.Property(x => x.ClockFormat).HasMaxLength(4);
         });
 
         builder.Entity<Folder>(e =>
@@ -103,6 +107,8 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasIndex(x => x.ParentId);
             e.HasIndex(x => new { x.UserId, x.FolderId });
             e.Property(x => x.SearchText).HasMaxLength(120_000);
+            e.Property(x => x.ShareToken).HasMaxLength(64);
+            e.HasIndex(x => x.ShareToken).IsUnique();
             e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
         });
 

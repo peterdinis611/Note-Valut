@@ -89,12 +89,35 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
     public async Task<NoteFileOpen?> OpenAsync(string userId, Guid fileId, CancellationToken ct = default)
     {
         var file = await db.NoteFiles.AsNoTracking().FirstOrDefaultAsync(f => f.UserId == userId && f.Id == fileId, ct);
+        return Open(file);
+    }
+
+    public async Task<NoteFileOpen?> OpenSharedAsync(string token, Guid fileId, CancellationToken ct = default)
+    {
+        if (!NoteShareService.IsToken(token))
+        {
+            return null;
+        }
+
+        var note = await db.Notes.AsNoTracking().FirstOrDefaultAsync(n => n.ShareToken == token, ct);
+        if (note is null)
+        {
+            return null;
+        }
+
+        var file = await db.NoteFiles.AsNoTracking()
+            .FirstOrDefaultAsync(f => f.Id == fileId && f.NoteId == note.Id && f.UserId == note.UserId, ct);
+        return Open(file);
+    }
+
+    private NoteFileOpen? Open(NoteFile? file)
+    {
         if (file is null)
         {
             return null;
         }
 
-        var path = PathFor(userId, file.Id);
+        var path = PathFor(file.UserId, file.Id);
         if (!File.Exists(path))
         {
             return null;

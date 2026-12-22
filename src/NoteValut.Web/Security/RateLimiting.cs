@@ -10,6 +10,7 @@ public static class RateLimiting
     public const string Upload = "upload";
     public const string Ai = "ai";
     public const string Search = "search";
+    public const string Share = "share";
 
     public static IServiceCollection AddNoteValutRateLimiting(this IServiceCollection services, IConfiguration config)
     {
@@ -18,6 +19,7 @@ public static class RateLimiting
         var uploadLimit = config.GetValue("RateLimiting:UploadPermitLimit", 20);
         var aiLimit = config.GetValue("RateLimiting:AiPermitLimit", 30);
         var searchLimit = config.GetValue("RateLimiting:SearchPermitLimit", 60);
+        var shareLimit = config.GetValue("RateLimiting:SharePermitLimit", 20);
 
         services.AddRateLimiter(options =>
         {
@@ -56,6 +58,15 @@ public static class RateLimiting
                 {
                     PermitLimit = aiLimit,
                     Window = TimeSpan.FromMinutes(5),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+
+            options.AddPolicy(Share, http =>
+                RateLimitPartition.GetFixedWindowLimiter("share:" + UserOrIp(http), _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = shareLimit,
+                    Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                     AutoReplenishment = true
                 }));

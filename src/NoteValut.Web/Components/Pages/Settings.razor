@@ -41,7 +41,15 @@
                 <span class="nv-avatar" aria-hidden="true">@Initial</span>
                 <div>
                     <strong>@user.DisplayName</strong>
+                    @if (!string.IsNullOrWhiteSpace(ProfileMeta))
+                    {
+                        <span class="nv-vault-meta">@ProfileMeta</span>
+                    }
                     <span>@user.Email</span>
+                    @if (!string.IsNullOrWhiteSpace(user.Bio))
+                    {
+                        <small class="nv-vault-bio">@user.Bio</small>
+                    }
                     @if (demo)
                     {
                         <small>@L["settings.demo"]</small>
@@ -98,10 +106,6 @@
                     <Icon Name="plug" />
                     <span>@L["settings.apps"]</span>
                 </button>
-                <button type="button" class="@(area == "ai" ? "on" : null)" @onclick='() => SetArea("ai")'>
-                    <Icon Name="sparkles" />
-                    <span>@L["settings.ai"]</span>
-                </button>
             </nav>
 
             <div class="nv-settings-panel">
@@ -120,6 +124,32 @@
                                 @L["settings.email"]
                                 <input class="nv-input" value="@user.Email" readonly />
                             </label>
+                            <label>
+                                @L["settings.jobTitle"]
+                                <input class="nv-input" name="jobTitle" maxlength="80" value="@user.JobTitle" autocomplete="organization-title" />
+                            </label>
+                            <label>
+                                @L["settings.city"]
+                                <input class="nv-input" name="city" maxlength="80" value="@user.City" autocomplete="address-level2" />
+                            </label>
+                            <label>
+                                @L["settings.bio"]
+                                <textarea class="nv-area" name="bio" maxlength="280" rows="3">@user.Bio</textarea>
+                            </label>
+                            <fieldset class="nv-settings-clock">
+                                <legend>@L["settings.clock"]</legend>
+                                <p>@L["settings.clockHelp"]</p>
+                                <div class="nv-settings-choices" role="radiogroup" aria-label="@L["settings.clock"]">
+                                    <label class="nv-chip @(Clock24 ? "hot" : null)">
+                                        <input type="radio" name="clockFormat" value="24h" checked="@Clock24" />
+                                        @L["settings.clock24"]
+                                    </label>
+                                    <label class="nv-chip @(!Clock24 ? "hot" : null)">
+                                        <input type="radio" name="clockFormat" value="12h" checked="@(!Clock24)" />
+                                        @L["settings.clock12"]
+                                    </label>
+                                </div>
+                            </fieldset>
                             <button class="nv-btn" type="submit">@L["settings.saveName"]</button>
                         </form>
                     </section>
@@ -167,17 +197,51 @@
                         <h2>@L["settings.theme"]</h2>
                         <p>@L["settings.themeHelp"]</p>
                         <div class="nv-theme-picks" role="group" aria-label="@L["settings.theme"]">
-                            <button type="button" class="nv-theme-pick @(!dark ? "on" : null)" @onclick="() => SetTheme(false)">
+                            <button type="button" class="nv-theme-pick @(themeMode == "light" ? "on" : null)" @onclick='() => SetTheme("light")'>
                                 <span class="nv-theme-swatch light" aria-hidden="true"></span>
                                 <strong>@L["settings.light"]</strong>
                                 <small>@L["settings.lightHelp"]</small>
                             </button>
-                            <button type="button" class="nv-theme-pick @(dark ? "on" : null)" @onclick="() => SetTheme(true)">
+                            <button type="button" class="nv-theme-pick @(themeMode == "dark" ? "on" : null)" @onclick='() => SetTheme("dark")'>
                                 <span class="nv-theme-swatch dark" aria-hidden="true"></span>
                                 <strong>@L["settings.dark"]</strong>
                                 <small>@L["settings.darkHelp"]</small>
                             </button>
+                            <button type="button" class="nv-theme-pick @(themeMode == "custom" ? "on" : null)" @onclick="UseCustomTheme">
+                                <span class="nv-theme-swatch custom" aria-hidden="true" style="@CustomSwatch"></span>
+                                <strong>@L["settings.custom"]</strong>
+                                <small>@L["settings.customHelp"]</small>
+                            </button>
                         </div>
+                        @if (themeMode == "custom")
+                        {
+                            <div class="nv-custom-theme">
+                                <div class="nv-custom-preview" aria-hidden="true">
+                                    <span style="background:@customBg;color:@customText">@L["settings.customPreview"]</span>
+                                    <i style="background:@customSide"></i>
+                                    <b style="background:@customAccent"></b>
+                                </div>
+                                <div class="nv-custom-colors">
+                                    <label>
+                                        @L["settings.customAccent"]
+                                        <input type="color" value="@customAccent" @oninput='e => SetCustomColor(e, "accent")' />
+                                    </label>
+                                    <label>
+                                        @L["settings.customBg"]
+                                        <input type="color" value="@customBg" @oninput='e => SetCustomColor(e, "bg")' />
+                                    </label>
+                                    <label>
+                                        @L["settings.customText"]
+                                        <input type="color" value="@customText" @oninput='e => SetCustomColor(e, "text")' />
+                                    </label>
+                                    <label>
+                                        @L["settings.customSide"]
+                                        <input type="color" value="@customSide" @oninput='e => SetCustomColor(e, "side")' />
+                                    </label>
+                                </div>
+                                <button type="button" class="nv-ghost" @onclick="ResetCustomTheme">@L["settings.customReset"]</button>
+                            </div>
+                        }
                     </section>
 
                     <section>
@@ -219,7 +283,7 @@
                         <dl class="nv-settings-facts">
                             <div>
                                 <dt>@L["settings.theme"]</dt>
-                                <dd>@(dark ? L["settings.dark"] : L["settings.light"])</dd>
+                                <dd>@ThemeLabel</dd>
                             </div>
                             <div>
                                 <dt>@L["lang.label"]</dt>
@@ -239,10 +303,6 @@
                 else if (area == "apps")
                 {
                     <ConnectedApps />
-                }
-                else if (area == "ai")
-                {
-                    <AiConnector />
                 }
                 else if (area == "shortcuts")
                 {
@@ -386,6 +446,11 @@
     private bool dark = true;
     private bool collapsed;
     private string area = "account";
+    private string themeMode = "dark";
+    private string customAccent = "#2eaadc";
+    private string customBg = "#191919";
+    private string customText = "#e3e2e0";
+    private string customSide = "#202020";
     private string calendarView = "month";
     private string? banner;
     private string? saved;
@@ -395,12 +460,28 @@
 
     private string Initial => string.IsNullOrWhiteSpace(user?.DisplayName) ? "N" : user.DisplayName[..1].ToUpperInvariant();
 
+    private bool Clock24 => user?.ClockFormat != "12h";
+
+    private string ProfileMeta
+    {
+        get
+        {
+            var parts = new[] { user?.JobTitle, user?.City }.Where(part => !string.IsNullOrWhiteSpace(part));
+            return string.Join(" · ", parts);
+        }
+    }
+
+    private string ThemeLabel => themeMode == "custom" ? L["settings.custom"] : dark ? L["settings.dark"] : L["settings.light"];
+
+    private string CustomSwatch => $"background:linear-gradient(135deg,{customBg} 0 42%,{customAccent} 42% 68%,{customSide} 68%)";
+
     protected override async Task OnParametersSetAsync()
     {
-        area = Area is "appearance" or "workspace" or "apps" or "shortcuts" or "ai" ? Area : "account";
+        area = Area is "appearance" or "workspace" or "apps" or "shortcuts" ? Area : Area == "ai" ? "apps" : "account";
         banner = Error switch
         {
             "name" => L["settings.errName"],
+            "profile" => L["settings.errProfile"],
             "demo" => L["settings.errDemo"],
             "current" => L["settings.errCurrent"],
             "mismatch" => L["settings.errMismatch"],
@@ -410,6 +491,7 @@
         saved = SavedFlag switch
         {
             "name" => L["settings.savedName"],
+            "profile" => L["settings.savedProfile"],
             "password" => L["settings.savedPassword"],
             _ => null
         };
@@ -430,8 +512,10 @@
         }
 
         dark = await JS.InvokeAsync<bool>("noteValut.isDark");
+        themeMode = await JS.InvokeAsync<string>("noteValut.themeMode");
         collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
         calendarView = await JS.InvokeAsync<string>("noteValut.calendarView");
+        await ReadCustomTheme();
         StateHasChanged();
     }
 
@@ -462,10 +546,68 @@
         Nav.NavigateTo($"/settings?area={next}", replace: true);
     }
 
-    private async Task SetTheme(bool next)
+    private async Task SetTheme(string next)
     {
-        dark = next;
-        await JS.InvokeVoidAsync("noteValut.setTheme", next);
+        themeMode = next == "dark" ? "dark" : "light";
+        dark = themeMode == "dark";
+        await JS.InvokeVoidAsync("noteValut.setTheme", dark);
+    }
+
+    private async Task UseCustomTheme()
+    {
+        themeMode = "custom";
+        await ReadCustomTheme();
+        await SaveCustomTheme();
+        dark = await JS.InvokeAsync<bool>("noteValut.isDark");
+    }
+
+    private async Task SetCustomColor(ChangeEventArgs args, string part)
+    {
+        var value = args.Value?.ToString() ?? "";
+        if (part == "accent") customAccent = value;
+        else if (part == "bg") customBg = value;
+        else if (part == "text") customText = value;
+        else customSide = value;
+        themeMode = "custom";
+        await SaveCustomTheme();
+        dark = await JS.InvokeAsync<bool>("noteValut.isDark");
+    }
+
+    private async Task ResetCustomTheme()
+    {
+        customAccent = "#2eaadc";
+        customBg = dark ? "#191919" : "#ffffff";
+        customText = dark ? "#e3e2e0" : "#37352f";
+        customSide = dark ? "#202020" : "#f7f6f3";
+        await SaveCustomTheme();
+        dark = await JS.InvokeAsync<bool>("noteValut.isDark");
+    }
+
+    private async Task ReadCustomTheme()
+    {
+        var custom = await JS.InvokeAsync<CustomThemeColors>("noteValut.readCustomTheme");
+        if (custom is null) return;
+        customAccent = custom.Accent;
+        customBg = custom.Bg;
+        customText = custom.Text;
+        customSide = custom.Side;
+    }
+
+    private Task SaveCustomTheme() =>
+        JS.InvokeVoidAsync("noteValut.setCustomTheme", new
+        {
+            accent = customAccent,
+            bg = customBg,
+            text = customText,
+            side = customSide
+        }).AsTask();
+
+    private sealed class CustomThemeColors
+    {
+        public string Accent { get; set; } = "#2eaadc";
+        public string Bg { get; set; } = "#191919";
+        public string Text { get; set; } = "#e3e2e0";
+        public string Side { get; set; } = "#202020";
     }
 
     private async Task SetSidebar(bool next)

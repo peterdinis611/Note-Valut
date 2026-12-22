@@ -1,0 +1,20 @@
+@inherits LayoutComponentBase
+@inject IJSRuntime JS
+
+<div class="nv-share-shell">
+    @Body
+</div>
+<BootReady />
+
+<div id="blazor-error-ui" data-nosnippet>
+    @L["reconnect.reload"]
+    <a href="." class="reload">@L["reconnect.action"]</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await JS.InvokeVoidAsync("noteValut.watchTheme");
+    }
+}

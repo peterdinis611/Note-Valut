@@ -1,0 +1,74 @@
+@page "/read/{Token}"
+@attribute [AllowAnonymous]
+@layout ShareLayout
+@inject INoteShareService Shares
+
+<PageTitle>@(page is null ? L["share.missing"] : Title) · Note-Valut</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex,nofollow" />
+</HeadContent>
+
+<div class="nv-share">
+    <header class="nv-share-bar">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <div class="nv-share-tools">
+            <span class="nv-share-stamp">@L["share.readonly"]</span>
+            <LanguageSwitch />
+            <ThemeToggle />
+        </div>
+    </header>
+
+    @if (loading)
+    {
+        <p class="nv-share-status">@L["share.opening"]</p>
+    }
+    else if (page is null)
+    {
+        <section class="nv-share-missing">
+            <h1>@L["share.missing"]</h1>
+            <p>@L["share.missingLead"]</p>
+        </section>
+    }
+    else
+    {
+        <article class="nv-share-sheet">
+            <p class="nv-kicker">@L["share.kicker"]</p>
+            <h1>@Title</h1>
+            <p class="nv-share-meta">@L.T("share.updated", page.UpdatedAt.ToLocalTime().ToString("d. MMM yyyy", L.Culture))</p>
+            <div class="nv-prose nv-share-body">@((MarkupString)page.Html)</div>
+            @if (page.Files.Count > 0)
+            {
+                <section class="nv-share-files">
+                    <h2>@L["share.files"]</h2>
+                    <ul>
+                        @foreach (var file in page.Files)
+                        {
+                            <li>
+                                <a href="@($"/read/{Token}/files/{file.Id}?download=true")">@file.FileName</a>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+
+    private SharedNoteDto? page;
+    private bool loading = true;
+
+    private string Title => string.IsNullOrWhiteSpace(page?.Title) ? L["common.untitled"] : page!.Title;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        page = await Shares.ReadAsync(Token);
+        loading = false;
+    }
+}

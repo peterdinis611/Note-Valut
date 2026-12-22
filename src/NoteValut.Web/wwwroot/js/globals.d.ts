@@ -55,6 +55,7 @@ interface NoteValutFiles {
   pdfStep(delta: number): Promise<void>;
   pdfZoom(delta: number): Promise<void>;
   exportPdf(title: string, html: string): Promise<void>;
+  exportPdfBytes(title: string, html: string): Promise<string>;
   upload(noteId: string, file: File): Promise<{ id: string; fileName: string; kind: string }>;
   bindDrop(root: HTMLElement, noteId: string, dotNet: DotNetRef): void;
   bindUploader(noteId: string, dotNet: DotNetRef): void;
@@ -151,6 +152,16 @@ interface NoteValutApi {
   setSideCollapsed(collapsed: boolean): void;
   applyTheme(dark: boolean): void;
   setTheme(dark: boolean): void;
+  themeMode(): "light" | "dark" | "custom";
+  readCustomTheme(): { accent: string; bg: string; text: string; side: string };
+  setCustomTheme(theme: { accent: string; bg: string; text: string; side: string }): void;
+  applyCustomTheme(theme: { accent: string; bg: string; text: string; side: string }): void;
+  clearCustomTheme(): void;
+  parseCustomTheme(raw: string | null): { accent: string; bg: string; text: string; side: string } | null;
+  cssHex(value: string, fallback: string): string;
+  hexRgb(value: string): number[];
+  mixHex(a: string, b: string, amount: number): string;
+  luma(value: string): number;
   toggleTheme(): void;
   bindPrefs(dotNet: DotNetRef): void;
   bindSideTips(): void;

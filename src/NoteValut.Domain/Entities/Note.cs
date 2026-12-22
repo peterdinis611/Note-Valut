@@ -11,6 +11,8 @@ public class Note : Entity
     public Folder? Folder { get; set; }
     public Guid? ParentId { get; set; }
     public Note? Parent { get; set; }
+    public string? ShareToken { get; set; }
+    public DateTimeOffset? SharedAt { get; set; }
     public ICollection<Note> Children { get; set; } = new List<Note>();
     public ICollection<NoteBlock> Blocks { get; set; } = new List<NoteBlock>();
     public ICollection<NoteTag> NoteTags { get; set; } = new List<NoteTag>();

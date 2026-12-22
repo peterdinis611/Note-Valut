@@ -1,0 +1,213 @@
+@inject INoteShareService Shares
+@inject AuthenticationStateProvider Auth
+@inject JwtTokenService Tokens
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@if (open)
+{
+    <div class="nv-palette nv-folder-layer" @onclick="Close">
+        <div class="nv-palette-card nv-folder-dialog nv-share-dialog" role="dialog" aria-modal="true" aria-labelledby="nv-share-title" @onclick:stopPropagation="true" @onkeydown="OnKey">
+            <div class="nv-palette-head">
+                <strong id="nv-share-title">@L["share.title"]</strong>
+                <span class="nv-kicker">@L["common.esc"]</span>
+            </div>
+            <div class="nv-folder-body">
+                <section class="nv-share-block">
+                    <h2>@L["share.pdf"]</h2>
+                    <p>@L["share.pdfLead"]</p>
+                    <div class="nv-share-actions">
+                        <button type="button" class="nv-ghost" disabled="@busy" @onclick="Download">@L["share.download"]</button>
+                    </div>
+                    <label class="nv-folder-field">
+                        <span>@L["share.email"]</span>
+                        <input class="nv-input" type="email" maxlength="200" autocomplete="email" placeholder="@L["share.emailPlaceholder"]" disabled="@busy" value="@email" @oninput="OnEmail" />
+                    </label>
+                    <div class="nv-share-actions">
+                        <button type="button" class="nv-btn" disabled="@(busy || string.IsNullOrWhiteSpace(email))" @onclick="Send">@(sending ? L["share.sending"] : L["share.send"])</button>
+                    </div>
+                </section>
+
+                <section class="nv-share-block">
+                    <h2>@L["share.link"]</h2>
+                    <p>@L["share.linkLead"]</p>
+                    @if (share is null)
+                    {
+                        <button type="button" class="nv-btn" disabled="@busy" @onclick="Publish">@(busy && !sending ? L["share.creating"] : L["share.create"])</button>
+                    }
+                    else
+                    {
+                        <label class="nv-folder-field">
+                            <span>@L["share.linkLabel"]</span>
+                            <input class="nv-input" readonly value="@Link" />
+                        </label>
+                        <div class="nv-share-actions">
+                            <button type="button" class="nv-btn" disabled="@busy" @onclick="Copy">@L["share.copy"]</button>
+                            <button type="button" class="nv-ghost" disabled="@busy" @onclick="Rotate">@L["share.rotate"]</button>
+                            <button type="button" class="nv-ghost" disabled="@busy" @onclick="Revoke">@L["share.revoke"]</button>
+                        </div>
+                    }
+                </section>
+
+                @if (!string.IsNullOrEmpty(error))
+                {
+                    <p class="nv-error" role="alert">@error</p>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid NoteId { get; set; }
+    [Parameter] public EventCallback OnDownload { get; set; }
+    [Parameter] public EventCallback<string> OnSend { get; set; }
+
+    private bool open;
+    private bool busy;
+    private bool sending;
+    private string email = "";
+    private string senderName = "";
+    private string? error;
+    private NoteShareDto? share;
+
+    public string SenderName => senderName;
+
+    private string Link => share is null ? "" : Nav.ToAbsoluteUri($"/read/{share.Token}").ToString();
+
+    public async Task Open()
+    {
+        open = true;
+        busy = false;
+        sending = false;
+        error = null;
+        email = "";
+        share = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var user = await Tokens.GetUserAsync(userId);
+            senderName = user?.DisplayName ?? "";
+            share = await Shares.GetAsync(userId, NoteId);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Close()
+    {
+        open = false;
+    }
+
+    private void OnKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            Close();
+        }
+    }
+
+    public void Fail(string message)
+    {
+        error = message;
+        busy = false;
+        sending = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnEmail(ChangeEventArgs args) => email = args.Value?.ToString() ?? "";
+
+    private async Task Download()
+    {
+        error = null;
+        busy = true;
+        await OnDownload.InvokeAsync();
+        busy = false;
+    }
+
+    private async Task Send()
+    {
+        error = null;
+        busy = true;
+        sending = true;
+        await OnSend.InvokeAsync(email.Trim());
+        busy = false;
+        sending = false;
+    }
+
+    private async Task Publish()
+    {
+        await Mutate(rotate: false);
+    }
+
+    private async Task Rotate()
+    {
+        await Mutate(rotate: true);
+    }
+
+    private async Task Mutate(bool rotate)
+    {
+        error = null;
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            share = await Shares.PublishAsync(userId, NoteId, rotate);
+            if (share is null)
+            {
+                error = L["editor.gone"];
+            }
+            else if (rotate)
+            {
+                await UiToast.Success(JS, L["toast.linkRotated"]);
+            }
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Copy()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.copyText", Link);
+            await UiToast.Success(JS, L["toast.linkCopied"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Revoke()
+    {
+        error = null;
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await Shares.RevokeAsync(userId, NoteId);
+            share = null;
+            await UiToast.Success(JS, L["toast.linkRevoked"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

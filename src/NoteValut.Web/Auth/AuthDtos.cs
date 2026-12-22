@@ -10,7 +10,22 @@ public sealed record RegisterPendingResponse(bool PendingConfirmation, string Em
 
 public sealed record RefreshRequest(string? RefreshToken);
 
-public sealed record AuthUserDto(string Id, string Email, string DisplayName, bool OnboardingCompleted = true);
+public sealed record AuthUserDto(
+    string Id,
+    string Email,
+    string DisplayName,
+    bool OnboardingCompleted = true,
+    string JobTitle = "",
+    string Bio = "",
+    string City = "",
+    string ClockFormat = "24h");
+
+public sealed record ProfileUpdateRequest(
+    string? DisplayName,
+    string? JobTitle,
+    string? Bio,
+    string? City,
+    string? ClockFormat);
 
 public sealed record OnboardingRequest(
     string? DisplayName,

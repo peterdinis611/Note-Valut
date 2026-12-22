@@ -23,6 +23,17 @@ public class UserClockAndLocaleTests
     }
 
     [Fact]
+    public void Clock_format_switches_between_24_and_12_hours()
+    {
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        var stamp = new DateTime(2026, 12, 22, 14, 5, 0);
+        var day = new UserClockSnapshot(new DateOnly(2026, 12, 22), 14, TimeZoneInfo.Utc, 1, "09:00", "17:00");
+        var twelve = day with { ClockFormat = "12h" };
+        Assert.Equal("14:05", day.Format(stamp, culture));
+        Assert.Equal("2:05 PM", twelve.Format(stamp, culture));
+    }
+
+    [Fact]
     public void Locale_cookie_wins_over_accept_language()
     {
         var http = new DefaultHttpContext();

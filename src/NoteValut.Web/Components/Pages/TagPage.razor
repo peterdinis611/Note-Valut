@@ -4,6 +4,7 @@
 @inject ITaskService TaskApi
 @inject IEventService EventsApi
 @inject AuthenticationStateProvider Auth
+@inject UserClock Clock
 @inject IJSRuntime JS
 
 <PageTitle>@L["tag.page"] · Note-Valut</PageTitle>
@@ -57,7 +58,7 @@
             <div>
                 <h3><a href="@($"/events?Tag={Id}")">@ev.Title</a></h3>
                 <div class="nv-meta">
-                    <span>@(ev.AllDay ? $"{ev.Start.ToLocalTime():ddd, d MMM} · {L["calendar.allDay"]}" : $"{ev.Start.ToLocalTime().ToString("ddd, d MMM · HH:mm", L.Culture)}–{ev.End.ToLocalTime():HH:mm}")</span>
+                    <span>@(ev.AllDay ? $"{ev.Start.ToLocalTime():ddd, d MMM} · {L["calendar.allDay"]}" : $"{ev.Start.ToLocalTime().ToString("ddd, d MMM", L.Culture)} · {ClockTime(ev.Start)}–{ClockTime(ev.End)}")</span>
                 </div>
             </div>
         </article>
@@ -71,12 +72,14 @@
     private List<TaskDto> tasks = [];
     private List<EventDto> events = [];
     private string? error;
+    private string clockFormat = "24h";
 
     protected override async Task OnParametersSetAsync()
     {
         try
         {
             var userId = await Auth.RequireUserIdAsync();
+            clockFormat = (await Clock.LoadAsync()).ClockFormat;
             tag = (await Tags.ListAsync(userId)).FirstOrDefault(t => t.Id == Id);
             if (tag is null)
             {
@@ -103,5 +106,11 @@
             error = UiError.From(ex);
             await UiToast.Error(JS, error);
         }
+    }
+
+    private string ClockTime(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime().DateTime;
+        return clockFormat == "12h" ? local.ToString("h:mm tt", L.Culture) : local.ToString("HH:mm", L.Culture);
     }
 }

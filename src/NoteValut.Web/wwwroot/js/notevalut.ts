@@ -55,7 +55,7 @@ const noteValut: NoteValutApi = {
     if (window.noteValutEditor && window.noteValutFiles && window.noteValutMath) return;
     await loadScript("/build/math.js?v=2");
     await loadScript("/build/editor.js?v=22");
-    await loadScript("/build/files.js?v=11");
+    await loadScript("/build/files.js?v=12");
   },
   async ensureFuse() {
     if (this.fuse) return this.fuse;
@@ -187,6 +187,7 @@ const noteValut: NoteValutApi = {
     this.notifyPrefs();
   },
   applyTheme(dark) {
+    this.clearCustomTheme();
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
   },
@@ -194,6 +195,88 @@ const noteValut: NoteValutApi = {
     this.applyTheme(!!dark);
     localStorage.setItem("nv-theme", dark ? "dark" : "light");
     this.notifyPrefs();
+  },
+  themeMode() {
+    const stored = localStorage.getItem("nv-theme");
+    if (stored === "custom" || stored === "dark" || stored === "light") return stored;
+    return this.isDark() ? "dark" : "light";
+  },
+  readCustomTheme() {
+    const stored = this.parseCustomTheme(localStorage.getItem("nv-theme-custom"));
+    if (stored) return stored;
+    const styles = getComputedStyle(document.documentElement);
+    return {
+      accent: this.cssHex(styles.getPropertyValue("--accent"), "#2eaadc"),
+      bg: this.cssHex(styles.getPropertyValue("--bg"), this.isDark() ? "#191919" : "#ffffff"),
+      text: this.cssHex(styles.getPropertyValue("--text"), this.isDark() ? "#e3e2e0" : "#37352f"),
+      side: this.cssHex(styles.getPropertyValue("--bg-side"), this.isDark() ? "#202020" : "#f7f6f3")
+    };
+  },
+  setCustomTheme(theme) {
+    const next = this.parseCustomTheme(JSON.stringify(theme)) ?? this.readCustomTheme();
+    localStorage.setItem("nv-theme", "custom");
+    localStorage.setItem("nv-theme-custom", JSON.stringify(next));
+    this.applyCustomTheme(next);
+    this.notifyPrefs();
+  },
+  applyCustomTheme(theme) {
+    const root = document.documentElement;
+    const dark = this.luma(theme.bg) < 140;
+    const text = this.hexRgb(theme.text);
+    const accent = this.hexRgb(theme.accent);
+    root.classList.toggle("dark", dark);
+    root.style.colorScheme = dark ? "dark" : "light";
+    root.style.setProperty("--bg", theme.bg);
+    root.style.setProperty("--bg-side", theme.side);
+    root.style.setProperty("--bg-elev", theme.bg);
+    root.style.setProperty("--bg-soft", this.mixHex(theme.bg, theme.text, 0.08));
+    root.style.setProperty("--bg-hover", this.mixHex(theme.bg, theme.text, 0.08));
+    root.style.setProperty("--bg-active", this.mixHex(theme.bg, theme.text, 0.12));
+    root.style.setProperty("--text", theme.text);
+    root.style.setProperty("--mute", this.mixHex(theme.text, theme.bg, 0.38));
+    root.style.setProperty("--faint", this.mixHex(theme.text, theme.bg, 0.55));
+    root.style.setProperty("--line", `rgba(${text[0]}, ${text[1]}, ${text[2]}, 0.16)`);
+    root.style.setProperty("--accent", theme.accent);
+    root.style.setProperty("--accent-soft", `rgba(${accent[0]}, ${accent[1]}, ${accent[2]}, 0.16)`);
+    root.style.setProperty("--ink", theme.text);
+    root.style.setProperty("--work", theme.accent);
+  },
+  clearCustomTheme() {
+    const root = document.documentElement;
+    ["--bg", "--bg-side", "--bg-elev", "--bg-soft", "--bg-hover", "--bg-active", "--text", "--mute", "--faint", "--line", "--accent", "--accent-soft", "--ink", "--work"]
+      .forEach((name) => root.style.removeProperty(name));
+  },
+  parseCustomTheme(raw) {
+    if (!raw) return null;
+    try {
+      const value = JSON.parse(raw) as { accent?: string; bg?: string; text?: string; side?: string };
+      const hex = /^#[0-9a-fA-F]{6}$/;
+      if (!value || !hex.test(value.accent || "") || !hex.test(value.bg || "") || !hex.test(value.text || "") || !hex.test(value.side || "")) {
+        return null;
+      }
+      return { accent: value.accent!, bg: value.bg!, text: value.text!, side: value.side! };
+    } catch {
+      return null;
+    }
+  },
+  cssHex(value, fallback) {
+    const raw = value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw.toLowerCase();
+    const rgb = raw.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+    if (!rgb) return fallback;
+    return `#${[rgb[1], rgb[2], rgb[3]].map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
+  },
+  hexRgb(value) {
+    return [parseInt(value.slice(1, 3), 16), parseInt(value.slice(3, 5), 16), parseInt(value.slice(5, 7), 16)];
+  },
+  mixHex(a, b, amount) {
+    const left = this.hexRgb(a);
+    const right = this.hexRgb(b);
+    return `#${left.map((channel, index) => Math.round(channel + (right[index] - channel) * amount).toString(16).padStart(2, "0")).join("")}`;
+  },
+  luma(value) {
+    const [r, g, b] = this.hexRgb(value);
+    return (r * 299 + g * 587 + b * 114) / 1000;
   },
   toggleTheme() {
     this.setTheme(!document.documentElement.classList.contains("dark"));
@@ -1154,8 +1237,12 @@ const noteValut: NoteValutApi = {
     };
     media.addEventListener("change", sync);
     window.addEventListener("storage", (e) => {
-      if (e.key !== "nv-theme") return;
+      if (e.key !== "nv-theme" && e.key !== "nv-theme-custom") return;
       const stored = localStorage.getItem("nv-theme");
+      if (stored === "custom") {
+        api.applyCustomTheme(api.readCustomTheme());
+        return;
+      }
       const dark = stored ? stored === "dark" : media.matches;
       api.applyTheme(dark);
     });

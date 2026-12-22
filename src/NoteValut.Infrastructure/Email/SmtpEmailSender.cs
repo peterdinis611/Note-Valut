@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using System.Text;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -63,29 +64,59 @@ public sealed class SmtpEmailSender(
         mail.To.Add(message.To);
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(message.TextBody, null, "text/plain"));
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(message.HtmlBody, null, "text/html"));
+        foreach (var attachment in message.Attachments ?? [])
+        {
+            var stream = new MemoryStream(attachment.Content, writable: false);
+            mail.Attachments.Add(new Attachment(stream, attachment.FileName, attachment.ContentType));
+        }
+
         return mail;
     }
 
     private static string RenderPickup(MailMessage mail, AppEmailMessage message)
     {
         var boundary = "nv-" + Guid.NewGuid().ToString("N");
-        return
-            $"From: {mail.From}\r\n" +
-            $"To: {message.To}\r\n" +
-            $"Subject: {message.Subject}\r\n" +
-            "MIME-Version: 1.0\r\n" +
-            $"Content-Type: multipart/alternative; boundary=\"{boundary}\"\r\n" +
-            "\r\n" +
-            $"--{boundary}\r\n" +
-            "Content-Type: text/plain; charset=utf-8\r\n" +
-            "\r\n" +
-            message.TextBody +
-            "\r\n" +
-            $"--{boundary}\r\n" +
-            "Content-Type: text/html; charset=utf-8\r\n" +
-            "\r\n" +
-            message.HtmlBody +
-            "\r\n" +
-            $"--{boundary}--\r\n";
+        var body = new StringBuilder();
+        body.Append($"From: {mail.From}\r\n");
+        body.Append($"To: {message.To}\r\n");
+        body.Append($"Subject: {message.Subject}\r\n");
+        body.Append("MIME-Version: 1.0\r\n");
+        if (message.Attachments is { Count: > 0 })
+        {
+            var mixed = boundary + "-mix";
+            body.Append($"Content-Type: multipart/mixed; boundary=\"{mixed}\"\r\n\r\n");
+            body.Append($"--{mixed}\r\n");
+            body.Append($"Content-Type: multipart/alternative; boundary=\"{boundary}\"\r\n\r\n");
+            AppendAlternative(body, boundary, message);
+            foreach (var attachment in message.Attachments)
+            {
+                body.Append($"--{mixed}\r\n");
+                body.Append($"Content-Type: {attachment.ContentType}; name=\"{attachment.FileName}\"\r\n");
+                body.Append("Content-Transfer-Encoding: base64\r\n");
+                body.Append($"Content-Disposition: attachment; filename=\"{attachment.FileName}\"\r\n\r\n");
+                body.Append(Convert.ToBase64String(attachment.Content, Base64FormattingOptions.InsertLineBreaks));
+                body.Append("\r\n");
+            }
+
+            body.Append($"--{mixed}--\r\n");
+            return body.ToString();
+        }
+
+        body.Append($"Content-Type: multipart/alternative; boundary=\"{boundary}\"\r\n\r\n");
+        AppendAlternative(body, boundary, message);
+        return body.ToString();
+    }
+
+    private static void AppendAlternative(StringBuilder body, string boundary, AppEmailMessage message)
+    {
+        body.Append($"--{boundary}\r\n");
+        body.Append("Content-Type: text/plain; charset=utf-8\r\n\r\n");
+        body.Append(message.TextBody);
+        body.Append("\r\n");
+        body.Append($"--{boundary}\r\n");
+        body.Append("Content-Type: text/html; charset=utf-8\r\n\r\n");
+        body.Append(message.HtmlBody);
+        body.Append("\r\n");
+        body.Append($"--{boundary}--\r\n");
     }
 }
