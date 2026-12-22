@@ -141,7 +141,7 @@ public interface IHabitService
 public interface ISearchService
 {
     Task<IReadOnlyList<SearchHitDto>> SearchAsync(string userId, SearchQuery query, CancellationToken ct = default);
-    Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, CancellationToken ct = default);
+    Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, string? language = null, CancellationToken ct = default);
 }
 
 public interface ICaptureService

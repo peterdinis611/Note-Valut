@@ -112,6 +112,17 @@ public class TemplateApiTests : IClassFixture<NoteValutAppFactory>
     }
 
     [Fact]
+    public async Task Search_finds_built_in_templates_in_the_requested_language()
+    {
+        var (client, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var english = await client.GetFromJsonAsync<IReadOnlyList<SearchHitDto>>("/api/search?q=Meeting&limit=12");
+        Assert.Contains(english ?? [], hit => hit.Kind == "template" && hit.Title == "Meeting notes");
+
+        var slovak = await client.GetFromJsonAsync<IReadOnlyList<SearchHitDto>>("/api/search?q=Denn%C3%ADk&limit=12&lang=sk");
+        Assert.Contains(slovak ?? [], hit => hit.Kind == "template" && hit.Title == "Denník");
+    }
+
+    [Fact]
     public async Task Unknown_preset_is_rejected()
     {
         var (client, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);

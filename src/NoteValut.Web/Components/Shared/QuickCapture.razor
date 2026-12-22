@@ -165,9 +165,10 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var catalog = (await Search.CatalogAsync(userId)).ToList();
+            var catalog = (await Search.CatalogAsync(userId, L.Lang)).ToList();
             catalog.Add(new SearchCatalogItemDto("settings", Guid.Empty, L["nav.settings"], L["capture.settingsBody"], L["capture.settingsKeys"]));
             catalog.Add(new SearchCatalogItemDto("diagrams", Guid.Empty, L["nav.diagrams"], L["capture.diagramsBody"], "diagrams flow canvas xyflow"));
+            catalog.Add(new SearchCatalogItemDto("templates", Guid.Empty, L["nav.templates"], L["capture.templatesBody"], L["capture.templatesKeys"]));
             catalog.Add(new SearchCatalogItemDto("logs", Guid.Empty, L["nav.logs"], L["capture.logsBody"], "logs application errors warnings"));
             await JS.InvokeVoidAsync("noteValut.setSearchIndex", catalog);
             catalogReady = true;
@@ -294,6 +295,7 @@
             "logs" => "/logs",
             "diagrams" => "/diagrams",
             "diagram" => $"/diagrams/{hit.Id}",
+            "templates" => "/templates",
             "template" => $"/templates/{hit.Id}",
             _ => "/tasks"
         });
@@ -314,7 +316,7 @@
         "settings" => L["nav.settings"],
         "logs" => L["nav.logs"],
         "diagrams" or "diagram" => L["nav.diagrams"],
-        "template" => L["nav.templates"],
+        "templates" or "template" => L["nav.templates"],
         _ => L["common.task"]
     };
 

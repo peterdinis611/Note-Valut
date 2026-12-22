@@ -736,7 +736,7 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
         var templates = await db.NoteTemplates.AsNoTracking()
             .Where(t => t.UserId == userId)
             .ToListAsync(ct);
-        var templateHits = TemplateCatalog.All(null)
+        var templateHits = TemplateCatalog.All(query.Language)
             .Select(TemplateCatalog.ToListItem)
             .Concat(templates.Select(t => new TemplateListItemDto(
                 t.Id, t.Title, t.Summary, t.Category, NoteHtml.Preview(t.Content), false, null, t.UpdatedAt)))
@@ -751,7 +751,7 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
         return tasks.Concat(events).Concat(notes).Concat(diagramHits).Concat(templateHits).Take(limit).ToList();
     }
 
-    public async Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, string? language = null, CancellationToken ct = default)
     {
         var tasks = await db.Tasks.AsNoTracking()
             .Where(t => t.UserId == userId)
@@ -784,7 +784,7 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
         var customTemplates = await db.NoteTemplates.AsNoTracking()
             .Where(t => t.UserId == userId)
             .ToListAsync(ct);
-        var templateItems = TemplateCatalog.All(null)
+        var templateItems = TemplateCatalog.All(language)
             .Select(p => new SearchCatalogItemDto("template", p.Id, p.Title, p.Summary, p.Content))
             .Concat(customTemplates.Select(t => new SearchCatalogItemDto("template", t.Id, t.Title, t.Summary, NoteHtml.PlainText(t.Content))));
 

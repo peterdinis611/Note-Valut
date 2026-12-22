@@ -29,6 +29,7 @@ public sealed class SearchQuery
 {
     public string Term { get; set; } = string.Empty;
     public int Limit { get; set; } = 12;
+    public string? Language { get; set; }
 }
 
 public sealed class NoteQuery

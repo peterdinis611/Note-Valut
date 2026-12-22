@@ -314,6 +314,8 @@ else if (template is not null)
             summary = template.Summary ?? "";
             category = template.Category;
             content = string.IsNullOrWhiteSpace(template.Content) ? "<p></p>" : template.Content;
+            words = CountWords(content);
+            chars = NoteValut.Application.Common.NoteHtml.PlainText(content).Length;
             savedLabel = L["editor.saved"];
             saveError = null;
             dirty = false;
@@ -486,5 +488,11 @@ else if (template is not null)
         }
 
         self?.Dispose();
+    }
+
+    private static int CountWords(string html)
+    {
+        var text = NoteValut.Application.Common.NoteHtml.PlainText(html);
+        return string.IsNullOrWhiteSpace(text) ? 0 : text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
     }
 }
