@@ -1,6 +1,7 @@
 @page "/login"
 @attribute [AllowAnonymous]
 @layout Layout.LandingLayout
+@inject Microsoft.Extensions.Options.IOptions<NoteValut.Web.Auth.EntraOptions> Entra
 
 <PageTitle>@L["auth.loginTitle"]</PageTitle>
 
@@ -44,9 +45,30 @@
         {
             <p class="nv-error" role="alert">@L["auth.needConfirm"]</p>
         }
+        else if (Error == "entra")
+        {
+            <p class="nv-error" role="alert">@L["auth.entraFailed"]</p>
+        }
+        else if (Error == "entra-off")
+        {
+            <p class="nv-error" role="alert">@L["auth.entraOff"]</p>
+        }
+        else if (Error == "entra-email")
+        {
+            <p class="nv-error" role="alert">@L["auth.entraEmail"]</p>
+        }
+        else if (Error == "entra-demo")
+        {
+            <p class="nv-error" role="alert">@L["auth.entraDemo"]</p>
+        }
         else if (Confirmed == "1")
         {
             <p class="nv-ok" role="status">@L["auth.confirmOkLead"]</p>
+        }
+        @if (Entra.Value.IsConfigured)
+        {
+            <a class="nv-btn nv-auth-entra" href="/account/entra" data-enhance-nav="false">@L["auth.entra"]</a>
+            <p class="nv-auth-or">@L["auth.orEmail"]</p>
         }
         <DemoEntry Label="@L["auth.demoContinue"]" ButtonClass="nv-btn" />
         <form method="post" action="/account/login">

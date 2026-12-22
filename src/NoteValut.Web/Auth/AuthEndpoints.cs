@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Validation;
@@ -44,6 +45,47 @@ public static class AuthEndpoints
 
             tokens.WriteCookies(http, attempt.Auth);
             return Results.Redirect(attempt.Auth.User.OnboardingCompleted ? "/dashboard" : "/onboarding");
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
+
+        app.MapGet("/account/entra", (Microsoft.Extensions.Options.IOptions<EntraOptions> entra) =>
+        {
+            if (!entra.Value.IsConfigured)
+            {
+                return Results.Redirect("/login?error=entra-off");
+            }
+
+            return Results.Challenge(
+                new Microsoft.AspNetCore.Authentication.AuthenticationProperties { RedirectUri = "/account/entra/complete" },
+                [EntraAuthentication.Scheme]);
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
+
+        app.MapGet("/account/entra/complete", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            Microsoft.Extensions.Options.IOptions<EntraOptions> entraOptions) =>
+        {
+            if (!entraOptions.Value.IsConfigured)
+            {
+                return Results.Redirect("/login?error=entra-off");
+            }
+
+            var entra = await http.AuthenticateAsync(EntraAuthentication.CookieScheme);
+            if (!entra.Succeeded || entra.Principal is null)
+            {
+                return Results.Redirect("/login?error=entra");
+            }
+
+            var key = EntraClaims.ProviderKey(entra.Principal);
+            var email = EntraClaims.Email(entra.Principal);
+            var result = await tokens.SignInFromEntraAsync(key ?? "", email ?? "", EntraClaims.DisplayName(entra.Principal));
+            await http.SignOutAsync(EntraAuthentication.CookieScheme);
+            if (result.Auth is null)
+            {
+                return Results.Redirect($"/login?error={result.Error ?? "entra"}");
+            }
+
+            tokens.WriteCookies(http, result.Auth);
+            return Results.Redirect(result.Auth.User.OnboardingCompleted ? "/dashboard" : "/onboarding");
         }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapPost("/account/demo", async (HttpContext http, JwtTokenService tokens) =>

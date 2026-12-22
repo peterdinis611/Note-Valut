@@ -160,6 +160,10 @@
                         {
                             <p>@L["settings.demoPassword"]</p>
                         }
+                        else if (user?.HasPassword != true)
+                        {
+                            <p>@L["settings.entraPassword"]</p>
+                        }
                         else
                         {
                             <p>@L["settings.passwordHelp"]</p>
@@ -248,11 +252,11 @@
                         <h2>@L["lang.label"]</h2>
                         <p>@L["lang.help"]</p>
                         <div class="nv-theme-picks" role="group" aria-label="@L["lang.label"]">
-                            <a class="nv-theme-pick @(L.Lang == "en" ? "on" : null)" href="@L.Href("en", "/settings?area=appearance")">
+                            <a class="nv-theme-pick @(L.Lang == "en" ? "on" : null)" href="@L.Href("en", "/settings?area=appearance")" data-enhance-nav="false">
                                 <strong>@L["lang.english"]</strong>
                                 <small>English</small>
                             </a>
-                            <a class="nv-theme-pick @(L.Lang == "sk" ? "on" : null)" href="@L.Href("sk", "/settings?area=appearance")">
+                            <a class="nv-theme-pick @(L.Lang == "sk" ? "on" : null)" href="@L.Href("sk", "/settings?area=appearance")" data-enhance-nav="false">
                                 <strong>@L["lang.slovak"]</strong>
                                 <small>Slovenčina</small>
                             </a>

@@ -1,8 +1,8 @@
 @inject NavigationManager Nav
 
 <div class="nv-lang @Class" role="group" aria-label="@L["lang.label"]">
-    <a class="@(L.Lang == "en" ? "on" : null)" href="@L.Href("en", Current)" hreflang="en" lang="en">EN</a>
-    <a class="@(L.Lang == "sk" ? "on" : null)" href="@L.Href("sk", Current)" hreflang="sk" lang="sk">SK</a>
+    <a class="@(L.Lang == "en" ? "on" : null)" href="@L.Href("en", Current)" hreflang="en" lang="en" data-enhance-nav="false">EN</a>
+    <a class="@(L.Lang == "sk" ? "on" : null)" href="@L.Href("sk", Current)" hreflang="sk" lang="sk" data-enhance-nav="false">SK</a>
 </div>
 
 @code {

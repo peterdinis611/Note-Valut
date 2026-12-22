@@ -18,7 +18,8 @@ public sealed record AuthUserDto(
     string JobTitle = "",
     string Bio = "",
     string City = "",
-    string ClockFormat = "24h");
+    string ClockFormat = "24h",
+    bool HasPassword = true);
 
 public sealed record ProfileUpdateRequest(
     string? DisplayName,

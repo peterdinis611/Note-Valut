@@ -21,6 +21,9 @@ public class NoteValutAppFactory : WebApplicationFactory<Program>
         builder.UseSetting("RateLimiting:UploadPermitLimit", "200");
         builder.UseSetting("RateLimiting:AiPermitLimit", "200");
         builder.UseSetting("RateLimiting:SearchPermitLimit", "500");
+        builder.UseSetting("Entra:TenantId", "");
+        builder.UseSetting("Entra:ClientId", "");
+        builder.UseSetting("Entra:ClientSecret", "");
     }
 
     protected override void Dispose(bool disposing)

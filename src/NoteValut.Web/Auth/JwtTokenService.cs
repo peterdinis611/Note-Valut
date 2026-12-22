@@ -12,7 +12,7 @@ using NoteValut.Infrastructure.Identity;
 
 namespace NoteValut.Web.Auth;
 
-public sealed class JwtTokenService(
+public sealed partial class JwtTokenService(
     UserManager<ApplicationUser> users,
     NoteValutDbContext db,
     IOptions<JwtOptions> options)
@@ -235,7 +235,7 @@ public sealed class JwtTokenService(
     public async Task<AuthUserDto?> GetUserAsync(string userId)
     {
         var user = await users.FindByIdAsync(userId);
-        return user is null ? null : ToDto(user);
+        return user is null ? null : ToDto(user, await users.HasPasswordAsync(user));
     }
 
     public async Task<bool> NeedsOnboardingAsync(string userId)
@@ -395,7 +395,7 @@ public sealed class JwtTokenService(
             await db.SaveChangesAsync(ct);
         }
 
-        return new AuthResponse(access, refresh, accessExpires, refreshExpires, ToDto(user));
+        return new AuthResponse(access, refresh, accessExpires, refreshExpires, ToDto(user, await users.HasPasswordAsync(user)));
     }
 
     private string CreateAccessToken(ApplicationUser user, DateTimeOffset expires)
@@ -463,7 +463,7 @@ public sealed class JwtTokenService(
         IsEssential = true
     };
 
-    private static AuthUserDto ToDto(ApplicationUser user) =>
+    private static AuthUserDto ToDto(ApplicationUser user, bool hasPassword = true) =>
         new(
             user.Id,
             user.Email ?? string.Empty,
@@ -472,7 +472,8 @@ public sealed class JwtTokenService(
             user.JobTitle ?? "",
             user.Bio ?? "",
             user.City ?? "",
-            string.IsNullOrWhiteSpace(user.ClockFormat) ? "24h" : user.ClockFormat);
+            string.IsNullOrWhiteSpace(user.ClockFormat) ? "24h" : user.ClockFormat,
+            hasPassword);
 
     private static OnboardingProfileDto ToOnboarding(ApplicationUser user) =>
         new(

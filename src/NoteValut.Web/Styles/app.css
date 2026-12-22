@@ -4722,6 +4722,23 @@ html.dark .nv-prose ul[data-type="taskList"] li[data-checked="true"] input[type=
 
 .nv-auth .nv-demo-form { display: grid; margin-top: 20px; }
 
+.nv-auth-entra {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20px;
+  text-decoration: none;
+}
+
+.nv-auth-or {
+  margin: 14px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+  text-align: center;
+}
+
+.nv-auth-or + .nv-demo-form { margin-top: 10px; }
+
 .nv-auth .nv-demo-form + form { margin-top: 8px; }
 
 .nv-auth .nv-kicker { color: var(--mute); }

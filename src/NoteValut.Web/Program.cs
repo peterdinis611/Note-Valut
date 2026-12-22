@@ -29,6 +29,7 @@ builder.Services.AddScoped<UserClock>();
 builder.Services.AddScoped<AccountMailer>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+builder.Services.Configure<EntraOptions>(builder.Configuration.GetSection(EntraOptions.SectionName));
 
 var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
@@ -84,7 +85,8 @@ builder.Services.AddAuthentication(options =>
                 return Task.CompletedTask;
             }
         };
-    });
+    })
+    .AddNoteValutEntra(builder.Configuration);
 builder.Services.AddAuthorization();
 
 builder.Services.Configure<HubOptions>(options =>
