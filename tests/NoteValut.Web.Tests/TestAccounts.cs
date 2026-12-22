@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
@@ -79,7 +78,4 @@ internal static class TestAccounts
         var created = await notes.CreateAsync(userId, new NoteValut.Application.Dtos.CreateNoteRequest("Test page", null));
         return created.Id;
     }
-
-    public static void Json(HttpClient client) =>
-        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 }

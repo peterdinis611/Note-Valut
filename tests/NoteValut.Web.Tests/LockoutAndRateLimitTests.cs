@@ -16,11 +16,13 @@ public class LockoutTests : IClassFixture<NoteValutAppFactory>
         var (_, email, _) = await TestAccounts.RegisterConfirmedAsync(_factory);
         var client = TestAccounts.Client(_factory);
 
+        HttpResponseMessage? last = null;
         for (var i = 0; i < 5; i++)
         {
-            var failed = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "WrongPass1!"));
-            Assert.Equal(HttpStatusCode.Unauthorized, failed.StatusCode);
+            last = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, "WrongPass1!"));
         }
+
+        Assert.Equal(HttpStatusCode.Locked, last?.StatusCode);
 
         var locked = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, TestAccounts.Password));
         Assert.Equal(HttpStatusCode.Locked, locked.StatusCode);

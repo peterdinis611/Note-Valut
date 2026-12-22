@@ -85,7 +85,7 @@ public class AuthApiTests : IClassFixture<NoteValutAppFactory>
     public async Task Logout_clears_the_session()
     {
         var client = await TestAccounts.DemoAsync(_factory);
-        var logout = await client.PostAsync("/api/auth/logout", null);
+        var logout = await client.PostAsJsonAsync("/api/auth/logout", new RefreshRequest(null));
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
 
         var me = await client.GetAsync("/api/auth/me");
