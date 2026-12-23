@@ -10677,6 +10677,7 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
   display: grid;
   gap: 10px;
   margin: 0 0 18px;
+  scroll-margin-top: 72px;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -10791,6 +10792,7 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
   display: grid;
   gap: 16px;
   margin: 0 0 28px;
+  scroll-margin-top: 72px;
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 20px;
