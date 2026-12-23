@@ -507,6 +507,7 @@ const noteValut: NoteValutApi = {
       window.noteValutMotion.dashboard();
     }
     this.revealDashWidget();
+    this.watchDashboardSize(board);
     if (!window.__nvDashResize) {
       window.__nvDashResize = true;
       window.addEventListener("resize", () => {
@@ -514,6 +515,30 @@ const noteValut: NoteValutApi = {
         if (current) this.layoutDashboard(current);
       });
     }
+  },
+  watchDashboardSize(board) {
+    if (window.__nvDashBoard === board && window.__nvDashObserver) return;
+    window.__nvDashObserver?.disconnect();
+    window.__nvDashBoard = board;
+    window.__nvDashWidth = board.clientWidth;
+    let frame = 0;
+    window.__nvDashObserver = new ResizeObserver(() => {
+      if (!board.isConnected) {
+        window.__nvDashObserver?.disconnect();
+        window.__nvDashObserver = undefined;
+        window.__nvDashBoard = undefined;
+        return;
+      }
+      const width = board.clientWidth;
+      if (Math.abs(width - (window.__nvDashWidth || 0)) < 1) return;
+      window.__nvDashWidth = width;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (board.isConnected) this.layoutDashboard(board);
+      });
+    });
+    window.__nvDashObserver.observe(board);
   },
   resetDashboard() {
     localStorage.removeItem("nv-dash");

@@ -218,6 +218,7 @@ interface NoteValutApi {
   restoreDashboard(board: HTMLElement, layout: Record<string, DashPos>, except?: HTMLElement | null): void;
   dropTarget(board: HTMLElement, dragged: HTMLElement, layout: Record<string, DashPos>): HTMLElement | null;
   bindDashboard(board: HTMLElement): void;
+  watchDashboardSize(board: HTMLElement): void;
   watchTheme(): void;
   autosize(el: HTMLTextAreaElement | HTMLElement | null): void;
   landInit(): void;
@@ -265,6 +266,9 @@ interface Window {
   __nvPrefs?: () => void;
   __nvSideTips?: boolean;
   __nvDashResize?: boolean;
+  __nvDashObserver?: ResizeObserver;
+  __nvDashBoard?: HTMLElement;
+  __nvDashWidth?: number;
   __nvThemeWatch?: boolean;
   __nvFilePage?: DotNetRef;
 }
