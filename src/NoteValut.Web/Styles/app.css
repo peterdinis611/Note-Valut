@@ -1167,6 +1167,7 @@ a.nv-theme-pick { text-decoration: none; }
 
 .nv-board-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
@@ -1192,7 +1193,9 @@ a.nv-theme-pick { text-decoration: none; }
 
 .nv-board-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
+  justify-content: flex-end;
   gap: 14px;
 }
 
@@ -2128,8 +2131,11 @@ body.nv-dash-drag .nv-widget-grip {
 
 .nv-board.is-stacked .nv-widget-grip,
 .nv-board.is-stacked .nv-widget-resize { display: none; }
-.nv-home:has(.nv-board.is-stacked) .nv-board-bar p { display: none; }
 .nv-home:has(.nv-board.is-stacked) .nv-board-bar { margin-bottom: 12px; }
+.nv-home:has(.nv-board.is-stacked) .nv-board-bar p {
+  font-size: 12px;
+  line-height: 1.4;
+}
 
 .nv-board.is-stacked .nv-widget { margin-top: 28px; }
 .nv-board.is-stacked .nv-widget-bar { cursor: default; }
@@ -8836,10 +8842,260 @@ html.dark body:has(.nv-auth) .nv-jump:hover {
 
 .nv-board-add:hover { color: #ff6600; }
 
+.nv-board-count {
+  color: var(--faint);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.nv-board-empty {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 0 0 18px;
+  padding: 28px 24px;
+  border: 1px dashed color-mix(in srgb, var(--text) 22%, var(--line));
+  border-radius: 18px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--bg) 88%, #efe4d2), var(--bg));
+}
+
+.nv-board-empty h2 {
+  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.nv-board-empty p {
+  margin: 0 0 8px;
+  color: var(--mute);
+}
+
 .nv-dash-catalog {
   display: grid;
   gap: 10px;
   margin: 0 0 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, #f3e6d4), var(--bg) 28%);
+  box-shadow: var(--shadow-float);
+}
+
+.nv-dash-catalog:focus {
+  outline: none;
+}
+
+.nv-dash-catalog-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nv-dash-catalog-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nv-dash-catalog-search input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.nv-dash-catalog-group {
+  margin: 8px 0 0;
+  color: var(--faint);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.nv-dash-catalog-empty {
+  margin: 4px 0 0;
+  color: var(--mute);
+}
+
+.nv-dash-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.nv-dash-row.is-off {
+  border-style: dashed;
+}
+
+.nv-dash-row strong {
+  display: block;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.nv-dash-row p,
+.nv-widget-library-row small {
+  display: block;
+  margin: 2px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-dash-row-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 8%, var(--bg));
+  color: var(--text);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nv-widget-hide {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  opacity: 0.78;
+}
+
+.nv-widget:hover .nv-widget-hide,
+.nv-widget:focus-within .nv-widget-hide,
+.nv-widget-hide:focus-visible {
+  opacity: 1;
+}
+
+.nv-widget-hide:hover,
+.nv-widget-hide:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.nv-widget-hide svg { width: 15px; height: 15px; }
+
+.nv-widget-library {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 28px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--bg) 94%, #f4eadc);
+}
+
+.nv-widget-library-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nv-widget-library-head h2 {
+  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.nv-widget-library-head p:last-child {
+  margin: 4px 0 0;
+  color: var(--mute);
+}
+
+.nv-widget-library-list {
+  display: grid;
+  gap: 8px;
+}
+
+.nv-widget-library-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.nv-widget-library-row.is-on {
+  border-color: color-mix(in srgb, var(--text) 18%, var(--line));
+}
+
+.nv-widget-library-row strong {
+  display: block;
+  font-weight: 600;
+}
+
+.nv-widget-library-row .nv-hn-mark {
+  background: #ff6600;
+  color: #fff;
+}
+
+.nv-widget-library-row .nv-hn-mark,
+.nv-widget-library-row .nv-lob-mark,
+.nv-widget-library-row .nv-dev-mark,
+.nv-widget-library-row .nv-osv-mark,
+.nv-widget-library-row .nv-lorem-mark,
+.nv-widget-library-row .nv-picsum-mark,
+.nv-widget-library-row .nv-bbc-mark,
+.nv-widget-library-row .nv-weather-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .nv-dash-catalog-head,
+  .nv-widget-library-head {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .nv-dash-row,
+  .nv-widget-library-row {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+
+  .nv-dash-row .nv-btn,
+  .nv-dash-row .nv-ghost,
+  .nv-widget-library-row .nv-btn,
+  .nv-widget-library-row .nv-ghost {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
 }
 
 .nv-dash-offer {

@@ -27,7 +27,11 @@
     <div class="nv-board-bar">
         <p>@L["dash.hint"]</p>
         <div class="nv-board-actions">
-            <button type="button" class="nv-board-add" aria-expanded="@(pickerOpen ? "true" : "false")" @onclick="TogglePicker">@L["dash.addWidget"]</button>
+            @if (dashReady)
+            {
+                <span class="nv-board-count">@L.T("dash.visibleCount", VisibleCount)</span>
+            }
+            <button type="button" class="nv-board-add" aria-expanded="@(pickerOpen ? "true" : "false")" aria-controls="nv-dash-catalog" @onclick="TogglePicker">@L["dash.addWidget"]</button>
             <a href="/widgets">@L["widgets.manage"]</a>
             <button type="button" class="nv-board-reset" @onclick="ResetBoard">@L["dash.reset"]</button>
         </div>
@@ -35,41 +39,128 @@
 
     @if (pickerOpen)
     {
-        <div class="nv-dash-catalog" role="dialog" aria-label="@L["dash.addWidget"]">
-            @foreach (var app in WireApps)
+        <div id="nv-dash-catalog" class="nv-dash-catalog" role="dialog" aria-modal="false" aria-label="@L["dash.addWidget"]" tabindex="-1" @ref="catalogRef" @onkeydown="CatalogKey">
+            <div class="nv-dash-catalog-head">
+                <label class="nv-dash-catalog-search">
+                    <input type="search" value="@catalogQuery" @oninput="OnCatalogQuery" placeholder="@L["dash.catalogSearch"]" aria-label="@L["dash.catalogSearch"]" autocomplete="off" />
+                </label>
+                <button type="button" class="nv-ghost" @onclick="ClosePicker">@L["common.close"]</button>
+            </div>
+
+            @if (BuiltInMatches.Count > 0)
             {
-                var linked = IsLinked(app.Id);
-                var onDash = IsOnDash(app.Id);
-                <article class="nv-dash-offer @app.OfferClass @(dashReady && linked && onDash ? "is-on" : null) @(dashReady && !linked ? "is-off" : null)">
-                    <span class="nv-hn-mark @app.MarkClass">@app.Mark</span>
-                    <div>
-                        <strong>@L[app.NameKey]</strong>
-                        <p>@(!dashReady ? L["apps.pending"] : linked ? L[app.OfferKey] : L[app.OffKey])</p>
-                    </div>
-                    @if (!dashReady)
-                    {
-                        <span class="nv-dash-wait">—</span>
-                    }
-                    else if (!linked)
-                    {
-                        <a class="nv-btn" href="/settings?area=apps">@L["apps.connect"]</a>
-                    }
-                    else if (onDash)
-                    {
-                        <button type="button" class="nv-ghost" @onclick="() => RemoveWire(app.Id)">@L["apps.removeDash"]</button>
-                    }
-                    else
-                    {
-                        <button type="button" class="nv-btn" @onclick="() => AddWire(app.Id)">@L["apps.addDash"]</button>
-                    }
-                </article>
+                <p class="nv-dash-catalog-group">@L["dash.catalogBuiltIn"]</p>
+                @foreach (var slot in BuiltInMatches)
+                {
+                    var on = !IsBoardHidden(slot.Id);
+                    <article class="nv-dash-row @(on ? "is-on" : "is-off")">
+                        <span class="nv-dash-row-mark" aria-hidden="true">@slot.Mark</span>
+                        <div>
+                            <strong>@slot.Title</strong>
+                            <p>@slot.Lead</p>
+                        </div>
+                        @if (!dashReady)
+                        {
+                            <span class="nv-dash-wait">—</span>
+                        }
+                        else if (on)
+                        {
+                            <button type="button" class="nv-ghost" @onclick="() => HideBoardWidget(slot.Id)">@L["dash.hideWidget"]</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="nv-btn" @onclick="() => ShowBoardWidget(slot.Id)">@L["dash.showWidget"]</button>
+                        }
+                    </article>
+                }
+            }
+
+            @if (CustomMatches.Count > 0)
+            {
+                <p class="nv-dash-catalog-group">@L["dash.catalogCustom"]</p>
+                @foreach (var widget in CustomMatches)
+                {
+                    var slot = $"custom-{widget.Id}";
+                    var ready = widget.Enabled && widget.Compiled;
+                    var on = ready && !IsBoardHidden(slot);
+                    <article class="nv-dash-row @(on ? "is-on" : "is-off")">
+                        <span class="nv-dash-row-mark" aria-hidden="true">Cw</span>
+                        <div>
+                            <strong>@widget.Name</strong>
+                            <p>@CustomLead(widget)</p>
+                        </div>
+                        @if (!ready)
+                        {
+                            <a class="nv-btn" href="@($"/widgets/{widget.Id}")">@L["widgets.edit"]</a>
+                        }
+                        else if (!dashReady)
+                        {
+                            <span class="nv-dash-wait">—</span>
+                        }
+                        else if (on)
+                        {
+                            <button type="button" class="nv-ghost" @onclick="() => HideBoardWidget(slot)">@L["dash.hideWidget"]</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="nv-btn" @onclick="() => ShowBoardWidget(slot)">@L["dash.showWidget"]</button>
+                        }
+                    </article>
+                }
+            }
+
+            @if (AppMatches.Count > 0)
+            {
+                <p class="nv-dash-catalog-group">@L["dash.catalogApps"]</p>
+                @foreach (var app in AppMatches)
+                {
+                    var linked = IsLinked(app.Id);
+                    var onDash = IsOnDash(app.Id);
+                    <article class="nv-dash-offer @app.OfferClass @(dashReady && linked && onDash ? "is-on" : null) @(dashReady && !linked ? "is-off" : null)">
+                        <span class="nv-hn-mark @app.MarkClass">@app.Mark</span>
+                        <div>
+                            <strong>@L[app.NameKey]</strong>
+                            <p>@(!dashReady ? L["apps.pending"] : linked ? L[app.OfferKey] : L[app.OffKey])</p>
+                        </div>
+                        @if (!dashReady)
+                        {
+                            <span class="nv-dash-wait">—</span>
+                        }
+                        else if (!linked)
+                        {
+                            <a class="nv-btn" href="/settings?area=apps">@L["apps.connect"]</a>
+                        }
+                        else if (onDash)
+                        {
+                            <button type="button" class="nv-ghost" @onclick="() => RemoveWire(app.Id)">@L["apps.removeDash"]</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="nv-btn" @onclick="() => AddWire(app.Id)">@L["apps.addDash"]</button>
+                        }
+                    </article>
+                }
+            }
+
+            @if (dashReady && BuiltInMatches.Count == 0 && CustomMatches.Count == 0 && AppMatches.Count == 0)
+            {
+                <p class="nv-dash-catalog-empty">@L["dash.catalogEmpty"]</p>
             }
         </div>
     }
 
+    @if (dashReady && VisibleCount == 0)
+    {
+        <section class="nv-board-empty">
+            <h2>@L["dash.boardEmpty"]</h2>
+            <p>@L["dash.boardEmptyHelp"]</p>
+            <button type="button" class="nv-btn" @onclick="OpenPicker">@L["dash.addWidget"]</button>
+        </section>
+    }
+
     <div class="nv-board">
     <div class="nv-widget-slot" hidden></div>
-    @if (!Replaced("recent"))
+    @if (ShowSlot("recent") && !Replaced("recent"))
     {
     <section class="nv-home-block nv-widget" data-widget="recent">
         <div class="nv-home-head nv-widget-bar">
@@ -82,6 +173,9 @@
                 <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
             </button>
             <a href="/notes">@L["dash.allPages"]</a>
+            <button type="button" class="nv-widget-hide" @onclick='() => HideBoardWidget("recent")' aria-label="@L.T("dash.hide", L["dash.recent"])">
+                <Icon Name="x" />
+            </button>
         </div>
         <div class="nv-widget-body">
         @if (notes.Count == 0)
@@ -110,12 +204,12 @@
         <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.recent"])"></button>
     </section>
     }
-    else if (Replacement("recent") is { } recentWidget)
+    else if (ShowSlot("recent") && Replacement("recent") is { } recentWidget)
     {
-        <CustomDashWidget Widget="recentWidget" Slot="recent" />
+        <CustomDashWidget Widget="recentWidget" Slot="recent" OnHidden="HideBoardWidget" />
     }
 
-    @if (!Replaced("tasks"))
+    @if (ShowSlot("tasks") && !Replaced("tasks"))
     {
     <section class="nv-home-block nv-widget" data-widget="tasks">
         <div class="nv-home-head nv-widget-bar">
@@ -128,6 +222,9 @@
                 <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
             </button>
             <a href="/tasks">@L["dash.allTasks"]</a>
+            <button type="button" class="nv-widget-hide" @onclick='() => HideBoardWidget("tasks")' aria-label="@L.T("dash.hide", L["dash.tasks"])">
+                <Icon Name="x" />
+            </button>
         </div>
         <div class="nv-widget-body">
         @if (openTasks.Count == 0)
@@ -155,12 +252,12 @@
         <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.tasks"])"></button>
     </section>
     }
-    else if (Replacement("tasks") is { } tasksWidget)
+    else if (ShowSlot("tasks") && Replacement("tasks") is { } tasksWidget)
     {
-        <CustomDashWidget Widget="tasksWidget" Slot="tasks" />
+        <CustomDashWidget Widget="tasksWidget" Slot="tasks" OnHidden="HideBoardWidget" />
     }
 
-    @if (!Replaced("today"))
+    @if (ShowSlot("today") && !Replaced("today"))
     {
     <section class="nv-home-block nv-widget" data-widget="today">
             <div class="nv-home-head nv-widget-bar">
@@ -173,6 +270,9 @@
                     <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
                 </button>
                 <a href="/calendar">@L["nav.calendar"]</a>
+                <button type="button" class="nv-widget-hide" @onclick='() => HideBoardWidget("today")' aria-label="@L.T("dash.hide", L["dash.onToday"])">
+                    <Icon Name="x" />
+                </button>
             </div>
             <div class="nv-widget-body">
             @if (todayItems.Count == 0)
@@ -203,12 +303,12 @@
             <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.onToday"])"></button>
         </section>
     }
-    else if (Replacement("today") is { } todayWidget)
+    else if (ShowSlot("today") && Replacement("today") is { } todayWidget)
     {
-        <CustomDashWidget Widget="todayWidget" Slot="today" />
+        <CustomDashWidget Widget="todayWidget" Slot="today" OnHidden="HideBoardWidget" />
     }
 
-        @if (!Replaced("upcoming"))
+        @if (ShowSlot("upcoming") && !Replaced("upcoming"))
         {
         <section class="nv-home-block nv-widget" data-widget="upcoming">
             <div class="nv-home-head nv-widget-bar">
@@ -221,6 +321,9 @@
                     <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
                 </button>
                 <a href="/calendar">@L["dash.week"]</a>
+                <button type="button" class="nv-widget-hide" @onclick='() => HideBoardWidget("upcoming")' aria-label="@L.T("dash.hide", L["dash.coming"])">
+                    <Icon Name="x" />
+                </button>
             </div>
             <div class="nv-widget-body">
             @if (upcoming.Count == 0)
@@ -244,14 +347,14 @@
             <button type="button" class="nv-widget-resize nv-widget-resize-se" aria-label="@L.T("dash.resize", L["dash.coming"])"></button>
         </section>
         }
-        else if (Replacement("upcoming") is { } upcomingWidget)
+        else if (ShowSlot("upcoming") && Replacement("upcoming") is { } upcomingWidget)
         {
-            <CustomDashWidget Widget="upcomingWidget" Slot="upcoming" />
+            <CustomDashWidget Widget="upcomingWidget" Slot="upcoming" OnHidden="HideBoardWidget" />
         }
 
-        @foreach (var widget in customWidgets.Where(w => w.Enabled && w.Compiled && string.IsNullOrEmpty(w.Replaces)))
+        @foreach (var widget in customWidgets.Where(w => w.Enabled && w.Compiled && string.IsNullOrEmpty(w.Replaces) && ShowSlot($"custom-{w.Id}")))
         {
-            <CustomDashWidget Widget="widget" Slot="@($"custom-{widget.Id}")" />
+            <CustomDashWidget Widget="widget" Slot="@($"custom-{widget.Id}")" OnHidden="HideBoardWidget" />
         }
 
         @if (IsLinked("hn") && IsOnDash("hn"))
@@ -310,8 +413,12 @@
     private bool settled;
     private bool pickerOpen;
     private bool dashReady;
+    private bool focusCatalog;
+    private string catalogQuery = "";
+    private ElementReference catalogRef;
     private readonly Dictionary<string, bool> linkedApps = new(StringComparer.Ordinal);
     private readonly Dictionary<string, bool> dashApps = new(StringComparer.Ordinal);
+    private readonly HashSet<string> hiddenBoard = new(StringComparer.Ordinal);
     private Guid? leavingId;
     private string? popKey;
     private CancellationTokenSource? settleCts;
@@ -360,12 +467,7 @@
         {
             try
             {
-                foreach (var app in WireApps)
-                {
-                    var linked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", app.Id);
-                    linkedApps[app.Id] = linked;
-                    dashApps[app.Id] = linked && await JS.InvokeAsync<bool>("noteValut.hasDashWidget", app.Id);
-                }
+                await LoadDashFlags();
             }
             catch (JSDisconnectedException)
             {
@@ -376,6 +478,21 @@
 
             dashReady = true;
             await InvokeAsync(StateHasChanged);
+        }
+
+        if (focusCatalog && pickerOpen)
+        {
+            focusCatalog = false;
+            try
+            {
+                await catalogRef.FocusAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
         }
 
         try
@@ -404,13 +521,65 @@
     private async Task ResetBoard()
     {
         await JS.InvokeVoidAsync("noteValut.resetDashboard");
+        await LoadDashFlags();
     }
 
-    private void TogglePicker() => pickerOpen = !pickerOpen;
+    private void TogglePicker()
+    {
+        pickerOpen = !pickerOpen;
+        focusCatalog = pickerOpen;
+        if (!pickerOpen)
+        {
+            catalogQuery = "";
+        }
+    }
+
+    private void OpenPicker()
+    {
+        pickerOpen = true;
+        focusCatalog = true;
+    }
+
+    private void ClosePicker()
+    {
+        pickerOpen = false;
+        catalogQuery = "";
+    }
+
+    private void CatalogKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            ClosePicker();
+        }
+    }
+
+    private void OnCatalogQuery(ChangeEventArgs args) => catalogQuery = args.Value?.ToString() ?? "";
 
     private bool IsLinked(string id) => linkedApps.GetValueOrDefault(id);
 
     private bool IsOnDash(string id) => dashApps.GetValueOrDefault(id);
+
+    private bool IsBoardHidden(string id) => dashReady && hiddenBoard.Contains(id);
+
+    private bool ShowSlot(string id) => !IsBoardHidden(id);
+
+    private async Task LoadDashFlags()
+    {
+        hiddenBoard.Clear();
+        var hidden = await JS.InvokeAsync<string[]>("noteValut.readDashHidden");
+        foreach (var id in hidden)
+        {
+            hiddenBoard.Add(id);
+        }
+
+        foreach (var app in WireApps)
+        {
+            var linked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", app.Id);
+            linkedApps[app.Id] = linked;
+            dashApps[app.Id] = linked && !hiddenBoard.Contains(app.Id);
+        }
+    }
 
     private async Task AddWire(string id)
     {
@@ -419,16 +588,91 @@
             return;
         }
 
-        await JS.InvokeVoidAsync("noteValut.setDashWidget", id, true);
-        dashApps[id] = true;
+        await ShowBoardWidget(id);
         pickerOpen = false;
     }
 
-    private async Task RemoveWire(string id)
+    private async Task RemoveWire(string id) => await HideBoardWidget(id);
+
+    private async Task HideBoardWidget(string id)
     {
         await JS.InvokeVoidAsync("noteValut.setDashWidget", id, false);
-        dashApps[id] = false;
+        hiddenBoard.Add(id);
+        if (dashApps.ContainsKey(id))
+        {
+            dashApps[id] = false;
+        }
     }
+
+    private async Task ShowBoardWidget(string id)
+    {
+        await JS.InvokeVoidAsync("noteValut.setDashWidget", id, true);
+        hiddenBoard.Remove(id);
+        if (dashApps.ContainsKey(id))
+        {
+            dashApps[id] = IsLinked(id);
+        }
+    }
+
+    private IReadOnlyList<BoardSlot> BuiltInMatches =>
+        BuiltInSlots.Where(slot => Matches(slot.Title, slot.Lead)).ToList();
+
+    private IReadOnlyList<CustomWidgetDto> CustomMatches =>
+        customWidgets.Where(w => string.IsNullOrEmpty(w.Replaces) && Matches(w.Name, CustomLead(w))).ToList();
+
+    private IReadOnlyList<WireApp> AppMatches =>
+        WireApps.Where(app => Matches(L[app.NameKey], L[app.OfferKey])).ToList();
+
+    private IReadOnlyList<BoardSlot> BuiltInSlots =>
+    [
+        Slot("recent", "Pg", L["dash.recent"], L["dash.allPages"]),
+        Slot("tasks", "Tk", L["dash.tasks"], L["dash.allTasks"]),
+        Slot("today", "Td", L["dash.onToday"], L["nav.calendar"]),
+        Slot("upcoming", "Up", L["dash.coming"], L["dash.week"])
+    ];
+
+    private BoardSlot Slot(string id, string mark, string fallback, string lead)
+    {
+        var replacement = Replacement(id);
+        return new(id, mark, replacement?.Name ?? fallback, replacement is null ? lead : L.T("widgets.replaces", fallback));
+    }
+
+    private bool Matches(string title, string lead)
+    {
+        var query = catalogQuery.Trim();
+        if (query.Length == 0)
+        {
+            return true;
+        }
+
+        return title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || lead.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+    }
+
+    private string CustomLead(CustomWidgetDto widget)
+    {
+        if (!widget.Compiled) return L["widgets.needsCompile"];
+        if (!widget.Enabled) return L["widgets.hidden"];
+        return IsBoardHidden($"custom-{widget.Id}") ? L["widgets.offDashboard"] : L["widgets.onDashboard"];
+    }
+
+    private int VisibleCount
+    {
+        get
+        {
+            var count = 0;
+            foreach (var slot in new[] { "recent", "tasks", "today", "upcoming" })
+            {
+                if (!IsBoardHidden(slot)) count++;
+            }
+
+            count += customWidgets.Count(w => w.Enabled && w.Compiled && string.IsNullOrEmpty(w.Replaces) && !IsBoardHidden($"custom-{w.Id}"));
+            count += WireApps.Count(app => IsLinked(app.Id) && IsOnDash(app.Id));
+            return count;
+        }
+    }
+
+    private sealed record BoardSlot(string Id, string Mark, string Title, string Lead);
 
     private sealed record WireApp(string Id, string Mark, string MarkClass, string OfferClass, string NameKey, string OfferKey, string OffKey);
 

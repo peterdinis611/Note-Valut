@@ -542,6 +542,8 @@ const noteValut: NoteValutApi = {
   },
   resetDashboard() {
     localStorage.removeItem("nv-dash");
+    localStorage.removeItem("nv-dash-hidden");
+    this.syncDashWidgets();
     const board = document.querySelector(".nv-board") as HTMLElement | null;
     if (board) this.layoutDashboard(board);
   },

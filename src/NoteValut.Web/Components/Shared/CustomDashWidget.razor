@@ -9,6 +9,9 @@
             <span class="nv-widget-max-close"><Icon Name="minimize" /></span>
         </button>
         <a href="@($"/widgets/{Widget.Id}")">@L["widgets.edit"]</a>
+        <button type="button" class="nv-widget-hide" @onclick="Hide" aria-label="@L.T("dash.hide", Widget.Name)">
+            <Icon Name="x" />
+        </button>
     </div>
     <div class="nv-widget-body">
         <iframe class="nv-widget-frame"
@@ -25,4 +28,7 @@
 @code {
     [Parameter, EditorRequired] public CustomWidgetDto Widget { get; set; } = default!;
     [Parameter, EditorRequired] public string Slot { get; set; } = "";
+    [Parameter] public EventCallback<string> OnHidden { get; set; }
+
+    private Task Hide() => OnHidden.InvokeAsync(Slot);
 }
