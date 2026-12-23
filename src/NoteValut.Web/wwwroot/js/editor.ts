@@ -1,5 +1,6 @@
-import { Editor, Mark, Node, mergeAttributes } from "@tiptap/core";
+import { Editor, Mark, Node as TiptapNode, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -129,7 +130,7 @@ function timeLabel() {
 
 type WikiPage = { id: string; title: string; icon?: string | null };
 
-const Callout = Node.create({
+const Callout = TiptapNode.create({
   name: "callout",
   group: "block",
   content: "block+",
@@ -151,7 +152,7 @@ const Callout = Node.create({
   }
 });
 
-const ToggleTitle = Node.create({
+const ToggleTitle = TiptapNode.create({
   name: "toggleTitle",
   content: "inline*",
   defining: true,
@@ -163,7 +164,7 @@ const ToggleTitle = Node.create({
   }
 });
 
-const ToggleBody = Node.create({
+const ToggleBody = TiptapNode.create({
   name: "toggleBody",
   content: "block+",
   defining: true,
@@ -175,7 +176,7 @@ const ToggleBody = Node.create({
   }
 });
 
-const Toggle = Node.create({
+const Toggle = TiptapNode.create({
   name: "toggle",
   group: "block",
   content: "toggleTitle toggleBody",
@@ -274,6 +275,7 @@ const state: {
   timer: number;
   saveSeq: number;
   slash: HTMLElement | null;
+  wiki: HTMLElement | null;
   bubble: HTMLElement | null;
   toolbar: Element | null;
   tableBar: HTMLElement | null;
@@ -292,7 +294,7 @@ const state: {
   timer: 0,
   saveSeq: 0,
   slash: null,
-  wiki: null as HTMLElement | null,
+  wiki: null,
   bubble: null,
   toolbar: null,
   tableBar: null,
@@ -1248,6 +1250,30 @@ function bindSurface(root: Element, host: Element) {
   root.querySelector(".nv-editor-sheet")?.addEventListener("mousemove", onHostMove, { signal: state.chromeAbort.signal });
   root.querySelector(".nv-editor-sheet")?.addEventListener("mouseleave", hideHandle, { signal: state.chromeAbort.signal });
   host.addEventListener("click", (event) => {
+    const wiki = (event.target as Element | null)?.closest?.('a[data-type="wiki"]');
+    if (wiki instanceof HTMLAnchorElement && wiki.getAttribute("href")) {
+      event.preventDefault();
+      window.location.assign(wiki.href);
+      return;
+    }
+    const title = (event.target as Element | null)?.closest?.('[data-type="toggle-title"], summary');
+    const toggle = title?.closest('[data-type="toggle"]');
+    if (toggle instanceof HTMLElement && state.editor) {
+      const view = state.editor.view;
+      const pos = view.posAtDOM(title as Node, 0);
+      const $pos = view.state.doc.resolve(pos);
+      for (let depth = $pos.depth; depth > 0; depth--) {
+        const node = $pos.node(depth);
+        if (node.type.name !== "toggle") continue;
+        const nodePos = $pos.before(depth);
+        state.editor.commands.command(({ tr }) => {
+          tr.setNodeMarkup(nodePos, undefined, { ...node.attrs, open: node.attrs.open === false });
+          return true;
+        });
+        break;
+      }
+      return;
+    }
     const image = (event.target as Element | null)?.closest?.("img");
     if (!(image instanceof HTMLImageElement) || !image.src) return;
     event.preventDefault();
@@ -1266,6 +1292,7 @@ function syncEditor() {
   bindSurface(root, host);
   applyFormat();
   queueToolbar();
+  paintToc();
   return true;
 }
 
@@ -1286,9 +1313,19 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
-        link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
+        link: false,
         codeBlock: false
       }),
+      Link.extend({
+        parseHTML() {
+          return [{ tag: 'a[href]:not([data-type="wiki"])' }];
+        }
+      }).configure({ openOnClick: false, autolink: true, defaultProtocol: "https" }),
+      WikiLink,
+      Callout,
+      ToggleTitle,
+      ToggleBody,
+      Toggle,
       CodeBlockLowlight.configure({
         lowlight,
         enableTabIndentation: true,
@@ -1322,6 +1359,8 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
     },
     onUpdate: () => {
       showSlash();
+      closeWikiTyped();
+      paintToc();
       queueToolbar();
       notify();
     },
@@ -1340,6 +1379,7 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
 
   applyFormat();
   renderToolbar();
+  paintToc();
 }
 
 function onSheetPointer(event: Event) {
@@ -1357,6 +1397,28 @@ function onKey(event: Event) {
     hideCodeMenu();
     hideSlash();
     return;
+  }
+
+  if (state.wiki) {
+    const buttons = [...state.wiki.querySelectorAll("button")];
+    const current = buttons.findIndex((button) => button.classList.contains("on"));
+    if (keyEvent.key === "ArrowDown" && buttons.length) {
+      keyEvent.preventDefault();
+      buttons[current]?.classList.remove("on");
+      buttons[(current + 1) % buttons.length]?.classList.add("on");
+      return;
+    }
+    if (keyEvent.key === "ArrowUp" && buttons.length) {
+      keyEvent.preventDefault();
+      buttons[current]?.classList.remove("on");
+      buttons[(current - 1 + buttons.length) % buttons.length]?.classList.add("on");
+      return;
+    }
+    if (keyEvent.key === "Enter" && buttons.length) {
+      keyEvent.preventDefault();
+      buttons[Math.max(current, 0)]?.dispatchEvent(new Event("mousedown"));
+      return;
+    }
   }
 
   if (!state.slash && (keyEvent.key === " " || keyEvent.key === "Tab" || keyEvent.key === "Enter") && !keyEvent.shiftKey && !keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey) {
@@ -1394,6 +1456,7 @@ function setEditorContent(html: string) {
   if (state.editor.getHTML() === next) return;
   state.editor.commands.setContent(next, { emitUpdate: false });
   renderToolbar();
+  paintToc();
 }
 
 function unmountEditor() {

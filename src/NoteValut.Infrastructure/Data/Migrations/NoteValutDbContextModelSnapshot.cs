@@ -406,6 +406,74 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.ToTable("CustomWidgets");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.DatabaseProperty", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DatabaseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Options")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DatabaseId", "SortOrder");
+
+                    b.ToTable("DatabaseProperties");
+                });
+
+            modelBuilder.Entity("NoteValut.Domain.Entities.DatabaseRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DatabaseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ValuesJson")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DatabaseId", "SortOrder");
+
+                    b.ToTable("DatabaseRows");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.Diagram", b =>
                 {
                     b.Property<Guid>("Id")
@@ -681,6 +749,10 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Cover")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -688,6 +760,10 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("FolderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(8)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("ParentId")
@@ -810,6 +886,78 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.HasIndex("UserId", "NoteId");
 
                     b.ToTable("NoteFiles");
+                });
+
+            modelBuilder.Entity("NoteValut.Domain.Entities.NoteLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TargetId");
+
+                    b.HasIndex("SourceId", "TargetId")
+                        .IsUnique();
+
+                    b.ToTable("NoteLinks");
+                });
+
+            modelBuilder.Entity("NoteValut.Domain.Entities.NoteRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("NoteId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NoteId", "CreatedAt");
+
+                    b.ToTable("NoteRevisions");
                 });
 
             modelBuilder.Entity("NoteValut.Domain.Entities.NoteTag", b =>
@@ -1166,6 +1314,42 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.ToTable("TripStops");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.VaultDatabase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("View")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "DeletedAt");
+
+                    b.ToTable("Databases");
+                });
+
             modelBuilder.Entity("NoteValut.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -1398,6 +1582,28 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Navigation("Task");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.DatabaseProperty", b =>
+                {
+                    b.HasOne("NoteValut.Domain.Entities.VaultDatabase", "Database")
+                        .WithMany("Properties")
+                        .HasForeignKey("DatabaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Database");
+                });
+
+            modelBuilder.Entity("NoteValut.Domain.Entities.DatabaseRow", b =>
+                {
+                    b.HasOne("NoteValut.Domain.Entities.VaultDatabase", "Database")
+                        .WithMany("Rows")
+                        .HasForeignKey("DatabaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Database");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.EventTag", b =>
                 {
                     b.HasOne("NoteValut.Domain.Entities.CalendarEvent", "Event")
@@ -1469,6 +1675,36 @@ namespace NoteValut.Infrastructure.Data.Migrations
                 {
                     b.HasOne("NoteValut.Domain.Entities.Note", "Note")
                         .WithMany("Files")
+                        .HasForeignKey("NoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Note");
+                });
+
+            modelBuilder.Entity("NoteValut.Domain.Entities.NoteLink", b =>
+                {
+                    b.HasOne("NoteValut.Domain.Entities.Note", "Source")
+                        .WithMany("OutgoingLinks")
+                        .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NoteValut.Domain.Entities.Note", "Target")
+                        .WithMany("IncomingLinks")
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Source");
+
+                    b.Navigation("Target");
+                });
+
+            modelBuilder.Entity("NoteValut.Domain.Entities.NoteRevision", b =>
+                {
+                    b.HasOne("NoteValut.Domain.Entities.Note", "Note")
+                        .WithMany("Revisions")
                         .HasForeignKey("NoteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1604,7 +1840,13 @@ namespace NoteValut.Infrastructure.Data.Migrations
 
                     b.Navigation("Files");
 
+                    b.Navigation("IncomingLinks");
+
                     b.Navigation("NoteTags");
+
+                    b.Navigation("OutgoingLinks");
+
+                    b.Navigation("Revisions");
                 });
 
             modelBuilder.Entity("NoteValut.Domain.Entities.PlannerTask", b =>
@@ -1628,6 +1870,13 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Navigation("PackItems");
 
                     b.Navigation("Stops");
+                });
+
+            modelBuilder.Entity("NoteValut.Domain.Entities.VaultDatabase", b =>
+                {
+                    b.Navigation("Properties");
+
+                    b.Navigation("Rows");
                 });
 #pragma warning restore 612, 618
         }

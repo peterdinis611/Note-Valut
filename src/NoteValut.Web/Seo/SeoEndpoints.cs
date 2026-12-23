@@ -20,6 +20,7 @@ public static class SeoEndpoints
                 .AppendLine("Disallow: /calendar")
                 .AppendLine("Disallow: /events")
                 .AppendLine("Disallow: /trips")
+                .AppendLine("Disallow: /databases")
                 .AppendLine("Disallow: /trash")
                 .AppendLine("Disallow: /templates")
                 .AppendLine("Disallow: /diagrams")

@@ -34,7 +34,7 @@ public static class DatabaseRules
 
         if (value.Length > PlannerRules.NoteIconMax || value.Contains('<') || value.Contains('>'))
         {
-            throw new ValidationException("That page icon is not valid.");
+            throw new NoteValut.Application.Common.ValidationException("That page icon is not valid.");
         }
 
         return value;
@@ -50,7 +50,7 @@ public static class DatabaseRules
 
         if (!Covers.Contains(value))
         {
-            throw new ValidationException("Choose a cover for this page.");
+            throw new NoteValut.Application.Common.ValidationException("Choose a cover for this page.");
         }
 
         return value;

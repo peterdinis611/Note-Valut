@@ -1,0 +1,356 @@
+@page "/databases/{Id:guid}"
+@attribute [Authorize]
+@inject IDatabaseService DatabasesApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(item?.Title ?? L["db.title"]) · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-base">
+    @if (loading)
+    {
+        <PageReload Label="@L["db.loading"]" />
+    }
+    else if (item is null)
+    {
+        <EmptySheet Missing="true"
+                    Icon="database"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["db.goneTitle"]"
+                    Lead="@L["db.gone"]">
+            <Actions>
+                <a class="nv-btn" href="/databases">@L["db.back"]</a>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <header class="nv-base-hero">
+            <a class="nv-editor-back" href="/databases"><Icon Name="chevron-left" /> @L["nav.databases"]</a>
+            <input class="nv-doc-title" maxlength="200" value="@title" @oninput="OnTitle" @onblur="SaveMeta" />
+            <div class="nv-base-views" role="tablist" aria-label="@L["db.views"]">
+                <button type="button" class="@(view == "table" ? "on" : null)" @onclick='() => SetView("table")'><Icon Name="table" /> @L["db.viewTable"]</button>
+                <button type="button" class="@(view == "board" ? "on" : null)" @onclick='() => SetView("board")'><Icon Name="layout-grid" /> @L["db.viewBoard"]</button>
+                <button type="button" class="@(view == "gallery" ? "on" : null)" @onclick='() => SetView("gallery")'><Icon Name="images" /> @L["db.viewGallery"]</button>
+                <button type="button" class="@(view == "calendar" ? "on" : null)" @onclick='() => SetView("calendar")'><Icon Name="calendar-days" /> @L["db.viewCalendar"]</button>
+            </div>
+        </header>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+
+        <div class="nv-base-tools">
+            <form class="nv-base-add" @onsubmit="AddRow" @onsubmit:preventDefault="true">
+                <input class="nv-input" maxlength="200" placeholder="@L["db.rowPlaceholder"]" @bind="rowTitle" @bind:event="oninput" />
+                <button type="submit" class="nv-btn">@L["db.addRow"]</button>
+            </form>
+            <form class="nv-base-prop" @onsubmit="AddProperty" @onsubmit:preventDefault="true">
+                <input class="nv-input" maxlength="40" placeholder="@L["db.propPlaceholder"]" @bind="propName" @bind:event="oninput" />
+                <select class="nv-select" @bind="propKind">
+                    <option value="text">@L["db.kindText"]</option>
+                    <option value="number">@L["db.kindNumber"]</option>
+                    <option value="select">@L["db.kindSelect"]</option>
+                    <option value="date">@L["db.kindDate"]</option>
+                    <option value="checkbox">@L["db.kindCheck"]</option>
+                </select>
+                <button type="submit" class="nv-ghost">@L["db.addProp"]</button>
+            </form>
+        </div>
+
+        @if (view == "table")
+        {
+            <div class="nv-base-table-wrap">
+                <table class="nv-base-table">
+                    <thead>
+                        <tr>
+                            <th>@L["db.name"]</th>
+                            @foreach (var property in item.Properties)
+                            {
+                                <th>
+                                    <span>@property.Name</span>
+                                    <button type="button" @onclick="() => RemoveProperty(property.Id)" aria-label="@L.T("db.removeProp", property.Name)">×</button>
+                                </th>
+                            }
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in item.Rows)
+                        {
+                            <tr @key="row.Id">
+                                <td><input class="nv-input" value="@row.Title" @onchange="e => RenameRow(row, e)" /></td>
+                                @foreach (var property in item.Properties)
+                                {
+                                    <td>@Cell(row, property)</td>
+                                }
+                                <td><button type="button" class="nv-ghost" @onclick="() => RemoveRow(row.Id)">@L["common.delete"]</button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else if (view == "board")
+        {
+            <div class="nv-base-board">
+                @foreach (var column in BoardColumns)
+                {
+                    <section>
+                        <header>
+                            <strong>@StatusLabel(column)</strong>
+                            <small>@RowsIn(column).Count</small>
+                        </header>
+                        @foreach (var row in RowsIn(column))
+                        {
+                            <article>
+                                <strong>@row.Title</strong>
+                                <small>@DateValue(row)</small>
+                            </article>
+                        }
+                    </section>
+                }
+            </div>
+        }
+        else if (view == "gallery")
+        {
+            <div class="nv-base-gallery">
+                @foreach (var row in item.Rows)
+                {
+                    <article @key="row.Id">
+                        <p class="nv-kicker">@StatusValue(row)</p>
+                        <strong>@row.Title</strong>
+                        <small>@DateValue(row)</small>
+                    </article>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="nv-base-cal">
+                @foreach (var group in CalendarGroups)
+                {
+                    <section>
+                        <header>@group.Key</header>
+                        @foreach (var row in group)
+                        {
+                            <p>@row.Title</p>
+                        }
+                    </section>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private DatabaseDto? item;
+    private bool loading = true;
+    private string title = "";
+    private string view = "table";
+    private string rowTitle = "";
+    private string propName = "";
+    private string propKind = "text";
+    private string? error;
+
+    private DatabasePropertyDto? StatusProp => item?.Properties.FirstOrDefault(property => property.Kind == "select");
+    private DatabasePropertyDto? DateProp => item?.Properties.FirstOrDefault(property => property.Kind == "date");
+
+    private IReadOnlyList<string> BoardColumns
+    {
+        get
+        {
+            var options = StatusProp?.Options?.ToList() ?? [];
+            if (options.Count == 0) options.Add("");
+            if (!options.Contains("")) options.Add("");
+            return options;
+        }
+    }
+
+    private IEnumerable<IGrouping<string, DatabaseRowDto>> CalendarGroups =>
+        (item?.Rows ?? [])
+            .GroupBy(row => string.IsNullOrWhiteSpace(DateValue(row)) ? L["db.noDate"] : DateValue(row))
+            .OrderBy(group => group.Key);
+
+    protected override async Task OnParametersSetAsync() => await Load();
+
+    private async Task Load()
+    {
+        loading = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            item = await DatabasesApi.GetAsync(userId, Id);
+            if (item is not null)
+            {
+                title = item.Title;
+                view = item.View;
+            }
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            item = null;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void OnTitle(ChangeEventArgs e) => title = e.Value?.ToString() ?? "";
+
+    private async Task SaveMeta()
+    {
+        if (item is null) return;
+        await Mutate(userId => DatabasesApi.SaveAsync(userId, Id, new SaveDatabaseRequest(title, view)));
+    }
+
+    private async Task SetView(string next)
+    {
+        view = next;
+        await SaveMeta();
+    }
+
+    private async Task AddRow()
+    {
+        if (string.IsNullOrWhiteSpace(rowTitle))
+        {
+            error = L["db.needRow"];
+            return;
+        }
+
+        var values = new Dictionary<string, string>();
+        if (StatusProp is not null && StatusProp.Options.Count > 0)
+        {
+            values[StatusProp.Name] = StatusProp.Options[0];
+        }
+
+        await Mutate(userId => DatabasesApi.AddRowAsync(userId, Id, new SaveDatabaseRowRequest(rowTitle.Trim(), values)));
+        rowTitle = "";
+    }
+
+    private async Task AddProperty()
+    {
+        if (string.IsNullOrWhiteSpace(propName))
+        {
+            error = L["db.needProp"];
+            return;
+        }
+
+        IReadOnlyList<string>? options = propKind == "select" ? ["A", "B", "C"] : null;
+        await Mutate(userId => DatabasesApi.AddPropertyAsync(userId, Id, new SaveDatabasePropertyRequest(propName.Trim(), propKind, options)));
+        propName = "";
+    }
+
+    private Task RemoveProperty(Guid propertyId) =>
+        Mutate(userId => DatabasesApi.RemovePropertyAsync(userId, Id, propertyId));
+
+    private Task RemoveRow(Guid rowId) =>
+        Mutate(userId => DatabasesApi.DeleteRowAsync(userId, Id, rowId));
+
+    private async Task RenameRow(DatabaseRowDto row, ChangeEventArgs e)
+    {
+        var next = e.Value?.ToString()?.Trim() ?? "";
+        if (next.Length == 0) return;
+        await Mutate(userId => DatabasesApi.SaveRowAsync(userId, Id, row.Id, new SaveDatabaseRowRequest(next, row.Values)));
+    }
+
+    private async Task SetValue(DatabaseRowDto row, string name, string? value)
+    {
+        var values = new Dictionary<string, string>(row.Values, StringComparer.OrdinalIgnoreCase)
+        {
+            [name] = value ?? ""
+        };
+        await Mutate(userId => DatabasesApi.SaveRowAsync(userId, Id, row.Id, new SaveDatabaseRowRequest(row.Title, values)));
+    }
+
+    private async Task Mutate(Func<string, Task<DatabaseDto?>> action)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await action(userId);
+            if (updated is null)
+            {
+                item = null;
+                return;
+            }
+
+            item = updated;
+            title = updated.Title;
+            view = updated.View;
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private RenderFragment Cell(DatabaseRowDto row, DatabasePropertyDto property) => builder =>
+    {
+        var value = row.Values.TryGetValue(property.Name, out var stored) ? stored : "";
+        if (property.Kind == "select")
+        {
+            builder.OpenElement(0, "select");
+            builder.AddAttribute(1, "class", "nv-select");
+            builder.AddAttribute(2, "value", value);
+            builder.AddAttribute(3, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
+            builder.OpenElement(4, "option");
+            builder.AddAttribute(5, "value", "");
+            builder.CloseElement();
+            var seq = 6;
+            foreach (var option in property.Options)
+            {
+                builder.OpenElement(seq++, "option");
+                builder.AddAttribute(seq++, "value", option);
+                builder.AddContent(seq++, StatusLabel(option));
+                builder.CloseElement();
+            }
+            builder.CloseElement();
+            return;
+        }
+
+        if (property.Kind == "checkbox")
+        {
+            builder.OpenElement(0, "input");
+            builder.AddAttribute(1, "type", "checkbox");
+            builder.AddAttribute(2, "checked", value == "true");
+            builder.AddAttribute(3, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value is bool flag && flag || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase) ? "true" : "false")));
+            builder.CloseElement();
+            return;
+        }
+
+        builder.OpenElement(0, "input");
+        builder.AddAttribute(1, "class", "nv-input");
+        builder.AddAttribute(2, "type", property.Kind == "date" ? "date" : property.Kind == "number" ? "number" : "text");
+        builder.AddAttribute(3, "value", value);
+        builder.AddAttribute(4, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
+        builder.CloseElement();
+    };
+
+    private List<DatabaseRowDto> RowsIn(string column) =>
+        (item?.Rows ?? []).Where(row => string.Equals(StatusValue(row), column, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private string StatusValue(DatabaseRowDto row) =>
+        StatusProp is not null && row.Values.TryGetValue(StatusProp.Name, out var value) ? value : "";
+
+    private string DateValue(DatabaseRowDto row) =>
+        DateProp is not null && row.Values.TryGetValue(DateProp.Name, out var value) ? value : "";
+
+    private string StatusLabel(string value) => value switch
+    {
+        "Todo" => L["db.todo"],
+        "Doing" => L["db.doing"],
+        "Done" => L["db.done"],
+        "" => L["db.none"],
+        _ => value
+    };
+}

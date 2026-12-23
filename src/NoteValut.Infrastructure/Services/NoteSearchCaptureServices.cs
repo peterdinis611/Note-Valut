@@ -217,11 +217,14 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             notes = notes.Where(note => EF.Functions.Like(note.Title, "%" + term + "%"));
         }
 
-        return await notes
+        var found = await notes
+            .Select(note => new { note.Id, note.Title, note.Icon, note.UpdatedAt })
+            .ToListAsync(ct);
+        return found
             .OrderByDescending(note => note.UpdatedAt)
             .Take(8)
             .Select(note => new NoteLookupDto(note.Id, note.Title, note.Icon))
-            .ToListAsync(ct);
+            .ToList();
     }
 
     public async Task<IReadOnlyList<NoteBacklinkDto>> BacklinksAsync(string userId, Guid id, CancellationToken ct = default)
@@ -247,11 +250,12 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             return [];
         }
 
-        var revisions = await db.NoteRevisions.AsNoTracking()
+        var revisions = (await db.NoteRevisions.AsNoTracking()
             .Where(revision => revision.UserId == userId && revision.NoteId == id)
+            .ToListAsync(ct))
             .OrderByDescending(revision => revision.CreatedAt)
             .Take(PlannerRules.NoteRevisionMax)
-            .ToListAsync(ct);
+            .ToList();
         return revisions
             .Select(revision => new NoteRevisionDto(revision.Id, revision.Title, revision.CreatedAt, NoteHtml.Preview(revision.Content) ?? ""))
             .ToList();
@@ -519,11 +523,12 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
 
     private async Task<(string Html, IReadOnlyList<WikiHit> Hits)> RewriteWikiAsync(string userId, Guid noteId, string html, CancellationToken ct)
     {
-        var pages = await db.Notes.AsNoTracking()
+        var pages = (await db.Notes.AsNoTracking()
             .Where(note => note.UserId == userId)
+            .Select(note => new { note.Id, note.Title, note.UpdatedAt })
+            .ToListAsync(ct))
             .OrderByDescending(note => note.UpdatedAt)
-            .Select(note => new { note.Id, note.Title })
-            .ToListAsync(ct);
+            .ToList();
         var map = new Dictionary<string, (Guid Id, string Title)>(StringComparer.OrdinalIgnoreCase);
         foreach (var page in pages)
         {
@@ -540,10 +545,11 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             return;
         }
 
-        var latest = await db.NoteRevisions
+        var latest = (await db.NoteRevisions
             .Where(revision => revision.NoteId == note.Id)
+            .ToListAsync(ct))
             .OrderByDescending(revision => revision.CreatedAt)
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefault();
         if (latest is not null &&
             string.Equals(latest.Title, title, StringComparison.Ordinal) &&
             string.Equals(latest.Content, content, StringComparison.Ordinal))
@@ -559,11 +565,12 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             Content = content
         });
 
-        var extra = await db.NoteRevisions
+        var extra = (await db.NoteRevisions
             .Where(revision => revision.NoteId == note.Id)
+            .ToListAsync(ct))
             .OrderByDescending(revision => revision.CreatedAt)
             .Skip(PlannerRules.NoteRevisionMax - 1)
-            .ToListAsync(ct);
+            .ToList();
         if (extra.Count > 0)
         {
             db.NoteRevisions.RemoveRange(extra);

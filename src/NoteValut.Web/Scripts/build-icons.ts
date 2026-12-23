@@ -98,7 +98,16 @@ const names = [
   "pencil",
   "calculator",
   "layout-template",
-  "copy-plus"
+  "copy-plus",
+  "database",
+  "layout-grid",
+  "images",
+  "history",
+  "megaphone",
+  "chevrons-down-up",
+  "list-tree",
+  "smile",
+  "link-2"
 ];
 
 type LucideNode = [string, SVGProps?, LucideNode[]?];

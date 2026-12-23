@@ -72,7 +72,14 @@
                 <div class="nv-note-item @(row.Depth > 0 ? "is-child" : null)" style="--nv-depth:@row.Depth">
                     <a class="nv-note-row" href="@($"/notes/{row.Note.Id}")">
                         <span class="nv-note-mark" aria-hidden="true">
-                            <Icon Name="file-text" />
+                            @if (!string.IsNullOrWhiteSpace(row.Note.Icon))
+                            {
+                                <span class="nv-page-emoji">@row.Note.Icon</span>
+                            }
+                            else
+                            {
+                                <Icon Name="file-text" />
+                            }
                         </span>
                         <span class="nv-note-copy">
                             <strong>@row.Note.Title</strong>

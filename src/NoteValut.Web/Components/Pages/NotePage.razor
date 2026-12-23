@@ -71,6 +71,8 @@ else if (note is not null)
                             <div class="nv-editor-pop nv-editor-page-pop" data-editor-menu-panel hidden>
                                 <button type="button" @onclick="OpenShare"><Icon Name="link" /> @L["share.open"]</button>
                                 <button type="button" @onclick="TogglePin"><Icon Name="pin" /> @(note.Pinned ? L["notes.unpin"] : L["notes.pin"])</button>
+                                <button type="button" @onclick="OpenHistory"><Icon Name="history" /> @L["editor.history"]</button>
+                                <button type="button" @onclick="ToggleLook"><Icon Name="smile" /> @L["editor.look"]</button>
                                 <p>@L["ai.note"]</p>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("summarize")'><Icon Name="sparkles" /> @L["ai.summarize"]</button>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("rewrite")'><Icon Name="pencil" /> @L["ai.rewrite"]</button>
@@ -160,6 +162,8 @@ else if (note is not null)
                             <button type="button" data-cmd="codeblock"><Icon Name="square-code" /> @L["editor.codeBlock"]</button>
                             <button type="button" data-cmd="date"><Icon Name="calendar" /> @L["editor.date"]</button>
                             <button type="button" data-cmd="time"><Icon Name="clock" /> @L["editor.time"]</button>
+                            <button type="button" data-cmd="callout"><Icon Name="megaphone" /> @L["editor.callout"]</button>
+                            <button type="button" data-cmd="toggle"><Icon Name="chevrons-down-up" /> @L["editor.toggle"]</button>
                         </div>
                     </div>
                     <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
@@ -229,7 +233,48 @@ else if (note is not null)
         }
 
         <div class="nv-editor-sheet">
-            <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" value="@title" data-editor-title @oninput="OnTitle" @onblur="Save" />
+            @if (!string.IsNullOrWhiteSpace(note.Cover))
+            {
+                <div class="nv-page-cover" data-cover="@note.Cover" aria-hidden="true"></div>
+            }
+            <div class="nv-page-identity">
+                <button type="button" class="nv-page-icon" @onclick="ToggleLook" aria-label="@L["editor.look"]">
+                    @if (!string.IsNullOrWhiteSpace(note.Icon))
+                    {
+                        <span>@note.Icon</span>
+                    }
+                    else
+                    {
+                        <Icon Name="smile" />
+                    }
+                </button>
+                <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" value="@title" data-editor-title @oninput="OnTitle" @onblur="Save" />
+            </div>
+            @if (lookOpen)
+            {
+                <div class="nv-page-look" role="dialog" aria-label="@L["editor.look"]">
+                    <p>@L["editor.icon"]</p>
+                    <div class="nv-page-icons">
+                        @foreach (var mark in PageIcons)
+                        {
+                            <button type="button" class="@(note.Icon == mark ? "on" : null)" @onclick="() => SaveLook(mark, note.Cover)">@mark</button>
+                        }
+                        <button type="button" class="nv-ghost" @onclick="() => SaveLook(null, note.Cover)">@L["editor.iconNone"]</button>
+                    </div>
+                    <p>@L["editor.cover"]</p>
+                    <div class="nv-page-covers">
+                        @foreach (var cover in PageCovers)
+                        {
+                            <button type="button" class="@(note.Cover == cover ? "on" : null)" data-cover="@cover" @onclick="() => SaveLook(note.Icon, cover)" aria-label="@cover"></button>
+                        }
+                        <button type="button" class="nv-ghost" @onclick="() => SaveLook(note.Icon, null)">@L["editor.coverNone"]</button>
+                    </div>
+                </div>
+            }
+            <nav class="nv-page-toc" data-note-toc hidden>
+                <p><Icon Name="list-tree" /> @L["editor.toc"]</p>
+                <div data-note-toc-list></div>
+            </nav>
             @if (children.Count > 0)
             {
                 <div class="nv-page-nest">
@@ -241,7 +286,14 @@ else if (note is not null)
                         @foreach (var child in children)
                         {
                             <a href="@($"/notes/{child.Id}")">
-                                <Icon Name="file-text" />
+                                @if (!string.IsNullOrWhiteSpace(child.Icon))
+                                {
+                                    <span class="nv-page-emoji">@child.Icon</span>
+                                }
+                                else
+                                {
+                                    <Icon Name="file-text" />
+                                }
                                 <span>
                                     <strong>@child.Title</strong>
                                     <em>@(string.IsNullOrWhiteSpace(child.Preview) ? L["common.emptyPage"] : child.Preview)</em>
@@ -296,6 +348,21 @@ else if (note is not null)
             </div>
             <div data-editor-host></div>
             <p class="nv-editor-hint">@L["editor.hint"]</p>
+            @if (backlinks.Count > 0)
+            {
+                <section class="nv-backlinks" aria-label="@L["editor.backlinks"]">
+                    <p><Icon Name="link-2" /> @L["editor.backlinks"]</p>
+                    <div>
+                        @foreach (var link in backlinks)
+                        {
+                            <a href="@($"/notes/{link.Id}")">
+                                <span>@(string.IsNullOrWhiteSpace(link.Icon) ? "↗" : link.Icon)</span>
+                                <strong>@link.Title</strong>
+                            </a>
+                        }
+                    </div>
+                </section>
+            }
             <FileUploader Files="files"
                           Busy="attaching"
                           Compact="true"
@@ -328,6 +395,53 @@ else if (note is not null)
 
     <ConfirmDialog @ref="confirm" />
     <ShareDialog @ref="shareDialog" NoteId="Id" OnDownload="ExportPdf" OnSend="SendPdf" />
+    @if (historyOpen)
+    {
+        <div class="nv-history" role="dialog" aria-modal="true" aria-label="@L["editor.history"]">
+            <div class="nv-history-sheet">
+                <header>
+                    <div>
+                        <p class="nv-kicker">@L["editor.history"]</p>
+                        <strong>@L["editor.historyLead"]</strong>
+                    </div>
+                    <button type="button" class="nv-ghost" @onclick="() => historyOpen = false">@L["common.close"]</button>
+                </header>
+                @if (revisions.Count == 0)
+                {
+                    <p class="nv-history-empty">@L["editor.historyEmpty"]</p>
+                }
+                else
+                {
+                    <div class="nv-history-grid">
+                        <ol>
+                            @foreach (var revision in revisions)
+                            {
+                                <li>
+                                    <button type="button" class="@(historyPick?.Id == revision.Id ? "on" : null)" @onclick="() => PreviewRevision(revision.Id)">
+                                        <strong>@revision.Title</strong>
+                                        <small>@revision.CreatedAt.ToLocalTime().ToString("d. M. HH:mm", L.Culture)</small>
+                                        <span>@revision.Preview</span>
+                                    </button>
+                                </li>
+                            }
+                        </ol>
+                        <div class="nv-history-preview">
+                            @if (historyPick is null)
+                            {
+                                <p>@L["editor.historyPick"]</p>
+                            }
+                            else
+                            {
+                                <h2>@historyPick.Title</h2>
+                                <div class="nv-prose">@((MarkupString)historyPick.Content)</div>
+                                <button type="button" class="nv-btn" @onclick="RestoreRevision">@L["editor.historyRestore"]</button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
 }
 
 @code {
@@ -355,6 +469,13 @@ else if (note is not null)
     private List<NoteListItemDto> children = [];
     private List<NoteListItemDto> ancestors = [];
     private List<NoteFileDto> files = [];
+    private List<NoteBacklinkDto> backlinks = [];
+    private List<NoteRevisionDto> revisions = [];
+    private NoteRevisionDetailDto? historyPick;
+    private bool historyOpen;
+    private bool lookOpen;
+    private static readonly string[] PageIcons = ["📌", "🗺️", "🧭", "📓", "🔑", "🌿", "☕", "✈️"];
+    private static readonly string[] PageCovers = ["sand", "ink", "moss", "clay", "night"];
     private NoteFileDto? viewer;
     private bool viewerDirty;
     private bool exporting;
@@ -468,6 +589,7 @@ else if (note is not null)
             vaultPages = note is null ? [] : (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 80 })).ToList();
             children = note is null ? [] : (await NotesApi.ListAsync(userId, new NoteQuery { ParentId = Id, Limit = 80 })).OrderBy(n => n.Title).ToList();
             ancestors = note is null ? [] : await LoadAncestors(userId, note.ParentId);
+            backlinks = note is null ? [] : (await NotesApi.BacklinksAsync(userId, Id)).ToList();
             saveError = null;
         }
         catch (Exception ex)
@@ -575,6 +697,13 @@ else if (note is not null)
                     {
                         dirty = false;
                         savedLabel = L.T("editor.savedAt", DateTime.Now.ToString("HH:mm"));
+                        if (!string.Equals(saved.Content, contentSnapshot, StringComparison.Ordinal))
+                        {
+                            content = saved.Content;
+                            await JS.InvokeVoidAsync("noteValutEditor.setContent", content);
+                        }
+
+                        backlinks = (await NotesApi.BacklinksAsync(userId, Id)).ToList();
                     }
                 }
                 catch (Exception ex)
@@ -714,6 +843,106 @@ else if (note is not null)
         catch (Exception ex)
         {
             await UiToast.Error(JS, UiError.From(ex));
+        }
+    }
+
+    private void ToggleLook() => lookOpen = !lookOpen;
+
+    private async Task SaveLook(string? icon, string? cover)
+    {
+        if (note is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await NotesApi.SetAppearanceAsync(userId, Id, new SaveNoteAppearanceRequest(icon, cover));
+            if (updated is null)
+            {
+                saveError = L["editor.gone"];
+                await UiToast.Error(JS, saveError);
+                return;
+            }
+
+            note = updated;
+            lookOpen = false;
+            await Pulse.NotifyAsync();
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
+    }
+
+    private async Task OpenHistory()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            revisions = (await NotesApi.ListRevisionsAsync(userId, Id)).ToList();
+            historyPick = null;
+            historyOpen = true;
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
+    }
+
+    private async Task PreviewRevision(Guid revisionId)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            historyPick = await NotesApi.GetRevisionAsync(userId, Id, revisionId);
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
+    }
+
+    private async Task RestoreRevision()
+    {
+        if (historyPick is null || confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(L["editor.historyRestoreTitle"], L["editor.historyRestoreBody"], null, L["editor.historyRestore"]);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var restored = await NotesApi.RestoreRevisionAsync(userId, Id, historyPick.Id);
+            if (restored is null)
+            {
+                saveError = L["editor.gone"];
+                await UiToast.Error(JS, saveError);
+                return;
+            }
+
+            note = restored;
+            title = restored.Title;
+            content = restored.Content;
+            historyOpen = false;
+            await JS.InvokeVoidAsync("noteValutEditor.setContent", content);
+            await UiToast.Success(JS, L["editor.historyRestored"]);
+            await Pulse.NotifyAsync();
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
         }
     }
 

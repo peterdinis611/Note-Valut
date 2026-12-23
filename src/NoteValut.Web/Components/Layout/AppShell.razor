@@ -81,7 +81,14 @@
                     @foreach (var note in pinned)
                     {
                         <NavLink href="@($"/notes/{note.Id}")" class="@RecentClass(note)" ActiveClass="active" @onclick="CloseNav" title="@RecentTitle(note)">
-                            <Icon Name="pin" Class="nv-ico" />
+                            @if (!string.IsNullOrWhiteSpace(note.Icon))
+                            {
+                                <span class="nv-page-emoji nv-ico">@note.Icon</span>
+                            }
+                            else
+                            {
+                                <Icon Name="pin" Class="nv-ico" />
+                            }
                             <span class="nv-page-copy">
                                 <span class="nv-label">@note.Title</span>
                                 @if (!string.IsNullOrWhiteSpace(note.ParentTitle))
@@ -112,7 +119,14 @@
                     @foreach (var note in recent)
                     {
                         <NavLink href="@($"/notes/{note.Id}")" class="@RecentClass(note)" ActiveClass="active" @onclick="CloseNav" title="@RecentTitle(note)">
-                            <Icon Name="file-text" Class="nv-ico" />
+                            @if (!string.IsNullOrWhiteSpace(note.Icon))
+                            {
+                                <span class="nv-page-emoji nv-ico">@note.Icon</span>
+                            }
+                            else
+                            {
+                                <Icon Name="file-text" Class="nv-ico" />
+                            }
                             <span class="nv-page-copy">
                                 <span class="nv-label">@note.Title</span>
                                 @if (!string.IsNullOrWhiteSpace(note.ParentTitle))
@@ -376,6 +390,7 @@
         new("dashboard", "/dashboard", "house", "nav.dashboard", true),
         new("calendar", "/calendar", "calendar-days", "nav.calendar"),
         new("notes", "/notes", "file-text", "nav.notes"),
+        new("databases", "/databases", "database", "nav.databases"),
         new("templates", "/templates", "layout-template", "nav.templates"),
         new("tasks", "/tasks", "square-check", "nav.tasks"),
         new("events", "/events", "calendar", "nav.events"),
@@ -895,6 +910,7 @@
         if (path.StartsWith("notes/", StringComparison.OrdinalIgnoreCase)) return L["crumb.page"];
         if (path.StartsWith("templates/", StringComparison.OrdinalIgnoreCase)) return L["crumb.template"];
         if (path.StartsWith("trips/", StringComparison.OrdinalIgnoreCase)) return L["crumb.trip"];
+        if (path.StartsWith("databases/", StringComparison.OrdinalIgnoreCase)) return L["crumb.database"];
         if (path.StartsWith("diagrams/", StringComparison.OrdinalIgnoreCase)) return L["crumb.diagram"];
         if (path.StartsWith("widgets/", StringComparison.OrdinalIgnoreCase)) return L["crumb.widget"];
         if (path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase)) return L["crumb.folder"];
@@ -908,6 +924,7 @@
             "tasks" => L["crumb.tasks"],
             "events" => L["crumb.events"],
             "trips" => L["crumb.trips"],
+            "databases" => L["crumb.databases"],
             "diagrams" => L["crumb.diagrams"],
             "widgets" => L["crumb.widgets"],
             "settings" => L["crumb.settings"],

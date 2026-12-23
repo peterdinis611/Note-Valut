@@ -69,4 +69,21 @@ public class NoteHtmlSanitizerTests
         Assert.DoesNotContain("evil", clean);
         Assert.Contains("Red", clean);
     }
+
+    [Fact]
+    public void Wiki_links_callouts_and_toggles_are_kept()
+    {
+        var id = Guid.NewGuid();
+        var clean = NoteHtmlSanitizer.Clean($"""
+            <p><a data-type="wiki" data-note-id="{id}" href="/notes/{id}">Lisabon</a></p>
+            <aside data-type="callout" data-tone="warn"><p>Watch</p></aside>
+            <div data-type="toggle" data-open="true"><p data-type="toggle-title">More</p><div data-type="toggle-body"><p>Hidden</p></div></div>
+            """);
+        Assert.Contains($"/notes/{id}", clean);
+        Assert.Contains("data-type=\"wiki\"", clean);
+        Assert.Contains("data-tone=\"warn\"", clean);
+        Assert.Contains("data-type=\"toggle\"", clean);
+        Assert.Contains("Hidden", clean);
+        Assert.DoesNotContain("javascript:", clean, StringComparison.OrdinalIgnoreCase);
+    }
 }

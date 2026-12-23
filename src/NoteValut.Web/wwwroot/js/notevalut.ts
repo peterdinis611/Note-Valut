@@ -54,7 +54,7 @@ const noteValut: NoteValutApi = {
   async ensureEditor() {
     if (window.noteValutEditor && window.noteValutFiles && window.noteValutMath) return;
     await loadScript("/build/math.js?v=2");
-    await loadScript("/build/editor.js?v=23");
+    await loadScript("/build/editor.js?v=24");
     await loadScript("/build/files.js?v=12");
   },
   async ensureFuse() {
@@ -173,7 +173,7 @@ const noteValut: NoteValutApi = {
     return localStorage.getItem("nv-side") === "collapsed";
   },
   defaultNavOrder() {
-    return ["dashboard", "calendar", "notes", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
+    return ["dashboard", "calendar", "notes", "databases", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
   },
   normalizeNavOrder(ids: unknown) {
     const known = this.defaultNavOrder();

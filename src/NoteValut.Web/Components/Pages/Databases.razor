@@ -1,0 +1,183 @@
+@page "/databases"
+@attribute [Authorize]
+@inject IDatabaseService DatabasesApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@L["db.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-bases">
+    <header class="nv-bases-head">
+        <div>
+            <Icon Name="database" Class="nv-page-icon" />
+            <p class="nv-kicker">@L["db.kicker"]</p>
+            <h1 class="nv-title">@L["db.title"]</h1>
+            <p class="nv-bases-lead">@L.T("db.lead", items.Count)</p>
+        </div>
+        <button type="button" class="nv-btn" @onclick="ToggleCreate">@L["db.new"]</button>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    @if (creating)
+    {
+        <form class="nv-base-compose" @onsubmit="Create" @onsubmit:preventDefault="true">
+            <label>
+                <span>@L["db.fieldTitle"]</span>
+                <input class="nv-input" maxlength="200" @bind="draftTitle" @bind:event="oninput" />
+            </label>
+            @if (!string.IsNullOrEmpty(formError))
+            {
+                <p class="nv-error" role="alert">@formError</p>
+            }
+            <div class="nv-base-compose-actions">
+                <button type="submit" class="nv-btn" disabled="@saving">@L["db.create"]</button>
+                <button type="button" class="nv-ghost" @onclick="ToggleCreate">@L["common.cancel"]</button>
+            </div>
+        </form>
+    }
+
+    @if (loading)
+    {
+        <PageReload Label="@L["db.loading"]" />
+    }
+    else if (items.Count == 0)
+    {
+        <EmptySheet Icon="database"
+                    Kicker="@L["empty.kicker"]"
+                    Title="@L["db.emptyTitle"]"
+                    Lead="@L["db.empty"]">
+            <Actions>
+                <button type="button" class="nv-btn" @onclick="OpenCreate">@L["db.new"]</button>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <ol class="nv-base-ledger">
+            @foreach (var item in items)
+            {
+                <li @key="item.Id">
+                    <a href="@($"/databases/{item.Id}")">
+                        <span class="nv-base-stamp">@ViewLabel(item.View)</span>
+                        <strong>@item.Title</strong>
+                        <small>@L.T("db.rows", item.RowCount)</small>
+                    </a>
+                    <button type="button" class="nv-ghost" @onclick="() => AskDelete(item)" aria-label="@L.T("db.delete", item.Title)">
+                        <Icon Name="trash-2" />
+                    </button>
+                </li>
+            }
+        </ol>
+    }
+
+    <ConfirmDialog @ref="confirm" />
+</div>
+
+@code {
+    private List<DatabaseListItemDto> items = [];
+    private bool loading = true;
+    private bool creating;
+    private bool saving;
+    private string draftTitle = "";
+    private string? error;
+    private string? formError;
+    private ConfirmDialog? confirm;
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    private async Task Reload()
+    {
+        loading = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            items = (await DatabasesApi.ListAsync(userId)).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void ToggleCreate()
+    {
+        creating = !creating;
+        formError = null;
+    }
+
+    private void OpenCreate()
+    {
+        creating = true;
+        formError = null;
+    }
+
+    private async Task Create()
+    {
+        if (string.IsNullOrWhiteSpace(draftTitle))
+        {
+            formError = L["error.titleRequired"];
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await DatabasesApi.CreateAsync(userId, new CreateDatabaseRequest(draftTitle.Trim()));
+            Nav.NavigateTo($"/databases/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task AskDelete(DatabaseListItemDto item)
+    {
+        if (confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(L["confirm.dbTitle"], L.T("confirm.dbBody", item.Title), L["confirm.dbDetail"]);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await DatabasesApi.DeleteAsync(userId, item.Id);
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private string ViewLabel(string view) => view switch
+    {
+        "board" => L["db.viewBoard"],
+        "gallery" => L["db.viewGallery"],
+        "calendar" => L["db.viewCalendar"],
+        _ => L["db.viewTable"]
+    };
+}
