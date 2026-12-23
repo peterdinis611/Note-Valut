@@ -65,7 +65,10 @@
     }
     else if (entries.Count == 0)
     {
-        <p class="nv-empty">@L["logs.empty"]</p>
+        <EmptySheet Icon="search"
+                    Kicker="@L["empty.search"]"
+                    Title="@L["logs.emptyTitle"]"
+                    Lead="@L["logs.empty"]" />
     }
     else
     {

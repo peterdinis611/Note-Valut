@@ -80,7 +80,8 @@ public sealed class EventService(NoteValutDbContext db, RequestGuard validation,
             End = request.End,
             Description = description,
             TaskId = request.TaskId,
-            NoteId = request.NoteId
+            NoteId = request.NoteId,
+            ReminderMinutesBefore = NormalizeReminder(request.ReminderMinutesBefore)
         };
         await AttachTagsAsync(userId, entity, tags, ct);
         db.Events.Add(entity);
@@ -107,6 +108,13 @@ public sealed class EventService(NoteValutDbContext db, RequestGuard validation,
         entity.Start = request.Start;
         entity.End = request.End;
         entity.Description = description;
+        var reminder = NormalizeReminder(request.ReminderMinutesBefore);
+        if (entity.ReminderMinutesBefore != reminder || entity.Start != request.Start)
+        {
+            entity.ReminderFiredAt = null;
+        }
+
+        entity.ReminderMinutesBefore = reminder;
         entity.UpdatedAt = DateTimeOffset.UtcNow;
         if (tags is not null)
         {
@@ -127,10 +135,14 @@ public sealed class EventService(NoteValutDbContext db, RequestGuard validation,
             return false;
         }
 
-        db.Events.Remove(entity);
+        entity.DeletedAt = DateTimeOffset.UtcNow;
+        entity.UpdatedAt = entity.DeletedAt.Value;
         await db.SaveChangesAsync(ct);
         return true;
     }
+
+    private static int? NormalizeReminder(int? minutes) =>
+        minutes is 0 or 15 or 60 or 1440 ? minutes : null;
 
     private async Task AttachTagsAsync(string userId, CalendarEvent entity, IReadOnlyList<string> tags, CancellationToken ct)
     {
@@ -171,5 +183,6 @@ public sealed class EventService(NoteValutDbContext db, RequestGuard validation,
                 .Select(link => new TagDto(link.Tag!.Id, link.Tag.Name, link.Tag.Color))
                 .OrderBy(tag => tag.Name)
                 .ToList(),
-            "vault");
+            "vault",
+            ReminderMinutesBefore: e.ReminderMinutesBefore);
 }

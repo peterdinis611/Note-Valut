@@ -18,7 +18,8 @@ public sealed record TaskDto(
     Guid? FolderId,
     Guid? NoteId,
     IReadOnlyList<string> Tags,
-    IReadOnlyList<SubtaskDto> Subtasks);
+    IReadOnlyList<SubtaskDto> Subtasks,
+    DateTimeOffset? ReminderAt = null);
 
 public sealed record EventDto(
     Guid Id,
@@ -31,7 +32,8 @@ public sealed record EventDto(
     IReadOnlyList<TagDto> Tags,
     string Source = "vault",
     string? ExternalUrl = null,
-    bool AllDay = false);
+    bool AllDay = false,
+    int? ReminderMinutesBefore = null);
 
 public sealed record GoogleCalendarChoiceDto(string Id, string Name, bool Selected, bool Primary);
 
@@ -121,7 +123,8 @@ public sealed record NoteDto(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<NoteBlockDto> Blocks,
     string Content,
-    Guid? ParentId = null);
+    Guid? ParentId = null,
+    bool Pinned = false);
 
 public sealed record NoteFileDto(
     Guid Id,
@@ -140,7 +143,8 @@ public sealed record NoteListItemDto(
     string? Preview,
     string? FolderName,
     Guid? ParentId = null,
-    string? ParentTitle = null);
+    string? ParentTitle = null,
+    bool Pinned = false);
 
 public sealed record HabitTodayDto(
     Guid Id,
@@ -148,6 +152,10 @@ public sealed record HabitTodayDto(
     TaskPriority Priority,
     RecurrenceKind Recurrence,
     bool Done);
+
+public sealed record TrashItemDto(string Kind, Guid Id, string Title, DateTimeOffset DeletedAt, string? Detail);
+
+public sealed record ReminderNoticeDto(Guid Id, string Kind, Guid TargetId, string Title, DateTimeOffset DueAt, DateTimeOffset CreatedAt, bool Read);
 
 public sealed record SearchHitDto(string Kind, Guid Id, string Title, string? Detail);
 
@@ -159,7 +167,15 @@ public sealed record CreateTaskRequest(
     DateOnly? DueDate,
     TaskPriority Priority,
     Guid? FolderId,
-    IReadOnlyList<string>? Tags);
+    IReadOnlyList<string>? Tags,
+    DateTimeOffset? ReminderAt = null);
+
+public sealed record UpdateTaskRequest(
+    string Title,
+    string? Description,
+    DateOnly? DueDate,
+    TaskPriority Priority,
+    DateTimeOffset? ReminderAt);
 
 public sealed record CreateEventRequest(
     string Title,
@@ -168,14 +184,16 @@ public sealed record CreateEventRequest(
     string? Description,
     Guid? TaskId,
     Guid? NoteId,
-    IReadOnlyList<string>? Tags = null);
+    IReadOnlyList<string>? Tags = null,
+    int? ReminderMinutesBefore = null);
 
 public sealed record UpdateEventRequest(
     string Title,
     DateTimeOffset Start,
     DateTimeOffset End,
     string? Description,
-    IReadOnlyList<string>? Tags = null);
+    IReadOnlyList<string>? Tags = null,
+    int? ReminderMinutesBefore = null);
 
 public sealed record CreateNoteRequest(string Title, Guid? FolderId, Guid? ParentId = null, string? Content = null);
 

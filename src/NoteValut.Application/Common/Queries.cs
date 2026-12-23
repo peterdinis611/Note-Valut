@@ -39,6 +39,8 @@ public sealed class NoteQuery
     public bool RootsOnly { get; set; }
     public bool IncludeDescendants { get; set; }
     public bool UnfiledOnly { get; set; }
+    public bool PinnedOnly { get; set; }
+    public bool ExcludePinned { get; set; }
     public string? Search { get; set; }
     public int Limit { get; set; } = 40;
     public int Page { get; set; } = 1;

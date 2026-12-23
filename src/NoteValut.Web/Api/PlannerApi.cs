@@ -27,6 +27,15 @@ public static class PlannerApi
         api.MapPost("/tasks", async (ICurrentUser user, ITaskService tasks, CreateTaskRequest request) =>
             Results.Ok(await tasks.CreateAsync(user.UserId, request)));
 
+        api.MapPut("/tasks/{id:guid}", async (Guid id, ICurrentUser user, ITaskService tasks, UpdateTaskRequest request) =>
+        {
+            var updated = await tasks.UpdateAsync(user.UserId, id, request);
+            return updated is null ? Results.NotFound(new { error = "That task is gone." }) : Results.Ok(updated);
+        });
+
+        api.MapDelete("/tasks/{id:guid}", async (Guid id, ICurrentUser user, ITaskService tasks) =>
+            await tasks.DeleteAsync(user.UserId, id) ? Results.NoContent() : Results.NotFound(new { error = "That task is gone." }));
+
         api.MapGet("/events", async (ICurrentUser user, IEventService events, DateTimeOffset from, DateTimeOffset to, Guid? tagId = null, bool untagged = false, string? search = null) =>
             Results.Ok(await events.ListRangeAsync(user.UserId, new EventRangeQuery
             {
@@ -61,6 +70,30 @@ public static class PlannerApi
 
         api.MapPost("/capture", async (ICurrentUser user, ICaptureService capture, CaptureRequest request) =>
             Results.Ok(await capture.CaptureAsync(user.UserId, request)));
+
+        api.MapGet("/trash", async (ICurrentUser user, ITrashService trash) =>
+            Results.Ok(await trash.ListAsync(user.UserId)));
+
+        api.MapPost("/trash/{kind}/{id:guid}/restore", async (string kind, Guid id, ICurrentUser user, ITrashService trash) =>
+            await trash.RestoreAsync(user.UserId, kind, id) ? Results.NoContent() : Results.NotFound(new { error = "That item is gone." }));
+
+        api.MapDelete("/trash/{kind}/{id:guid}", async (string kind, Guid id, ICurrentUser user, ITrashService trash) =>
+            await trash.PurgeAsync(user.UserId, kind, id) ? Results.NoContent() : Results.NotFound(new { error = "That item is gone." }));
+
+        api.MapDelete("/trash", async (ICurrentUser user, ITrashService trash) =>
+            Results.Ok(new { removed = await trash.EmptyAsync(user.UserId) }));
+
+        api.MapGet("/reminders", async (ICurrentUser user, IReminderService reminders) =>
+            Results.Ok(await reminders.ListAsync(user.UserId)));
+
+        api.MapPost("/reminders/dispatch", async (IReminderService reminders) =>
+            Results.Ok(new { fired = await reminders.DispatchDueAsync() }));
+
+        api.MapPost("/notes/{id:guid}/pin", async (Guid id, ICurrentUser user, INoteService notes, bool pinned = true) =>
+        {
+            var updated = await notes.SetPinnedAsync(user.UserId, id, pinned);
+            return updated is null ? Results.NotFound(new { error = "That page is gone." }) : Results.Ok(updated);
+        });
 
         return app;
     }

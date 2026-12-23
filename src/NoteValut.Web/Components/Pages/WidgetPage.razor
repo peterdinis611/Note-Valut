@@ -35,7 +35,15 @@
 
     @if (missing)
     {
-        <p class="nv-empty">@L["widgets.gone"]</p>
+        <EmptySheet Missing="true"
+                    Icon="search"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["widgets.goneTitle"]"
+                    Lead="@L["widgets.gone"]">
+            <Actions>
+                <a class="nv-btn" href="/widgets">@L["nav.widgets"]</a>
+            </Actions>
+        </EmptySheet>
     }
     else if (loading)
     {

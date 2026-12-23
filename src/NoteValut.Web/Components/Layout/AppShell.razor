@@ -2,6 +2,8 @@
 @inject INoteService Notes
 @inject IFolderService Folders
 @inject ITagService Tags
+@inject IReminderService Reminders
+@inject VaultPulse Pulse
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @implements IDisposable
@@ -82,7 +84,42 @@
                 <Icon Name="scroll-text" Class="nv-ico" />
                 <span class="nv-label">@L["nav.logs"]</span>
             </NavLink>
+            <NavLink href="/trash" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.trash"]">
+                <Icon Name="trash-2" Class="nv-ico" />
+                <span class="nv-label">@L["nav.trash"]</span>
+            </NavLink>
         </nav>
+
+        <div class="nv-side-group">
+            <div class="nv-side-group-inner">
+            <button class="nv-section" type="button" @onclick="() => pinnedOpen = !pinnedOpen" aria-expanded="@(pinnedOpen ? "true" : "false")">
+                <span>@L["nav.pinned"]</span>
+                <Icon Name="chevron-down" Class="@($"nv-chev {(pinnedOpen ? "open" : null)}")" />
+            </button>
+            @if (pinnedOpen)
+            {
+                <div class="nv-list">
+                    @foreach (var note in pinned)
+                    {
+                        <NavLink href="@($"/notes/{note.Id}")" class="@RecentClass(note)" ActiveClass="active" @onclick="CloseNav" title="@RecentTitle(note)">
+                            <Icon Name="pin" Class="nv-ico" />
+                            <span class="nv-page-copy">
+                                <span class="nv-label">@note.Title</span>
+                                @if (!string.IsNullOrWhiteSpace(note.ParentTitle))
+                                {
+                                    <span class="nv-page-under">@L.T("notes.under", note.ParentTitle)</span>
+                                }
+                            </span>
+                        </NavLink>
+                    }
+                    @if (pinned.Count == 0)
+                    {
+                        <p class="nv-side-empty">@L["nav.noPinned"]</p>
+                    }
+                </div>
+            }
+            </div>
+        </div>
 
         <div class="nv-side-group">
             <div class="nv-side-group-inner">
@@ -202,6 +239,45 @@
             </button>
             <p class="nv-crumb">@Crumb</p>
             <LanguageSwitch Class="nv-lang-top" />
+            <div class="nv-remind">
+                <button type="button" class="nv-remind-btn" @onclick="ToggleReminders" aria-expanded="@(remindOpen ? "true" : "false")" aria-label="@L["nav.reminders"]">
+                    <Icon Name="bell" />
+                    @if (unread > 0)
+                    {
+                        <span class="nv-remind-count">@unread</span>
+                    }
+                </button>
+                @if (remindOpen)
+                {
+                    <div class="nv-remind-pop" role="dialog" aria-label="@L["remind.title"]">
+                        <div class="nv-remind-head">
+                            <strong>@L["remind.title"]</strong>
+                            @if (unread > 0)
+                            {
+                                <button type="button" @onclick="MarkAllReminders">@L["remind.markAll"]</button>
+                            }
+                        </div>
+                        @if (notices.Count == 0)
+                        {
+                            <p>@L["remind.empty"]</p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var notice in notices)
+                                {
+                                    <li class="@(notice.Read ? null : "unread")">
+                                        <a href="@ReminderHref(notice)" @onclick="() => OpenReminder(notice)">
+                                            <strong>@notice.Title</strong>
+                                            <small>@notice.DueAt.ToLocalTime().ToString("d. M. HH:mm", L.Culture)</small>
+                                        </a>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                }
+            </div>
             <button type="button" class="nv-search nv-top-search" @onclick="OpenSearch">
                 <span>@L["nav.searchOrCreate"]</span>
                 <kbd>⌘K</kbd>
@@ -222,6 +298,11 @@
     private bool sideReady;
     private bool sideMotion;
     private bool recentOpen = true;
+    private bool pinnedOpen = true;
+    private bool remindOpen;
+    private int unread;
+    private List<ReminderNoticeDto> notices = [];
+    private List<NoteListItemDto> pinned = [];
     private bool navigating;
     private IDisposable? locationChanging;
     private bool foldersOpen = true;
@@ -250,6 +331,7 @@
     protected override async Task OnInitializedAsync()
     {
         Nav.LocationChanged += OnLocationChanged;
+        Pulse.Changed += OnPulse;
         locationChanging = Nav.RegisterLocationChangingHandler(OnLocationChanging);
         var state = await Auth.GetAuthenticationStateAsync();
         workspaceName = state.User.Identity?.Name ?? L["nav.workspace"];
@@ -311,12 +393,21 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    private async Task OnPulse()
+    {
+        await ReloadSidebar();
+        await InvokeAsync(StateHasChanged);
+    }
+
     private async Task ReloadSidebar()
     {
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            recent = (await Notes.ListAsync(userId, new NoteQuery { Limit = 8 })).ToList();
+            pinned = (await Notes.ListPinnedAsync(userId)).ToList();
+            recent = (await Notes.ListAsync(userId, new NoteQuery { Limit = 8, ExcludePinned = true })).ToList();
+            await Reminders.DispatchDueAsync();
+            await LoadReminders(userId);
             folders = (await Folders.ListAsync(userId)).ToList();
             tags = (await Tags.ListAsync(userId)).ToList();
             var parents = folders.Where(f => folders.Any(child => child.ParentId == f.Id)).Select(f => f.Id).ToHashSet();
@@ -367,6 +458,51 @@
     private async Task OpenSearch() => await JS.InvokeVoidAsync("noteValut.openCapture");
 
     private void CloseNav() => navOpen = false;
+
+    private async Task LoadReminders(string userId)
+    {
+        notices = (await Reminders.ListAsync(userId)).ToList();
+        unread = notices.Count(item => !item.Read);
+    }
+
+    private async Task ToggleReminders()
+    {
+        remindOpen = !remindOpen;
+        if (!remindOpen)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await Reminders.DispatchDueAsync();
+            await LoadReminders(userId);
+        }
+        catch (Exception ex)
+        {
+            sideError = UiError.From(ex);
+        }
+    }
+
+    private async Task MarkAllReminders()
+    {
+        var userId = await Auth.RequireUserIdAsync();
+        await Reminders.MarkAllReadAsync(userId);
+        await LoadReminders(userId);
+    }
+
+    private async Task OpenReminder(ReminderNoticeDto notice)
+    {
+        remindOpen = false;
+        CloseNav();
+        var userId = await Auth.RequireUserIdAsync();
+        await Reminders.MarkReadAsync(userId, notice.Id);
+        await LoadReminders(userId);
+    }
+
+    private static string ReminderHref(ReminderNoticeDto notice) =>
+        notice.Kind == "event" ? "/events" : "/tasks";
 
     private async Task ToggleSide()
     {
@@ -465,6 +601,7 @@
             "widgets" => L["crumb.widgets"],
             "settings" => L["crumb.settings"],
             "logs" => L["crumb.logs"],
+            "trash" => L["crumb.trash"],
             "not-found" => L["crumb.missing"],
             "error" or "Error" => L["crumb.error"],
             _ => L["crumb.missing"]
@@ -576,6 +713,7 @@
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
+        Pulse.Changed -= OnPulse;
         locationChanging?.Dispose();
         self?.Dispose();
     }

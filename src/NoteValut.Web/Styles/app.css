@@ -2563,6 +2563,188 @@ html.dark .nv-btn { background: #e3e2e0; color: #191919; }
   color: var(--mute);
 }
 
+.nv-blank {
+  position: relative;
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 22px 28px;
+  align-items: start;
+  margin: 18px 0 8px;
+  padding: 28px 28px 26px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px 22px 8px 18px;
+  background:
+    linear-gradient(90deg, var(--accent) 0 3px, transparent 3px),
+    radial-gradient(420px 180px at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    var(--bg-elev);
+  box-shadow: var(--shadow);
+}
+
+.nv-blank::after {
+  content: "";
+  position: absolute;
+  right: -36px;
+  bottom: -48px;
+  width: 160px;
+  height: 160px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 46% 54% 42% 58%;
+  pointer-events: none;
+}
+
+.nv-blank-mark {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-radius: 50%;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-elev));
+  box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--accent) 12%, transparent);
+  transform: rotate(-8deg);
+}
+
+.nv-blank-mark svg {
+  width: 28px;
+  height: 28px;
+}
+
+.nv-blank-kicker {
+  margin: 2px 0 0;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.nv-blank h2 {
+  margin: 8px 0 0;
+  max-width: 22ch;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.nv-blank-lead {
+  margin: 12px 0 0;
+  max-width: 42ch;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.nv-blank-lead a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nv-blank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.nv-blank-actions .nv-btn,
+.nv-blank-actions .nv-ghost {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.nv-blank.is-compact {
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 14px 16px;
+  margin: 8px 0 4px;
+  padding: 16px 16px 14px;
+  border-radius: 4px 16px 6px 14px;
+}
+
+.nv-blank.is-compact .nv-blank-mark {
+  width: 46px;
+  height: 46px;
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.nv-blank.is-compact .nv-blank-mark svg {
+  width: 20px;
+  height: 20px;
+}
+
+.nv-blank.is-compact h2 {
+  max-width: none;
+  font-size: 22px;
+}
+
+.nv-blank.is-compact .nv-blank-lead {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.nv-blank.is-missing {
+  border-style: dashed;
+}
+
+.nv-blank.is-missing .nv-blank-mark {
+  color: #b42318;
+  border-color: color-mix(in srgb, #b42318 55%, var(--line));
+  background: color-mix(in srgb, #b42318 12%, var(--bg-elev));
+  box-shadow: inset 0 0 0 6px color-mix(in srgb, #b42318 12%, transparent);
+}
+
+html.dark .nv-blank.is-missing .nv-blank-mark {
+  color: #f0b4ad;
+  border-color: color-mix(in srgb, #e08a82 50%, var(--line));
+  background: color-mix(in srgb, #e08a82 14%, var(--bg-elev));
+}
+
+.nv-share .nv-blank {
+  width: min(640px, calc(100% - 32px));
+  margin: 16vh auto 0;
+}
+
+@media (max-width: 640px) {
+  .nv-blank,
+  .nv-blank.is-compact {
+    grid-template-columns: 1fr;
+    padding: 20px 16px 18px;
+  }
+
+  .nv-blank h2 {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nv-blank {
+    animation: nv-blank-in 480ms cubic-bezier(.2, .8, .2, 1) both;
+  }
+
+  .nv-blank-mark {
+    animation: nv-blank-stamp 620ms cubic-bezier(.2, .8, .2, 1) both;
+  }
+}
+
+@keyframes nv-blank-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes nv-blank-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-18deg) scale(0.86);
+  }
+}
+
 .nv-events-head {
   display: flex;
   align-items: flex-end;

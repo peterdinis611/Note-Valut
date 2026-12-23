@@ -4,107 +4,112 @@ namespace NoteValut.Web.Auth;
 
 public static class AccountEmailTemplate
 {
+    private const string Font =
+        "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
+
+    private const string Ink = "#37352f";
+    private const string Muted = "#787774";
+    private const string Line = "#e9e9e7";
+    private const string Soft = "#f7f6f3";
+
     public static string Confirmation(string lang, string name, string link)
     {
-        var slovak = lang == "sk";
-        var safeName = WebUtility.HtmlEncode(name);
+        var sk = lang.StartsWith("sk", StringComparison.OrdinalIgnoreCase);
+        string T(string slovak, string english) => WebUtility.HtmlEncode(sk ? slovak : english);
+
+        var safeName = WebUtility.HtmlEncode(name?.Trim() ?? "");
         var safeLink = WebUtility.HtmlEncode(link);
-        var title = slovak ? "Potvrďte účet" : "Confirm your account";
-        var hello = slovak ? $"Ahoj {safeName}," : $"Hi {safeName},";
-        var lead = slovak
-            ? "Trezor ostáva zatvorený, kým tento e-mail nepotvrdíte. Jedno kliknutie a priestor sa odomkne."
-            : "The vault stays closed until this email is confirmed. One click unlocks the workspace.";
-        var action = slovak ? "Potvrdiť účet" : "Confirm account";
-        var fallback = slovak ? "Ak tlačidlo nefunguje, otvorte tento odkaz:" : "If the button does not work, open this link:";
-        var ignore = slovak
-            ? "Ak ste účet nezakladali, túto správu pokojne ignorujte."
-            : "If you did not create this account, you can ignore this message.";
-        var stamp = slovak ? "ČAKÁ NA PODPIS" : "AWAITING SIGNATURE";
-        var foot = slovak ? "Note-Valut · osobný trezor" : "Note-Valut · personal vault";
-        var preheader = slovak
-            ? "Potvrďte e-mail a odomknite Note-Valut."
-            : "Confirm your email and unlock Note-Valut.";
+
+        var greetingWord = T("Dobrý deň", "Hi");
+        var hello = safeName.Length > 0 ? $"{greetingWord}, {safeName}," : $"{greetingWord},";
+
+        var title = T("Potvrďte svoj účet", "Confirm your account");
+        var steps =
+            Todo(true, T("Vytvoriť účet", "Create your account")) +
+            Todo(false, T("Potvrdiť e-mailovú adresu", "Confirm your email address")) +
+            Todo(false, T("Napísať prvú poznámku", "Write your first note"));
 
         return $$"""
             <!DOCTYPE html>
-            <html lang="{{(slovak ? "sk" : "en")}}">
+            <html lang="{{(sk ? "sk" : "en")}}">
             <head>
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width, initial-scale=1" />
-              <title>{{WebUtility.HtmlEncode(title)}}</title>
+              <meta name="color-scheme" content="light" />
+              <title>{{title}}</title>
+              <style>
+                @media only screen and (max-width: 600px) {
+                  .page { padding: 24px 20px !important; }
+                  .title { font-size: 28px !important; }
+                }
+              </style>
             </head>
-            <body style="margin:0;padding:0;background:#e7dcc8;color:#1a1714;">
-              <div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{WebUtility.HtmlEncode(preheader)}}</div>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e7dcc8;">
+            <body style="margin:0;padding:0;background:#ffffff;color:{{Ink}};">
+              <div style="display:none;max-height:0;overflow:hidden;opacity:0;">{{T("Ostáva jeden krok: potvrďte svoj e-mail.", "One step left: confirm your email.")}}</div>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td align="center" style="padding:36px 16px 48px;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#fbf7ef;border:1px solid #d9cdb8;">
+                  <td align="center">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;">
                       <tr>
-                        <td style="height:8px;background:#efc31a;font-size:0;line-height:0;">&nbsp;</td>
-                      </tr>
-                      <tr>
-                        <td style="padding:0;">
-                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                        <td class="page" align="left" style="padding:48px 32px;font-family:{{Font}};font-size:16px;line-height:1.6;color:{{Ink}};">
+
+                          <p style="margin:0 0 32px;font-size:14px;color:{{Muted}};">🗄️&nbsp; Note-Valut&nbsp; / &nbsp;{{T("Účet", "Account")}}</p>
+
+                          <div style="font-size:52px;line-height:1;margin:0 0 16px;">🔐</div>
+                          <h1 class="title" style="margin:0 0 24px;font-size:36px;line-height:1.2;font-weight:700;">{{title}}</h1>
+
+                          <p style="margin:0 0 8px;">{{hello}}</p>
+                          <p style="margin:0 0 24px;">{{T("váš trezor je takmer pripravený. Potvrďte e-mailovú adresu a môžete začať.", "your vault is almost ready. Confirm your email address to get started.")}}</p>
+
+                          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 32px;">
                             <tr>
-                              <td width="8" style="width:8px;background:#c44a3a;font-size:0;line-height:0;">&nbsp;</td>
-                              <td style="padding:28px 32px 8px;">
-                                <table role="presentation" cellpadding="0" cellspacing="0">
-                                  <tr>
-                                    <td style="width:36px;height:36px;background:#1a1714;color:#fbf7ef;font-family:Georgia,'Times New Roman',serif;font-size:13px;font-weight:700;text-align:center;line-height:36px;">NV</td>
-                                    <td style="padding-left:12px;font-family:Georgia,'Times New Roman',serif;font-size:20px;letter-spacing:-0.03em;color:#1a1714;">Note-Valut</td>
-                                  </tr>
-                                </table>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td width="8" style="width:8px;background:#c44a3a;font-size:0;line-height:0;">&nbsp;</td>
-                              <td style="padding:18px 32px 0;">
-                                <p style="margin:0;font-family:'Trebuchet MS',sans-serif;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#8a8176;">{{stamp}}</p>
-                                <h1 style="margin:10px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:36px;line-height:1.05;letter-spacing:-0.04em;font-weight:700;color:#1a1714;">{{WebUtility.HtmlEncode(title)}}</h1>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td width="8" style="width:8px;background:#c44a3a;font-size:0;line-height:0;">&nbsp;</td>
-                              <td style="padding:22px 32px 0;font-family:'Trebuchet MS',sans-serif;font-size:16px;line-height:1.55;color:#1a1714;">
-                                <p style="margin:0 0 12px;">{{hello}}</p>
-                                <p style="margin:0;">{{lead}}</p>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td width="8" style="width:8px;background:#c44a3a;font-size:0;line-height:0;">&nbsp;</td>
-                              <td style="padding:28px 32px 8px;">
-                                <table role="presentation" cellpadding="0" cellspacing="0">
-                                  <tr>
-                                    <td style="background:#1a1714;">
-                                      <a href="{{safeLink}}" style="display:inline-block;padding:14px 22px;font-family:'Trebuchet MS',sans-serif;font-size:15px;font-weight:700;color:#fbf7ef;text-decoration:none;">{{WebUtility.HtmlEncode(action)}}</a>
-                                    </td>
-                                  </tr>
-                                </table>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td width="8" style="width:8px;background:#c44a3a;font-size:0;line-height:0;">&nbsp;</td>
-                              <td style="padding:18px 32px 0;font-family:'Trebuchet MS',sans-serif;font-size:13px;line-height:1.5;color:#6d665c;">
-                                <p style="margin:0 0 8px;">{{fallback}}</p>
-                                <p style="margin:0;word-break:break-all;"><a href="{{safeLink}}" style="color:#1a1714;">{{safeLink}}</a></p>
-                              </td>
-                            </tr>
-                            <tr>
-                              <td width="8" style="width:8px;background:#c44a3a;font-size:0;line-height:0;">&nbsp;</td>
-                              <td style="padding:28px 32px 32px;font-family:'Trebuchet MS',sans-serif;font-size:13px;line-height:1.5;color:#8a8176;">
-                                {{ignore}}
+                              <td bgcolor="#2383e2" style="border-radius:6px;">
+                                <a href="{{safeLink}}" style="display:inline-block;padding:11px 20px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">{{T("Potvrdiť účet", "Confirm account")}}</a>
                               </td>
                             </tr>
                           </table>
+
+                          <p style="margin:0 0 8px;font-size:18px;font-weight:600;">{{T("Ako začať", "Getting started")}}</p>
+                          <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+                            {{steps}}
+                          </table>
+
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">
+                            <tr>
+                              <td valign="top" width="28" bgcolor="{{Soft}}" style="padding:16px 0 16px 16px;border-radius:6px 0 0 6px;">💡</td>
+                              <td bgcolor="{{Soft}}" style="padding:16px;font-size:14px;border-radius:0 6px 6px 0;">{{T("Ak ste si účet nevytvorili, túto správu môžete ignorovať.", "If you did not create this account, you can ignore this message.")}}</td>
+                            </tr>
+                          </table>
+
+                          <div style="border-top:1px solid {{Line}};padding-top:20px;font-size:13px;color:{{Muted}};">
+                            <p style="margin:0 0 6px;">{{T("Ak tlačidlo nefunguje, otvorte tento odkaz:", "If the button does not work, open this link:")}}</p>
+                            <p style="margin:0 0 24px;word-break:break-all;"><a href="{{safeLink}}" style="color:{{Muted}};">{{safeLink}}</a></p>
+                            <p style="margin:0;">{{T("Note-Valut · osobný trezor", "Note-Valut · personal vault")}}</p>
+                          </div>
+
                         </td>
                       </tr>
                     </table>
-                    <p style="margin:18px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:13px;color:#6d665c;">{{foot}}</p>
                   </td>
                 </tr>
               </table>
             </body>
             </html>
+            """;
+    }
+
+    // Jeden riadok zoznamu úloh v štýle Notion. Text musí byť už HTML-enkódovaný.
+    private static string Todo(bool done, string text)
+    {
+        var box = done ? "☑" : "☐";
+        var boxColor = done ? "#2383e2" : Ink;
+        var textStyle = done ? $"color:{Muted};text-decoration:line-through;" : $"color:{Ink};";
+
+        return $"""
+            <tr>
+              <td valign="top" width="28" style="font-size:18px;line-height:28px;color:{boxColor};">{box}</td>
+              <td style="font-family:{Font};font-size:16px;line-height:28px;{textStyle}">{text}</td>
+            </tr>
             """;
     }
 }

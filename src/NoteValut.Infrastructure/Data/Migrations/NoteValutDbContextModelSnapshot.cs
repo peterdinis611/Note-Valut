@@ -200,6 +200,9 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Description")
                         .HasColumnType("TEXT");
 
@@ -208,6 +211,12 @@ namespace NoteValut.Infrastructure.Data.Migrations
 
                     b.Property<Guid?>("NoteId")
                         .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ReminderFiredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReminderMinutesBefore")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTimeOffset>("Start")
                         .HasColumnType("TEXT");
@@ -231,6 +240,8 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.HasIndex("NoteId");
 
                     b.HasIndex("TaskId");
+
+                    b.HasIndex("UserId", "DeletedAt");
 
                     b.HasIndex("UserId", "Start", "End");
 
@@ -558,10 +569,16 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("FolderId")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("ParentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("PinnedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SearchText")
@@ -596,7 +613,11 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.HasIndex("ShareToken")
                         .IsUnique();
 
+                    b.HasIndex("UserId", "DeletedAt");
+
                     b.HasIndex("UserId", "FolderId");
+
+                    b.HasIndex("UserId", "PinnedAt");
 
                     b.ToTable("Notes");
                 });
@@ -747,6 +768,9 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Description")
                         .HasColumnType("TEXT");
 
@@ -764,6 +788,12 @@ namespace NoteValut.Infrastructure.Data.Migrations
 
                     b.Property<int>("Priority")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("ReminderAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ReminderFiredAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
@@ -787,9 +817,53 @@ namespace NoteValut.Infrastructure.Data.Migrations
 
                     b.HasIndex("NoteId");
 
+                    b.HasIndex("UserId", "DeletedAt");
+
                     b.HasIndex("UserId", "Status", "DueDate");
 
                     b.ToTable("Tasks", (string)null);
+                });
+
+            modelBuilder.Entity("NoteValut.Domain.Entities.ReminderNotice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ReadAt", "CreatedAt");
+
+                    b.ToTable("ReminderNotices");
                 });
 
             modelBuilder.Entity("NoteValut.Domain.Entities.Subtask", b =>
@@ -942,6 +1016,9 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("PhoneNumberConfirmed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ReminderEmail")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SecurityStamp")

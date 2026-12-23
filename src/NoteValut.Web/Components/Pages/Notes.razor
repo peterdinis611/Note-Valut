@@ -7,6 +7,7 @@
 @inject NavigationManager Nav
 @inject UserClock Clock
 @inject IJSRuntime JS
+@inject VaultPulse Pulse
 
 <PageTitle>@L["notes.title"] · Note-Valut</PageTitle>
 
@@ -53,11 +54,15 @@
     }
     else if (Visible.Count == 0)
     {
-        <div class="nv-notes-empty">
-            <p>@(string.IsNullOrWhiteSpace(search) ? L["notes.empty"] : L["notes.noMatch"])</p>
-            <button class="nv-btn" type="button" @onclick="Create">@L["notes.write"]</button>
-            <a class="nv-ghost" href="/templates">@L["notes.fromTemplate"]</a>
-        </div>
+        <EmptySheet Icon="@(string.IsNullOrWhiteSpace(search) ? "file-text" : "search")"
+                    Kicker="@(string.IsNullOrWhiteSpace(search) ? L["empty.kicker"] : L["empty.search"])"
+                    Title="@(string.IsNullOrWhiteSpace(search) ? L["notes.emptyTitle"] : L["notes.searchTitle"])"
+                    Lead="@(string.IsNullOrWhiteSpace(search) ? L["notes.empty"] : L["notes.noMatch"])">
+            <Actions>
+                <button class="nv-btn" type="button" @onclick="Create">@L["notes.write"]</button>
+                <a class="nv-ghost" href="/templates">@L["notes.fromTemplate"]</a>
+            </Actions>
+        </EmptySheet>
     }
     else
     {
@@ -78,9 +83,14 @@
                             <small>@When(row.Note.UpdatedAt)</small>
                         </span>
                     </a>
-                    <button type="button" class="nv-note-delete" @onclick="() => AskDelete(row.Note)" aria-label="@L.T("notes.delete", row.Note.Title)">
-                        <Icon Name="trash-2" />
-                    </button>
+                    <div class="nv-note-tools">
+                        <button type="button" class="nv-note-pin @(row.Note.Pinned ? "on" : null)" @onclick="() => TogglePin(row.Note)" aria-label="@(row.Note.Pinned ? L["notes.unpin"] : L["notes.pin"])" aria-pressed="@row.Note.Pinned">
+                            <Icon Name="pin" />
+                        </button>
+                        <button type="button" class="nv-note-delete" @onclick="() => AskDelete(row.Note)" aria-label="@L.T("notes.delete", row.Note.Title)">
+                            <Icon Name="trash-2" />
+                        </button>
+                    </div>
                 </div>
             }
         </div>
@@ -271,6 +281,31 @@
         }
     }
 
+    private async Task TogglePin(NoteListItemDto item)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await NotesApi.SetPinnedAsync(userId, item.Id, !item.Pinned);
+            if (updated is null)
+            {
+                error = L["editor.gone"];
+                await UiToast.Error(JS, error);
+                await Load();
+                return;
+            }
+
+            await UiToast.Success(JS, updated.Pinned ? L["toast.pinned"] : L["toast.unpinned"], item.Title);
+            await Pulse.NotifyAsync();
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
     private async Task AskDelete(NoteListItemDto note)
     {
         if (confirm is null)
@@ -292,6 +327,7 @@
             var userId = await Auth.RequireUserIdAsync();
             await NotesApi.DeleteAsync(userId, note.Id);
             await UiToast.Success(JS, L["toast.pageDeleted"]);
+            await Pulse.NotifyAsync();
             await Load();
         }
         catch (Exception ex)
@@ -324,6 +360,7 @@
             var userId = await Auth.RequireUserIdAsync();
             var removed = await NotesApi.DeleteAllAsync(userId, CountQuery);
             await UiToast.Success(JS, removed == 1 ? L["toast.pageDeleted"] : L.T("toast.pagesDeleted", removed));
+            await Pulse.NotifyAsync();
             page = 1;
             await Load();
         }

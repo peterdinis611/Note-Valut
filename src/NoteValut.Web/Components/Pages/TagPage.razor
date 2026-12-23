@@ -19,7 +19,15 @@
     }
     else if (tag is null)
     {
-        <p class="nv-empty">@L["tag.gone"]</p>
+        <EmptySheet Missing="true"
+                    Icon="tag"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["tag.goneTitle"]"
+                    Lead="@L["tag.gone"]">
+            <Actions>
+                <a class="nv-btn" href="/dashboard">@L["nav.dashboard"]</a>
+            </Actions>
+        </EmptySheet>
     }
     else
     {
@@ -29,7 +37,15 @@
 
     @if (tag is not null && tasks.Count == 0 && events.Count == 0)
     {
-        <p class="nv-empty">@L["tag.empty"]</p>
+        <EmptySheet Icon="tag"
+                    Kicker="@L["empty.kicker"]"
+                    Title="@L["tag.emptyTitle"]"
+                    Lead="@L["tag.empty"]">
+            <Actions>
+                <a class="nv-ghost" href="/tasks">@L["nav.tasks"]</a>
+                <a class="nv-ghost" href="/events">@L["nav.events"]</a>
+            </Actions>
+        </EmptySheet>
     }
 
     @if (tasks.Count > 0)

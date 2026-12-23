@@ -117,7 +117,8 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
             DueDate = request.DueDate,
             Priority = request.Priority,
             FolderId = request.FolderId,
-            Status = WorkStatus.Todo
+            Status = WorkStatus.Todo,
+            ReminderAt = request.ReminderAt
         };
 
         if (tags.Count > 0)
@@ -138,6 +139,33 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
         db.Tasks.Add(task);
         await db.SaveChangesAsync(ct);
         return (await GetAsync(userId, task.Id, ct))!;
+    }
+
+    public async Task<TaskDto?> UpdateAsync(string userId, Guid id, UpdateTaskRequest request, CancellationToken ct = default)
+    {
+        validation.Check(new CreateTaskRequest(request.Title, request.Description, request.DueDate, request.Priority, null, null, request.ReminderAt));
+        var title = PlannerRules.RequireTitle(request.Title);
+        var description = PlannerRules.OptionalDescription(request.Description);
+
+        var task = await db.Tasks.FirstOrDefaultAsync(t => t.UserId == userId && t.Id == id, ct);
+        if (task is null)
+        {
+            return null;
+        }
+
+        task.Title = title;
+        task.Description = description;
+        task.DueDate = request.DueDate;
+        task.Priority = request.Priority;
+        if (task.ReminderAt != request.ReminderAt)
+        {
+            task.ReminderFiredAt = null;
+        }
+
+        task.ReminderAt = request.ReminderAt;
+        task.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(userId, id, ct);
     }
 
     public async Task<TaskDto?> SetStatusAsync(string userId, Guid id, WorkStatus status, CancellationToken ct = default)
@@ -170,7 +198,8 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
             return false;
         }
 
-        db.Tasks.Remove(task);
+        task.DeletedAt = DateTimeOffset.UtcNow;
+        task.UpdatedAt = task.DeletedAt.Value;
         await db.SaveChangesAsync(ct);
         return true;
     }
@@ -185,5 +214,6 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
         t.FolderId,
         t.NoteId,
         t.TaskTags.Where(x => x.Tag != null).Select(x => x.Tag!.Name).ToList(),
-        t.Subtasks.OrderBy(s => s.SortOrder).Select(s => new SubtaskDto(s.Id, s.Title, s.IsDone, s.SortOrder)).ToList());
+        t.Subtasks.OrderBy(s => s.SortOrder).Select(s => new SubtaskDto(s.Id, s.Title, s.IsDone, s.SortOrder)).ToList(),
+        t.ReminderAt);
 }

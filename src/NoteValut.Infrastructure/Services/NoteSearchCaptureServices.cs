@@ -156,6 +156,30 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         return await GetAsync(userId, id, ct);
     }
 
+    public async Task<NoteDto?> SetPinnedAsync(string userId, Guid id, bool pinned, CancellationToken ct = default)
+    {
+        var note = await db.Notes.Include(n => n.Blocks).FirstOrDefaultAsync(n => n.UserId == userId && n.Id == id, ct);
+        if (note is null)
+        {
+            return null;
+        }
+
+        note.PinnedAt = pinned ? DateTimeOffset.UtcNow : null;
+        note.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Map(note);
+    }
+
+    public async Task<IReadOnlyList<NoteListItemDto>> ListPinnedAsync(string userId, CancellationToken ct = default)
+    {
+        var notes = await db.Notes.AsNoTracking()
+            .Include(n => n.Folder)
+            .Where(n => n.UserId == userId && n.PinnedAt != null)
+            .ToListAsync(ct);
+        var ordered = notes.OrderByDescending(n => n.PinnedAt).ToList();
+        return await MapListedAsync(userId, ordered, ct);
+    }
+
     public async Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default)
     {
         var note = await db.Notes.FirstOrDefaultAsync(n => n.UserId == userId && n.Id == id, ct);
@@ -164,15 +188,15 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             return false;
         }
 
-        var children = await db.Notes.Where(n => n.UserId == userId && n.ParentId == id).ToListAsync(ct);
-        foreach (var child in children)
+        var now = DateTimeOffset.UtcNow;
+        var doomed = await CollectTreeAsync(userId, id, ct);
+        foreach (var item in doomed)
         {
-            child.ParentId = note.ParentId;
-            child.UpdatedAt = DateTimeOffset.UtcNow;
+            item.DeletedAt = now;
+            item.PinnedAt = null;
+            item.UpdatedAt = now;
         }
 
-        await files.DeleteForNoteAsync(userId, id, ct);
-        db.Notes.Remove(note);
         await db.SaveChangesAsync(ct);
         return true;
     }
@@ -204,21 +228,42 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             child.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
+        var now = DateTimeOffset.UtcNow;
         foreach (var note in notes)
         {
             note.ParentId = null;
+            note.DeletedAt = now;
+            note.PinnedAt = null;
+            note.UpdatedAt = now;
         }
 
-        await db.SaveChangesAsync(ct);
-
-        foreach (var note in notes)
-        {
-            await files.DeleteForNoteAsync(userId, note.Id, ct);
-        }
-
-        db.Notes.RemoveRange(notes);
         await db.SaveChangesAsync(ct);
         return notes.Count;
+    }
+
+    private async Task<List<Note>> CollectTreeAsync(string userId, Guid rootId, CancellationToken ct)
+    {
+        var found = new List<Note>();
+        var frontier = new List<Guid> { rootId };
+        var seen = new HashSet<Guid>();
+        while (frontier.Count > 0)
+        {
+            var batch = await db.Notes.Where(n => n.UserId == userId && frontier.Contains(n.Id)).ToListAsync(ct);
+            var children = await db.Notes.Where(n => n.UserId == userId && n.ParentId != null && frontier.Contains(n.ParentId.Value)).ToListAsync(ct);
+            frontier = [];
+            foreach (var note in batch.Concat(children))
+            {
+                if (!seen.Add(note.Id))
+                {
+                    continue;
+                }
+
+                found.Add(note);
+                frontier.Add(note.Id);
+            }
+        }
+
+        return found;
     }
 
     private async Task<PagedResult<NoteListItemDto>> LoadListedPageAsync(
@@ -297,6 +342,15 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
     {
         var q = db.Notes.AsNoTracking().Where(n => n.UserId == userId);
 
+        if (query.PinnedOnly)
+        {
+            q = q.Where(n => n.PinnedAt != null);
+        }
+        else if (query.ExcludePinned)
+        {
+            q = q.Where(n => n.PinnedAt == null);
+        }
+
         if (query.UnfiledOnly)
         {
             q = q.Where(n => n.FolderId == null);
@@ -333,7 +387,8 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         NoteHtml.Preview(n.Content),
         n.Folder?.Name,
         n.ParentId,
-        parentTitle);
+        parentTitle,
+        n.PinnedAt is not null);
 
     private async Task<List<Note>> MatchAsync(string userId, NoteQuery query, CancellationToken ct)
     {
@@ -351,7 +406,8 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         note.UpdatedAt,
         note.Blocks.OrderBy(b => b.SortOrder).Select(b => new NoteBlockDto(b.Id, b.Kind, b.Text, b.IsChecked, b.SortOrder)).ToList(),
         NoteHtml.Resolve(note.Content, note.Blocks),
-        note.ParentId);
+        note.ParentId,
+        note.PinnedAt is not null);
 
     private async Task EnsureFolderAsync(string userId, Guid? folderId, CancellationToken ct)
     {

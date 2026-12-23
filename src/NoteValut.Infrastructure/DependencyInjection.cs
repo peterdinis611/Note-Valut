@@ -56,6 +56,9 @@ public static class DependencyInjection
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<INoteService, NoteService>();
+        services.AddScoped<ITrashService, TrashService>();
+        services.AddScoped<IReminderService, ReminderService>();
+        services.AddHostedService<ReminderWorker>();
         services.AddScoped<INoteTemplateService, NoteTemplateService>();
         services.AddScoped<IDiagramService, DiagramService>();
         services.AddScoped<ICustomWidgetService, CustomWidgetService>();

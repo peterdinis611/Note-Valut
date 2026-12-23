@@ -1042,19 +1042,50 @@ html.dark .nv-theme-moon { display: none; }
   .nv-land.is-motion [data-reveal] { opacity: 1; transform: none; }
 }
 
+.nv-land-sheet {
+  width: min(360px, 100vw);
+  background: var(--paper);
+  color: var(--text);
+  border-left: 1px solid var(--line);
+  box-shadow: -24px 0 48px var(--shadow-deep);
+}
+
+.nv-land-sheet-nav {
+  display: grid;
+  gap: 4px;
+  margin-top: 18px;
+}
+
+.nv-land-sheet-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--line);
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+}
+
+.nv-land-sheet-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.nv-land-sheet-actions .nv-land-btn,
+.nv-land-sheet-actions .nv-land-text {
+  justify-content: center;
+  width: 100%;
+}
+
 @media (max-width: 900px) {
   .nv-land-nav { grid-template-columns: 1fr auto; }
   .nv-land-links { display: none; }
   .nv-land-actions { display: none; }
   .nv-land-menu { display: inline-flex; align-items: center; }
-  .nv-land-nav.open .nv-land-links,
-  .nv-land-nav.open .nv-land-actions {
-    display: flex;
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-  .nv-land-nav.open .nv-land-links { flex-direction: column; gap: 8px; justify-content: flex-start; }
-  .nv-land-nav.open .nv-land-actions { justify-content: flex-start; }
   .nv-land-hero {
     grid-template-columns: 1fr;
     min-height: 0;

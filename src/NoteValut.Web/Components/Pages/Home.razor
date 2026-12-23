@@ -9,16 +9,16 @@
 <PageTitle>@L["land.title"]</PageTitle>
 
 <div class="nv-land">
-    <header class="nv-land-nav @(menuOpen ? "open" : null)">
+    <header class="nv-land-nav">
         <a class="nv-land-brand" href="/">
             <span class="nv-land-logo" aria-hidden="true">NV</span>
             Note-Valut
         </a>
         <nav class="nv-land-links">
-            <a href="#today" @onclick="CloseMenu">@L["land.today"]</a>
-            <a href="#pages" @onclick="CloseMenu">@L["land.pages"]</a>
-            <a href="#capture" @onclick="CloseMenu">@L["land.capture"]</a>
-            <a href="#calendar" @onclick="CloseMenu">@L["land.calendar"]</a>
+            <a href="#today">@L["land.today"]</a>
+            <a href="#pages">@L["land.pages"]</a>
+            <a href="#capture">@L["land.capture"]</a>
+            <a href="#calendar">@L["land.calendar"]</a>
         </nav>
         <div class="nv-land-end">
             <LanguageSwitch />
@@ -35,9 +35,36 @@
                     </NotAuthorized>
                 </AuthorizeView>
             </div>
-            <button class="nv-land-menu" type="button" @onclick="() => menuOpen = !menuOpen" aria-expanded="@menuOpen" aria-label="@L["land.openMenu"]">@L["land.menu"]</button>
+            <button class="nv-land-menu" type="button" @onclick="() => menuOpen = true" aria-expanded="@menuOpen" aria-controls="nv-land-sheet" aria-label="@L["land.openMenu"]">@L["land.menu"]</button>
         </div>
     </header>
+
+    <BbSheet @bind-Open="menuOpen" Side="SheetSide.Right">
+        <BbSheetContent Class="nv-land-sheet" Side="SheetSide.Right">
+            <BbSheetHeader>
+                <BbSheetTitle>@L["land.menuTitle"]</BbSheetTitle>
+                <BbSheetDescription>@L["land.menuLead"]</BbSheetDescription>
+            </BbSheetHeader>
+            <nav id="nv-land-sheet" class="nv-land-sheet-nav" aria-label="@L["land.menuTitle"]">
+                <a href="#today" @onclick="CloseMenu">@L["land.today"]</a>
+                <a href="#pages" @onclick="CloseMenu">@L["land.pages"]</a>
+                <a href="#capture" @onclick="CloseMenu">@L["land.capture"]</a>
+                <a href="#calendar" @onclick="CloseMenu">@L["land.calendar"]</a>
+            </nav>
+            <div class="nv-land-sheet-actions">
+                <AuthorizeView>
+                    <Authorized>
+                        <a class="nv-land-btn" href="/dashboard" @onclick="CloseMenu">@L["land.open"]</a>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="nv-land-text" href="/login" @onclick="CloseMenu">@L["land.login"]</a>
+                        <DemoEntry Label="@L["land.demo"]" ButtonClass="nv-land-text" />
+                        <a class="nv-land-btn" href="/register" @onclick="CloseMenu">@L["land.start"]</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </BbSheetContent>
+    </BbSheet>
 
     <section class="nv-land-hero" data-reveal>
         <div class="nv-land-hero-copy">

@@ -17,8 +17,15 @@
 else if (missing)
 {
     <div class="nv-main">
-        <p class="nv-empty">@(saveError ?? L["templates.gone"])</p>
-        <a class="nv-ghost" href="/templates">@L["templates.back"]</a>
+        <EmptySheet Missing="true"
+                    Icon="file-text"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["templates.goneTitle"]"
+                    Lead="@(saveError ?? L["templates.gone"])">
+            <Actions>
+                <a class="nv-btn" href="/templates">@L["templates.back"]</a>
+            </Actions>
+        </EmptySheet>
     </div>
 }
 else if (template is not null && template.BuiltIn)

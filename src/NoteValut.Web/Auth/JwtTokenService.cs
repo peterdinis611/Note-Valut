@@ -331,6 +331,19 @@ public sealed partial class JwtTokenService(
         return updated.Succeeded ? [] : updated.Errors.Select(error => error.Description).ToList();
     }
 
+    public async Task<IReadOnlyList<string>> SetReminderEmailAsync(string userId, bool enabled)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return ["Sign in again to change this vault."];
+        }
+
+        user.ReminderEmail = enabled;
+        var updated = await users.UpdateAsync(user);
+        return updated.Succeeded ? [] : updated.Errors.Select(error => error.Description).ToList();
+    }
+
     public async Task<IReadOnlyList<string>> ChangePasswordAsync(string userId, string? current, string? next, string? confirm)
     {
         var errors = AuthRules.ValidatePasswordChange(current, next, confirm);
@@ -473,7 +486,8 @@ public sealed partial class JwtTokenService(
             user.Bio ?? "",
             user.City ?? "",
             string.IsNullOrWhiteSpace(user.ClockFormat) ? "24h" : user.ClockFormat,
-            hasPassword);
+            hasPassword,
+            user.ReminderEmail);
 
     private static OnboardingProfileDto ToOnboarding(ApplicationUser user) =>
         new(

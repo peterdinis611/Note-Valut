@@ -19,7 +19,8 @@ public sealed record AuthUserDto(
     string Bio = "",
     string City = "",
     string ClockFormat = "24h",
-    bool HasPassword = true);
+    bool HasPassword = true,
+    bool ReminderEmail = false);
 
 public sealed record ProfileUpdateRequest(
     string? DisplayName,

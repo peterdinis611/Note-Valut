@@ -29,6 +29,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<GoogleCalendarConnection> GoogleCalendarConnections => Set<GoogleCalendarConnection>();
     public DbSet<JiraConnection> JiraConnections => Set<JiraConnection>();
     public DbSet<AiConnection> AiConnections => Set<AiConnection>();
+    public DbSet<ReminderNotice> ReminderNotices => Set<ReminderNotice>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -48,6 +49,16 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.ClockFormat).HasMaxLength(4);
         });
 
+        builder.Entity<PlannerTask>().HasQueryFilter(task => task.DeletedAt == null);
+        builder.Entity<CalendarEvent>().HasQueryFilter(item => item.DeletedAt == null);
+        builder.Entity<Note>().HasQueryFilter(note => note.DeletedAt == null);
+        builder.Entity<NoteBlock>().HasQueryFilter(block => block.Note!.DeletedAt == null);
+        builder.Entity<NoteFile>().HasQueryFilter(file => file.Note!.DeletedAt == null);
+        builder.Entity<NoteTag>().HasQueryFilter(link => link.Note!.DeletedAt == null);
+        builder.Entity<Subtask>().HasQueryFilter(item => item.Task!.DeletedAt == null);
+        builder.Entity<TaskTag>().HasQueryFilter(link => link.Task!.DeletedAt == null);
+        builder.Entity<EventTag>().HasQueryFilter(link => link.Event!.DeletedAt == null);
+
         builder.Entity<Folder>(e =>
         {
             e.HasIndex(x => new { x.UserId, x.Name });
@@ -63,6 +74,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         {
             e.ToTable("Tasks");
             e.HasIndex(x => new { x.UserId, x.Status, x.DueDate });
+            e.HasIndex(x => new { x.UserId, x.DeletedAt });
             e.HasMany(x => x.Subtasks).WithOne(x => x.Task).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Note).WithMany().HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Habit).WithMany().HasForeignKey(x => x.HabitId).OnDelete(DeleteBehavior.SetNull);
@@ -98,6 +110,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         {
             e.ToTable("Events");
             e.HasIndex(x => new { x.UserId, x.Start, x.End });
+            e.HasIndex(x => new { x.UserId, x.DeletedAt });
             e.HasOne(x => x.Task).WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Note).WithMany().HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.SetNull);
         });
@@ -106,6 +119,8 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         {
             e.HasIndex(x => x.ParentId);
             e.HasIndex(x => new { x.UserId, x.FolderId });
+            e.HasIndex(x => new { x.UserId, x.DeletedAt });
+            e.HasIndex(x => new { x.UserId, x.PinnedAt });
             e.Property(x => x.SearchText).HasMaxLength(120_000);
             e.Property(x => x.ShareToken).HasMaxLength(64);
             e.HasIndex(x => x.ShareToken).IsUnique();
@@ -181,6 +196,13 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.AccountId).HasMaxLength(128);
             e.Property(x => x.ProjectKey).HasMaxLength(24);
             e.Property(x => x.LastError).HasMaxLength(400);
+        });
+
+        builder.Entity<ReminderNotice>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.ReadAt, x.CreatedAt });
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.Property(x => x.Title).HasMaxLength(200);
         });
 
         builder.Entity<AiConnection>(e =>

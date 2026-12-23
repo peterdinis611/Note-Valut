@@ -13,6 +13,8 @@ public class Note : Entity
     public Note? Parent { get; set; }
     public string? ShareToken { get; set; }
     public DateTimeOffset? SharedAt { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+    public DateTimeOffset? PinnedAt { get; set; }
     public ICollection<Note> Children { get; set; } = new List<Note>();
     public ICollection<NoteBlock> Blocks { get; set; } = new List<NoteBlock>();
     public ICollection<NoteTag> NoteTags { get; set; } = new List<NoteTag>();

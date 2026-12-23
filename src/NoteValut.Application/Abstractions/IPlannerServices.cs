@@ -56,6 +56,7 @@ public interface ITaskService
     Task<PagedResult<TaskDto>> ListAsync(string userId, TaskQuery query, CancellationToken ct = default);
     Task<TaskDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
     Task<TaskDto> CreateAsync(string userId, CreateTaskRequest request, CancellationToken ct = default);
+    Task<TaskDto?> UpdateAsync(string userId, Guid id, UpdateTaskRequest request, CancellationToken ct = default);
     Task<TaskDto?> SetStatusAsync(string userId, Guid id, WorkStatus status, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
 }
@@ -76,8 +77,27 @@ public interface INoteService
     Task<NoteDto> CreateAsync(string userId, CreateNoteRequest request, CancellationToken ct = default);
     Task<NoteDto?> SaveAsync(string userId, Guid id, SaveNoteRequest request, CancellationToken ct = default);
     Task<NoteDto?> MoveAsync(string userId, Guid id, Guid? parentId, CancellationToken ct = default);
+    Task<NoteDto?> SetPinnedAsync(string userId, Guid id, bool pinned, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteListItemDto>> ListPinnedAsync(string userId, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
     Task<int> DeleteAllAsync(string userId, NoteQuery query, CancellationToken ct = default);
+}
+
+public interface ITrashService
+{
+    Task<IReadOnlyList<TrashItemDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<bool> RestoreAsync(string userId, string kind, Guid id, CancellationToken ct = default);
+    Task<bool> PurgeAsync(string userId, string kind, Guid id, CancellationToken ct = default);
+    Task<int> EmptyAsync(string userId, CancellationToken ct = default);
+}
+
+public interface IReminderService
+{
+    Task<IReadOnlyList<ReminderNoticeDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<int> UnreadCountAsync(string userId, CancellationToken ct = default);
+    Task MarkReadAsync(string userId, Guid id, CancellationToken ct = default);
+    Task MarkAllReadAsync(string userId, CancellationToken ct = default);
+    Task<int> DispatchDueAsync(CancellationToken ct = default);
 }
 
 public interface INoteTemplateService

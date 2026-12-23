@@ -198,6 +198,26 @@ public static class AuthEndpoints
             return Results.Redirect("/settings?area=account&saved=profile");
         }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
+        app.MapPost("/account/reminders", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            ICurrentUser current,
+            [FromForm] bool reminderEmail) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Redirect("/login");
+            }
+
+            var errors = await tokens.SetReminderEmailAsync(current.UserId, reminderEmail);
+            if (errors.Count > 0)
+            {
+                return Results.Redirect("/settings?area=account&error=profile");
+            }
+
+            return Results.Redirect("/settings?area=account&saved=reminders");
+        }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
+
         app.MapPost("/account/password", async (
             HttpContext http,
             JwtTokenService tokens,

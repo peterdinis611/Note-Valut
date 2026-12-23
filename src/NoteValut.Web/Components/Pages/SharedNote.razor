@@ -24,10 +24,15 @@
     }
     else if (page is null)
     {
-        <section class="nv-share-missing">
-            <h1>@L["share.missing"]</h1>
-            <p>@L["share.missingLead"]</p>
-        </section>
+        <EmptySheet Missing="true"
+                    Icon="file-text"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["share.missingTitle"]"
+                    Lead="@L["share.missingLead"]">
+            <Actions>
+                <a class="nv-btn" href="/">Note-Valut</a>
+            </Actions>
+        </EmptySheet>
     }
     else
     {

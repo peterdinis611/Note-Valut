@@ -32,7 +32,15 @@
     }
     else if (user is null || vault is null)
     {
-        <p class="nv-empty">@L["settings.missing"]</p>
+        <EmptySheet Missing="true"
+                    Icon="search"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["settings.missingTitle"]"
+                    Lead="@L["settings.missing"]">
+            <Actions>
+                <a class="nv-btn" href="/dashboard">@L["nav.dashboard"]</a>
+            </Actions>
+        </EmptySheet>
     }
     else
     {
@@ -147,6 +155,28 @@
                                     <label class="nv-chip @(!Clock24 ? "hot" : null)">
                                         <input type="radio" name="clockFormat" value="12h" checked="@(!Clock24)" />
                                         @L["settings.clock12"]
+                                    </label>
+                                </div>
+                            </fieldset>
+                            <button class="nv-btn" type="submit">@L["settings.saveName"]</button>
+                        </form>
+                    </section>
+
+                    <section>
+                        <h2>@L["settings.reminders"]</h2>
+                        <p>@L["settings.remindersHelp"]</p>
+                        <form method="post" action="/account/reminders" class="nv-settings-form">
+                            <AntiforgeryToken />
+                            <fieldset class="nv-settings-clock">
+                                <legend>@L["settings.reminders"]</legend>
+                                <div class="nv-settings-choices" role="radiogroup" aria-label="@L["settings.reminders"]">
+                                    <label class="nv-chip @(user.ReminderEmail ? "hot" : null)">
+                                        <input type="radio" name="reminderEmail" value="true" checked="@user.ReminderEmail" />
+                                        @L["settings.remindersOn"]
+                                    </label>
+                                    <label class="nv-chip @(!user.ReminderEmail ? "hot" : null)">
+                                        <input type="radio" name="reminderEmail" value="false" checked="@(!user.ReminderEmail)" />
+                                        @L["settings.remindersOff"]
                                     </label>
                                 </div>
                             </fieldset>
@@ -497,6 +527,7 @@
             "name" => L["settings.savedName"],
             "profile" => L["settings.savedProfile"],
             "password" => L["settings.savedPassword"],
+            "reminders" => L["settings.savedReminders"],
             _ => null
         };
 

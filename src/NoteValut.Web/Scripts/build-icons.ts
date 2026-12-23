@@ -75,6 +75,8 @@ const names = [
   "triangle-alert",
   "trash-2",
   "pin",
+  "bell",
+  "rotate-ccw",
   "settings",
   "plug",
   "play",

@@ -17,4 +17,5 @@ public class ApplicationUser : IdentityUser
     public string Bio { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
     public string ClockFormat { get; set; } = "24h";
+    public bool ReminderEmail { get; set; }
 }

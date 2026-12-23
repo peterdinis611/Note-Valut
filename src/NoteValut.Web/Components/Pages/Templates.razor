@@ -44,10 +44,14 @@
     }
     else if (templates.Count == 0)
     {
-        <div class="nv-notes-empty">
-            <p>@(string.IsNullOrWhiteSpace(search) ? L["templates.empty"] : L["notes.noMatch"])</p>
-            <button class="nv-btn" type="button" @onclick="Create">@L["templates.new"]</button>
-        </div>
+        <EmptySheet Icon="@(string.IsNullOrWhiteSpace(search) ? "file-text" : "search")"
+                    Kicker="@(string.IsNullOrWhiteSpace(search) ? L["empty.kicker"] : L["empty.search"])"
+                    Title="@(string.IsNullOrWhiteSpace(search) ? L["templates.emptyTitle"] : L["notes.searchTitle"])"
+                    Lead="@(string.IsNullOrWhiteSpace(search) ? L["templates.empty"] : L["notes.noMatch"])">
+            <Actions>
+                <button class="nv-btn" type="button" @onclick="Create">@L["templates.new"]</button>
+            </Actions>
+        </EmptySheet>
     }
     else
     {

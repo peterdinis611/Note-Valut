@@ -146,7 +146,7 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
 
     public async Task DeleteForNoteAsync(string userId, Guid noteId, CancellationToken ct = default)
     {
-        var files = await db.NoteFiles.Where(f => f.UserId == userId && f.NoteId == noteId).ToListAsync(ct);
+        var files = await db.NoteFiles.IgnoreQueryFilters().Where(f => f.UserId == userId && f.NoteId == noteId).ToListAsync(ct);
         foreach (var file in files)
         {
             TryDelete(PathFor(userId, file.Id));

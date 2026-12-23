@@ -56,6 +56,10 @@
                             <option value="Low">@L["priority.low"]</option>
                         </select>
                     </label>
+                    <label class="grid min-w-[12rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
+                        @L["remind.task"]
+                        <input class="nv-input w-full" type="datetime-local" @bind="draftReminder" />
+                    </label>
                     <label class="grid w-[8.5rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
                         @L["tasks.status"]
                         <select class="nv-select w-full" @bind="draftStatus">
@@ -185,6 +189,9 @@
                                             aria-label="@L.T("dash.toggle", task.Title)"></button>
                                     <h3>@task.Title</h3>
                                     <div class="nv-kanban-tools">
+                                        <button type="button" class="nv-kanban-delete" @onclick="() => OpenEdit(task)" @onclick:stopPropagation="true" aria-label="@L.T("tasks.edit", task.Title)">
+                                            <Icon Name="pencil" />
+                                        </button>
                                         <button type="button" class="nv-kanban-delete" @onclick="() => AskDelete(task)" @onclick:stopPropagation="true" aria-label="@L.T("notes.delete", task.Title)">
                                             <Icon Name="trash-2" />
                                         </button>
@@ -198,6 +205,10 @@
                                 <div class="nv-kanban-meta">
                                     <span class="nv-kanban-due @dueTone">@DueLabel(task)</span>
                                     <span class="nv-kanban-prio @PriorityClass(task.Priority)">@PriorityLabel(task.Priority)</span>
+                                    @if (task.ReminderAt is { } reminder)
+                                    {
+                                        <span class="nv-kanban-prio">@reminder.ToLocalTime().ToString("d. M. HH:mm", L.Culture)</span>
+                                    }
                                     @if (task.Subtasks.Count > 0)
                                     {
                                         <span class="nv-kanban-prio">@L.T("tasks.subtasks", task.Subtasks.Count(s => s.IsDone), task.Subtasks.Count)</span>
@@ -238,6 +249,36 @@
         }
     }
 
+    @if (editing is not null)
+    {
+        <div class="nv-events-scrim" @onclick="CloseEdit"></div>
+        <aside class="nv-events-panel" role="dialog" aria-label="@L["tasks.edit"]">
+            <div class="nv-events-form">
+                <div class="nv-cal-panel-head">
+                    <h2>@L["tasks.edit"]</h2>
+                    <button type="button" class="nv-cal-icon" @onclick="CloseEdit" aria-label="@L["common.close"]">
+                        <Icon Name="x" />
+                    </button>
+                </div>
+                <label>@L["tasks.titleLabel"]<input class="nv-input" maxlength="200" @bind="editTitle" /></label>
+                <label>@L["tasks.description"]<textarea class="nv-area" rows="3" maxlength="4000" @bind="editDescription"></textarea></label>
+                <label>@L["tasks.due"]<input class="nv-input" type="date" @bind="editDue" /></label>
+                <label>@L["tasks.priority"]
+                    <select class="nv-select" @bind="editPriority">
+                        <option value="High">@L["priority.high"]</option>
+                        <option value="Medium">@L["priority.medium"]</option>
+                        <option value="Low">@L["priority.low"]</option>
+                    </select>
+                </label>
+                <label>@L["remind.task"]<input class="nv-input" type="datetime-local" @bind="editReminder" /></label>
+                <div class="nv-cal-panel-actions">
+                    <span></span>
+                    <button type="button" class="nv-btn" disabled="@saving" @onclick="SaveEdit">@L["tasks.save"]</button>
+                </div>
+            </div>
+        </aside>
+    }
+
     <ConfirmDialog @ref="confirm" />
 </div>
 
@@ -261,7 +302,14 @@
     private string draftTitle = "";
     private string draftDescription = "";
     private DateOnly? draftDue;
+    private DateTime? draftReminder;
     private string draftPriority = "Medium";
+    private TaskDto? editing;
+    private string editTitle = "";
+    private string editDescription = "";
+    private DateOnly? editDue;
+    private string editPriority = "Medium";
+    private DateTime? editReminder;
     private string draftStatus = "Todo";
     private string draftTagText = "";
     private readonly HashSet<string> draftTags = new(StringComparer.OrdinalIgnoreCase);
@@ -417,7 +465,8 @@
         Enum.TryParse<TaskPriority>(draftPriority, out var priority) ? priority : TaskPriority.Medium,
         Enum.TryParse<WorkStatus>(draftStatus, out var status) ? status : WorkStatus.Todo,
         ComposerTags(),
-        clearComposer: true);
+        clearComposer: true,
+        draftReminder);
 
     private Task AddQuick(WorkStatus status) => CreateTask(
         QuickTitle(status),
@@ -427,6 +476,69 @@
         status,
         null,
         clearComposer: false);
+
+    private static DateTimeOffset? Stamp(DateTime? local) =>
+        local is { } value ? new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(value)) : null;
+
+    private void OpenEdit(TaskDto task)
+    {
+        editing = task;
+        editTitle = task.Title;
+        editDescription = task.Description ?? "";
+        editDue = task.DueDate;
+        editPriority = task.Priority.ToString();
+        editReminder = task.ReminderAt?.ToLocalTime().DateTime;
+    }
+
+    private void CloseEdit() => editing = null;
+
+    private async Task SaveEdit()
+    {
+        if (editing is null || saving)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(editTitle))
+        {
+            error = L["tasks.needTitle"];
+            await UiToast.Error(JS, error);
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await TaskApi.UpdateAsync(userId, editing.Id, new UpdateTaskRequest(
+                editTitle.Trim(),
+                string.IsNullOrWhiteSpace(editDescription) ? null : editDescription.Trim(),
+                editDue,
+                Enum.TryParse<TaskPriority>(editPriority, out var priority) ? priority : TaskPriority.Medium,
+                Stamp(editReminder)));
+            if (updated is null)
+            {
+                error = L["error.taskGone"];
+                await UiToast.Error(JS, error);
+                editing = null;
+                await Reload();
+                return;
+            }
+
+            editing = null;
+            await UiToast.Success(JS, L["toast.taskUpdated"], updated.Title);
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
 
     private IReadOnlyList<string>? ComposerTags()
     {
@@ -439,7 +551,7 @@
         return names.Count == 0 ? null : names.ToList();
     }
 
-    private async Task CreateTask(string title, string? description, DateOnly? due, TaskPriority priority, WorkStatus status, IReadOnlyList<string>? taskTags, bool clearComposer)
+    private async Task CreateTask(string title, string? description, DateOnly? due, TaskPriority priority, WorkStatus status, IReadOnlyList<string>? taskTags, bool clearComposer, DateTime? reminder = null)
     {
         if (saving)
         {
@@ -457,7 +569,7 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var created = await TaskApi.CreateAsync(userId, new CreateTaskRequest(title.Trim(), description, due, priority, null, taskTags));
+            var created = await TaskApi.CreateAsync(userId, new CreateTaskRequest(title.Trim(), description, due, priority, null, taskTags, Stamp(reminder)));
             if (status != WorkStatus.Todo)
             {
                 await TaskApi.SetStatusAsync(userId, created.Id, status);
@@ -468,6 +580,7 @@
                 draftTitle = "";
                 draftDescription = "";
                 draftDue = null;
+                draftReminder = null;
                 draftPriority = "Medium";
                 draftStatus = "Todo";
                 draftTagText = "";

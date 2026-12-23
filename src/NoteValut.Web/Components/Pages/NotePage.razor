@@ -9,6 +9,7 @@
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject VaultPulse Pulse
 
 <PageTitle>@(string.IsNullOrWhiteSpace(title) ? L["editor.page"] : title) · Note-Valut</PageTitle>
 
@@ -21,8 +22,15 @@
 else if (missing)
 {
     <div class="nv-main">
-        <p class="nv-empty">@(saveError ?? L["editor.gone"])</p>
-        <a class="nv-ghost" href="/notes">@L["editor.back"]</a>
+        <EmptySheet Missing="true"
+                    Icon="file-text"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["editor.goneTitle"]"
+                    Lead="@(saveError ?? L["editor.gone"])">
+            <Actions>
+                <a class="nv-btn" href="/notes">@L["editor.back"]</a>
+            </Actions>
+        </EmptySheet>
     </div>
 }
 else if (note is not null)
@@ -62,6 +70,7 @@ else if (note is not null)
                             </button>
                             <div class="nv-editor-pop nv-editor-page-pop" data-editor-menu-panel hidden>
                                 <button type="button" @onclick="OpenShare"><Icon Name="link" /> @L["share.open"]</button>
+                                <button type="button" @onclick="TogglePin"><Icon Name="pin" /> @(note.Pinned ? L["notes.unpin"] : L["notes.pin"])</button>
                                 <p>@L["ai.note"]</p>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("summarize")'><Icon Name="sparkles" /> @L["ai.summarize"]</button>
                                 <button type="button" disabled="@aiBusy" @onclick='() => RunAi("rewrite")'><Icon Name="pencil" /> @L["ai.rewrite"]</button>
@@ -903,6 +912,35 @@ else if (note is not null)
         _ => L["files.file"]
     };
 
+    private async Task TogglePin()
+    {
+        if (note is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await NotesApi.SetPinnedAsync(userId, Id, !note.Pinned);
+            if (updated is null)
+            {
+                saveError = L["editor.gone"];
+                await UiToast.Error(JS, saveError);
+                return;
+            }
+
+            note = updated;
+            await UiToast.Success(JS, updated.Pinned ? L["toast.pinned"] : L["toast.unpinned"], title);
+            await Pulse.NotifyAsync();
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
+    }
+
     private async Task AskDelete()
     {
         if (confirm is null)
@@ -927,6 +965,7 @@ else if (note is not null)
             var userId = await Auth.RequireUserIdAsync();
             await NotesApi.DeleteAsync(userId, Id);
             await UiToast.Success(JS, L["toast.pageDeleted"]);
+            await Pulse.NotifyAsync();
             Nav.NavigateTo("/notes");
         }
         catch (Exception ex)

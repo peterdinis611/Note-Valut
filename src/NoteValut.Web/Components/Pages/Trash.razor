@@ -1,0 +1,196 @@
+@page "/trash"
+@attribute [Authorize]
+@inject ITrashService TrashApi
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+@inject VaultPulse Pulse
+
+<PageTitle>@L["trash.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main nv-trash">
+    <header class="nv-trash-head">
+        <div>
+            <Icon Name="trash-2" Class="nv-page-icon" />
+            <p class="nv-kicker">@L["nav.trash"]</p>
+            <h1 class="nv-title">@L["trash.title"]</h1>
+            <p class="nv-kicker">@L["trash.lead"]</p>
+        </div>
+        @if (items.Count > 0)
+        {
+            <button type="button" class="nv-ghost" @onclick="AskEmpty">@L["trash.emptyAll"]</button>
+        }
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    @if (loading)
+    {
+        <PageReload Label="@L["trash.title"]" />
+    }
+    else if (items.Count == 0)
+    {
+        <EmptySheet Icon="trash-2"
+                    Kicker="@L["empty.kicker"]"
+                    Title="@L["trash.emptyTitle"]"
+                    Lead="@L["trash.empty"]">
+            <Actions>
+                <a class="nv-btn" href="/notes">@L["nav.notes"]</a>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <ol class="nv-trash-list">
+            @foreach (var item in items)
+            {
+                <li @key="@(item.Kind + item.Id)" class="nv-trash-row">
+                    <span class="nv-trash-kind">@KindLabel(item.Kind)</span>
+                    <div class="nv-trash-copy">
+                        <strong>@item.Title</strong>
+                        <small>@item.DeletedAt.ToLocalTime().ToString("d. M. yyyy HH:mm", L.Culture)</small>
+                    </div>
+                    <div class="nv-trash-actions">
+                        <button type="button" class="nv-ghost" @onclick="() => Restore(item)">
+                            <Icon Name="rotate-ccw" />
+                            @L["trash.restore"]
+                        </button>
+                        <button type="button" class="nv-cal-danger" @onclick="() => AskPurge(item)">@L["trash.purge"]</button>
+                    </div>
+                </li>
+            }
+        </ol>
+    }
+
+    <ConfirmDialog @ref="confirm" />
+</div>
+
+@code {
+    private List<TrashItemDto> items = [];
+    private bool loading = true;
+    private string? error;
+    private ConfirmDialog? confirm;
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    private async Task Reload()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            items = (await TrashApi.ListAsync(userId)).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private string KindLabel(string kind) => kind switch
+    {
+        "task" => L["trash.kind.task"],
+        "event" => L["trash.kind.event"],
+        _ => L["trash.kind.note"]
+    };
+
+    private async Task Restore(TrashItemDto item)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            if (!await TrashApi.RestoreAsync(userId, item.Kind, item.Id))
+            {
+                error = L["trash.empty"];
+                await UiToast.Error(JS, error);
+                await Reload();
+                return;
+            }
+
+            await UiToast.Success(JS, L["trash.restored"], item.Title);
+            await Pulse.NotifyAsync();
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task AskPurge(TrashItemDto item)
+    {
+        if (confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            L["confirm.purgeTitle"],
+            L.T("confirm.purgeBody", item.Title),
+            null,
+            L["trash.purge"]);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            if (!await TrashApi.PurgeAsync(userId, item.Kind, item.Id))
+            {
+                error = L["trash.empty"];
+                await UiToast.Error(JS, error);
+                await Reload();
+                return;
+            }
+
+            await UiToast.Success(JS, L["trash.purged"], item.Title);
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task AskEmpty()
+    {
+        if (confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            L["confirm.emptyTrashTitle"],
+            L["confirm.emptyTrashBody"],
+            null,
+            L["trash.emptyAll"]);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await TrashApi.EmptyAsync(userId);
+            await UiToast.Success(JS, L["trash.emptied"]);
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+}

@@ -53,10 +53,14 @@
     }
     else if (diagrams.Count == 0)
     {
-        <div class="nv-notes-empty">
-            <p>@(string.IsNullOrWhiteSpace(search) ? L["diagrams.empty"] : L["notes.noMatch"])</p>
-            <button class="nv-btn" type="button" @onclick='() => Create("blank")'>@L["diagrams.draw"]</button>
-        </div>
+        <EmptySheet Icon="@(string.IsNullOrWhiteSpace(search) ? "workflow" : "search")"
+                    Kicker="@(string.IsNullOrWhiteSpace(search) ? L["empty.kicker"] : L["empty.search"])"
+                    Title="@(string.IsNullOrWhiteSpace(search) ? L["diagrams.emptyTitle"] : L["notes.searchTitle"])"
+                    Lead="@(string.IsNullOrWhiteSpace(search) ? L["diagrams.empty"] : L["notes.noMatch"])">
+            <Actions>
+                <button class="nv-btn" type="button" @onclick='() => Create("blank")'>@L["diagrams.draw"]</button>
+            </Actions>
+        </EmptySheet>
     }
     else
     {

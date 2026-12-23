@@ -30,7 +30,15 @@
     }
     else if (folder is null)
     {
-        <p class="nv-empty">@L["folder.gone"]</p>
+        <EmptySheet Missing="true"
+                    Icon="folder"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["folder.goneTitle"]"
+                    Lead="@L["folder.gone"]">
+            <Actions>
+                <a class="nv-btn" href="/notes">@L["nav.notes"]</a>
+            </Actions>
+        </EmptySheet>
     }
     @if (folder is not null)
     {
@@ -42,7 +50,11 @@
     <div class="nv-section"><span>@L["folder.subfolders"]</span></div>
     @if (children.Count == 0)
     {
-        <p class="nv-empty">@L["folder.noSubfolders"]</p>
+        <EmptySheet Compact="true"
+                    Icon="folder"
+                    Kicker="@L["empty.kicker"]"
+                    Title="@L["folder.emptyFoldersTitle"]"
+                    Lead="@L["folder.noSubfolders"]" />
     }
     else
     {
@@ -60,7 +72,15 @@
     <div class="nv-section" style="margin-top:24px"><span>@L["folder.pages"]</span></div>
     @if (notes.Count == 0)
     {
-        <p class="nv-empty">@L["folder.noPages"]</p>
+        <EmptySheet Compact="true"
+                    Icon="file-text"
+                    Kicker="@L["empty.kicker"]"
+                    Title="@L["folder.emptyPagesTitle"]"
+                    Lead="@L["folder.noPages"]">
+            <Actions>
+                <button class="nv-btn" type="button" @onclick="NewPage">@L["nav.newPage"]</button>
+            </Actions>
+        </EmptySheet>
     }
     else
     {

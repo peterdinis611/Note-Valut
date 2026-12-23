@@ -52,7 +52,15 @@
     }
     else if (Visible.Count == 0)
     {
-        <p class="nv-empty">@L["events.emptyLead"] <a href="/calendar">@L["nav.calendar"]</a>.</p>
+        <EmptySheet Icon="@(string.IsNullOrWhiteSpace(search) ? "pin" : "search")"
+                    Kicker="@(string.IsNullOrWhiteSpace(search) ? L["empty.kicker"] : L["empty.search"])"
+                    Title="@(string.IsNullOrWhiteSpace(search) ? L["events.emptyTitle"] : L["notes.searchTitle"])"
+                    Lead="@(string.IsNullOrWhiteSpace(search) ? L["events.emptyBody"] : L["events.searchBody"])">
+            <Actions>
+                <button type="button" class="nv-btn" @onclick="OpenNew">@L["events.new"]</button>
+                <a class="nv-ghost" href="/calendar">@L["nav.calendar"]</a>
+            </Actions>
+        </EmptySheet>
     }
     else
     {
@@ -119,6 +127,15 @@
                     <label>@L["events.start"]<input class="nv-input" type="time" @bind="draft.Start" /></label>
                     <label>@L["events.end"]<input class="nv-input" type="time" @bind="draft.End" /></label>
                 </div>
+                <label>@L["remind.when"]
+                    <select class="nv-select" @bind="draft.Reminder">
+                        <option value="">@L["remind.none"]</option>
+                        <option value="0">@L["remind.atStart"]</option>
+                        <option value="15">@L["remind.min15"]</option>
+                        <option value="60">@L["remind.hour"]</option>
+                        <option value="1440">@L["remind.day"]</option>
+                    </select>
+                </label>
                 <label>@L["events.notes"]<textarea class="nv-area" rows="4" maxlength="4000" @bind="draft.Description" placeholder="@L["events.details"]"></textarea></label>
                 <div class="nv-events-tagpick">
                     <span>@L["events.tagLabel"]</span>
@@ -305,7 +322,8 @@
             End = TimeOnly.FromDateTime(rounded.AddHours(1)),
             Tags = tagFilter is { } id && tags.FirstOrDefault(tag => tag.Id == id) is { } tag
                 ? [tag.Name]
-                : []
+                : [],
+            Reminder = ""
         };
         formError = null;
         newTag = "";
@@ -329,7 +347,8 @@
             Start = TimeOnly.FromDateTime(start.DateTime),
             End = TimeOnly.FromDateTime(end.DateTime),
             Description = ev.Description ?? "",
-            Tags = ev.Tags.Select(tag => tag.Name).ToList()
+            Tags = ev.Tags.Select(tag => tag.Name).ToList(),
+            Reminder = ev.ReminderMinutesBefore?.ToString() ?? ""
         };
         formError = null;
         newTag = "";
@@ -433,7 +452,7 @@
             var description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description.Trim();
             if (draft.Id is { } id)
             {
-                var updated = await EventsApi.UpdateAsync(userId, id, new UpdateEventRequest(title, start, end, description, draft.Tags));
+                var updated = await EventsApi.UpdateAsync(userId, id, new UpdateEventRequest(title, start, end, description, draft.Tags, ParseReminder(draft.Reminder)));
                 if (updated is null)
                 {
                     formError = L["error.eventGone"];
@@ -445,7 +464,7 @@
             }
             else
             {
-                await EventsApi.CreateAsync(userId, new CreateEventRequest(title, start, end, description, null, null, draft.Tags));
+                await EventsApi.CreateAsync(userId, new CreateEventRequest(title, start, end, description, null, null, draft.Tags, ParseReminder(draft.Reminder)));
                 await UiToast.Success(JS, L["toast.eventSaved"], title);
             }
 
@@ -538,5 +557,9 @@
         public TimeOnly End { get; set; }
         public string Description { get; set; } = "";
         public List<string> Tags { get; set; } = [];
+        public string Reminder { get; set; } = "";
     }
+
+    private static int? ParseReminder(string value) =>
+        int.TryParse(value, out var minutes) ? minutes : null;
 }
