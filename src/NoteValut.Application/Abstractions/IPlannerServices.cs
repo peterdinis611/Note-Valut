@@ -175,6 +175,21 @@ public interface ITagService
     Task<TagDto> CreateAsync(string userId, CreateTagRequest request, CancellationToken ct = default);
 }
 
+public interface ITripService
+{
+    Task<IReadOnlyList<TripListItemDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<TripDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<TripDto> CreateAsync(string userId, CreateTripRequest request, CancellationToken ct = default);
+    Task<TripDto?> UpdateAsync(string userId, Guid id, UpdateTripRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<TripDto?> AddStopAsync(string userId, Guid tripId, SaveTripStopRequest request, CancellationToken ct = default);
+    Task<TripDto?> UpdateStopAsync(string userId, Guid tripId, Guid stopId, SaveTripStopRequest request, CancellationToken ct = default);
+    Task<TripDto?> DeleteStopAsync(string userId, Guid tripId, Guid stopId, CancellationToken ct = default);
+    Task<TripDto?> AddPackItemAsync(string userId, Guid tripId, SaveTripPackRequest request, CancellationToken ct = default);
+    Task<TripDto?> UpdatePackItemAsync(string userId, Guid tripId, Guid itemId, SaveTripPackRequest request, CancellationToken ct = default);
+    Task<TripDto?> DeletePackItemAsync(string userId, Guid tripId, Guid itemId, CancellationToken ct = default);
+}
+
 public interface IHabitService
 {
     Task<IReadOnlyList<HabitTodayDto>> ListForDateAsync(string userId, DateOnly date, CancellationToken ct = default);

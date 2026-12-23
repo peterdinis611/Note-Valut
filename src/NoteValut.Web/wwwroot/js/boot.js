@@ -70,7 +70,7 @@
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
   }
   document.documentElement.classList.toggle("nv-side-pre", localStorage.getItem("nv-side") === "collapsed");
-  var navDefaults = ["dashboard", "calendar", "notes", "templates", "tasks", "events", "diagrams", "widgets", "settings", "logs", "trash"];
+  var navDefaults = ["dashboard", "calendar", "notes", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
   var navOrder = [];
   try {
     var storedNav = JSON.parse(localStorage.getItem("nv-nav-order") || "null");

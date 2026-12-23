@@ -840,6 +840,17 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Select(d => new SearchHitDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph)))
             .ToList();
 
+        var trips = await db.Trips.AsNoTracking()
+            .Where(trip => trip.UserId == userId && (
+                EF.Functions.Like(trip.Title, like, "\\")
+                || EF.Functions.Like(trip.Destination, like, "\\")
+                || (trip.Summary != null && EF.Functions.Like(trip.Summary, like, "\\"))
+                || trip.Stops.Any(stop => EF.Functions.Like(stop.Place, like, "\\"))))
+            .OrderBy(trip => trip.StartDate)
+            .Take(limit)
+            .Select(trip => new SearchHitDto("trip", trip.Id, trip.Title, trip.Destination))
+            .ToListAsync(ct);
+
         var templates = await db.NoteTemplates.AsNoTracking()
             .Where(t => t.UserId == userId && EF.Functions.Like(t.SearchText, like, "\\"))
             .OrderBy(t => t.Title)
@@ -859,7 +870,7 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Take(limit)
             .ToList();
 
-        return tasks.Concat(events).Concat(noteHits).Concat(diagramHits).Concat(templateHits).Take(limit).ToList();
+        return tasks.Concat(events).Concat(noteHits).Concat(diagramHits).Concat(trips).Concat(templateHits).Take(limit).ToList();
     }
 
     public async Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, string? language = null, CancellationToken ct = default)
@@ -901,6 +912,24 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .ToListAsync(ct);
         var diagramItems = diagrams.Select(d => new SearchCatalogItemDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph), d.Title));
 
+        var trips = await db.Trips.AsNoTracking()
+            .Where(trip => trip.UserId == userId)
+            .Select(trip => new
+            {
+                trip.Id,
+                trip.Title,
+                trip.Destination,
+                trip.Summary,
+                Places = trip.Stops.Select(stop => stop.Place).ToList()
+            })
+            .ToListAsync(ct);
+        var tripItems = trips.Select(trip => new SearchCatalogItemDto(
+            "trip",
+            trip.Id,
+            trip.Title,
+            trip.Destination,
+            SearchIndex.Clip(string.Join(" ", new[] { trip.Destination, trip.Summary }.Concat(trip.Places).Where(part => !string.IsNullOrWhiteSpace(part))))));
+
         var customTemplates = await db.NoteTemplates.AsNoTracking()
             .Where(t => t.UserId == userId)
             .Select(t => new { t.Id, t.Title, t.Summary, t.SearchText })
@@ -909,7 +938,7 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Select(p => new SearchCatalogItemDto("template", p.Id, p.Title, p.Summary, SearchIndex.Clip(NoteHtml.PlainText(p.Content))))
             .Concat(customTemplates.Select(t => new SearchCatalogItemDto("template", t.Id, t.Title, t.Summary, SearchIndex.Clip(t.SearchText))));
 
-        return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).Concat(templateItems).ToList();
+        return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).Concat(tripItems).Concat(templateItems).ToList();
     }
 
     private async Task<List<SearchHitDto>> MapNoteHitsAsync(

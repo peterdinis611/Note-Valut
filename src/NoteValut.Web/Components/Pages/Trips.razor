@@ -1,0 +1,354 @@
+@page "/trips"
+@attribute [Authorize]
+@inject ITripService TripsApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject UserClock Clock
+@inject IJSRuntime JS
+
+<PageTitle>@L["trips.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-trips">
+    <header class="nv-trips-head">
+        <div>
+            <Icon Name="plane" Class="nv-page-icon" />
+            <p class="nv-kicker">@L["trips.kicker"]</p>
+            <h1 class="nv-title">@L["trips.title"]</h1>
+            <p class="nv-trips-lead">@L.T("trips.lead", trips.Count)</p>
+        </div>
+        <button type="button" class="nv-btn" @onclick="ToggleCreate">@L["trips.new"]</button>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    @if (creating)
+    {
+        <form class="nv-trip-compose" @onsubmit="Create" @onsubmit:preventDefault="true">
+            <p class="nv-trip-compose-kicker">@L["trips.newKicker"]</p>
+            <div class="nv-trip-compose-grid">
+                <label>
+                    <span>@L["trips.fieldTitle"]</span>
+                    <input class="nv-input" maxlength="200" @bind="draftTitle" @bind:event="oninput" />
+                </label>
+                <label>
+                    <span>@L["trips.fieldDestination"]</span>
+                    <input class="nv-input" maxlength="80" @bind="draftDestination" @bind:event="oninput" />
+                </label>
+                <label>
+                    <span>@L["trips.fieldStart"]</span>
+                    <input class="nv-input" type="date" @bind="draftStart" />
+                </label>
+                <label>
+                    <span>@L["trips.fieldEnd"]</span>
+                    <input class="nv-input" type="date" @bind="draftEnd" />
+                </label>
+            </div>
+            <label class="nv-trip-compose-note">
+                <span>@L["trips.fieldSummary"]</span>
+                <textarea class="nv-input" maxlength="4000" rows="2" @bind="draftSummary" @bind:event="oninput"></textarea>
+            </label>
+            @if (!string.IsNullOrEmpty(formError))
+            {
+                <p class="nv-error" role="alert">@formError</p>
+            }
+            <div class="nv-trip-compose-actions">
+                <button type="submit" class="nv-btn" disabled="@saving">@L["trips.create"]</button>
+                <button type="button" class="nv-ghost" @onclick="ToggleCreate">@L["common.cancel"]</button>
+            </div>
+        </form>
+    }
+
+    <div class="nv-trips-tools">
+        <label class="nv-notes-search">
+            <Icon Name="search" />
+            <input class="nv-input" placeholder="@L["trips.search"]" maxlength="120" @bind="search" @bind:event="oninput" />
+        </label>
+        <div class="nv-trips-filters" role="tablist" aria-label="@L["trips.filter"]">
+            <button type="button" class="nv-chip @(filter == "all" ? "hot" : null)" @onclick='() => filter = "all"'>@L["trips.filterAll"]</button>
+            <button type="button" class="nv-chip @(filter == "now" ? "hot" : null)" @onclick='() => filter = "now"'>@L["trips.filterNow"]</button>
+            <button type="button" class="nv-chip @(filter == "upcoming" ? "hot" : null)" @onclick='() => filter = "upcoming"'>@L["trips.filterUpcoming"]</button>
+            <button type="button" class="nv-chip @(filter == "past" ? "hot" : null)" @onclick='() => filter = "past"'>@L["trips.filterPast"]</button>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <PageReload Label="@L["trips.loading"]" />
+    }
+    else if (Visible.Count == 0)
+    {
+        <EmptySheet Icon="@(string.IsNullOrWhiteSpace(search) ? "plane" : "search")"
+                    Kicker="@(string.IsNullOrWhiteSpace(search) ? L["empty.kicker"] : L["empty.search"])"
+                    Title="@(string.IsNullOrWhiteSpace(search) ? L["trips.emptyTitle"] : L["notes.searchTitle"])"
+                    Lead="@(string.IsNullOrWhiteSpace(search) ? L["trips.empty"] : L["trips.noMatch"])">
+            <Actions>
+                <button type="button" class="nv-btn" @onclick="OpenCreate">@L["trips.new"]</button>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        @foreach (var group in Groups)
+        {
+            <section class="nv-trip-group">
+                <header>
+                    <p class="nv-kicker">@GroupLabel(group.Key)</p>
+                    <span>@group.Value.Count</span>
+                </header>
+                <ol class="nv-trip-ledger">
+                    @foreach (var trip in group.Value)
+                    {
+                        <li @key="trip.Id" class="nv-trip-pass @(Phase(trip))">
+                            <a href="@($"/trips/{trip.Id}")">
+                                <span class="nv-trip-stub">
+                                    <em>@DayStamp(trip.StartDate)</em>
+                                    <small>@MonthStamp(trip.StartDate)</small>
+                                </span>
+                                <span class="nv-trip-copy">
+                                    <strong>@trip.Destination</strong>
+                                    <span>@trip.Title</span>
+                                    <small>@Range(trip) · @StatusLabel(trip)</small>
+                                </span>
+                                <span class="nv-trip-meta">
+                                    <span>@L.T("trips.stops", trip.StopCount)</span>
+                                    <span>@L.T("trips.packed", trip.PackedCount, trip.PackCount)</span>
+                                </span>
+                            </a>
+                            <button type="button" class="nv-trip-remove" @onclick="() => AskDelete(trip)" aria-label="@L.T("trips.delete", trip.Title)">
+                                <Icon Name="trash-2" />
+                            </button>
+                        </li>
+                    }
+                </ol>
+            </section>
+        }
+    }
+
+    <ConfirmDialog @ref="confirm" />
+</div>
+
+@code {
+    private List<TripListItemDto> trips = [];
+    private bool loading = true;
+    private bool creating;
+    private bool saving;
+    private string search = "";
+    private string filter = "all";
+    private string? error;
+    private string? formError;
+    private string draftTitle = "";
+    private string draftDestination = "";
+    private string draftSummary = "";
+    private DateOnly draftStart;
+    private DateOnly draftEnd;
+    private DateOnly today;
+    private ConfirmDialog? confirm;
+
+    private List<TripListItemDto> Visible => trips.Where(Matches).ToList();
+
+    private IReadOnlyList<KeyValuePair<string, List<TripListItemDto>>> Groups =>
+        new[] { "now", "upcoming", "past" }
+            .Select(key => new KeyValuePair<string, List<TripListItemDto>>(
+                key,
+                Visible.Where(trip => Bucket(trip) == key).ToList()))
+            .Where(group => group.Value.Count > 0)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var clock = await Clock.LoadAsync();
+        today = clock.Today;
+        draftStart = today;
+        draftEnd = today.AddDays(3);
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        loading = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            trips = (await TripsApi.ListAsync(userId)).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private bool Matches(TripListItemDto trip)
+    {
+        if (filter != "all" && Bucket(trip) != filter)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return true;
+        }
+
+        var term = search.Trim();
+        return trip.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || trip.Destination.Contains(term, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string Bucket(TripListItemDto trip)
+    {
+        if (trip.Status == TripStatus.Done || trip.EndDate < today)
+        {
+            return "past";
+        }
+
+        if (trip.StartDate <= today && trip.EndDate >= today)
+        {
+            return "now";
+        }
+
+        return trip.StartDate > today ? "upcoming" : "past";
+    }
+
+    private string Phase(TripListItemDto trip) => Bucket(trip) switch
+    {
+        "now" => "is-now",
+        "upcoming" => "is-soon",
+        _ => "is-past"
+    };
+
+    private string GroupLabel(string key) => key switch
+    {
+        "now" => L["trips.filterNow"],
+        "upcoming" => L["trips.filterUpcoming"],
+        _ => L["trips.filterPast"]
+    };
+
+    private string StatusLabel(TripListItemDto trip) => trip.Status switch
+    {
+        TripStatus.Traveling => L["trips.statusTraveling"],
+        TripStatus.Done => L["trips.statusDone"],
+        _ => Bucket(trip) == "now" ? L["trips.statusTraveling"] : L["trips.statusPlanning"]
+    };
+
+    private string Range(TripListItemDto trip) =>
+        trip.StartDate == trip.EndDate
+            ? trip.StartDate.ToString("d. M. yyyy", L.Culture)
+            : $"{trip.StartDate.ToString("d. M.", L.Culture)} – {trip.EndDate.ToString("d. M. yyyy", L.Culture)}";
+
+    private string DayStamp(DateOnly day) => day.Day.ToString("00");
+
+    private string MonthStamp(DateOnly day) => day.ToString("MMM", L.Culture);
+
+    private void ToggleCreate()
+    {
+        creating = !creating;
+        formError = null;
+    }
+
+    private void OpenCreate()
+    {
+        creating = true;
+        formError = null;
+    }
+
+    private string? ClientError()
+    {
+        if (string.IsNullOrWhiteSpace(draftTitle))
+        {
+            return L["error.titleRequired"];
+        }
+
+        if (draftTitle.Trim().Length > 200)
+        {
+            return L["error.titleMax"];
+        }
+
+        if (string.IsNullOrWhiteSpace(draftDestination))
+        {
+            return L["trips.needDestination"];
+        }
+
+        if (draftEnd < draftStart)
+        {
+            return L["trips.endBeforeStart"];
+        }
+
+        if (draftEnd.DayNumber - draftStart.DayNumber + 1 > 45)
+        {
+            return L["trips.tooLong"];
+        }
+
+        return null;
+    }
+
+    private async Task Create()
+    {
+        formError = ClientError();
+        if (formError is not null)
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await TripsApi.CreateAsync(userId, new CreateTripRequest(
+                draftTitle.Trim(),
+                draftDestination.Trim(),
+                draftStart,
+                draftEnd,
+                string.IsNullOrWhiteSpace(draftSummary) ? null : draftSummary.Trim()));
+            await UiToast.Success(JS, L["trips.created"], created.Title);
+            Nav.NavigateTo($"/trips/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task AskDelete(TripListItemDto trip)
+    {
+        if (confirm is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            L["confirm.tripTitle"],
+            L.T("confirm.tripBody", trip.Title),
+            L["confirm.tripDetail"]);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await TripsApi.DeleteAsync(userId, trip.Id);
+            await UiToast.Success(JS, L["trips.trashed"], trip.Title);
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+}

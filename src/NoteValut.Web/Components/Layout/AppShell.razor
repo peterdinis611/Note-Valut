@@ -379,6 +379,7 @@
         new("templates", "/templates", "layout-template", "nav.templates"),
         new("tasks", "/tasks", "square-check", "nav.tasks"),
         new("events", "/events", "calendar", "nav.events"),
+        new("trips", "/trips", "plane", "nav.trips"),
         new("diagrams", "/diagrams", "workflow", "nav.diagrams"),
         new("widgets", "/widgets", "code", "nav.widgets"),
         new("settings", "/settings", "settings", "nav.settings"),
@@ -893,6 +894,7 @@
         path = path.Split('?', '#')[0].Trim('/');
         if (path.StartsWith("notes/", StringComparison.OrdinalIgnoreCase)) return L["crumb.page"];
         if (path.StartsWith("templates/", StringComparison.OrdinalIgnoreCase)) return L["crumb.template"];
+        if (path.StartsWith("trips/", StringComparison.OrdinalIgnoreCase)) return L["crumb.trip"];
         if (path.StartsWith("diagrams/", StringComparison.OrdinalIgnoreCase)) return L["crumb.diagram"];
         if (path.StartsWith("widgets/", StringComparison.OrdinalIgnoreCase)) return L["crumb.widget"];
         if (path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase)) return L["crumb.folder"];
@@ -905,6 +907,7 @@
             "templates" => L["crumb.templates"],
             "tasks" => L["crumb.tasks"],
             "events" => L["crumb.events"],
+            "trips" => L["crumb.trips"],
             "diagrams" => L["crumb.diagrams"],
             "widgets" => L["crumb.widgets"],
             "settings" => L["crumb.settings"],

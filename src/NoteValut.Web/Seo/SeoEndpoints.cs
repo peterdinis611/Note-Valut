@@ -19,6 +19,8 @@ public static class SeoEndpoints
                 .AppendLine("Disallow: /tasks")
                 .AppendLine("Disallow: /calendar")
                 .AppendLine("Disallow: /events")
+                .AppendLine("Disallow: /trips")
+                .AppendLine("Disallow: /trash")
                 .AppendLine("Disallow: /templates")
                 .AppendLine("Disallow: /diagrams")
                 .AppendLine("Disallow: /widgets")

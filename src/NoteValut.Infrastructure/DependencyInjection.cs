@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IFolderService, FolderService>();
         services.AddScoped<ITagService, TagService>();
         services.AddScoped<IHabitService, HabitService>();
+        services.AddScoped<ITripService, TripService>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ICaptureService, CaptureService>();
         services.AddScoped<IVaultService, VaultService>();

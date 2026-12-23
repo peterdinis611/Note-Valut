@@ -158,4 +158,40 @@ public class PlannerApiTests : IClassFixture<NoteValutAppFactory>
         var list = await client.GetFromJsonAsync<IReadOnlyList<DiagramListItemDto>>("/api/diagrams");
         Assert.Contains(list ?? [], item => item.Title == "Launch");
     }
+
+    [Fact]
+    public async Task Trips_can_be_created_listed_and_found_in_search()
+    {
+        var (client, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var created = await client.PostAsJsonAsync("/api/trips", new CreateTripRequest(
+            "Harbour weekend",
+            "Porto",
+            new DateOnly(2026, 12, 24),
+            new DateOnly(2026, 12, 26),
+            "Ribeira"));
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var trip = await created.Content.ReadFromJsonAsync<TripDto>();
+        Assert.Equal("Porto", trip?.Destination);
+
+        var list = await client.GetFromJsonAsync<IReadOnlyList<TripListItemDto>>("/api/trips");
+        Assert.Contains(list ?? [], item => item.Title == "Harbour weekend");
+
+        var hits = await client.GetFromJsonAsync<IReadOnlyList<SearchHitDto>>("/api/search?q=Porto");
+        Assert.Contains(hits ?? [], hit => hit.Kind == "trip" && hit.Title == "Harbour weekend");
+    }
+
+    [Fact]
+    public async Task Trip_end_must_follow_start()
+    {
+        var client = await TestAccounts.DemoAsync(_factory);
+        var created = await client.PostAsJsonAsync("/api/trips", new CreateTripRequest(
+            "Backwards",
+            "Nitra",
+            new DateOnly(2026, 12, 26),
+            new DateOnly(2026, 12, 24),
+            null));
+        Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+        var payload = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("The trip cannot end before it starts.", payload.GetProperty("error").GetString());
+    }
 }

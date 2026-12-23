@@ -1,0 +1,624 @@
+@page "/trips/{Id:guid}"
+@attribute [Authorize]
+@inject ITripService TripsApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(trip?.Title ?? L["trips.title"]) · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-trip">
+    @if (loading)
+    {
+        <PageReload Label="@L["trips.loading"]" />
+    }
+    else if (trip is null)
+    {
+        <EmptySheet Icon="plane"
+                    Missing="true"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["trips.goneTitle"]"
+                    Lead="@L["trips.gone"]">
+            <Actions>
+                <a class="nv-btn" href="/trips">@L["trips.back"]</a>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <header class="nv-trip-hero">
+            <a class="nv-trip-back" href="/trips">@L["trips.back"]</a>
+            <p class="nv-kicker">@L["trips.kicker"]</p>
+            <h1>@destination</h1>
+            <p class="nv-trip-hero-meta">@RangeLabel · @DaysLabel</p>
+        </header>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+
+        <section class="nv-trip-sheet">
+            <div class="nv-trip-fields">
+                <label>
+                    <span>@L["trips.fieldTitle"]</span>
+                    <input class="nv-input" maxlength="200" @bind="title" @bind:event="oninput" />
+                </label>
+                <label>
+                    <span>@L["trips.fieldDestination"]</span>
+                    <input class="nv-input" maxlength="80" @bind="destination" @bind:event="oninput" />
+                </label>
+                <label>
+                    <span>@L["trips.fieldStart"]</span>
+                    <input class="nv-input" type="date" @bind="startDate" />
+                </label>
+                <label>
+                    <span>@L["trips.fieldEnd"]</span>
+                    <input class="nv-input" type="date" @bind="endDate" />
+                </label>
+                <label>
+                    <span>@L["trips.fieldStatus"]</span>
+                    <select class="nv-input" @bind="status">
+                        <option value="@TripStatus.Planning">@L["trips.statusPlanning"]</option>
+                        <option value="@TripStatus.Traveling">@L["trips.statusTraveling"]</option>
+                        <option value="@TripStatus.Done">@L["trips.statusDone"]</option>
+                    </select>
+                </label>
+            </div>
+            <label class="nv-trip-summary">
+                <span>@L["trips.fieldSummary"]</span>
+                <textarea class="nv-input" maxlength="4000" rows="3" @bind="summary" @bind:event="oninput"></textarea>
+            </label>
+            @if (!string.IsNullOrEmpty(formError))
+            {
+                <p class="nv-error" role="alert">@formError</p>
+            }
+            <div class="nv-trip-sheet-actions">
+                <button type="button" class="nv-btn" disabled="@saving" @onclick="Save">@L["trips.save"]</button>
+                <button type="button" class="nv-ghost" @onclick="AskDelete">@L["trips.moveTrash"]</button>
+            </div>
+        </section>
+
+        <div class="nv-trip-desk">
+            <section class="nv-trip-itinerary">
+                <header>
+                    <p class="nv-kicker">@L["trips.itinerary"]</p>
+                    <h2>@L["trips.itineraryLead"]</h2>
+                </header>
+                @foreach (var day in Days)
+                {
+                    <article class="nv-trip-day">
+                        <header>
+                            <strong>@day.ToString("dddd", L.Culture)</strong>
+                            <span>@day.ToString("d. MMMM", L.Culture)</span>
+                        </header>
+                        @if (StopsOn(day).Count == 0)
+                        {
+                            <p class="nv-trip-day-empty">@L["trips.dayEmpty"]</p>
+                        }
+                        else
+                        {
+                            <ol>
+                                @foreach (var stop in StopsOn(day))
+                                {
+                                    <li @key="stop.Id">
+                                        <button type="button" class="nv-trip-stop" @onclick="() => EditStop(stop)">
+                                            <em>@(stop.Time is { } time ? time.ToString("HH:mm") : L["trips.allDay"])</em>
+                                            <span>
+                                                <strong>@stop.Place</strong>
+                                                @if (!string.IsNullOrWhiteSpace(stop.Detail))
+                                                {
+                                                    <small>@stop.Detail</small>
+                                                }
+                                            </span>
+                                        </button>
+                                        <button type="button" class="nv-trip-stop-x" @onclick="() => RemoveStop(stop)" aria-label="@L.T("trips.removeStop", stop.Place)">
+                                            <Icon Name="x" />
+                                        </button>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                        <button type="button" class="nv-trip-add-stop" @onclick="() => BeginStop(day)">@L["trips.addStop"]</button>
+                    </article>
+                }
+
+                @if (stopOpen)
+                {
+                    <form class="nv-trip-stop-form" @onsubmit="SaveStop" @onsubmit:preventDefault="true">
+                        <p class="nv-kicker">@(editingStop is null ? L["trips.newStop"] : L["trips.editStop"])</p>
+                        <div class="nv-trip-stop-grid">
+                            <label>
+                                <span>@L["trips.fieldDay"]</span>
+                                <input class="nv-input" type="date" @bind="stopDate" />
+                            </label>
+                            <label>
+                                <span>@L["trips.fieldTime"]</span>
+                                <input class="nv-input" type="time" @bind="stopTime" />
+                            </label>
+                            <label class="nv-trip-stop-place">
+                                <span>@L["trips.fieldPlace"]</span>
+                                <input class="nv-input" maxlength="120" @bind="stopPlace" @bind:event="oninput" />
+                            </label>
+                        </div>
+                        <label>
+                            <span>@L["trips.fieldStopNote"]</span>
+                            <input class="nv-input" maxlength="400" @bind="stopDetail" @bind:event="oninput" />
+                        </label>
+                        @if (!string.IsNullOrEmpty(stopError))
+                        {
+                            <p class="nv-error" role="alert">@stopError</p>
+                        }
+                        <div class="nv-trip-compose-actions">
+                            <button type="submit" class="nv-btn" disabled="@saving">@L["trips.saveStop"]</button>
+                            <button type="button" class="nv-ghost" @onclick="CloseStop">@L["common.cancel"]</button>
+                        </div>
+                    </form>
+                }
+            </section>
+
+            <aside class="nv-trip-pack">
+                <header>
+                    <p class="nv-kicker">@L["trips.packing"]</p>
+                    <h2>@L.T("trips.packProgress", PackedCount, trip.PackItems.Count)</h2>
+                    <div class="nv-trip-pack-bar" aria-hidden="true">
+                        <i style="width:@PackWidth"></i>
+                    </div>
+                </header>
+                @if (trip.PackItems.Count == 0)
+                {
+                    <p class="nv-trip-pack-empty">@L["trips.packEmpty"]</p>
+                    <button type="button" class="nv-ghost" @onclick="AddStarterPack">@L["trips.packStarter"]</button>
+                }
+                else
+                {
+                    <ul>
+                        @foreach (var item in trip.PackItems)
+                        {
+                            <li @key="item.Id" class="@(item.Packed ? "is-packed" : null)">
+                                <button type="button" class="nv-trip-pack-toggle" @onclick="() => TogglePack(item)" aria-pressed="@(item.Packed ? "true" : "false")">
+                                    <Icon Name="@(item.Packed ? "circle-check" : "square-check")" />
+                                    <span>@item.Label</span>
+                                </button>
+                                <button type="button" class="nv-trip-stop-x" @onclick="() => RemovePack(item)" aria-label="@L.T("trips.removePack", item.Label)">
+                                    <Icon Name="x" />
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+                <form class="nv-trip-pack-add" @onsubmit="AddPack" @onsubmit:preventDefault="true">
+                    <input class="nv-input" maxlength="80" placeholder="@L["trips.packPlaceholder"]" @bind="packLabel" @bind:event="oninput" />
+                    <button type="submit" class="nv-btn" disabled="@saving">@L["trips.packAdd"]</button>
+                </form>
+                @if (!string.IsNullOrEmpty(packError))
+                {
+                    <p class="nv-error" role="alert">@packError</p>
+                }
+            </aside>
+        </div>
+    }
+
+    <ConfirmDialog @ref="confirm" />
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private TripDto? trip;
+    private bool loading = true;
+    private bool saving;
+    private string? error;
+    private string? formError;
+    private string? stopError;
+    private string? packError;
+    private string title = "";
+    private string destination = "";
+    private string summary = "";
+    private DateOnly startDate;
+    private DateOnly endDate;
+    private TripStatus status;
+    private bool stopOpen;
+    private Guid? editingStop;
+    private DateOnly stopDate;
+    private TimeOnly? stopTime;
+    private string stopPlace = "";
+    private string stopDetail = "";
+    private string packLabel = "";
+    private ConfirmDialog? confirm;
+    private Guid loadedId;
+
+    private IEnumerable<DateOnly> Days
+    {
+        get
+        {
+            if (trip is null)
+            {
+                return [];
+            }
+
+            var days = new List<DateOnly>();
+            for (var day = trip.StartDate; day <= trip.EndDate; day = day.AddDays(1))
+            {
+                days.Add(day);
+            }
+
+            return days;
+        }
+    }
+
+    private int PackedCount => trip?.PackItems.Count(item => item.Packed) ?? 0;
+
+    private string PackWidth => trip is null || trip.PackItems.Count == 0
+        ? "0%"
+        : $"{Math.Round(PackedCount * 100d / trip.PackItems.Count)}%";
+
+    private string RangeLabel => trip is null
+        ? ""
+        : trip.StartDate == trip.EndDate
+            ? trip.StartDate.ToString("d. MMMM yyyy", L.Culture)
+            : $"{trip.StartDate.ToString("d. MMMM", L.Culture)} – {trip.EndDate.ToString("d. MMMM yyyy", L.Culture)}";
+
+    private string DaysLabel => trip is null
+        ? ""
+        : L.T("trips.days", trip.EndDate.DayNumber - trip.StartDate.DayNumber + 1);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedId == Id && trip is not null)
+        {
+            return;
+        }
+
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        loading = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            trip = await TripsApi.GetAsync(userId, Id);
+            loadedId = Id;
+            if (trip is not null)
+            {
+                Bind(trip);
+            }
+
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Bind(TripDto next)
+    {
+        title = next.Title;
+        destination = next.Destination;
+        summary = next.Summary ?? "";
+        startDate = next.StartDate;
+        endDate = next.EndDate;
+        status = next.Status;
+    }
+
+    private List<TripStopDto> StopsOn(DateOnly day) =>
+        trip?.Stops.Where(stop => stop.Date == day).ToList() ?? [];
+
+    private string? TripError()
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return L["error.titleRequired"];
+        }
+
+        if (string.IsNullOrWhiteSpace(destination))
+        {
+            return L["trips.needDestination"];
+        }
+
+        if (endDate < startDate)
+        {
+            return L["trips.endBeforeStart"];
+        }
+
+        if (endDate.DayNumber - startDate.DayNumber + 1 > 45)
+        {
+            return L["trips.tooLong"];
+        }
+
+        return null;
+    }
+
+    private async Task Save()
+    {
+        formError = TripError();
+        if (formError is not null || trip is null)
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await TripsApi.UpdateAsync(userId, trip.Id, new UpdateTripRequest(
+                title.Trim(),
+                destination.Trim(),
+                startDate,
+                endDate,
+                status,
+                string.IsNullOrWhiteSpace(summary) ? null : summary.Trim()));
+            if (updated is null)
+            {
+                error = L["trips.gone"];
+                trip = null;
+                return;
+            }
+
+            trip = updated;
+            Bind(updated);
+            await UiToast.Success(JS, L["trips.saved"], updated.Title);
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void BeginStop(DateOnly day)
+    {
+        stopOpen = true;
+        editingStop = null;
+        stopDate = day;
+        stopTime = null;
+        stopPlace = "";
+        stopDetail = "";
+        stopError = null;
+    }
+
+    private void EditStop(TripStopDto stop)
+    {
+        stopOpen = true;
+        editingStop = stop.Id;
+        stopDate = stop.Date;
+        stopTime = stop.Time;
+        stopPlace = stop.Place;
+        stopDetail = stop.Detail ?? "";
+        stopError = null;
+    }
+
+    private void CloseStop()
+    {
+        stopOpen = false;
+        editingStop = null;
+        stopError = null;
+    }
+
+    private async Task SaveStop()
+    {
+        if (trip is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(stopPlace))
+        {
+            stopError = L["trips.needPlace"];
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var request = new SaveTripStopRequest(
+                stopDate,
+                stopTime,
+                stopPlace.Trim(),
+                string.IsNullOrWhiteSpace(stopDetail) ? null : stopDetail.Trim());
+            var updated = editingStop is { } stopId
+                ? await TripsApi.UpdateStopAsync(userId, trip.Id, stopId, request)
+                : await TripsApi.AddStopAsync(userId, trip.Id, request);
+            if (updated is null)
+            {
+                stopError = L["trips.gone"];
+                return;
+            }
+
+            trip = updated;
+            CloseStop();
+        }
+        catch (Exception ex)
+        {
+            stopError = UiError.From(ex);
+            await UiToast.Error(JS, stopError);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task RemoveStop(TripStopDto stop)
+    {
+        if (trip is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await TripsApi.DeleteStopAsync(userId, trip.Id, stop.Id);
+            if (updated is not null)
+            {
+                trip = updated;
+            }
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task AddPack()
+    {
+        if (trip is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(packLabel))
+        {
+            packError = L["trips.needPack"];
+            return;
+        }
+
+        saving = true;
+        packError = null;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await TripsApi.AddPackItemAsync(userId, trip.Id, new SaveTripPackRequest(packLabel.Trim(), false));
+            if (updated is null)
+            {
+                packError = L["trips.gone"];
+                return;
+            }
+
+            trip = updated;
+            packLabel = "";
+        }
+        catch (Exception ex)
+        {
+            packError = UiError.From(ex);
+            await UiToast.Error(JS, packError);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task AddStarterPack()
+    {
+        if (trip is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            TripDto? updated = trip;
+            foreach (var label in new[] { L["trips.packDocs"], L["trips.packCharger"], L["trips.packTickets"] })
+            {
+                updated = await TripsApi.AddPackItemAsync(userId, trip.Id, new SaveTripPackRequest(label, false));
+                if (updated is null)
+                {
+                    break;
+                }
+            }
+
+            if (updated is not null)
+            {
+                trip = updated;
+            }
+        }
+        catch (Exception ex)
+        {
+            packError = UiError.From(ex);
+            await UiToast.Error(JS, packError);
+        }
+    }
+
+    private async Task TogglePack(TripPackItemDto item)
+    {
+        if (trip is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await TripsApi.UpdatePackItemAsync(userId, trip.Id, item.Id, new SaveTripPackRequest(item.Label, !item.Packed));
+            if (updated is not null)
+            {
+                trip = updated;
+            }
+        }
+        catch (Exception ex)
+        {
+            packError = UiError.From(ex);
+            await UiToast.Error(JS, packError);
+        }
+    }
+
+    private async Task RemovePack(TripPackItemDto item)
+    {
+        if (trip is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await TripsApi.DeletePackItemAsync(userId, trip.Id, item.Id);
+            if (updated is not null)
+            {
+                trip = updated;
+            }
+        }
+        catch (Exception ex)
+        {
+            packError = UiError.From(ex);
+            await UiToast.Error(JS, packError);
+        }
+    }
+
+    private async Task AskDelete()
+    {
+        if (confirm is null || trip is null)
+        {
+            return;
+        }
+
+        var confirmed = await confirm.Ask(
+            L["confirm.tripTitle"],
+            L.T("confirm.tripBody", trip.Title),
+            L["confirm.tripDetail"]);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await TripsApi.DeleteAsync(userId, trip.Id);
+            await UiToast.Success(JS, L["trips.trashed"], trip.Title);
+            Nav.NavigateTo("/trips");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+    }
+}

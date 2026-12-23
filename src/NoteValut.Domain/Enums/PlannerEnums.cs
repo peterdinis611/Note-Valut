@@ -27,6 +27,13 @@ public enum FolderKind
     Tasks = 2
 }
 
+public enum TripStatus
+{
+    Planning = 0,
+    Traveling = 1,
+    Done = 2
+}
+
 public enum NoteBlockKind
 {
     Paragraph = 0,

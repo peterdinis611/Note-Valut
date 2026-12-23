@@ -19,6 +19,14 @@ public static class PlannerRules
     public const int TemplateCountMax = 40;
     public const int EventRangeDaysMax = 366;
     public const int NestingMax = 8;
+    public const int DestinationMax = 80;
+    public const int TripDaysMax = 45;
+    public const int TripCountMax = 80;
+    public const int StopPlaceMax = 120;
+    public const int StopDetailMax = 400;
+    public const int StopCountMax = 80;
+    public const int PackLabelMax = 80;
+    public const int PackCountMax = 60;
 
     public static string RequireTitle(string? title) => title?.Trim() ?? "";
 

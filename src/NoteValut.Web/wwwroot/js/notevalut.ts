@@ -173,7 +173,7 @@ const noteValut: NoteValutApi = {
     return localStorage.getItem("nv-side") === "collapsed";
   },
   defaultNavOrder() {
-    return ["dashboard", "calendar", "notes", "templates", "tasks", "events", "diagrams", "widgets", "settings", "logs", "trash"];
+    return ["dashboard", "calendar", "notes", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
   },
   normalizeNavOrder(ids: unknown) {
     const known = this.defaultNavOrder();

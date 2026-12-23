@@ -32,6 +32,9 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<ClockifyTimeLog> ClockifyTimeLogs => Set<ClockifyTimeLog>();
     public DbSet<AiConnection> AiConnections => Set<AiConnection>();
     public DbSet<ReminderNotice> ReminderNotices => Set<ReminderNotice>();
+    public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<TripStop> TripStops => Set<TripStop>();
+    public DbSet<TripPackItem> TripPackItems => Set<TripPackItem>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -60,6 +63,9 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         builder.Entity<Subtask>().HasQueryFilter(item => item.Task!.DeletedAt == null);
         builder.Entity<TaskTag>().HasQueryFilter(link => link.Task!.DeletedAt == null);
         builder.Entity<EventTag>().HasQueryFilter(link => link.Event!.DeletedAt == null);
+        builder.Entity<Trip>().HasQueryFilter(trip => trip.DeletedAt == null);
+        builder.Entity<TripStop>().HasQueryFilter(stop => stop.Trip!.DeletedAt == null);
+        builder.Entity<TripPackItem>().HasQueryFilter(item => item.Trip!.DeletedAt == null);
 
         builder.Entity<Folder>(e =>
         {
@@ -226,6 +232,30 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasIndex(x => new { x.UserId, x.ReadAt, x.CreatedAt });
             e.Property(x => x.Kind).HasMaxLength(16);
             e.Property(x => x.Title).HasMaxLength(200);
+        });
+
+        builder.Entity<Trip>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.StartDate });
+            e.HasIndex(x => new { x.UserId, x.DeletedAt });
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.Destination).HasMaxLength(80);
+            e.Property(x => x.Summary).HasMaxLength(4000);
+            e.HasMany(x => x.Stops).WithOne(x => x.Trip).HasForeignKey(x => x.TripId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.PackItems).WithOne(x => x.Trip).HasForeignKey(x => x.TripId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TripStop>(e =>
+        {
+            e.HasIndex(x => new { x.TripId, x.Date, x.SortOrder });
+            e.Property(x => x.Place).HasMaxLength(120);
+            e.Property(x => x.Detail).HasMaxLength(400);
+        });
+
+        builder.Entity<TripPackItem>(e =>
+        {
+            e.HasIndex(x => new { x.TripId, x.SortOrder });
+            e.Property(x => x.Label).HasMaxLength(80);
         });
 
         builder.Entity<AiConnection>(e =>

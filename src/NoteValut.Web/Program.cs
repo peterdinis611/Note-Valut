@@ -259,6 +259,7 @@ app.UseAntiforgery();
 
 app.MapAuthEndpoints();
 app.MapPlannerApi();
+app.MapTripApi();
 app.MapDiagramApi();
 app.MapTemplateApi();
 app.MapFileApi();
