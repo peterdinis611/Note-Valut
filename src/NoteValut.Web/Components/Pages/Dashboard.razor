@@ -1,6 +1,5 @@
 @page "/dashboard"
 @attribute [Authorize]
-@implements IDisposable
 @inject ITaskService TaskApi
 @inject IEventService Events
 @inject IHabitService Habits
@@ -421,7 +420,6 @@
     private readonly HashSet<string> hiddenBoard = new(StringComparer.Ordinal);
     private Guid? leavingId;
     private string? popKey;
-    private CancellationTokenSource? settleCts;
     private List<TaskDto> todayTasks = [];
     private List<TaskDto> openTasks = [];
     private List<EventDto> todayEvents = [];
@@ -505,17 +503,8 @@
         {
         }
 
-        if (!firstRender) return;
-        settleCts = new CancellationTokenSource();
-        try
-        {
-            await Task.Delay(1300, settleCts.Token);
-            settled = true;
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (TaskCanceledException)
-        {
-        }
+        if (!firstRender || settled) return;
+        settled = true;
     }
 
     private async Task ResetBoard()
@@ -803,8 +792,6 @@
             await UiToast.Error(JS, error);
         }
     }
-
-    public void Dispose() => settleCts?.Cancel();
 
     private bool Replaced(string slot) => Replacement(slot) is not null;
 

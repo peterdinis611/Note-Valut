@@ -174,130 +174,38 @@ function revealDashboard(home: Element) {
 
 function dashboard(home: Element | null = document.querySelector(".nv-home")) {
   if (!home) return;
-  if (!once(home)) {
-    revealDashboard(home);
-    return;
-  }
-  const date = home.querySelector(".nv-home-date");
-  const title = home.querySelector(".nv-home-hero h1");
-  const find = home.querySelector(".nv-home-find");
-  const widgets = home.querySelectorAll(".nv-widget");
-  const cards = home.querySelectorAll(".nv-home-card");
-  const rows = home.querySelectorAll(".nv-home-task, .nv-home-line");
-  const targets = [date, title, find, ...widgets, ...cards, ...rows];
-
-  if (reduced()) {
-    (home as HTMLElement).dataset.nvPlayed = "1";
-    revealDashboard(home);
-    return;
-  }
-
-  set(list(targets), { opacity: 0 });
+  once(home);
   (home as HTMLElement).dataset.nvPlayed = "1";
-
-  const settle = () => {
-    remove(list(targets));
-    release(targets);
-    revealDashboard(home);
-  };
-  home.addEventListener("pointerdown", settle, { once: true, capture: true });
-  window.setTimeout(settle, 1400);
-
-  const tl = createTimeline({
-    defaults: { ease: "outCubic" },
-    onComplete: settle
-  });
-
-  if (date) tl.add(date, { opacity: [0, 1], duration: 320 }, 0);
-  if (title) tl.add(title, { opacity: [0, 1], y: [12, 0], duration: 520 }, 60);
-  if (find) tl.add(find, { opacity: [0, 1], duration: 360 }, 140);
-  if (widgets.length) {
-    tl.add(widgets, { opacity: [0, 1], y: [14, 0], duration: 520, delay: stagger(70) }, 120);
-  }
-  if (cards.length) {
-    tl.add(cards, {
-      opacity: [0, 1],
-      y: [16, 0],
-      rotate: [-1.4, 0],
-      scale: [0.98, 1],
-      duration: 520,
-      delay: stagger(45)
-    }, 200);
-  }
-  if (rows.length) {
-    tl.add(rows, { opacity: [0, 1], x: [-8, 0], duration: 380, delay: stagger(36) }, 280);
-  }
+  revealDashboard(home);
 }
 
 function notes(page: Element | null = document.querySelector(".nv-notes")) {
   if (!page) return;
-  const head = page.querySelector(".nv-notes-head");
-  const rows = page.querySelectorAll(".nv-note-item, .nv-stencil");
-
-  if (once(page)) {
-    if (reduced()) {
-      (page as HTMLElement).dataset.nvPlayed = "1";
-    } else {
-      if (head) set(head, { opacity: 0, y: 10 });
-      (page as HTMLElement).dataset.nvPlayed = "1";
-      if (head) play(head, { opacity: [0, 1], y: [10, 0], duration: 420 });
-    }
-  }
-
-  if (!rows.length || (page as HTMLElement).dataset.nvRows === "1") return;
-  if (reduced()) {
-    (page as HTMLElement).dataset.nvRows = "1";
-    return;
-  }
-  set(rows, { opacity: 0, y: 10 });
+  once(page);
+  (page as HTMLElement).dataset.nvPlayed = "1";
   (page as HTMLElement).dataset.nvRows = "1";
-  play(rows, {
-    opacity: [0, 1],
-    y: [10, 0],
-    duration: 400,
-    delay: stagger(34, { start: 40 })
-  });
+  release([page.querySelector(".nv-notes-head"), ...page.querySelectorAll(".nv-note-item, .nv-stencil")]);
 }
 
 function editor(page: Element | null = document.querySelector(".nv-editor")) {
-  if (!page || !once(page)) return;
-  const sheet = page.querySelector(".nv-editor-sheet");
-  const bar = page.querySelector(".nv-editor-chrome");
-  if (reduced() || !sheet) {
-    (page as HTMLElement).dataset.nvPlayed = "1";
-    return;
-  }
-  set([bar, sheet].filter(Boolean), { opacity: 0, y: 8 });
+  if (!page) return;
+  once(page);
   (page as HTMLElement).dataset.nvPlayed = "1";
-  play([bar, sheet].filter(Boolean), {
-    opacity: [0, 1],
-    y: [8, 0],
-    duration: 380,
-    delay: stagger(40)
-  });
+  release([page.querySelector(".nv-editor-chrome"), page.querySelector(".nv-editor-sheet")]);
 }
 
 function calendar(page: Element | null = document.querySelector(".nv-cal-page")) {
-  if (!page || !page.querySelector(".nv-cal-bar") || !once(page)) return;
-  if (reduced()) {
-    (page as HTMLElement).dataset.nvPlayed = "1";
-    return;
-  }
-  set(page, { opacity: 0, y: 8 });
+  if (!page || !page.querySelector(".nv-cal-bar")) return;
+  once(page);
   (page as HTMLElement).dataset.nvPlayed = "1";
-  play(page, { opacity: [0, 1], y: [8, 0], duration: 420 });
+  release(page);
 }
 
 function page(main: Element) {
   if (!main || main.classList.contains("nv-home") || main.classList.contains("nv-notes")) return;
-  if (!once(main)) return;
-  if (reduced()) {
-    (main as HTMLElement).dataset.nvPlayed = "1";
-    return;
-  }
-  set(main, { opacity: 0, y: 8 });
+  once(main);
   (main as HTMLElement).dataset.nvPlayed = "1";
-  play(main, { opacity: [0, 1], y: [8, 0], duration: 360 });
+  release(main);
 }
 
 function palette(node: Element | null = document.querySelector(".nv-palette")) {
@@ -338,7 +246,12 @@ function scan() {
 function schedule() {
   if (scanning) return;
   scanning = true;
-  requestAnimationFrame(scan);
+  const run = () => {
+    if (!scanning) return;
+    scan();
+  };
+  requestAnimationFrame(run);
+  window.setTimeout(run, 32);
 }
 
 function start() {

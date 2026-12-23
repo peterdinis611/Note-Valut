@@ -222,7 +222,11 @@ else if (template is not null)
             return;
         }
 
-        loading = true;
+        if (template is null && !missing)
+        {
+            loading = true;
+        }
+
         await Load();
         loading = false;
         loadedId = Id;

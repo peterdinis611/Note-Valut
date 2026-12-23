@@ -348,6 +348,7 @@
     private List<ReminderNoticeDto> DueNotices => notices.Where(item => item.DueAt > DateTimeOffset.UtcNow).ToList();
     private List<NoteListItemDto> pinned = [];
     private bool navigating;
+    private CancellationTokenSource? routeCts;
     private IDisposable? locationChanging;
     private bool foldersOpen = true;
     private bool tagsOpen = true;
@@ -554,12 +555,24 @@
 
     private async ValueTask OnLocationChanging(LocationChangingContext context)
     {
-        navigating = true;
-        await InvokeAsync(StateHasChanged);
+        routeCts?.Cancel();
+        routeCts?.Dispose();
+        routeCts = new CancellationTokenSource();
+        var token = routeCts.Token;
+        try
+        {
+            await Task.Delay(160, token);
+            navigating = true;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (TaskCanceledException)
+        {
+        }
     }
 
     private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
+        routeCts?.Cancel();
         navOpen = false;
         navigating = false;
         await ReloadSidebar();
@@ -1013,6 +1026,8 @@
         Nav.LocationChanged -= OnLocationChanged;
         Pulse.Changed -= OnPulse;
         locationChanging?.Dispose();
+        routeCts?.Cancel();
+        routeCts?.Dispose();
         self?.Dispose();
     }
 

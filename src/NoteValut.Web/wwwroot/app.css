@@ -4210,71 +4210,8 @@ html.dark .nv-home-sheet {
   background: var(--bg-hover);
   transform: translateX(3px);
 }
-.nv-home:not(.settled) .nv-home-date {
-  animation: nv-home-fade 420ms ease both;
-}
-.nv-home:not(.settled) .nv-home-hero h1 {
-  animation: nv-home-rise 680ms 70ms cubic-bezier(.16,1,.3,1) both;
-}
-.nv-home:not(.settled) .nv-home-find {
-  animation: nv-home-fade 480ms 180ms ease both;
-}
-.nv-home:not(.settled) .nv-home-block {
-  animation: nv-home-rise 560ms cubic-bezier(.16,1,.3,1) both;
-}
-.nv-home:not(.settled) .nv-widget:nth-child(2) {
-  animation-delay: 160ms;
-}
-.nv-home:not(.settled) .nv-widget:nth-child(3) {
-  animation-delay: 260ms;
-}
-.nv-home:not(.settled) .nv-widget:nth-child(4) {
-  animation-delay: 360ms;
-}
-.nv-home:not(.settled) .nv-widget:nth-child(5) {
-  animation-delay: 460ms;
-}
-.nv-home:not(.settled) .nv-home-card {
-  animation: nv-home-deal 620ms cubic-bezier(.16,1,.3,1) both;
-}
-.nv-home:not(.settled) .nv-home-card:nth-child(1) {
-  animation-delay: 220ms;
-}
-.nv-home:not(.settled) .nv-home-card:nth-child(2) {
-  animation-delay: 280ms;
-}
-.nv-home:not(.settled) .nv-home-card:nth-child(3) {
-  animation-delay: 340ms;
-}
-.nv-home:not(.settled) .nv-home-card:nth-child(4) {
-  animation-delay: 400ms;
-}
-.nv-home:not(.settled) .nv-home-card:nth-child(5) {
-  animation-delay: 460ms;
-}
-.nv-home:not(.settled) .nv-home-card:nth-child(6) {
-  animation-delay: 520ms;
-}
-.nv-home:not(.settled) .nv-home-task, .nv-home:not(.settled) .nv-home-line {
-  animation: nv-home-row 480ms cubic-bezier(.16,1,.3,1) both;
-}
-.nv-home:not(.settled) .nv-home-task:nth-child(1), .nv-home:not(.settled) .nv-home-line:nth-child(2) {
-  animation-delay: 340ms;
-}
-.nv-home:not(.settled) .nv-home-task:nth-child(2), .nv-home:not(.settled) .nv-home-line:nth-child(3) {
-  animation-delay: 400ms;
-}
-.nv-home:not(.settled) .nv-home-task:nth-child(3), .nv-home:not(.settled) .nv-home-line:nth-child(4) {
-  animation-delay: 460ms;
-}
-.nv-home:not(.settled) .nv-home-task:nth-child(4), .nv-home:not(.settled) .nv-home-line:nth-child(5) {
-  animation-delay: 520ms;
-}
-.nv-home:not(.settled) .nv-home-task:nth-child(5), .nv-home:not(.settled) .nv-home-line:nth-child(6) {
-  animation-delay: 580ms;
-}
-.nv-home:not(.settled) .nv-home-task:nth-child(6), .nv-home:not(.settled) .nv-home-line:nth-child(7) {
-  animation-delay: 640ms;
+.nv-home .nv-home-date, .nv-home .nv-home-hero h1, .nv-home .nv-home-find, .nv-home .nv-home-block, .nv-home .nv-home-card, .nv-home .nv-home-task, .nv-home .nv-home-line {
+  animation: none;
 }
 @keyframes nv-home-fade {
   from {
@@ -7940,11 +7877,7 @@ html.dark .nv-toast-info .nv-toast-life {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-date, html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-hero h1, html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-find, html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-widget, html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-card, html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-task, html.nv-anime .nv-home:not([data-nv-played]):not(.settled) .nv-home-line {
-    animation: none;
-    opacity: 0;
-  }
-  html.nv-anime .nv-notes:not([data-nv-played]) .nv-notes-head, html.nv-anime .nv-notes:not([data-nv-rows]) .nv-note-item, html.nv-anime .nv-notes:not([data-nv-rows]) .nv-stencil, html.nv-anime .nv-editor:not([data-nv-played]) .nv-editor-chrome, html.nv-anime .nv-editor:not([data-nv-played]) .nv-editor-sheet, html.nv-anime .nv-main:not(.nv-home):not(.nv-notes):not([data-nv-played]), html.nv-anime .nv-cal-page:not([data-nv-played]):has(.nv-cal-bar), html.nv-anime .nv-auth-card:not([data-nv-played]), html.nv-anime .nv-palette:not([data-nv-played]) .nv-palette-card {
+  html.nv-anime .nv-auth-card:not([data-nv-played]), html.nv-anime .nv-palette:not([data-nv-played]) .nv-palette-card {
     opacity: 0;
   }
 }
