@@ -15,6 +15,7 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
 {
     public async Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {
+        validation.Check(query);
         var limit = Math.Clamp(query.Limit, 1, 80);
         var notes = await LoadListedPageAsync(userId, query, 1, limit, ct);
         return notes.Items;

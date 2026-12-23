@@ -11,6 +11,7 @@ using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
 using NoteValut.Domain.Entities;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
@@ -18,7 +19,8 @@ public sealed class ClockifyService(
     NoteValutDbContext db,
     IHttpClientFactory http,
     IDataProtectionProvider protection,
-    IConfiguration config) : IClockifyService
+    IConfiguration config,
+    RequestGuard validation) : IClockifyService
 {
     private readonly IDataProtector protector = protection.CreateProtector("NoteValut.Clockify.v1");
 
@@ -297,10 +299,7 @@ public sealed class ClockifyService(
 
     public async Task<ClockifyStatusDto> LogAsync(string userId, Guid taskId, int minutes, CancellationToken ct = default)
     {
-        if (minutes is < 1 or > 1440)
-        {
-            throw new ValidationException("Log between 1 and 1440 minutes.");
-        }
+        validation.Check(new LogClockifyRequest { Minutes = minutes });
 
         var row = await RequireConnectedAsync(userId, ct);
         if (string.IsNullOrWhiteSpace(row.WorkspaceId))

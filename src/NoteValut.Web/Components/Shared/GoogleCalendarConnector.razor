@@ -5,28 +5,31 @@
 @inject IJSRuntime JS
 
 <section class="nv-gcal @(status?.Connected == true ? "is-live" : null)" aria-labelledby="@(Embedded ? null : "nv-gcal-title")" aria-label="@(Embedded ? L["gcal.title"] : null)">
-    <div class="nv-gcal-head @(Embedded ? "is-embedded" : null)">
-        @if (!Embedded)
-        {
-            <span class="nv-gcal-mark" aria-hidden="true">31</span>
-            <div>
-                <p class="nv-kicker">@L["gcal.kicker"]</p>
-                <h2 id="nv-gcal-title">@L["gcal.title"]</h2>
-                <p>@Lead</p>
+    @if (!Embedded || status?.Connected == true)
+    {
+        <div class="nv-gcal-head @(Embedded ? "is-embedded" : null)">
+            @if (!Embedded)
+            {
+                <span class="nv-gcal-mark" aria-hidden="true">31</span>
+                <div>
+                    <p class="nv-kicker">@L["gcal.kicker"]</p>
+                    <h2 id="nv-gcal-title">@L["gcal.title"]</h2>
+                    <p>@Lead</p>
+                </div>
+            }
+            <div class="nv-gcal-actions">
+                @if (status?.Connected == true)
+                {
+                    <button type="button" class="nv-btn" disabled="@busy" @onclick="Sync">@L["gcal.sync"]</button>
+                    <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["gcal.disconnect"]</button>
+                }
+                else
+                {
+                    <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["gcal.hide"] : L["gcal.setup"])</button>
+                }
             </div>
-        }
-        <div class="nv-gcal-actions">
-            @if (status?.Connected == true)
-            {
-                <button type="button" class="nv-btn" disabled="@busy" @onclick="Sync">@L["gcal.sync"]</button>
-                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["gcal.disconnect"]</button>
-            }
-            else
-            {
-                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["gcal.hide"] : L["gcal.setup"])</button>
-            }
         </div>
-    </div>
+    }
 
     @if (!string.IsNullOrWhiteSpace(error))
     {
@@ -47,7 +50,7 @@
         </div>
     }
 
-    @if (setupOpen && status?.Connected != true)
+    @if ((setupOpen || Embedded) && status?.Connected != true)
     {
         <div class="nv-gcal-setup">
             <ol>

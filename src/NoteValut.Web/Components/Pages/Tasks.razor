@@ -44,7 +44,11 @@
                 <div class="flex flex-wrap items-end gap-2">
                     <label class="grid min-w-[12rem] flex-[1_1_14rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
                         @L["tasks.titleLabel"]
-                        <input @ref="titleInput" class="nv-input w-full" maxlength="200" placeholder="@L["tasks.titlePlaceholder"]" @bind="draftTitle" @bind:event="oninput" />
+                        <input @ref="titleInput" class="nv-input w-full" maxlength="200" placeholder="@L["tasks.titlePlaceholder"]" aria-invalid="@(composerTitleError is not null ? "true" : null)" aria-describedby="nv-task-title-error" @bind="draftTitle" @bind:event="oninput" @bind:after="ClearComposerTitle" />
+                        @if (!string.IsNullOrEmpty(composerTitleError))
+                        {
+                            <span id="nv-task-title-error" class="nv-field-error">@composerTitleError</span>
+                        }
                     </label>
                     <label class="grid w-[9.5rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
                         @L["tasks.due"]
@@ -247,12 +251,17 @@
                                maxlength="200"
                                placeholder="@L["tasks.quickPlaceholder"]"
                                aria-label="@L.T("tasks.quickAdd", column.Label)"
+                               aria-invalid="@(quickErrorStatus == column.Status ? "true" : null)"
                                value="@QuickTitle(column.Status)"
                                @oninput="e => SetQuick(column.Status, e.Value?.ToString())" />
                         <button type="submit" class="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--text)]" aria-label="@L.T("tasks.quickAdd", column.Label)" disabled="@saving">
                             <Icon Name="plus" Class="size-4" />
                         </button>
                     </form>
+                    @if (quickErrorStatus == column.Status)
+                    {
+                        <p class="nv-field-error px-2.5 pb-2">@L["tasks.needTitle"]</p>
+                    }
                 </section>
             }
         </div>
@@ -273,7 +282,15 @@
                         <Icon Name="x" />
                     </button>
                 </div>
-                <label>@L["tasks.titleLabel"]<input class="nv-input" maxlength="200" @bind="editTitle" /></label>
+                @if (!string.IsNullOrEmpty(editError))
+                {
+                    <p class="nv-error" role="alert">@editError</p>
+                }
+                <label>@L["tasks.titleLabel"]<input class="nv-input" maxlength="200" aria-invalid="@(editTitleError is not null ? "true" : null)" aria-describedby="nv-task-edit-title-error" @bind="editTitle" @bind:event="oninput" @bind:after="ClearEditTitle" /></label>
+                @if (!string.IsNullOrEmpty(editTitleError))
+                {
+                    <p id="nv-task-edit-title-error" class="nv-field-error">@editTitleError</p>
+                }
                 <label>@L["tasks.description"]<textarea class="nv-area" rows="3" maxlength="4000" @bind="editDescription"></textarea></label>
                 <label>@L["tasks.due"]<input class="nv-input" type="date" @bind="editDue" /></label>
                 <label>@L["tasks.priority"]
@@ -292,10 +309,14 @@
                     <label>
                         @L["clockify.minutes"]
                         <span class="nv-clockify-log-row">
-                            <input class="nv-input" type="number" min="1" max="1440" @bind="logMinutes" />
+                            <input class="nv-input" type="number" min="1" max="1440" aria-invalid="@(minutesError is not null ? "true" : null)" aria-describedby="nv-clockify-minutes-error" @bind="logMinutes" @bind:event="oninput" @bind:after="ClearMinutes" />
                             <button type="button" class="nv-btn" disabled="@saving" @onclick="LogTime">@L["clockify.log"]</button>
                         </span>
                     </label>
+                    @if (!string.IsNullOrEmpty(minutesError))
+                    {
+                        <p id="nv-clockify-minutes-error" class="nv-field-error">@minutesError</p>
+                    }
                     @if (editLogs.Count > 0)
                     {
                         <ul>
@@ -355,6 +376,11 @@
     private string quickDoing = "";
     private string quickDone = "";
     private string? error;
+    private string? composerTitleError;
+    private WorkStatus? quickErrorStatus;
+    private string? editError;
+    private string? editTitleError;
+    private string? minutesError;
     private bool loading = true;
     private bool saving;
     private bool composerOpen;
@@ -492,6 +518,7 @@
     {
         composerOpen = !composerOpen;
         focusComposer = composerOpen;
+        composerTitleError = null;
     }
 
     private string QuickTitle(WorkStatus status) => status switch
@@ -507,26 +534,58 @@
         if (status == WorkStatus.InProgress) quickDoing = text;
         else if (status == WorkStatus.Done) quickDone = text;
         else quickTodo = text;
+        if (quickErrorStatus == status && !string.IsNullOrWhiteSpace(text))
+        {
+            quickErrorStatus = null;
+        }
     }
 
-    private Task CreateFromComposer() => CreateTask(
-        draftTitle,
-        string.IsNullOrWhiteSpace(draftDescription) ? null : draftDescription,
-        draftDue,
-        Enum.TryParse<TaskPriority>(draftPriority, out var priority) ? priority : TaskPriority.Medium,
-        Enum.TryParse<WorkStatus>(draftStatus, out var status) ? status : WorkStatus.Todo,
-        ComposerTags(),
-        clearComposer: true,
-        draftReminder);
+    private void ClearComposerTitle() => composerTitleError = null;
 
-    private Task AddQuick(WorkStatus status) => CreateTask(
-        QuickTitle(status),
-        null,
-        null,
-        TaskPriority.Medium,
-        status,
-        null,
-        clearComposer: false);
+    private void ClearEditTitle() => editTitleError = null;
+
+    private void ClearMinutes() => minutesError = null;
+
+    private async Task CreateFromComposer()
+    {
+        if (string.IsNullOrWhiteSpace(draftTitle))
+        {
+            composerTitleError = L["tasks.needTitle"];
+            await UiToast.Error(JS, composerTitleError);
+            return;
+        }
+
+        composerTitleError = null;
+        await CreateTask(
+            draftTitle,
+            string.IsNullOrWhiteSpace(draftDescription) ? null : draftDescription,
+            draftDue,
+            Enum.TryParse<TaskPriority>(draftPriority, out var priority) ? priority : TaskPriority.Medium,
+            Enum.TryParse<WorkStatus>(draftStatus, out var status) ? status : WorkStatus.Todo,
+            ComposerTags(),
+            clearComposer: true,
+            draftReminder);
+    }
+
+    private async Task AddQuick(WorkStatus status)
+    {
+        if (string.IsNullOrWhiteSpace(QuickTitle(status)))
+        {
+            quickErrorStatus = status;
+            await UiToast.Error(JS, L["tasks.needTitle"]);
+            return;
+        }
+
+        quickErrorStatus = null;
+        await CreateTask(
+            QuickTitle(status),
+            null,
+            null,
+            TaskPriority.Medium,
+            status,
+            null,
+            clearComposer: false);
+    }
 
     private static DateTimeOffset? Stamp(DateTime? local) =>
         local is { } value ? new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(value)) : null;
@@ -540,6 +599,9 @@
         editPriority = task.Priority.ToString();
         editReminder = task.ReminderAt?.ToLocalTime().DateTime;
         logMinutes = 30;
+        editError = null;
+        editTitleError = null;
+        minutesError = null;
         await LoadLogs(task.Id);
     }
 
@@ -547,6 +609,9 @@
     {
         editing = null;
         editLogs = [];
+        editError = null;
+        editTitleError = null;
+        minutesError = null;
     }
 
     private async Task SaveEdit()
@@ -558,8 +623,9 @@
 
         if (string.IsNullOrWhiteSpace(editTitle))
         {
-            error = L["tasks.needTitle"];
-            await UiToast.Error(JS, error);
+            editTitleError = L["tasks.needTitle"];
+            editError = editTitleError;
+            await UiToast.Error(JS, editTitleError);
             return;
         }
 
@@ -575,8 +641,8 @@
                 Stamp(editReminder)));
             if (updated is null)
             {
-                error = L["error.taskGone"];
-                await UiToast.Error(JS, error);
+                editError = L["error.taskGone"];
+                await UiToast.Error(JS, editError);
                 editing = null;
                 await Reload();
                 return;
@@ -588,8 +654,8 @@
         }
         catch (Exception ex)
         {
-            error = UiError.From(ex);
-            await UiToast.Error(JS, error);
+            editError = UiError.From(ex);
+            await UiToast.Error(JS, editError);
         }
         finally
         {
@@ -824,8 +890,8 @@
         }
         catch (Exception ex)
         {
-            error = UiError.From(ex);
-            await UiToast.Error(JS, error);
+            editError = UiError.From(ex);
+            await UiToast.Error(JS, editError);
         }
         finally
         {
@@ -840,10 +906,18 @@
             return;
         }
 
+        if (logMinutes is < 1 or > 1440)
+        {
+            minutesError = L["clockify.minutesRange"];
+            editError = minutesError;
+            await UiToast.Error(JS, minutesError);
+            return;
+        }
+
         if (clock?.Connected != true)
         {
-            error = L["clockify.needConnect"];
-            await UiToast.Error(JS, error);
+            editError = L["clockify.needConnect"];
+            await UiToast.Error(JS, editError);
             return;
         }
 
@@ -858,13 +932,14 @@
                 await clockifyBar.Reload();
             }
 
-            error = null;
+            editError = null;
+            minutesError = null;
             await UiToast.Success(JS, L["clockify.logged"], FormatMinutes(logMinutes));
         }
         catch (Exception ex)
         {
-            error = UiError.From(ex);
-            await UiToast.Error(JS, error);
+            editError = UiError.From(ex);
+            await UiToast.Error(JS, editError);
         }
         finally
         {

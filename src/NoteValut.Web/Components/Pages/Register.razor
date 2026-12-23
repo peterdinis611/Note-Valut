@@ -25,9 +25,9 @@
         }
         <form method="post" action="/account/register">
             <AntiforgeryToken />
-            <input class="nv-input" name="displayName" placeholder="@L["auth.namePh"]" value="@Name" maxlength="80" />
-            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" required maxlength="256" />
-            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" required minlength="8" maxlength="128" />
+            <input class="nv-input" name="displayName" placeholder="@L["auth.namePh"]" value="@Name" maxlength="80" aria-invalid="@(Error is "name" ? "true" : null)" />
+            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" required maxlength="256" aria-invalid="@(Error is "missing" or "email" or "exists" ? "true" : null)" />
+            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" required minlength="8" maxlength="128" aria-invalid="@(Error is "missing" or "password" ? "true" : null)" />
             <button class="nv-btn" type="submit">@L["auth.create"]</button>
         </form>
         <DemoEntry Label="@L["auth.demoFirst"]" ButtonClass="nv-btn nv-btn-ghost" Class="nv-demo" />

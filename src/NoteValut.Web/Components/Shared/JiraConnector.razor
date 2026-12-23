@@ -3,28 +3,31 @@
 @inject IJSRuntime JS
 
 <section class="nv-jira @(status?.Connected == true ? "is-live" : null)" aria-labelledby="@(Embedded ? null : "nv-jira-title")" aria-label="@(Embedded ? L["jira.title"] : null)">
-    <div class="nv-jira-head @(Embedded ? "is-embedded" : null)">
-        @if (!Embedded)
-        {
-            <span class="nv-jira-mark" aria-hidden="true">Ji</span>
-            <div>
-                <p class="nv-kicker">@L["jira.kicker"]</p>
-                <h2 id="nv-jira-title">@L["jira.title"]</h2>
-                <p>@Lead</p>
+    @if (!Embedded || status?.Connected == true)
+    {
+        <div class="nv-jira-head @(Embedded ? "is-embedded" : null)">
+            @if (!Embedded)
+            {
+                <span class="nv-jira-mark" aria-hidden="true">Ji</span>
+                <div>
+                    <p class="nv-kicker">@L["jira.kicker"]</p>
+                    <h2 id="nv-jira-title">@L["jira.title"]</h2>
+                    <p>@Lead</p>
+                </div>
+            }
+            <div class="nv-jira-actions">
+                @if (status?.Connected == true)
+                {
+                    <button type="button" class="nv-btn" disabled="@busy" @onclick="Sync">@L["jira.sync"]</button>
+                    <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["jira.disconnect"]</button>
+                }
+                else
+                {
+                    <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["jira.hide"] : L["jira.setup"])</button>
+                }
             </div>
-        }
-        <div class="nv-jira-actions">
-            @if (status?.Connected == true)
-            {
-                <button type="button" class="nv-btn" disabled="@busy" @onclick="Sync">@L["jira.sync"]</button>
-                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["jira.disconnect"]</button>
-            }
-            else
-            {
-                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["jira.hide"] : L["jira.setup"])</button>
-            }
         </div>
-    </div>
+    }
 
     @if (!string.IsNullOrWhiteSpace(error))
     {
@@ -35,7 +38,7 @@
         <p class="nv-error" role="alert">@UiError.From(new InvalidOperationException(status.LastError))</p>
     }
 
-    @if (setupOpen && status?.Connected != true)
+    @if ((setupOpen || Embedded) && status?.Connected != true)
     {
         <div class="nv-jira-setup">
             <ol>

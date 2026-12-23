@@ -1549,5 +1549,6 @@
   "clockify.logged": "Time is in Clockify",
   "clockify.mins": "{0} min",
   "clockify.hours": "{0} h {1} min",
-  "clockify.needConnect": "Connect Clockify in settings first."
+  "clockify.needConnect": "Connect Clockify in settings first.",
+  "clockify.minutesRange": "Log between 1 and 1440 minutes."
 }

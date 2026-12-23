@@ -5,36 +5,39 @@
 <section class="nv-ai @(status?.Connected == true ? "is-live" : null) @(OnPage ? "is-page" : null) @(setupOpen ? "is-open" : null)"
          aria-labelledby="@(Embedded || OnPage ? null : "nv-ai-title")"
          aria-label="@(Embedded || OnPage ? L["ai.title"] : null)">
-    <div class="nv-ai-head @(Embedded ? "is-embedded" : null) @(OnPage ? "is-rail" : null)">
-        @if (!Embedded)
-        {
-            <span class="nv-ai-mark" aria-hidden="true">Ai</span>
-            <div class="nv-ai-copy">
-                @if (OnPage)
-                {
-                    <p class="nv-kicker">@(status?.Connected == true ? L["ai.ready"] : L["ai.setupNeeded"])</p>
-                    <h2 id="nv-ai-title">@(status?.Connected == true ? status.Model : L["ai.setupTitle"])</h2>
-                    @if (status?.Connected != true)
-                    {
-                        <p>@L["ai.lead"]</p>
-                    }
-                }
-                else
-                {
-                    <p class="nv-kicker">@L["ai.kicker"]</p>
-                    <h2 id="nv-ai-title">@L["ai.title"]</h2>
-                    <p>@Lead</p>
-                }
-            </div>
-        }
-        <div class="nv-ai-actions">
-            @if (status?.Connected == true)
+    @if (!Embedded || status?.Connected == true)
+    {
+        <div class="nv-ai-head @(Embedded ? "is-embedded" : null) @(OnPage ? "is-rail" : null)">
+            @if (!Embedded)
             {
-                <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["ai.disconnect"]</button>
+                <span class="nv-ai-mark" aria-hidden="true">Ai</span>
+                <div class="nv-ai-copy">
+                    @if (OnPage)
+                    {
+                        <p class="nv-kicker">@(status?.Connected == true ? L["ai.ready"] : L["ai.setupNeeded"])</p>
+                        <h2 id="nv-ai-title">@(status?.Connected == true ? status.Model : L["ai.setupTitle"])</h2>
+                        @if (status?.Connected != true)
+                        {
+                            <p>@L["ai.lead"]</p>
+                        }
+                    }
+                    else
+                    {
+                        <p class="nv-kicker">@L["ai.kicker"]</p>
+                        <h2 id="nv-ai-title">@L["ai.title"]</h2>
+                        <p>@Lead</p>
+                    }
+                </div>
             }
-            <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["ai.hide"] : L["ai.setup"])</button>
+            <div class="nv-ai-actions">
+                @if (status?.Connected == true)
+                {
+                    <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["ai.disconnect"]</button>
+                }
+                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["ai.hide"] : L["ai.setup"])</button>
+            </div>
         </div>
-    </div>
+    }
 
     @if (!string.IsNullOrWhiteSpace(error))
     {
@@ -45,7 +48,7 @@
         <p class="nv-error" role="alert">@UiError.From(new InvalidOperationException(status.LastError))</p>
     }
 
-    @if (setupOpen)
+    @if (setupOpen || (Embedded && status?.Connected != true))
     {
         <div class="nv-ai-setup">
             @if (!OnPage)

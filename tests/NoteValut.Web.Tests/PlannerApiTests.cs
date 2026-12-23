@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
 using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
 using NoteValut.Domain.Enums;
@@ -44,6 +46,56 @@ public class PlannerApiTests : IClassFixture<NoteValutAppFactory>
         var created = await client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest(
             "  ", null, null, TaskPriority.Medium, null, null));
         Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+        var payload = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Title is required.", payload.GetProperty("error").GetString());
+        Assert.Contains("Title is required.", payload.GetProperty("errors").EnumerateArray().Select(item => item.GetString()));
+    }
+
+    [Fact]
+    public async Task Empty_task_body_is_rejected()
+    {
+        var client = await TestAccounts.DemoAsync(_factory);
+        var created = await client.PostAsync("/api/tasks", new StringContent("null", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+        var payload = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("The request is not valid.", payload.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task Invalid_task_page_is_rejected()
+    {
+        var client = await TestAccounts.DemoAsync(_factory);
+        var page = await client.GetAsync("/api/tasks?page=0&pageSize=20");
+        Assert.Equal(HttpStatusCode.BadRequest, page.StatusCode);
+        var payload = await page.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Page must be between 1 and 10000.", payload.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task Blank_task_update_is_rejected()
+    {
+        var (client, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var created = await client.PostAsJsonAsync("/api/tasks", new CreateTaskRequest(
+            "Keep this title", null, null, TaskPriority.Medium, null, null));
+        created.EnsureSuccessStatusCode();
+        var task = await created.Content.ReadFromJsonAsync<TaskDto>();
+        Assert.NotNull(task);
+
+        var updated = await client.PutAsJsonAsync($"/api/tasks/{task.Id}", new UpdateTaskRequest(
+            "  ", null, null, TaskPriority.Medium, null));
+        Assert.Equal(HttpStatusCode.BadRequest, updated.StatusCode);
+        var payload = await updated.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Title is required.", payload.GetProperty("error").GetString());
+    }
+
+    [Fact]
+    public async Task Search_limit_above_forty_is_rejected()
+    {
+        var client = await TestAccounts.DemoAsync(_factory);
+        var found = await client.GetAsync("/api/search?q=week&limit=41");
+        Assert.Equal(HttpStatusCode.BadRequest, found.StatusCode);
+        var payload = await found.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Search can return at most 40 hits.", payload.GetProperty("error").GetString());
     }
 
     [Fact]
@@ -68,6 +120,8 @@ public class PlannerApiTests : IClassFixture<NoteValutAppFactory>
         var created = await client.PostAsJsonAsync("/api/events", new CreateEventRequest(
             "Standup", start, start, null, null, null));
         Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+        var payload = await created.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Event end must be after start.", payload.GetProperty("error").GetString());
     }
 
     [Fact]

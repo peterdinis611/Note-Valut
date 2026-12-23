@@ -14,13 +14,13 @@
                 <p class="nv-folder-copy">@(parentId is null ? L["folder.copy"] : L.T("folder.copyInside", parentName ?? L["folder.page"]))</p>
                 <label class="nv-folder-field">
                     <span>@L["folder.name"]</span>
-                    <input @ref="nameInput" class="nv-input" placeholder="@L["folder.placeholder"]" maxlength="80" autocomplete="off" disabled="@busy" value="@name" @oninput="OnName" />
+                    <input @ref="nameInput" class="nv-input" placeholder="@L["folder.placeholder"]" maxlength="80" autocomplete="off" disabled="@busy" aria-invalid="@(!string.IsNullOrEmpty(error) ? "true" : null)" aria-describedby="nv-folder-name-error" value="@name" @oninput="OnName" />
                 </label>
                 <div class="nv-folder-meta">
                     <span>@name.Trim().Length / 80</span>
                     @if (!string.IsNullOrEmpty(error))
                     {
-                        <p class="nv-error" role="alert">@error</p>
+                        <p id="nv-folder-name-error" class="nv-error" role="alert">@error</p>
                     }
                 </div>
                 <div class="nv-folder-actions">

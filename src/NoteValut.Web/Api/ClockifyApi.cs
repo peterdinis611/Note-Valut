@@ -1,4 +1,5 @@
 using NoteValut.Application.Abstractions;
+using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
 
 namespace NoteValut.Web.Api;
@@ -33,8 +34,15 @@ public static class ClockifyApi
         api.MapPost("/stop", async (ICurrentUser user, IClockifyService clockify) =>
             Results.Ok(await clockify.StopAsync(user.UserId)));
 
-        api.MapPost("/tasks/{id:guid}/log", async (Guid id, ICurrentUser user, IClockifyService clockify, LogClockifyRequest request) =>
-            Results.Ok(await clockify.LogAsync(user.UserId, id, request.Minutes)));
+        api.MapPost("/tasks/{id:guid}/log", async (Guid id, ICurrentUser user, IClockifyService clockify, LogClockifyRequest? request) =>
+        {
+            if (request is null)
+            {
+                throw new ValidationException("The request is not valid.");
+            }
+
+            return Results.Ok(await clockify.LogAsync(user.UserId, id, request.Minutes));
+        });
 
         api.MapDelete("/", async (ICurrentUser user, IClockifyService clockify) =>
         {

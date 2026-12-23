@@ -24,12 +24,12 @@ public static class PlannerApi
             return Results.Ok(result);
         });
 
-        api.MapPost("/tasks", async (ICurrentUser user, ITaskService tasks, CreateTaskRequest request) =>
-            Results.Ok(await tasks.CreateAsync(user.UserId, request)));
+        api.MapPost("/tasks", async (ICurrentUser user, ITaskService tasks, CreateTaskRequest? request) =>
+            Results.Ok(await tasks.CreateAsync(user.UserId, Require(request))));
 
-        api.MapPut("/tasks/{id:guid}", async (Guid id, ICurrentUser user, ITaskService tasks, UpdateTaskRequest request) =>
+        api.MapPut("/tasks/{id:guid}", async (Guid id, ICurrentUser user, ITaskService tasks, UpdateTaskRequest? request) =>
         {
-            var updated = await tasks.UpdateAsync(user.UserId, id, request);
+            var updated = await tasks.UpdateAsync(user.UserId, id, Require(request));
             return updated is null ? Results.NotFound(new { error = "That task is gone." }) : Results.Ok(updated);
         });
 
@@ -49,15 +49,15 @@ public static class PlannerApi
         api.MapGet("/tags", async (ICurrentUser user, ITagService tags) =>
             Results.Ok(await tags.ListAsync(user.UserId)));
 
-        api.MapPost("/tags", async (ICurrentUser user, ITagService tags, CreateTagRequest request) =>
-            Results.Ok(await tags.CreateAsync(user.UserId, request)));
+        api.MapPost("/tags", async (ICurrentUser user, ITagService tags, CreateTagRequest? request) =>
+            Results.Ok(await tags.CreateAsync(user.UserId, Require(request))));
 
-        api.MapPost("/events", async (ICurrentUser user, IEventService events, CreateEventRequest request) =>
-            Results.Ok(await events.CreateAsync(user.UserId, request)));
+        api.MapPost("/events", async (ICurrentUser user, IEventService events, CreateEventRequest? request) =>
+            Results.Ok(await events.CreateAsync(user.UserId, Require(request))));
 
-        api.MapPut("/events/{id:guid}", async (Guid id, ICurrentUser user, IEventService events, UpdateEventRequest request) =>
+        api.MapPut("/events/{id:guid}", async (Guid id, ICurrentUser user, IEventService events, UpdateEventRequest? request) =>
         {
-            var updated = await events.UpdateAsync(user.UserId, id, request);
+            var updated = await events.UpdateAsync(user.UserId, id, Require(request));
             return updated is null ? Results.NotFound(new { error = "That event is gone." }) : Results.Ok(updated);
         });
 
@@ -68,8 +68,8 @@ public static class PlannerApi
             Results.Ok(await search.SearchAsync(user.UserId, new SearchQuery { Term = q, Limit = limit, Language = lang })))
             .RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Search);
 
-        api.MapPost("/capture", async (ICurrentUser user, ICaptureService capture, CaptureRequest request) =>
-            Results.Ok(await capture.CaptureAsync(user.UserId, request)));
+        api.MapPost("/capture", async (ICurrentUser user, ICaptureService capture, CaptureRequest? request) =>
+            Results.Ok(await capture.CaptureAsync(user.UserId, Require(request))));
 
         api.MapGet("/trash", async (ICurrentUser user, ITrashService trash) =>
             Results.Ok(await trash.ListAsync(user.UserId)));
@@ -97,4 +97,7 @@ public static class PlannerApi
 
         return app;
     }
+
+    private static T Require<T>(T? request) where T : class =>
+        request ?? throw new ValidationException("The request is not valid.");
 }

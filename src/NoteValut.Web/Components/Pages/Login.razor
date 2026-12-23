@@ -73,8 +73,8 @@
         <DemoEntry Label="@L["auth.demoContinue"]" ButtonClass="nv-btn" />
         <form method="post" action="/account/login">
             <AntiforgeryToken />
-            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" value="@LoginEmail" required maxlength="256" />
-            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" value="@LoginPassword" required maxlength="128" />
+            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" value="@LoginEmail" required maxlength="256" aria-invalid="@(EmailInvalid ? "true" : null)" />
+            <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" value="@LoginPassword" required maxlength="128" aria-invalid="@(PasswordInvalid ? "true" : null)" />
             <button class="nv-btn nv-btn-ghost" type="submit">@L["auth.signIn"]</button>
         </form>
         @if (Error == "confirm")
@@ -99,4 +99,8 @@
         : "hannah.h@example.com";
 
     private string LoginPassword => Error == "confirm" ? "" : "NoteValut1!";
+
+    private bool EmailInvalid => Error is "missing" or "email" or "1" or "locked" or "confirm" or "entra-email";
+
+    private bool PasswordInvalid => Error is "missing" or "1" or "locked";
 }

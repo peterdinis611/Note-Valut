@@ -6,42 +6,41 @@
 <section class="nv-clockify @(status?.Connected == true ? "is-live" : null) @(status?.RunningTaskId is not null ? "is-running" : null)"
          aria-labelledby="@(Embedded ? null : "nv-clockify-title")"
          aria-label="@(Embedded ? L["clockify.title"] : null)">
-    <div class="nv-clockify-head @(Embedded ? "is-embedded" : null)">
-        @if (!Embedded)
-        {
-            <span class="nv-clockify-mark" aria-hidden="true">Ck</span>
-            <div>
-                <p class="nv-kicker">@L["clockify.kicker"]</p>
-                <h2 id="nv-clockify-title">@L["clockify.title"]</h2>
-                <p>@Lead</p>
-            </div>
-        }
-        <div class="nv-clockify-actions">
-            @if (status?.Connected == true)
+    @if (!Embedded || status?.Connected == true)
+    {
+        <div class="nv-clockify-head @(Embedded ? "is-embedded" : null)">
+            @if (!Embedded)
             {
-                @if (!Embedded && status.RunningTaskId is not null)
+                <span class="nv-clockify-mark" aria-hidden="true">Ck</span>
+                <div>
+                    <p class="nv-kicker">@L["clockify.kicker"]</p>
+                    <h2 id="nv-clockify-title">@L["clockify.title"]</h2>
+                    <p>@Lead</p>
+                </div>
+            }
+            <div class="nv-clockify-actions">
+                @if (status?.Connected == true)
                 {
-                    <button type="button" class="nv-btn" disabled="@busy" @onclick="Stop">@L["clockify.stop"]</button>
-                }
-                @if (Embedded)
-                {
-                    <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["clockify.disconnect"]</button>
+                    @if (!Embedded && status.RunningTaskId is not null)
+                    {
+                        <button type="button" class="nv-btn" disabled="@busy" @onclick="Stop">@L["clockify.stop"]</button>
+                    }
+                    @if (Embedded)
+                    {
+                        <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["clockify.disconnect"]</button>
+                    }
+                    else
+                    {
+                        <a class="nv-ghost" href="/settings?area=apps">@L["clockify.manage"]</a>
+                    }
                 }
                 else
                 {
-                    <a class="nv-ghost" href="/settings?area=apps">@L["clockify.manage"]</a>
+                    <a class="nv-btn" href="/settings?area=apps">@L["clockify.connect"]</a>
                 }
-            }
-            else if (Embedded)
-            {
-                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["clockify.hide"] : L["clockify.setup"])</button>
-            }
-            else
-            {
-                <a class="nv-btn" href="/settings?area=apps">@L["clockify.connect"]</a>
-            }
+            </div>
         </div>
-    </div>
+    }
 
     @if (!string.IsNullOrWhiteSpace(error))
     {
@@ -69,7 +68,7 @@
         </div>
     }
 
-    @if (setupOpen && status?.Connected != true && Embedded)
+    @if (Embedded && status?.Connected != true)
     {
         <div class="nv-clockify-setup">
             <ol>

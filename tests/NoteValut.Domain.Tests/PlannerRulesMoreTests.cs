@@ -78,4 +78,19 @@ public class PlannerRulesMoreTests
         var result = new SearchQueryValidator().Validate(new SearchQuery { Term = "va\0ult" });
         Assert.Contains($"Search can be at most {PlannerRules.SearchMax} characters.", ValidationMessages.From(result));
     }
+
+    [Fact]
+    public void Update_task_rejects_blank_title()
+    {
+        var result = new UpdateTaskRequestValidator().Validate(
+            new UpdateTaskRequest("  ", null, null, TaskPriority.Medium, null));
+        Assert.Contains("Title is required.", ValidationMessages.From(result));
+    }
+
+    [Fact]
+    public void Task_query_rejects_zero_page()
+    {
+        var result = new TaskQueryValidator().Validate(new TaskQuery { Page = 0, PageSize = 20 });
+        Assert.Contains("Page must be between 1 and 10000.", ValidationMessages.From(result));
+    }
 }

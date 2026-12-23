@@ -1549,5 +1549,6 @@
   "clockify.logged": "Čas je v Clockify",
   "clockify.mins": "{0} min",
   "clockify.hours": "{0} h {1} min",
-  "clockify.needConnect": "Najprv pripojte Clockify v nastaveniach."
+  "clockify.needConnect": "Najprv pripojte Clockify v nastaveniach.",
+  "clockify.minutesRange": "Zapíšte 1 až 1440 minút."
 }

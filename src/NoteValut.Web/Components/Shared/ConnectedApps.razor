@@ -71,28 +71,27 @@
                                 }
                             </div>
                         </article>
-                    }
-
-                    @if (selectedAccount is not null && VisibleAccounts.Any(account => account.Id == selectedAccount))
-                    {
-                        <div class="nv-account-panel">
-                            @if (selectedAccount == "jira")
-                            {
-                                <JiraConnector Embedded="true" Changed="ReloadAccounts" />
-                            }
-                            else if (selectedAccount == "clockify")
-                            {
-                                <ClockifyConnector Embedded="true" Changed="ReloadAccounts" />
-                            }
-                            else if (selectedAccount == "gcal")
-                            {
-                                <GoogleCalendarConnector Embedded="true" Changed="ReloadAccounts" />
-                            }
-                            else if (selectedAccount == "ai")
-                            {
-                                <AiConnector Embedded="true" Changed="ReloadAccounts" />
-                            }
-                        </div>
+                        @if (selectedAccount == account.Id)
+                        {
+                            <div class="nv-account-panel">
+                                @if (account.Id == "jira")
+                                {
+                                    <JiraConnector Embedded="true" Changed="ReloadAccounts" />
+                                }
+                                else if (account.Id == "clockify")
+                                {
+                                    <ClockifyConnector Embedded="true" Changed="ReloadAccounts" />
+                                }
+                                else if (account.Id == "gcal")
+                                {
+                                    <GoogleCalendarConnector Embedded="true" Changed="ReloadAccounts" />
+                                }
+                                else if (account.Id == "ai")
+                                {
+                                    <AiConnector Embedded="true" Changed="ReloadAccounts" />
+                                }
+                            </div>
+                        }
                     }
                 }
 

@@ -170,5 +170,20 @@
   "Clockify connection expired. Connect it again.": "Pripojenie k Clockify vypršalo. Pripojte ho znova.",
   "Clockify is rate limited. Wait a moment.": "Clockify obmedzilo požiadavky. Chvíľu počkajte.",
   "Clockify timer is already stopped.": "Časovač v Clockify už nebeží.",
-  "Log between 1 and 1440 minutes.": "Zapíšte 1 až 1440 minút."
+  "Log between 1 and 1440 minutes.": "Zapíšte 1 až 1440 minút.",
+  "That item is gone.": "Táto položka už nie je k dispozícii.",
+  "That page is gone.": "Táto stránka už nie je k dispozícii.",
+  "Tags are not valid.": "Štítky nie sú platné.",
+  "A block is not valid.": "Blok nie je platný.",
+  "Event times are not valid.": "Časy udalosti nie sú platné.",
+  "The event range is not valid.": "Rozsah udalostí nie je platný.",
+  "Too many requests. Wait a moment and try again.": "Príliš veľa požiadaviek. Chvíľu počkajte a skúste to znova.",
+  "Page must be between 1 and 10000.": "Strana musí byť medzi 1 a 10000.",
+  "Page size must be between 1 and 100.": "Veľkosť strany musí byť medzi 1 a 100.",
+  "Page size must be between 1 and 80.": "Veľkosť strany musí byť medzi 1 a 80.",
+  "Search can return at most 40 hits.": "Hľadanie môže vrátiť najviac 40 výsledkov.",
+  "Page list can return at most 80 notes.": "Zoznam stránok môže vrátiť najviac 80 poznámok.",
+  "Diagram list can return at most 80 diagrams.": "Zoznam diagramov môže vrátiť najviac 80 diagramov.",
+  "The vault could not save that.": "Trezor to neuložil.",
+  "The vault could not be reached.": "Trezor sa nepodarilo načítať."
 }

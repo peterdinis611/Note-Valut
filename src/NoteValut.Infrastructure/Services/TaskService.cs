@@ -143,7 +143,7 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
 
     public async Task<TaskDto?> UpdateAsync(string userId, Guid id, UpdateTaskRequest request, CancellationToken ct = default)
     {
-        validation.Check(new CreateTaskRequest(request.Title, request.Description, request.DueDate, request.Priority, null, null, request.ReminderAt));
+        validation.Check(request);
         var title = PlannerRules.RequireTitle(request.Title);
         var description = PlannerRules.OptionalDescription(request.Description);
 

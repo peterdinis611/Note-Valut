@@ -5463,6 +5463,27 @@ html.dark .nv-palette {
 
 .nv-error { color: #c4554d; font-size: 14px; }
 
+.nv-input[aria-invalid="true"],
+.nv-area[aria-invalid="true"],
+.nv-select[aria-invalid="true"] {
+  border-color: #c4554d;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #c4554d 45%, transparent);
+}
+
+.nv-input[aria-invalid="true"]:focus,
+.nv-area[aria-invalid="true"]:focus,
+.nv-select[aria-invalid="true"]:focus {
+  border-color: #c4554d;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #c4554d 22%, transparent);
+}
+
+.nv-field-error {
+  margin: 4px 0 0;
+  color: #c4554d;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .nv-toast-host {
   position: fixed;
   right: 16px;

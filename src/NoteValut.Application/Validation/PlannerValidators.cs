@@ -29,6 +29,34 @@ public sealed class CreateTaskRequestValidator : AbstractValidator<CreateTaskReq
     }
 }
 
+public sealed class UpdateTaskRequestValidator : AbstractValidator<UpdateTaskRequest>
+{
+    public UpdateTaskRequestValidator()
+    {
+        RuleFor(request => request.Title)
+            .Must(title => !string.IsNullOrWhiteSpace(title))
+            .WithMessage("Title is required.")
+            .Must(title => string.IsNullOrWhiteSpace(title) || title.Trim().Length <= PlannerRules.TitleMax)
+            .WithMessage($"Title can be at most {PlannerRules.TitleMax} characters.");
+        RuleFor(request => request.Description)
+            .Must(description => string.IsNullOrWhiteSpace(description) || description.Trim().Length <= PlannerRules.DescriptionMax)
+            .WithMessage($"Description can be at most {PlannerRules.DescriptionMax} characters.");
+        RuleFor(request => request.Priority)
+            .Must(priority => Enum.IsDefined(priority))
+            .WithMessage("Priority must be low, medium, or high.");
+    }
+}
+
+public sealed class LogClockifyRequestValidator : AbstractValidator<LogClockifyRequest>
+{
+    public LogClockifyRequestValidator()
+    {
+        RuleFor(request => request.Minutes)
+            .InclusiveBetween(1, 1440)
+            .WithMessage("Log between 1 and 1440 minutes.");
+    }
+}
+
 public sealed class CreateEventRequestValidator : AbstractValidator<CreateEventRequest>
 {
     public CreateEventRequestValidator()
@@ -243,6 +271,16 @@ public sealed class TaskQueryValidator : AbstractValidator<TaskQuery>
     public TaskQueryValidator()
     {
         RuleFor(query => query.Search).SearchTerm();
+        RuleFor(query => query.Page).InclusiveBetween(1, 10_000)
+            .WithMessage("Page must be between 1 and 10000.");
+        RuleFor(query => query.PageSize).InclusiveBetween(1, 100)
+            .WithMessage("Page size must be between 1 and 100.");
+        RuleFor(query => query.Status)
+            .Must(status => status is null || Enum.IsDefined(status.Value))
+            .WithMessage("Status must be todo, in progress, or done.");
+        RuleFor(query => query.Priority)
+            .Must(priority => priority is null || Enum.IsDefined(priority.Value))
+            .WithMessage("Priority must be low, medium, or high.");
     }
 }
 
@@ -266,6 +304,8 @@ public sealed class SearchQueryValidator : AbstractValidator<SearchQuery>
     public SearchQueryValidator()
     {
         RuleFor(query => query.Term).SearchTerm();
+        RuleFor(query => query.Limit).InclusiveBetween(1, 40)
+            .WithMessage("Search can return at most 40 hits.");
     }
 }
 
@@ -274,8 +314,12 @@ public sealed class NoteQueryValidator : AbstractValidator<NoteQuery>
     public NoteQueryValidator()
     {
         RuleFor(query => query.Search).SearchTerm();
-        RuleFor(query => query.Page).InclusiveBetween(1, 10_000);
-        RuleFor(query => query.PageSize).InclusiveBetween(1, 80);
+        RuleFor(query => query.Limit).InclusiveBetween(1, 80)
+            .WithMessage("Page list can return at most 80 notes.");
+        RuleFor(query => query.Page).InclusiveBetween(1, 10_000)
+            .WithMessage("Page must be between 1 and 10000.");
+        RuleFor(query => query.PageSize).InclusiveBetween(1, 80)
+            .WithMessage("Page size must be between 1 and 80.");
     }
 }
 
@@ -284,8 +328,12 @@ public sealed class DiagramQueryValidator : AbstractValidator<DiagramQuery>
     public DiagramQueryValidator()
     {
         RuleFor(query => query.Search).SearchTerm();
-        RuleFor(query => query.Page).InclusiveBetween(1, 10_000);
-        RuleFor(query => query.PageSize).InclusiveBetween(1, 80);
+        RuleFor(query => query.Limit).InclusiveBetween(1, 80)
+            .WithMessage("Diagram list can return at most 80 diagrams.");
+        RuleFor(query => query.Page).InclusiveBetween(1, 10_000)
+            .WithMessage("Page must be between 1 and 10000.");
+        RuleFor(query => query.PageSize).InclusiveBetween(1, 80)
+            .WithMessage("Page size must be between 1 and 80.");
     }
 }
 

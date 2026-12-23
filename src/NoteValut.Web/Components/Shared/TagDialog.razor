@@ -15,7 +15,7 @@
                 <p class="nv-folder-copy">@L["tag.copy"]</p>
                 <label class="nv-folder-field">
                     <span>@L["tag.name"]</span>
-                    <input @ref="nameInput" class="nv-input" placeholder="@L["tag.placeholder"]" maxlength="40" autocomplete="off" disabled="@busy" value="@name" @oninput="OnName" @onkeydown="OnInputKey" />
+                    <input @ref="nameInput" class="nv-input" placeholder="@L["tag.placeholder"]" maxlength="40" autocomplete="off" disabled="@busy" aria-invalid="@(!string.IsNullOrEmpty(error) ? "true" : null)" aria-describedby="nv-tag-name-error" value="@name" @oninput="OnName" @onkeydown="OnInputKey" />
                 </label>
                 <div class="nv-tag-swatches" role="radiogroup" aria-label="@L["tag.color"]">
                     @foreach (var swatch in PlannerRules.TagColors)
@@ -34,7 +34,7 @@
                     <span>@PlannerRules.RequireTagName(name).Length / 40</span>
                     @if (!string.IsNullOrEmpty(error))
                     {
-                        <p class="nv-error" role="alert">@error</p>
+                        <p id="nv-tag-name-error" class="nv-error" role="alert">@error</p>
                     }
                 </div>
                 <div class="nv-folder-actions">
@@ -77,8 +77,10 @@
             color = PlannerRules.NormalizeTagColor(null, used);
             await InvokeAsync(StateHasChanged);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            error = UiError.From(ex);
+            await InvokeAsync(StateHasChanged);
         }
     }
 

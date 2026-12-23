@@ -121,12 +121,20 @@
                 {
                     <p class="nv-error" role="alert">@formError</p>
                 }
-                <label>@L["editor.title"]<input class="nv-input" maxlength="200" @bind="draft.Title" placeholder="@L["events.writeTitle"]" /></label>
+                <label>@L["editor.title"]<input class="nv-input" maxlength="200" aria-invalid="@(TitleInvalid ? "true" : null)" aria-describedby="nv-event-title-error" @bind="draft.Title" @bind:event="oninput" @bind:after="ClearTitleError" placeholder="@L["events.writeTitle"]" /></label>
+                @if (TitleInvalid)
+                {
+                    <p id="nv-event-title-error" class="nv-field-error">@formError</p>
+                }
                 <label>@L["events.date"]<input class="nv-input" type="date" @bind="draft.Date" /></label>
                 <div class="nv-cal-times">
-                    <label>@L["events.start"]<input class="nv-input" type="time" @bind="draft.Start" /></label>
-                    <label>@L["events.end"]<input class="nv-input" type="time" @bind="draft.End" /></label>
+                    <label>@L["events.start"]<input class="nv-input" type="time" aria-invalid="@(EndInvalid ? "true" : null)" @bind="draft.Start" @bind:after="ClearTimeError" /></label>
+                    <label>@L["events.end"]<input class="nv-input" type="time" aria-invalid="@(EndInvalid ? "true" : null)" aria-describedby="nv-event-end-error" @bind="draft.End" @bind:after="ClearTimeError" /></label>
                 </div>
+                @if (EndInvalid)
+                {
+                    <p id="nv-event-end-error" class="nv-field-error">@formError</p>
+                }
                 <label>@L["remind.when"]
                     <select class="nv-select" @bind="draft.Reminder">
                         <option value="">@L["remind.none"]</option>
@@ -182,6 +190,8 @@
     private bool untaggedOnly;
     private string? error;
     private string? formError;
+    private bool TitleInvalid => formError == L["error.titleRequired"];
+    private bool EndInvalid => formError == L["error.endAfterStart"];
     private bool loading = true;
     private bool saving;
     private ConfirmDialog? confirm;
@@ -358,6 +368,22 @@
     {
         draft = null;
         formError = null;
+    }
+
+    private void ClearTitleError()
+    {
+        if (TitleInvalid)
+        {
+            formError = null;
+        }
+    }
+
+    private void ClearTimeError()
+    {
+        if (EndInvalid)
+        {
+            formError = null;
+        }
     }
 
     private void ToggleDraftTag(string name)

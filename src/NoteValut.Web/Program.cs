@@ -144,15 +144,26 @@ app.Use(async (http, next) =>
     {
         await next();
     }
-    catch (ValidationException ex) when (http.Request.Path.StartsWithSegments("/api"))
+    catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
     {
-        http.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await http.Response.WriteAsJsonAsync(new { error = ex.Message, errors = ex.Errors });
+        throw;
     }
-    catch (InvalidOperationException ex) when (http.Request.Path.StartsWithSegments("/api"))
+    catch (Exception ex) when (http.Request.Path.StartsWithSegments("/api"))
     {
-        http.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await http.Response.WriteAsJsonAsync(new { error = ex.Message, errors = new[] { ex.Message } });
+        if (http.Response.HasStarted)
+        {
+            throw;
+        }
+
+        var (status, message, errors) = NoteValut.Web.Api.ApiErrors.Map(ex);
+        if (status >= StatusCodes.Status500InternalServerError)
+        {
+            app.Logger.LogError(ex, "API request failed for {Path}", http.Request.Path.Value);
+        }
+
+        http.Response.Clear();
+        http.Response.StatusCode = status;
+        await http.Response.WriteAsJsonAsync(new { error = message, errors });
     }
 });
 app.Use(async (http, next) =>

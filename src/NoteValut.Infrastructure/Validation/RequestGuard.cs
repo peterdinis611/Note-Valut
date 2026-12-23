@@ -9,7 +9,12 @@ public sealed class RequestGuard(IServiceProvider services)
 {
     public IReadOnlyList<string> Errors<T>(T instance) where T : notnull
     {
-        var validator = services.GetRequiredService<IValidator<T>>();
+        var validator = services.GetService<IValidator<T>>();
+        if (validator is null)
+        {
+            return ["The request is not valid."];
+        }
+
         return ValidationMessages.From(validator.Validate(instance));
     }
 
