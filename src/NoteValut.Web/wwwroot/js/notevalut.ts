@@ -237,13 +237,14 @@ const noteValut: NoteValutApi = {
     root.style.setProperty("--faint", this.mixHex(theme.text, theme.bg, 0.55));
     root.style.setProperty("--line", `rgba(${text[0]}, ${text[1]}, ${text[2]}, 0.16)`);
     root.style.setProperty("--accent", theme.accent);
+    root.style.setProperty("--nv-brand", theme.accent);
     root.style.setProperty("--accent-soft", `rgba(${accent[0]}, ${accent[1]}, ${accent[2]}, 0.16)`);
     root.style.setProperty("--ink", theme.text);
     root.style.setProperty("--work", theme.accent);
   },
   clearCustomTheme() {
     const root = document.documentElement;
-    ["--bg", "--bg-side", "--bg-elev", "--bg-soft", "--bg-hover", "--bg-active", "--text", "--mute", "--faint", "--line", "--accent", "--accent-soft", "--ink", "--work"]
+    ["--bg", "--bg-side", "--bg-elev", "--bg-soft", "--bg-hover", "--bg-active", "--text", "--mute", "--faint", "--line", "--accent", "--nv-brand", "--accent-soft", "--ink", "--work"]
       .forEach((name) => root.style.removeProperty(name));
   },
   parseCustomTheme(raw) {

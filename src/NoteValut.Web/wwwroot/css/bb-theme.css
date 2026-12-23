@@ -1,0 +1,47 @@
+/* Blazor Blueprint tokens mapped onto the Note-Valut palette.
+   --accent and --radius stay owned by the app theme. Blueprint reads --accent as a
+   quiet hover surface, so component nodes remap it without changing the brand color. */
+
+:root {
+  --nv-brand: #2eaadc;
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--bg-elev);
+  --card-foreground: var(--text);
+  --popover: var(--bg-elev);
+  --popover-foreground: var(--text);
+  --primary: var(--accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--bg-soft);
+  --secondary-foreground: var(--text);
+  --muted: var(--bg-soft);
+  --muted-foreground: var(--mute);
+  --accent-foreground: #ffffff;
+  --destructive: #c4554d;
+  --destructive-foreground: #ffffff;
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--accent);
+  --sidebar: var(--bg-side);
+  --sidebar-foreground: var(--text);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--bg-hover);
+  --sidebar-accent-foreground: var(--text);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--accent);
+}
+
+html.dark {
+  --destructive: #e08a82;
+  --destructive-foreground: #191919;
+}
+
+[class*="bb:"] {
+  --primary: var(--nv-brand);
+  --primary-foreground: #ffffff;
+  --ring: var(--nv-brand);
+  --sidebar-primary: var(--nv-brand);
+  --accent: var(--bg-hover);
+  --accent-foreground: var(--text);
+}

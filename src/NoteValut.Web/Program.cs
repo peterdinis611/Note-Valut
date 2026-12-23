@@ -12,6 +12,7 @@ using NoteValut.Web.Api;
 using NoteValut.Web.Auth;
 using NoteValut.Web.Components;
 using NoteValut.Web.Localization;
+using BlazorBlueprint.Components;
 using NoteValut.Web.Seo;
 using NoteValut.Web.Security;
 using Microsoft.AspNetCore.Components.Server.Circuits;
@@ -107,6 +108,12 @@ builder.Services.AddNoteValutRateLimiting(builder.Configuration);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddBlazorBlueprintComponents(configureTheme: options =>
+{
+    options.PersistToLocalStorage = false;
+    options.DetectSystemPreference = false;
+    options.DefaultRadius = 0.25;
+});
 
 var app = builder.Build();
 

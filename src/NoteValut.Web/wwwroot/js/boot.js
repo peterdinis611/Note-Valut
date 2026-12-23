@@ -47,6 +47,7 @@
     root.style.setProperty("--faint", mix(theme.text, theme.bg, 0.55));
     root.style.setProperty("--line", "rgba(" + line[0] + ", " + line[1] + ", " + line[2] + ", 0.16)");
     root.style.setProperty("--accent", theme.accent);
+    root.style.setProperty("--nv-brand", theme.accent);
     root.style.setProperty("--accent-soft", "rgba(" + rgb(theme.accent).join(", ") + ", 0.16)");
     root.style.setProperty("--ink", theme.text);
     root.style.setProperty("--work", theme.accent);
