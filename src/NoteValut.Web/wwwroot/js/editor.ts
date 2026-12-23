@@ -602,14 +602,23 @@ function toggleMenu(toggle: Element) {
 function placeMenu(toggle: Element, panel: HTMLElement) {
   const box = toggle.getBoundingClientRect();
   const end = Boolean(toggle.closest(".nv-editor-menu-end"));
+  const pad = 8;
   panel.style.position = "fixed";
-  panel.style.top = `${Math.min(box.bottom + 6, window.innerHeight - panel.offsetHeight - 8)}px`;
+  panel.style.maxHeight = `${Math.min(520, window.innerHeight - pad * 2)}px`;
+  const height = panel.offsetHeight;
+  const width = panel.offsetWidth;
+  let top = box.bottom + 6;
+  if (top + height > window.innerHeight - pad) {
+    const above = box.top - height - 6;
+    top = above >= pad ? above : Math.max(pad, window.innerHeight - height - pad);
+  }
+  panel.style.top = `${Math.max(pad, top)}px`;
   if (end) {
     panel.style.left = "auto";
-    panel.style.right = `${Math.max(8, window.innerWidth - box.right)}px`;
+    panel.style.right = `${Math.max(pad, window.innerWidth - box.right)}px`;
   } else {
     panel.style.right = "auto";
-    panel.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - panel.offsetWidth - 8))}px`;
+    panel.style.left = `${Math.max(pad, Math.min(box.left, window.innerWidth - width - pad))}px`;
   }
 }
 

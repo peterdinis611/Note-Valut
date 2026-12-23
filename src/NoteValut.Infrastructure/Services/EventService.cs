@@ -53,6 +53,9 @@ public sealed class EventService(NoteValutDbContext db, RequestGuard validation,
         return local.OrderBy(e => e.Start).ThenBy(e => e.Title).ToList();
     }
 
+    public Task<EventDto?> GetAsync(string userId, Guid id, CancellationToken ct = default) =>
+        LoadAsync(userId, id, ct);
+
     public async Task<EventDto> CreateAsync(string userId, CreateEventRequest request, CancellationToken ct = default)
     {
         validation.Check(request);

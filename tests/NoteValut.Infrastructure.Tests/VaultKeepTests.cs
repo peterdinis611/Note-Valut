@@ -105,4 +105,29 @@ public class VaultKeepTests : IAsyncLifetime
         Assert.Equal(0, await reminders.UnreadCountAsync("user-bell"));
         Assert.Equal(0, await reminders.DispatchDueAsync());
     }
+
+    [Fact]
+    public async Task Reminder_can_be_snoozed_and_dismissed()
+    {
+        using var scope = _host.Services.CreateScope();
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        var reminders = scope.ServiceProvider.GetRequiredService<IReminderService>();
+
+        var due = DateTimeOffset.UtcNow.AddMinutes(-3);
+        var task = await tasks.CreateAsync("user-snooze", new CreateTaskRequest("Later", null, DateOnly.FromDateTime(DateTime.Today), TaskPriority.Medium, null, null, due));
+        Assert.True(await reminders.DispatchDueAsync() >= 1);
+        var notice = Assert.Single(await reminders.ListAsync("user-snooze"));
+
+        await reminders.SnoozeAsync("user-snooze", notice.Id, 15);
+        Assert.Empty(await reminders.ListAsync("user-snooze"));
+        var upcoming = Assert.Single(await reminders.UpcomingAsync("user-snooze"));
+        Assert.Equal(task.Id, upcoming.TargetId);
+        Assert.True(upcoming.DueAt > DateTimeOffset.UtcNow.AddMinutes(10));
+
+        var again = await tasks.CreateAsync("user-snooze", new CreateTaskRequest("Gone", null, null, TaskPriority.Low, null, null, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        Assert.True(await reminders.DispatchDueAsync() >= 1);
+        var fired = Assert.Single(await reminders.ListAsync("user-snooze"), item => item.TargetId == again.Id);
+        await reminders.DismissAsync("user-snooze", fired.Id);
+        Assert.DoesNotContain(await reminders.ListAsync("user-snooze"), item => item.Id == fired.Id);
+    }
 }

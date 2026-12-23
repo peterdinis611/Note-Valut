@@ -181,6 +181,7 @@
 
 @code {
     [SupplyParameterFromQuery] public Guid? Tag { get; set; }
+    [SupplyParameterFromQuery(Name = "open")] public Guid? Open { get; set; }
 
     private List<EventDto> events = [];
     private List<TagDto> tags = [];
@@ -198,6 +199,7 @@
     private string newTag = "";
     private Draft? draft;
     private Guid? appliedTag;
+    private Guid? appliedOpen;
     private bool tagsReady;
     private string clockFormat = "24h";
 
@@ -227,6 +229,50 @@
         }
 
         await Reload();
+        await OpenFromQuery();
+    }
+
+    private async Task OpenFromQuery()
+    {
+        if (Open is not { } id)
+        {
+            appliedOpen = null;
+            return;
+        }
+
+        if (appliedOpen == id)
+        {
+            return;
+        }
+
+        appliedOpen = id;
+        var ev = events.FirstOrDefault(item => item.Id == id);
+        if (ev is null)
+        {
+            try
+            {
+                var userId = await Auth.RequireUserIdAsync();
+                ev = await EventsApi.GetAsync(userId, id);
+                if (ev is not null && events.All(item => item.Id != id))
+                {
+                    events.Add(ev);
+                }
+            }
+            catch (Exception ex)
+            {
+                error = UiError.From(ex);
+                await UiToast.Error(JS, error);
+                return;
+            }
+        }
+
+        if (ev is null)
+        {
+            await UiToast.Error(JS, L["error.eventGone"]);
+            return;
+        }
+
+        await OpenEdit(ev);
     }
 
     private async Task SetRange(string next)

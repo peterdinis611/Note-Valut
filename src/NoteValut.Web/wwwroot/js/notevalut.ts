@@ -54,7 +54,7 @@ const noteValut: NoteValutApi = {
   async ensureEditor() {
     if (window.noteValutEditor && window.noteValutFiles && window.noteValutMath) return;
     await loadScript("/build/math.js?v=2");
-    await loadScript("/build/editor.js?v=22");
+    await loadScript("/build/editor.js?v=23");
     await loadScript("/build/files.js?v=12");
   },
   async ensureFuse() {

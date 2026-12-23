@@ -201,6 +201,10 @@ public sealed record TrashItemDto(string Kind, Guid Id, string Title, DateTimeOf
 
 public sealed record ReminderNoticeDto(Guid Id, string Kind, Guid TargetId, string Title, DateTimeOffset DueAt, DateTimeOffset CreatedAt, bool Read);
 
+public sealed record UpcomingReminderDto(string Kind, Guid TargetId, string Title, DateTimeOffset DueAt);
+
+public sealed record SnoozeReminderRequest(int Minutes);
+
 public sealed record SearchHitDto(string Kind, Guid Id, string Title, string? Detail);
 
 public sealed record SearchCatalogItemDto(string Kind, Guid Id, string Title, string? Detail, string? Body);

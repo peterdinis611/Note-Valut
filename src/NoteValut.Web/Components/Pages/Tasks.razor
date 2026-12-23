@@ -343,6 +343,7 @@
 
 @code {
     [SupplyParameterFromQuery] public Guid? Tag { get; set; }
+    [SupplyParameterFromQuery(Name = "open")] public Guid? Open { get; set; }
 
     private (WorkStatus Status, string Label, string Tone)[] Columns =>
     [
@@ -358,6 +359,7 @@
     private string dueFilter = "all";
     private Guid? tagFilter;
     private Guid? appliedTagQuery;
+    private Guid? appliedOpen;
     private string draftTitle = "";
     private string draftDescription = "";
     private DateOnly? draftDue;
@@ -411,6 +413,46 @@
         }
 
         await Reload();
+        await OpenFromQuery();
+    }
+
+    private async Task OpenFromQuery()
+    {
+        if (Open is not { } id)
+        {
+            appliedOpen = null;
+            return;
+        }
+
+        if (appliedOpen == id)
+        {
+            return;
+        }
+
+        appliedOpen = id;
+        var task = result.Items.FirstOrDefault(item => item.Id == id);
+        if (task is null)
+        {
+            try
+            {
+                var userId = await Auth.RequireUserIdAsync();
+                task = await TaskApi.GetAsync(userId, id);
+            }
+            catch (Exception ex)
+            {
+                error = UiError.From(ex);
+                await UiToast.Error(JS, error);
+                return;
+            }
+        }
+
+        if (task is null)
+        {
+            await UiToast.Error(JS, L["error.taskGone"]);
+            return;
+        }
+
+        await OpenEdit(task);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

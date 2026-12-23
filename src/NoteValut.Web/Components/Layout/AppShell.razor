@@ -3,6 +3,7 @@
 @inject IFolderService Folders
 @inject ITagService Tags
 @inject IReminderService Reminders
+@inject ITaskService TasksApi
 @inject VaultPulse Pulse
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
@@ -218,7 +219,7 @@
             <p class="nv-crumb">@Crumb</p>
             <LanguageSwitch Class="nv-lang-top" />
             <div class="nv-remind">
-                <button type="button" class="nv-remind-btn" @onclick="ToggleReminders" aria-expanded="@(remindOpen ? "true" : "false")" aria-label="@L["nav.reminders"]">
+                <button type="button" class="nv-remind-btn @(unread > 0 ? "has-unread" : null)" @onclick="ToggleReminders" aria-expanded="@(remindOpen ? "true" : "false")" aria-haspopup="dialog" aria-label="@L["nav.reminders"]">
                     <Icon Name="bell" />
                     @if (unread > 0)
                     {
@@ -227,32 +228,94 @@
                 </button>
                 @if (remindOpen)
                 {
-                    <div class="nv-remind-pop" role="dialog" aria-label="@L["remind.title"]">
+                    <button type="button" class="nv-remind-scrim" @onclick="CloseReminders" aria-label="@L["common.close"]"></button>
+                    <div @ref="remindPop" class="nv-remind-pop" role="dialog" aria-modal="true" aria-label="@L["remind.title"]" tabindex="-1" @onkeydown="OnRemindKey">
                         <div class="nv-remind-head">
-                            <strong>@L["remind.title"]</strong>
+                            <div>
+                                <p class="nv-remind-kicker">@L["remind.kicker"]</p>
+                                <strong>@L["remind.title"]</strong>
+                            </div>
+                            <div class="nv-remind-head-tools">
+                                @if (unread > 0)
+                                {
+                                    <span class="nv-remind-unread">@L.T("remind.unread", unread)</span>
+                                }
+                                <button type="button" class="nv-remind-close" @onclick="CloseReminders" aria-label="@L["common.close"]">
+                                    <Icon Name="x" />
+                                </button>
+                            </div>
+                        </div>
+                        <div class="nv-remind-tools">
                             @if (unread > 0)
                             {
                                 <button type="button" @onclick="MarkAllReminders">@L["remind.markAll"]</button>
                             }
+                            @if (notices.Any(item => item.Read))
+                            {
+                                <button type="button" @onclick="ClearReadReminders">@L["remind.clearRead"]</button>
+                            }
                         </div>
-                        @if (notices.Count == 0)
+                        <div class="nv-remind-body">
+                        @if (notices.Count == 0 && upcoming.Count == 0)
                         {
-                            <p>@L["remind.empty"]</p>
+                            <div class="nv-remind-empty">
+                                <Icon Name="bell" />
+                                <strong>@L["remind.empty"]</strong>
+                                <p>@L["remind.emptyHelp"]</p>
+                                <div class="nv-remind-empty-links">
+                                    <a href="/tasks" @onclick="CloseReminders">@L["nav.tasks"]</a>
+                                    <a href="/events" @onclick="CloseReminders">@L["nav.events"]</a>
+                                </div>
+                            </div>
                         }
                         else
                         {
-                            <ul>
-                                @foreach (var notice in notices)
-                                {
-                                    <li class="@(notice.Read ? null : "unread")">
-                                        <a href="@ReminderHref(notice)" @onclick="() => OpenReminder(notice)">
-                                            <strong>@notice.Title</strong>
-                                            <small>@notice.DueAt.ToLocalTime().ToString("d. M. HH:mm", L.Culture)</small>
-                                        </a>
-                                    </li>
-                                }
-                            </ul>
+                            @if (OverdueNotices.Count > 0)
+                            {
+                                <p class="nv-remind-group">@L["remind.overdue"]</p>
+                                <ul>
+                                    @foreach (var notice in OverdueNotices)
+                                    {
+                                        @NoticeCard(notice)
+                                    }
+                                </ul>
+                            }
+                            @if (DueNotices.Count > 0)
+                            {
+                                <p class="nv-remind-group">@L["remind.due"]</p>
+                                <ul>
+                                    @foreach (var notice in DueNotices)
+                                    {
+                                        @NoticeCard(notice)
+                                    }
+                                </ul>
+                            }
+                            @if (upcoming.Count > 0)
+                            {
+                                <p class="nv-remind-group">@L["remind.upcoming"]</p>
+                                <ul>
+                                    @foreach (var item in upcoming)
+                                    {
+                                        <li class="nv-remind-card upcoming">
+                                            <a class="nv-remind-main" href="@TargetHref(item.Kind, item.TargetId)" @onclick="CloseReminders">
+                                                <span class="nv-remind-kind">
+                                                    <Icon Name="@(item.Kind == "event" ? "calendar" : "list-todo")" />
+                                                    @(item.Kind == "event" ? L["remind.kindEvent"] : L["remind.kindTask"])
+                                                </span>
+                                                <strong>@item.Title</strong>
+                                                <small>@Stamp(item.DueAt) · @WhenLabel(item.DueAt)</small>
+                                            </a>
+                                        </li>
+                                    }
+                                </ul>
+                            }
                         }
+                        </div>
+                        <div class="nv-remind-foot">
+                            <a href="/tasks" @onclick="CloseReminders">@L["nav.tasks"]</a>
+                            <a href="/events" @onclick="CloseReminders">@L["nav.events"]</a>
+                            <a href="/settings" @onclick="CloseReminders">@L["remind.settings"]</a>
+                        </div>
                     </div>
                 }
             </div>
@@ -280,6 +343,9 @@
     private bool remindOpen;
     private int unread;
     private List<ReminderNoticeDto> notices = [];
+    private List<UpcomingReminderDto> upcoming = [];
+    private List<ReminderNoticeDto> OverdueNotices => notices.Where(item => item.DueAt <= DateTimeOffset.UtcNow).ToList();
+    private List<ReminderNoticeDto> DueNotices => notices.Where(item => item.DueAt > DateTimeOffset.UtcNow).ToList();
     private List<NoteListItemDto> pinned = [];
     private bool navigating;
     private IDisposable? locationChanging;
@@ -319,6 +385,8 @@
         new("trash", "/trash", "trash-2", "nav.trash")
     ];
     private DotNetObjectReference<AppShell>? self;
+    private ElementReference remindPop;
+    private bool remindFocus;
     private FolderDialog? folderDialog;
     private TagDialog? tagDialog;
 
@@ -334,6 +402,18 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (remindFocus)
+        {
+            remindFocus = false;
+            try
+            {
+                await remindPop.FocusAsync();
+            }
+            catch (JSException)
+            {
+            }
+        }
+
         if (firstRender)
         {
             dark = await JS.InvokeAsync<bool>("noteValut.isDark");
@@ -555,6 +635,7 @@
     private async Task LoadReminders(string userId)
     {
         notices = (await Reminders.ListAsync(userId)).ToList();
+        upcoming = (await Reminders.UpcomingAsync(userId)).ToList();
         unread = notices.Count(item => !item.Read);
     }
 
@@ -571,6 +652,7 @@
             var userId = await Auth.RequireUserIdAsync();
             await Reminders.DispatchDueAsync();
             await LoadReminders(userId);
+            remindFocus = true;
         }
         catch (Exception ex)
         {
@@ -578,24 +660,144 @@
         }
     }
 
+    private void CloseReminders() => remindOpen = false;
+
+    private void OnRemindKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            CloseReminders();
+        }
+    }
+
     private async Task MarkAllReminders()
     {
-        var userId = await Auth.RequireUserIdAsync();
-        await Reminders.MarkAllReadAsync(userId);
-        await LoadReminders(userId);
+        await RunReminder(async userId => await Reminders.MarkAllReadAsync(userId));
+    }
+
+    private async Task ClearReadReminders()
+    {
+        await RunReminder(async userId => await Reminders.DismissReadAsync(userId));
     }
 
     private async Task OpenReminder(ReminderNoticeDto notice)
     {
         remindOpen = false;
         CloseNav();
-        var userId = await Auth.RequireUserIdAsync();
-        await Reminders.MarkReadAsync(userId, notice.Id);
-        await LoadReminders(userId);
+        await RunReminder(async userId => await Reminders.MarkReadAsync(userId, notice.Id));
     }
 
-    private static string ReminderHref(ReminderNoticeDto notice) =>
-        notice.Kind == "event" ? "/events" : "/tasks";
+    private async Task MarkReminderRead(ReminderNoticeDto notice)
+    {
+        await RunReminder(async userId => await Reminders.MarkReadAsync(userId, notice.Id));
+    }
+
+    private async Task DismissReminder(ReminderNoticeDto notice)
+    {
+        await RunReminder(async userId => await Reminders.DismissAsync(userId, notice.Id));
+    }
+
+    private async Task SnoozeReminder(ReminderNoticeDto notice, int minutes)
+    {
+        await RunReminder(async userId => await Reminders.SnoozeAsync(userId, notice.Id, minutes));
+        await UiToast.Success(JS, L.T("remind.snoozed", minutes == 1440 ? L["remind.dayShort"] : L.T("remind.minutes", minutes)));
+    }
+
+    private async Task CompleteReminder(ReminderNoticeDto notice)
+    {
+        await RunReminder(async userId =>
+        {
+            await TasksApi.SetStatusAsync(userId, notice.TargetId, WorkStatus.Done);
+            await Reminders.DismissAsync(userId, notice.Id);
+        });
+        await UiToast.Success(JS, L["remind.completed"]);
+    }
+
+    private async Task RunReminder(Func<string, Task> action)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await action(userId);
+            await LoadReminders(userId);
+        }
+        catch (Exception ex)
+        {
+            sideError = UiError.From(ex);
+            await UiToast.Error(JS, sideError);
+        }
+    }
+
+    private static string TargetHref(string kind, Guid id) =>
+        kind == "event" ? $"/events?open={id}" : $"/tasks?open={id}";
+
+    private static string ReminderHref(ReminderNoticeDto notice) => TargetHref(notice.Kind, notice.TargetId);
+
+    private string Stamp(DateTimeOffset value) =>
+        value.ToLocalTime().ToString("d. M. HH:mm", L.Culture);
+
+    private string WhenLabel(DateTimeOffset due)
+    {
+        var delta = due.ToLocalTime() - DateTimeOffset.Now;
+        var late = delta < TimeSpan.Zero;
+        var span = delta.Duration();
+        if (span.TotalMinutes < 1)
+        {
+            return L["remind.now"];
+        }
+
+        if (span.TotalMinutes < 60)
+        {
+            var minutes = Math.Max(1, (int)Math.Round(span.TotalMinutes));
+            return late ? L.T("remind.agoMin", minutes) : L.T("remind.inMin", minutes);
+        }
+
+        if (span.TotalHours < 24)
+        {
+            var hours = Math.Max(1, (int)Math.Round(span.TotalHours));
+            return late ? L.T("remind.agoHour", hours) : L.T("remind.inHour", hours);
+        }
+
+        var days = Math.Max(1, (int)Math.Round(span.TotalDays));
+        if (days == 1)
+        {
+            return late ? L["remind.agoDayOne"] : L["remind.inDayOne"];
+        }
+
+        return late ? L.T("remind.agoDay", days) : L.T("remind.inDay", days);
+    }
+
+    private RenderFragment NoticeCard(ReminderNoticeDto notice) => __builder =>
+    {
+        var overdue = notice.DueAt <= DateTimeOffset.UtcNow;
+        <li class="nv-remind-card @(notice.Read ? "read" : "unread") @(overdue ? "overdue" : null)">
+            <a class="nv-remind-main" href="@ReminderHref(notice)" @onclick="() => OpenReminder(notice)">
+                <span class="nv-remind-kind">
+                    <Icon Name="@(notice.Kind == "event" ? "calendar" : "list-todo")" />
+                    @(notice.Kind == "event" ? L["remind.kindEvent"] : L["remind.kindTask"])
+                </span>
+                <strong>@notice.Title</strong>
+                <small>@Stamp(notice.DueAt) · @WhenLabel(notice.DueAt)</small>
+            </a>
+            <div class="nv-remind-actions">
+                <a href="@ReminderHref(notice)" @onclick="() => OpenReminder(notice)">@L["remind.open"]</a>
+                <button type="button" @onclick="() => SnoozeReminder(notice, 15)">@L["remind.snooze15"]</button>
+                <button type="button" @onclick="() => SnoozeReminder(notice, 60)">@L["remind.snoozeHour"]</button>
+                <button type="button" @onclick="() => SnoozeReminder(notice, 1440)">@L["remind.snoozeDay"]</button>
+                @if (notice.Kind == "task")
+                {
+                    <button type="button" @onclick="() => CompleteReminder(notice)">@L["remind.complete"]</button>
+                }
+                @if (!notice.Read)
+                {
+                    <button type="button" @onclick="() => MarkReminderRead(notice)">@L["remind.markRead"]</button>
+                }
+                <button type="button" class="nv-remind-dismiss" @onclick="() => DismissReminder(notice)" aria-label="@L["remind.dismiss"]">
+                    <Icon Name="x" />
+                </button>
+            </div>
+        </li>
+    };
 
     private async Task ToggleSide()
     {

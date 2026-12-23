@@ -86,8 +86,41 @@ public static class PlannerApi
         api.MapGet("/reminders", async (ICurrentUser user, IReminderService reminders) =>
             Results.Ok(await reminders.ListAsync(user.UserId)));
 
+        api.MapGet("/reminders/upcoming", async (ICurrentUser user, IReminderService reminders) =>
+            Results.Ok(await reminders.UpcomingAsync(user.UserId)));
+
         api.MapPost("/reminders/dispatch", async (IReminderService reminders) =>
             Results.Ok(new { fired = await reminders.DispatchDueAsync() }));
+
+        api.MapPost("/reminders/read-all", async (ICurrentUser user, IReminderService reminders) =>
+        {
+            await reminders.MarkAllReadAsync(user.UserId);
+            return Results.NoContent();
+        });
+
+        api.MapDelete("/reminders/read", async (ICurrentUser user, IReminderService reminders) =>
+        {
+            await reminders.DismissReadAsync(user.UserId);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/reminders/{id:guid}/read", async (Guid id, ICurrentUser user, IReminderService reminders) =>
+        {
+            await reminders.MarkReadAsync(user.UserId, id);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/reminders/{id:guid}/dismiss", async (Guid id, ICurrentUser user, IReminderService reminders) =>
+        {
+            await reminders.DismissAsync(user.UserId, id);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/reminders/{id:guid}/snooze", async (Guid id, SnoozeReminderRequest? request, ICurrentUser user, IReminderService reminders) =>
+        {
+            await reminders.SnoozeAsync(user.UserId, id, Require(request).Minutes);
+            return Results.NoContent();
+        });
 
         api.MapPost("/notes/{id:guid}/pin", async (Guid id, ICurrentUser user, INoteService notes, bool pinned = true) =>
         {

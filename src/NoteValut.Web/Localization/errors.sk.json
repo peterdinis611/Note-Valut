@@ -185,5 +185,6 @@
   "Page list can return at most 80 notes.": "Zoznam stránok môže vrátiť najviac 80 poznámok.",
   "Diagram list can return at most 80 diagrams.": "Zoznam diagramov môže vrátiť najviac 80 diagramov.",
   "The vault could not save that.": "Trezor to neuložil.",
-  "The vault could not be reached.": "Trezor sa nepodarilo načítať."
+  "The vault could not be reached.": "Trezor sa nepodarilo načítať.",
+  "Snooze must be 15 minutes, 1 hour, or 1 day.": "Odklad musí byť 15 minút, hodina alebo deň."
 }

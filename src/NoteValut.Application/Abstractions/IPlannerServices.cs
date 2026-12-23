@@ -64,6 +64,7 @@ public interface ITaskService
 public interface IEventService
 {
     Task<IReadOnlyList<EventDto>> ListRangeAsync(string userId, EventRangeQuery query, CancellationToken ct = default);
+    Task<EventDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
     Task<EventDto> CreateAsync(string userId, CreateEventRequest request, CancellationToken ct = default);
     Task<EventDto?> UpdateAsync(string userId, Guid id, UpdateEventRequest request, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
@@ -94,9 +95,13 @@ public interface ITrashService
 public interface IReminderService
 {
     Task<IReadOnlyList<ReminderNoticeDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<IReadOnlyList<UpcomingReminderDto>> UpcomingAsync(string userId, CancellationToken ct = default);
     Task<int> UnreadCountAsync(string userId, CancellationToken ct = default);
     Task MarkReadAsync(string userId, Guid id, CancellationToken ct = default);
     Task MarkAllReadAsync(string userId, CancellationToken ct = default);
+    Task DismissAsync(string userId, Guid id, CancellationToken ct = default);
+    Task DismissReadAsync(string userId, CancellationToken ct = default);
+    Task SnoozeAsync(string userId, Guid id, int minutes, CancellationToken ct = default);
     Task<int> DispatchDueAsync(CancellationToken ct = default);
 }
 
