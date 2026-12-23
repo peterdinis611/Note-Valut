@@ -27,6 +27,12 @@ public static class PlannerRules
     public const int StopCountMax = 80;
     public const int PackLabelMax = 80;
     public const int PackCountMax = 60;
+    public const int NoteRevisionMax = 40;
+    public const int DatabaseCountMax = 40;
+    public const int DatabasePropertyMax = 12;
+    public const int DatabaseRowMax = 200;
+    public const int DatabaseValueMax = 400;
+    public const int NoteIconMax = 8;
 
     public static string RequireTitle(string? title) => title?.Trim() ?? "";
 

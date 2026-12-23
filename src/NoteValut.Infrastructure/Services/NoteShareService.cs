@@ -91,7 +91,9 @@ public sealed class NoteShareService(NoteValutDbContext db, IAppEmailSender emai
             string.IsNullOrWhiteSpace(note.Title) ? "" : note.Title,
             html,
             note.UpdatedAt,
-            files);
+            files,
+            note.Icon,
+            note.Cover);
     }
 
     public async Task SendPdfAsync(

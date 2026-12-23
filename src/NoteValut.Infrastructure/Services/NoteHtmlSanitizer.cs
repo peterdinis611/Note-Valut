@@ -23,6 +23,7 @@ internal static class NoteHtmlSanitizer
         var clean = Sanitizer.Sanitize(html).Trim();
         clean = RestrictClasses(clean);
         clean = RestrictImages(clean);
+        clean = RestoreWikiLinks(clean);
         return string.IsNullOrWhiteSpace(clean) ? "<p></p>" : clean;
     }
 
@@ -34,7 +35,8 @@ internal static class NoteHtmlSanitizer
                  {
                      "p", "br", "h1", "h2", "h3", "ul", "ol", "li", "blockquote", "pre", "code",
                      "strong", "em", "u", "s", "a", "hr", "mark", "label", "input", "div", "span",
-                     "table", "thead", "tbody", "tr", "th", "td", "colgroup", "col", "img", "sub", "sup"
+                     "table", "thead", "tbody", "tr", "th", "td", "colgroup", "col", "img", "sub", "sup",
+                     "aside", "details", "summary"
                  })
         {
             sanitizer.AllowedTags.Add(tag);
@@ -60,6 +62,11 @@ internal static class NoteHtmlSanitizer
         sanitizer.AllowedAttributes.Add("colspan");
         sanitizer.AllowedAttributes.Add("rowspan");
         sanitizer.AllowedAttributes.Add("colwidth");
+        sanitizer.AllowedAttributes.Add("data-note-id");
+        sanitizer.AllowedAttributes.Add("data-wiki");
+        sanitizer.AllowedAttributes.Add("data-tone");
+        sanitizer.AllowedAttributes.Add("data-open");
+        sanitizer.AllowedAttributes.Add("open");
 
         sanitizer.AllowedCssProperties.Clear();
         sanitizer.AllowedCssProperties.Add("color");
@@ -87,6 +94,27 @@ internal static class NoteHtmlSanitizer
                 .ToArray();
             return kept.Length == 0 ? "" : " class=\"" + string.Join(' ', kept) + "\"";
         });
+
+    private static string RestoreWikiLinks(string html) =>
+        Regex.Replace(
+            html,
+            "(<a\\b[^>]*\\bdata-note-id\\s*=\\s*[\"'])([0-9a-fA-F-]{36})([\"'][^>]*>)",
+            match =>
+            {
+                var id = match.Groups[2].Value;
+                var tag = match.Value;
+                if (Regex.IsMatch(tag, "\\bhref\\s*=", RegexOptions.IgnoreCase))
+                {
+                    return Regex.Replace(
+                        tag,
+                        "\\bhref\\s*=\\s*([\"']).*?\\1",
+                        $"href=\"/notes/{id}\"",
+                        RegexOptions.IgnoreCase);
+                }
+
+                return tag.Insert(2, $" href=\"/notes/{id}\"");
+            },
+            RegexOptions.IgnoreCase);
 
     private static string RestrictImages(string html)
     {

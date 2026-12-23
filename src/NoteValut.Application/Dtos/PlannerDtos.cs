@@ -168,7 +168,9 @@ public sealed record NoteDto(
     IReadOnlyList<NoteBlockDto> Blocks,
     string Content,
     Guid? ParentId = null,
-    bool Pinned = false);
+    bool Pinned = false,
+    string? Icon = null,
+    string? Cover = null);
 
 public sealed record NoteFileDto(
     Guid Id,
@@ -188,7 +190,9 @@ public sealed record NoteListItemDto(
     string? FolderName,
     Guid? ParentId = null,
     string? ParentTitle = null,
-    bool Pinned = false);
+    bool Pinned = false,
+    string? Icon = null,
+    string? Cover = null);
 
 public sealed record HabitTodayDto(
     Guid Id,
@@ -325,7 +329,9 @@ public sealed record SharedNoteDto(
     string Title,
     string Html,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<SharedFileDto> Files);
+    IReadOnlyList<SharedFileDto> Files,
+    string? Icon = null,
+    string? Cover = null);
 
 public sealed record CreateFolderRequest(string Name, Guid? ParentId, FolderKind Kind);
 

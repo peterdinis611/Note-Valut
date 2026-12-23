@@ -82,6 +82,26 @@ public interface INoteService
     Task<IReadOnlyList<NoteListItemDto>> ListPinnedAsync(string userId, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
     Task<int> DeleteAllAsync(string userId, NoteQuery query, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteLookupDto>> LookupAsync(string userId, string? query, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteBacklinkDto>> BacklinksAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteRevisionDto>> ListRevisionsAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<NoteRevisionDetailDto?> GetRevisionAsync(string userId, Guid id, Guid revisionId, CancellationToken ct = default);
+    Task<NoteDto?> RestoreRevisionAsync(string userId, Guid id, Guid revisionId, CancellationToken ct = default);
+    Task<NoteDto?> SetAppearanceAsync(string userId, Guid id, SaveNoteAppearanceRequest request, CancellationToken ct = default);
+}
+
+public interface IDatabaseService
+{
+    Task<IReadOnlyList<DatabaseListItemDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<DatabaseDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<DatabaseDto> CreateAsync(string userId, CreateDatabaseRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveAsync(string userId, Guid id, SaveDatabaseRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<DatabaseDto?> AddPropertyAsync(string userId, Guid id, SaveDatabasePropertyRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> RemovePropertyAsync(string userId, Guid id, Guid propertyId, CancellationToken ct = default);
+    Task<DatabaseDto?> AddRowAsync(string userId, Guid id, SaveDatabaseRowRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveRowAsync(string userId, Guid id, Guid rowId, SaveDatabaseRowRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> DeleteRowAsync(string userId, Guid id, Guid rowId, CancellationToken ct = default);
 }
 
 public interface ITrashService

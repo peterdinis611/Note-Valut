@@ -89,6 +89,8 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         var content = PlannerRules.ValidateContent(request.Content);
         await EnsureFolderAsync(userId, request.FolderId, ct);
 
+        var previousTitle = note.Title;
+        var previousContent = note.Content;
         note.Title = title;
         note.FolderId = request.FolderId;
         note.UpdatedAt = DateTimeOffset.UtcNow;
@@ -97,7 +99,7 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             ? [new SaveNoteBlockRequest(null, NoteBlockKind.Paragraph, string.Empty, false, 0)]
             : request.Blocks.OrderBy(b => b.SortOrder).ToList();
 
-        note.Content = content is null
+        var cleaned = content is null
             ? NoteHtml.FromBlocks(incomingBlocks.Select(b => new NoteBlock
             {
                 Kind = b.Kind,
@@ -106,6 +108,10 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
                 SortOrder = b.SortOrder
             }))
             : NoteHtmlSanitizer.Clean(content);
+        var rewritten = await RewriteWikiAsync(userId, note.Id, cleaned, ct);
+        note.Content = rewritten.Html;
+        await RememberRevisionAsync(note, previousTitle, previousContent, ct);
+        await SyncLinksAsync(userId, note.Id, rewritten.Hits, ct);
 
         db.NoteBlocks.RemoveRange(note.Blocks.ToList());
         await db.SaveChangesAsync(ct);
@@ -200,6 +206,103 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
 
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    public async Task<IReadOnlyList<NoteLookupDto>> LookupAsync(string userId, string? query, CancellationToken ct = default)
+    {
+        var term = query?.Trim() ?? "";
+        var notes = db.Notes.AsNoTracking().Where(note => note.UserId == userId);
+        if (term.Length > 0)
+        {
+            notes = notes.Where(note => EF.Functions.Like(note.Title, "%" + term + "%"));
+        }
+
+        return await notes
+            .OrderByDescending(note => note.UpdatedAt)
+            .Take(8)
+            .Select(note => new NoteLookupDto(note.Id, note.Title, note.Icon))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<NoteBacklinkDto>> BacklinksAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var exists = await db.Notes.AsNoTracking().AnyAsync(note => note.UserId == userId && note.Id == id, ct);
+        if (!exists)
+        {
+            return [];
+        }
+
+        return await db.NoteLinks.AsNoTracking()
+            .Where(link => link.UserId == userId && link.TargetId == id)
+            .OrderBy(link => link.Source!.Title)
+            .Select(link => new NoteBacklinkDto(link.SourceId, link.Source!.Title, link.Source.Icon))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<NoteRevisionDto>> ListRevisionsAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var exists = await db.Notes.AsNoTracking().AnyAsync(note => note.UserId == userId && note.Id == id, ct);
+        if (!exists)
+        {
+            return [];
+        }
+
+        var revisions = await db.NoteRevisions.AsNoTracking()
+            .Where(revision => revision.UserId == userId && revision.NoteId == id)
+            .OrderByDescending(revision => revision.CreatedAt)
+            .Take(PlannerRules.NoteRevisionMax)
+            .ToListAsync(ct);
+        return revisions
+            .Select(revision => new NoteRevisionDto(revision.Id, revision.Title, revision.CreatedAt, NoteHtml.Preview(revision.Content) ?? ""))
+            .ToList();
+    }
+
+    public async Task<NoteRevisionDetailDto?> GetRevisionAsync(string userId, Guid id, Guid revisionId, CancellationToken ct = default)
+    {
+        var revision = await db.NoteRevisions.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.UserId == userId && item.NoteId == id && item.Id == revisionId, ct);
+        return revision is null
+            ? null
+            : new NoteRevisionDetailDto(revision.Id, revision.Title, revision.Content, revision.CreatedAt);
+    }
+
+    public async Task<NoteDto?> RestoreRevisionAsync(string userId, Guid id, Guid revisionId, CancellationToken ct = default)
+    {
+        var note = await db.Notes.Include(n => n.Blocks).FirstOrDefaultAsync(n => n.UserId == userId && n.Id == id, ct);
+        if (note is null)
+        {
+            return null;
+        }
+
+        var revision = await db.NoteRevisions.FirstOrDefaultAsync(item => item.UserId == userId && item.NoteId == id && item.Id == revisionId, ct);
+        if (revision is null)
+        {
+            return null;
+        }
+
+        await RememberRevisionAsync(note, note.Title, note.Content, ct, force: true);
+        note.Title = PlannerRules.NoteTitle(revision.Title);
+        var rewritten = await RewriteWikiAsync(userId, note.Id, NoteHtmlSanitizer.Clean(revision.Content), ct);
+        note.Content = rewritten.Html;
+        note.UpdatedAt = DateTimeOffset.UtcNow;
+        await SyncLinksAsync(userId, note.Id, rewritten.Hits, ct);
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(userId, id, ct);
+    }
+
+    public async Task<NoteDto?> SetAppearanceAsync(string userId, Guid id, SaveNoteAppearanceRequest request, CancellationToken ct = default)
+    {
+        var note = await db.Notes.Include(n => n.Blocks).FirstOrDefaultAsync(n => n.UserId == userId && n.Id == id, ct);
+        if (note is null)
+        {
+            return null;
+        }
+
+        note.Icon = DatabaseRules.NormalizeIcon(request.Icon);
+        note.Cover = DatabaseRules.NormalizeCover(request.Cover);
+        note.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Map(note);
     }
 
     public async Task<int> DeleteAllAsync(string userId, NoteQuery query, CancellationToken ct = default)
@@ -389,7 +492,9 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         n.Folder?.Name,
         n.ParentId,
         parentTitle,
-        n.PinnedAt is not null);
+        n.PinnedAt is not null,
+        n.Icon,
+        n.Cover);
 
     private async Task<List<Note>> MatchAsync(string userId, NoteQuery query, CancellationToken ct)
     {
@@ -408,7 +513,78 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
         note.Blocks.OrderBy(b => b.SortOrder).Select(b => new NoteBlockDto(b.Id, b.Kind, b.Text, b.IsChecked, b.SortOrder)).ToList(),
         NoteHtml.Resolve(note.Content, note.Blocks),
         note.ParentId,
-        note.PinnedAt is not null);
+        note.PinnedAt is not null,
+        note.Icon,
+        note.Cover);
+
+    private async Task<(string Html, IReadOnlyList<WikiHit> Hits)> RewriteWikiAsync(string userId, Guid noteId, string html, CancellationToken ct)
+    {
+        var pages = await db.Notes.AsNoTracking()
+            .Where(note => note.UserId == userId)
+            .OrderByDescending(note => note.UpdatedAt)
+            .Select(note => new { note.Id, note.Title })
+            .ToListAsync(ct);
+        var map = new Dictionary<string, (Guid Id, string Title)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var page in pages)
+        {
+            map.TryAdd(page.Title, (page.Id, page.Title));
+        }
+
+        return NoteWiki.Rewrite(html, noteId, map);
+    }
+
+    private async Task RememberRevisionAsync(Note note, string title, string content, CancellationToken ct, bool force = false)
+    {
+        if (!force && string.Equals(note.Title, title, StringComparison.Ordinal) && string.Equals(note.Content, content, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var latest = await db.NoteRevisions
+            .Where(revision => revision.NoteId == note.Id)
+            .OrderByDescending(revision => revision.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+        if (latest is not null &&
+            string.Equals(latest.Title, title, StringComparison.Ordinal) &&
+            string.Equals(latest.Content, content, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        db.NoteRevisions.Add(new NoteRevision
+        {
+            UserId = note.UserId,
+            NoteId = note.Id,
+            Title = title,
+            Content = content
+        });
+
+        var extra = await db.NoteRevisions
+            .Where(revision => revision.NoteId == note.Id)
+            .OrderByDescending(revision => revision.CreatedAt)
+            .Skip(PlannerRules.NoteRevisionMax - 1)
+            .ToListAsync(ct);
+        if (extra.Count > 0)
+        {
+            db.NoteRevisions.RemoveRange(extra);
+        }
+    }
+
+    private async Task SyncLinksAsync(string userId, Guid noteId, IReadOnlyList<WikiHit> hits, CancellationToken ct)
+    {
+        var existing = await db.NoteLinks.Where(link => link.SourceId == noteId).ToListAsync(ct);
+        db.NoteLinks.RemoveRange(existing);
+        foreach (var hit in hits)
+        {
+            db.NoteLinks.Add(new NoteLink
+            {
+                UserId = userId,
+                SourceId = noteId,
+                TargetId = hit.TargetId,
+                Label = hit.Label
+            });
+        }
+    }
 
     private async Task EnsureFolderAsync(string userId, Guid? folderId, CancellationToken ct)
     {
@@ -851,6 +1027,13 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Select(trip => new SearchHitDto("trip", trip.Id, trip.Title, trip.Destination))
             .ToListAsync(ct);
 
+        var databases = await db.Databases.AsNoTracking()
+            .Where(item => item.UserId == userId && EF.Functions.Like(item.Title, like, "\\"))
+            .OrderBy(item => item.Title)
+            .Take(limit)
+            .Select(item => new SearchHitDto("database", item.Id, item.Title, item.View))
+            .ToListAsync(ct);
+
         var templates = await db.NoteTemplates.AsNoTracking()
             .Where(t => t.UserId == userId && EF.Functions.Like(t.SearchText, like, "\\"))
             .OrderBy(t => t.Title)
@@ -870,7 +1053,7 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Take(limit)
             .ToList();
 
-        return tasks.Concat(events).Concat(noteHits).Concat(diagramHits).Concat(trips).Concat(templateHits).Take(limit).ToList();
+        return tasks.Concat(events).Concat(noteHits).Concat(diagramHits).Concat(trips).Concat(databases).Concat(templateHits).Take(limit).ToList();
     }
 
     public async Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, string? language = null, CancellationToken ct = default)
@@ -930,6 +1113,11 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             trip.Destination,
             SearchIndex.Clip(string.Join(" ", new[] { trip.Destination, trip.Summary }.Concat(trip.Places).Where(part => !string.IsNullOrWhiteSpace(part))))));
 
+        var databases = await db.Databases.AsNoTracking()
+            .Where(item => item.UserId == userId)
+            .Select(item => new SearchCatalogItemDto("database", item.Id, item.Title, item.View, item.Title))
+            .ToListAsync(ct);
+
         var customTemplates = await db.NoteTemplates.AsNoTracking()
             .Where(t => t.UserId == userId)
             .Select(t => new { t.Id, t.Title, t.Summary, t.SearchText })
@@ -938,7 +1126,7 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
             .Select(p => new SearchCatalogItemDto("template", p.Id, p.Title, p.Summary, SearchIndex.Clip(NoteHtml.PlainText(p.Content))))
             .Concat(customTemplates.Select(t => new SearchCatalogItemDto("template", t.Id, t.Title, t.Summary, SearchIndex.Clip(t.SearchText))));
 
-        return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).Concat(tripItems).Concat(templateItems).ToList();
+        return tasks.Concat(events).Concat(noteItems).Concat(diagramItems).Concat(tripItems).Concat(databases).Concat(templateItems).ToList();
     }
 
     private async Task<List<SearchHitDto>> MapNoteHitsAsync(

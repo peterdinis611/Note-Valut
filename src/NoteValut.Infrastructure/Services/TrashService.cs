@@ -34,8 +34,13 @@ public sealed class TrashService(NoteValutDbContext db, INoteFileService files) 
             .Where(item => item.UserId == userId && item.DeletedAt != null)
             .Select(item => new TrashItemDto("trip", item.Id, item.Title, item.DeletedAt!.Value, item.Destination))
             .ToListAsync(ct);
+        var databases = await db.Databases.IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(item => item.UserId == userId && item.DeletedAt != null)
+            .Select(item => new TrashItemDto("database", item.Id, item.Title, item.DeletedAt!.Value, null))
+            .ToListAsync(ct);
 
-        return notes.Concat(tasks).Concat(events).Concat(trips)
+        return notes.Concat(tasks).Concat(events).Concat(trips).Concat(databases)
             .OrderByDescending(item => item.DeletedAt)
             .ThenBy(item => item.Title)
             .ToList();
@@ -49,6 +54,7 @@ public sealed class TrashService(NoteValutDbContext db, INoteFileService files) 
             "task" => await RestoreTaskAsync(userId, id, ct),
             "event" => await RestoreEventAsync(userId, id, ct),
             "trip" => await RestoreTripAsync(userId, id, ct),
+            "database" => await RestoreDatabaseAsync(userId, id, ct),
             _ => false
         };
     }
@@ -61,6 +67,7 @@ public sealed class TrashService(NoteValutDbContext db, INoteFileService files) 
             "task" => await PurgeTaskAsync(userId, id, ct),
             "event" => await PurgeEventAsync(userId, id, ct),
             "trip" => await PurgeTripAsync(userId, id, ct),
+            "database" => await PurgeDatabaseAsync(userId, id, ct),
             _ => false
         };
     }
@@ -256,6 +263,37 @@ public sealed class TrashService(NoteValutDbContext db, INoteFileService files) 
         }
 
         db.Trips.Remove(item);
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private async Task<bool> RestoreDatabaseAsync(string userId, Guid id, CancellationToken ct)
+    {
+        var item = await db.Databases.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(row => row.UserId == userId && row.Id == id && row.DeletedAt != null, ct);
+        if (item is null)
+        {
+            return false;
+        }
+
+        item.DeletedAt = null;
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private async Task<bool> PurgeDatabaseAsync(string userId, Guid id, CancellationToken ct)
+    {
+        var item = await db.Databases.IgnoreQueryFilters()
+            .Include(row => row.Properties)
+            .Include(row => row.Rows)
+            .FirstOrDefaultAsync(row => row.UserId == userId && row.Id == id && row.DeletedAt != null, ct);
+        if (item is null)
+        {
+            return false;
+        }
+
+        db.Databases.Remove(item);
         await db.SaveChangesAsync(ct);
         return true;
     }

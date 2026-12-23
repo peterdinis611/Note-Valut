@@ -1,4 +1,4 @@
-import { Editor } from "@tiptap/core";
+import { Editor, Mark, Node, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import TaskList from "@tiptap/extension-task-list";
@@ -103,6 +103,8 @@ const slashItems: SlashItem[] = [
   { id: "ordered", icon: "list-ordered", labelKey: "js.numbered", hintKey: "", hint: "1, 2, 3", run: (editor) => editor.chain().focus().toggleOrderedList().run() },
   { id: "todo", icon: "list-todo", labelKey: "js.todo", hintKey: "js.checkboxes", run: (editor) => editor.chain().focus().toggleTaskList().run() },
   { id: "quote", icon: "quote", labelKey: "js.quote", hintKey: "js.callout", run: (editor) => editor.chain().focus().toggleBlockquote().run() },
+  { id: "callout", icon: "megaphone", labelKey: "js.calloutBlock", hintKey: "js.calloutHint", run: (editor) => insertCallout(editor) },
+  { id: "toggle", icon: "chevrons-down-up", labelKey: "js.toggle", hintKey: "js.toggleHint", run: (editor) => insertToggle(editor) },
   { id: "code", icon: "code", labelKey: "js.codeBlock", hintKey: "js.monospace", run: (editor) => editor.chain().focus().toggleCodeBlock().run() },
   { id: "table", icon: "table", labelKey: "js.table", hintKey: "js.grid", run: (editor) => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { id: "image", icon: "image", labelKey: "js.image", hintKey: "js.uploadPicture", run: () => pickImage() },
@@ -123,6 +125,133 @@ function todayLabel() {
 
 function timeLabel() {
   return new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+}
+
+type WikiPage = { id: string; title: string; icon?: string | null };
+
+const Callout = Node.create({
+  name: "callout",
+  group: "block",
+  content: "block+",
+  defining: true,
+  addAttributes() {
+    return {
+      tone: {
+        default: "note",
+        parseHTML: (element) => element.getAttribute("data-tone") || "note",
+        renderHTML: (attributes) => ({ "data-tone": attributes.tone || "note" })
+      }
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'aside[data-type="callout"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["aside", mergeAttributes(HTMLAttributes, { "data-type": "callout" }), 0];
+  }
+});
+
+const ToggleTitle = Node.create({
+  name: "toggleTitle",
+  content: "inline*",
+  defining: true,
+  parseHTML() {
+    return [{ tag: 'p[data-type="toggle-title"]' }, { tag: "summary" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["p", mergeAttributes(HTMLAttributes, { "data-type": "toggle-title" }), 0];
+  }
+});
+
+const ToggleBody = Node.create({
+  name: "toggleBody",
+  content: "block+",
+  defining: true,
+  parseHTML() {
+    return [{ tag: 'div[data-type="toggle-body"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "toggle-body" }), 0];
+  }
+});
+
+const Toggle = Node.create({
+  name: "toggle",
+  group: "block",
+  content: "toggleTitle toggleBody",
+  defining: true,
+  addAttributes() {
+    return {
+      open: {
+        default: true,
+        parseHTML: (element) => element.getAttribute("data-open") !== "false" && element.hasAttribute("open") !== false ? element.getAttribute("data-open") !== "false" : true,
+        renderHTML: (attributes) => ({ "data-open": attributes.open === false ? "false" : "true" })
+      }
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-type="toggle"]' }, { tag: 'details[data-type="toggle"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "toggle" }), 0];
+  }
+});
+
+const WikiLink = Mark.create({
+  name: "wikiLink",
+  inclusive: false,
+  excludes: "link",
+  addAttributes() {
+    return {
+      noteId: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-note-id"),
+        renderHTML: (attributes) => attributes.noteId ? { "data-note-id": attributes.noteId } : {}
+      },
+      wiki: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-wiki"),
+        renderHTML: (attributes) => attributes.wiki ? { "data-wiki": attributes.wiki } : {}
+      },
+      href: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("href"),
+        renderHTML: (attributes) => attributes.href ? { href: attributes.href } : {}
+      }
+    };
+  },
+  parseHTML() {
+    return [
+      { tag: 'a[data-type="wiki"]' },
+      { tag: 'span[data-type="wiki"]' }
+    ];
+  },
+  renderHTML({ HTMLAttributes }) {
+    if (HTMLAttributes["data-note-id"] || HTMLAttributes.noteId) {
+      const id = HTMLAttributes["data-note-id"] || HTMLAttributes.noteId;
+      return ["a", mergeAttributes(HTMLAttributes, { "data-type": "wiki", href: `/notes/${id}` }), 0];
+    }
+    return ["span", mergeAttributes(HTMLAttributes, { "data-type": "wiki" }), 0];
+  }
+});
+
+function insertCallout(editor: Editor) {
+  editor.chain().focus().insertContent({
+    type: "callout",
+    attrs: { tone: "note" },
+    content: [{ type: "paragraph", content: [{ type: "text", text: window.nvT("js.calloutSeed") }] }]
+  }).run();
+}
+
+function insertToggle(editor: Editor) {
+  editor.chain().focus().insertContent({
+    type: "toggle",
+    attrs: { open: true },
+    content: [
+      { type: "toggleTitle", content: [{ type: "text", text: window.nvT("js.toggleSeed") }] },
+      { type: "toggleBody", content: [{ type: "paragraph" }] }
+    ]
+  }).run();
 }
 
 function slashLabel(item: SlashItem) {
@@ -163,6 +292,7 @@ const state: {
   timer: 0,
   saveSeq: 0,
   slash: null,
+  wiki: null as HTMLElement | null,
   bubble: null,
   toolbar: null,
   tableBar: null,
@@ -273,6 +403,8 @@ function renderToolbar() {
       cmd === "ordered" ? editor.isActive("orderedList") :
       cmd === "todo" ? editor.isActive("taskList") :
       cmd === "quote" ? editor.isActive("blockquote") :
+      cmd === "callout" ? editor.isActive("callout") :
+      cmd === "toggle" ? editor.isActive("toggle") :
       cmd === "code" ? editor.isActive("code") :
       cmd === "codeblock" ? editor.isActive("codeBlock") :
       cmd === "link" ? editor.isActive("link") :
@@ -412,6 +544,8 @@ function runCommand(cmd: string | null, level: string | null, value: string | nu
   else if (cmd === "ordered") chain.toggleOrderedList().run();
   else if (cmd === "todo") chain.toggleTaskList().run();
   else if (cmd === "quote") chain.toggleBlockquote().run();
+  else if (cmd === "callout") insertCallout(editor);
+  else if (cmd === "toggle") insertToggle(editor);
   else if (cmd === "code") chain.toggleCode().run();
   else if (cmd === "codeblock") chain.toggleCodeBlock().run();
   else if (cmd === "rule") chain.setHorizontalRule().run();
@@ -481,6 +615,12 @@ function insertImage(src: string, alt?: string) {
 function hideSlash() {
   state.slash?.remove();
   state.slash = null;
+  hideWiki();
+}
+
+function hideWiki() {
+  state.wiki?.remove();
+  state.wiki = null;
 }
 
 function slashQuery() {
@@ -494,8 +634,129 @@ function slashQuery() {
   return { query: match[1].toLowerCase(), from: $from.pos - match[1].length - 1, to: $from.pos };
 }
 
+function wikiQuery() {
+  const editor = state.editor;
+  if (!editor) return null;
+  const { $from } = editor.state.selection;
+  if (!$from.parent.isTextblock) return null;
+  const text = $from.parent.textBetween(0, $from.parentOffset, "\n", "\n");
+  const match = text.match(/\[\[([^\[\]]*)$/);
+  if (!match) return null;
+  return { query: match[1], from: $from.pos - match[1].length - 2, to: $from.pos };
+}
+
+async function showWiki() {
+  hideWiki();
+  const found = wikiQuery();
+  if (!found || !state.root || !state.editor) return;
+  let pages: WikiPage[] = [];
+  try {
+    const response = await fetch(`/api/notes/lookup?q=${encodeURIComponent(found.query)}`, { credentials: "same-origin" });
+    if (response.ok) pages = await response.json() as WikiPage[];
+  } catch {
+    pages = [];
+  }
+  if (!wikiQuery() || !state.root || !state.editor) return;
+  const menu = document.createElement("div");
+  menu.className = "nv-slash nv-wiki-menu";
+  menu.setAttribute("role", "listbox");
+  if (pages.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "nv-wiki-empty";
+    empty.textContent = window.nvT("js.wikiNone");
+    menu.appendChild(empty);
+  }
+  pages.forEach((page, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = index === 0 ? "on" : "";
+    button.innerHTML = `<span class="nv-wiki-mark">${page.icon || "↗"}</span><span class="nv-slash-copy"><strong>${escapeHtml(page.title)}</strong><span>${window.nvT("js.wikiHint")}</span></span>`;
+    button.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      applyWiki(page, found);
+    });
+    menu.appendChild(button);
+  });
+  state.root.appendChild(menu);
+  const coords = state.editor.view.coordsAtPos(found.to);
+  const box = state.root.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, coords.left - box.left)}px`;
+  menu.style.top = `${coords.bottom - box.top + 8}px`;
+  state.wiki = menu;
+}
+
+function applyWiki(page: WikiPage, found: { from: number; to: number }) {
+  const editor = state.editor;
+  if (!editor) return;
+  editor.chain().focus().insertContentAt(
+    { from: found.from, to: found.to },
+    {
+      type: "text",
+      text: page.title,
+      marks: [{ type: "wikiLink", attrs: { noteId: page.id, href: `/notes/${page.id}` } }]
+    }
+  ).run();
+  hideWiki();
+  notify();
+}
+
+function closeWikiTyped() {
+  const editor = state.editor;
+  if (!editor) return false;
+  const { $from } = editor.state.selection;
+  if (!$from.parent.isTextblock) return false;
+  const text = $from.parent.textBetween(0, $from.parentOffset, "\n", "\n");
+  const match = text.match(/\[\[([^\[\]]{1,80})\]\]$/);
+  if (!match) return false;
+  const from = $from.pos - match[0].length;
+  const to = $from.pos;
+  const title = match[1].trim();
+  void fetch(`/api/notes/lookup?q=${encodeURIComponent(title)}`, { credentials: "same-origin" })
+    .then((response) => response.ok ? response.json() as Promise<WikiPage[]> : [])
+    .then((pages) => {
+      const page = pages.find((item) => item.title.toLowerCase() === title.toLowerCase());
+      if (!state.editor) return;
+      if (page) applyWiki(page, { from, to });
+      else {
+        state.editor.chain().focus().insertContentAt({ from, to }, {
+          type: "text",
+          text: `[[${title}]]`,
+          marks: [{ type: "wikiLink", attrs: { wiki: title } }]
+        }).run();
+        notify();
+      }
+    });
+  return true;
+}
+
+function paintToc() {
+  const host = state.root?.querySelector("[data-note-toc]") as HTMLElement | null;
+  const list = host?.querySelector("[data-note-toc-list]");
+  if (!host || !list || !state.editor) return;
+  const headings = [...state.editor.view.dom.querySelectorAll("h1, h2, h3")];
+  if (headings.length < 2) {
+    host.hidden = true;
+    list.innerHTML = "";
+    return;
+  }
+  host.hidden = false;
+  list.innerHTML = headings.map((heading, index) => {
+    const id = heading.id || `nv-h-${index}`;
+    heading.id = id;
+    const level = heading.tagName.slice(1);
+    return `<button type="button" data-toc="${id}" data-level="${level}">${escapeHtml(heading.textContent || "")}</button>`;
+  }).join("");
+  list.querySelectorAll("button").forEach((button) => {
+    button.addEventListener("click", () => {
+      const target = state.editor?.view.dom.querySelector(`#${CSS.escape(button.getAttribute("data-toc") || "")}`);
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+}
+
 function showSlash() {
   hideSlash();
+  void showWiki();
   const found = slashQuery();
   if (!found || !state.root || !state.editor) return;
   const items = slashItems.filter((item) =>

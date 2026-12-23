@@ -35,6 +35,11 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<TripStop> TripStops => Set<TripStop>();
     public DbSet<TripPackItem> TripPackItems => Set<TripPackItem>();
+    public DbSet<NoteLink> NoteLinks => Set<NoteLink>();
+    public DbSet<NoteRevision> NoteRevisions => Set<NoteRevision>();
+    public DbSet<VaultDatabase> Databases => Set<VaultDatabase>();
+    public DbSet<DatabaseProperty> DatabaseProperties => Set<DatabaseProperty>();
+    public DbSet<DatabaseRow> DatabaseRows => Set<DatabaseRow>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -66,6 +71,11 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         builder.Entity<Trip>().HasQueryFilter(trip => trip.DeletedAt == null);
         builder.Entity<TripStop>().HasQueryFilter(stop => stop.Trip!.DeletedAt == null);
         builder.Entity<TripPackItem>().HasQueryFilter(item => item.Trip!.DeletedAt == null);
+        builder.Entity<NoteLink>().HasQueryFilter(link => link.Source!.DeletedAt == null && link.Target!.DeletedAt == null);
+        builder.Entity<NoteRevision>().HasQueryFilter(revision => revision.Note!.DeletedAt == null);
+        builder.Entity<VaultDatabase>().HasQueryFilter(item => item.DeletedAt == null);
+        builder.Entity<DatabaseProperty>().HasQueryFilter(item => item.Database!.DeletedAt == null);
+        builder.Entity<DatabaseRow>().HasQueryFilter(item => item.Database!.DeletedAt == null);
 
         builder.Entity<Folder>(e =>
         {
@@ -133,6 +143,48 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.ShareToken).HasMaxLength(64);
             e.HasIndex(x => x.ShareToken).IsUnique();
             e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Icon).HasMaxLength(8);
+            e.Property(x => x.Cover).HasMaxLength(16);
+        });
+
+        builder.Entity<NoteLink>(e =>
+        {
+            e.HasIndex(x => new { x.SourceId, x.TargetId }).IsUnique();
+            e.HasIndex(x => x.TargetId);
+            e.Property(x => x.Label).HasMaxLength(200);
+            e.HasOne(x => x.Source).WithMany(x => x.OutgoingLinks).HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Target).WithMany(x => x.IncomingLinks).HasForeignKey(x => x.TargetId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<NoteRevision>(e =>
+        {
+            e.HasIndex(x => new { x.NoteId, x.CreatedAt });
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.HasOne(x => x.Note).WithMany(x => x.Revisions).HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<VaultDatabase>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.DeletedAt });
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.View).HasMaxLength(16);
+            e.HasMany(x => x.Properties).WithOne(x => x.Database).HasForeignKey(x => x.DatabaseId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Rows).WithOne(x => x.Database).HasForeignKey(x => x.DatabaseId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<DatabaseProperty>(e =>
+        {
+            e.HasIndex(x => new { x.DatabaseId, x.SortOrder });
+            e.Property(x => x.Name).HasMaxLength(40);
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.Property(x => x.Options).HasMaxLength(400);
+        });
+
+        builder.Entity<DatabaseRow>(e =>
+        {
+            e.HasIndex(x => new { x.DatabaseId, x.SortOrder });
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.Property(x => x.ValuesJson).HasMaxLength(8000);
         });
 
         builder.Entity<NoteBlock>(e =>
