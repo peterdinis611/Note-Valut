@@ -71,7 +71,7 @@
   "Weather request is not valid.": "Požiadavka na počasie nie je platná.",
   "Enter a package name or advisory id.": "Zadajte názov balíka alebo id advisory.",
   "Enter a package version.": "Zadajte verziu balíka.",
-  "That task is gone.": "Táto úloha už nie je k dispozícii.",
+  "That task is gone.": "Táto úloha už nie je.",
   "That habit is not available today.": "Tento návyk dnes nie je k dispozícii.",
   "That habit is not available on this day.": "Tento návyk v tento deň nie je k dispozícii.",
   "That event is gone.": "Táto udalosť už nie je k dispozícii.",
@@ -159,5 +159,16 @@
   "Built-in templates stay in the vault.": "Vstavané šablóny ostávajú v trezore.",
   "That template is gone.": "Táto šablóna už nie je.",
   "The PDF could not be sent.": "PDF sa nepodarilo odoslať.",
-  "Send the PDF as a form upload.": "PDF pošlite ako formulár."
+  "Send the PDF as a form upload.": "PDF pošlite ako formulár.",
+  "Enter a Clockify API key.": "Zadajte API kľúč pre Clockify.",
+  "Clockify could not be reached.": "Clockify sa nepodarilo načítať.",
+  "Clockify refused the API key.": "Clockify odmietlo API kľúč.",
+  "Clockify has no workspace.": "Clockify nemá žiadny workspace.",
+  "Choose a Clockify workspace.": "Vyberte workspace v Clockify.",
+  "Choose a Clockify project.": "Vyberte projekt v Clockify.",
+  "Connect Clockify first.": "Najprv pripojte Clockify.",
+  "Clockify connection expired. Connect it again.": "Pripojenie k Clockify vypršalo. Pripojte ho znova.",
+  "Clockify is rate limited. Wait a moment.": "Clockify obmedzilo požiadavky. Chvíľu počkajte.",
+  "Clockify timer is already stopped.": "Časovač v Clockify už nebeží.",
+  "Log between 1 and 1440 minutes.": "Zapíšte 1 až 1440 minút."
 }

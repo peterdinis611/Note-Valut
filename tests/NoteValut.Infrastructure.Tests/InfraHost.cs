@@ -10,15 +10,24 @@ internal sealed class InfraHost : IAsyncDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "nv-infra-" + Guid.NewGuid().ToString("N"));
 
-    public InfraHost()
+    public InfraHost(IReadOnlyDictionary<string, string?>? extra = null)
     {
         Directory.CreateDirectory(_root);
-        var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+        var values = new Dictionary<string, string?>
+        {
+            ["Database:Provider"] = "Sqlite",
+            ["ConnectionStrings:Default"] = "Data Source=" + Path.Combine(_root, "vault.db")
+        };
+        if (extra is not null)
+        {
+            foreach (var pair in extra)
             {
-                ["Database:Provider"] = "Sqlite",
-                ["ConnectionStrings:Default"] = "Data Source=" + Path.Combine(_root, "vault.db")
-            })
+                values[pair.Key] = pair.Value;
+            }
+        }
+
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(values)
             .Build();
 
         var services = new ServiceCollection();

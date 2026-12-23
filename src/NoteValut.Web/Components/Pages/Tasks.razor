@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @inject ITaskService TaskApi
 @inject ITagService TagsApi
+@inject IClockifyService ClockifyApi
 @inject AuthenticationStateProvider Auth
 @inject UserClock Clock
 @inject IJSRuntime JS
@@ -30,6 +31,7 @@
     }
 
     <JiraConnector Changed="Reload" />
+    <ClockifyConnector @ref="clockifyBar" Changed="ReloadClock" />
 
     @if (composerOpen)
     {
@@ -189,6 +191,13 @@
                                             aria-label="@L.T("dash.toggle", task.Title)"></button>
                                     <h3>@task.Title</h3>
                                     <div class="nv-kanban-tools">
+                                        <button type="button"
+                                                class="nv-kanban-clock @(IsRunning(task.Id) ? "is-on" : null)"
+                                                @onclick="() => ToggleClock(task)"
+                                                @onclick:stopPropagation="true"
+                                                aria-label="@(IsRunning(task.Id) ? L.T("clockify.stopOn", task.Title) : L.T("clockify.startOn", task.Title))">
+                                            <Icon Name="@(IsRunning(task.Id) ? "pause" : "play")" />
+                                        </button>
                                         <button type="button" class="nv-kanban-delete" @onclick="() => OpenEdit(task)" @onclick:stopPropagation="true" aria-label="@L.T("tasks.edit", task.Title)">
                                             <Icon Name="pencil" />
                                         </button>
@@ -208,6 +217,10 @@
                                     @if (task.ReminderAt is { } reminder)
                                     {
                                         <span class="nv-kanban-prio">@reminder.ToLocalTime().ToString("d. M. HH:mm", L.Culture)</span>
+                                    }
+                                    @if (LoggedLabel(task.Id) is { } logged)
+                                    {
+                                        <span class="nv-kanban-time @(IsRunning(task.Id) ? "is-on" : null)">@logged</span>
                                     }
                                     @if (task.Subtasks.Count > 0)
                                     {
@@ -271,6 +284,31 @@
                     </select>
                 </label>
                 <label>@L["remind.task"]<input class="nv-input" type="datetime-local" @bind="editReminder" /></label>
+                <div class="nv-clockify-log">
+                    <div class="nv-clockify-log-head">
+                        <strong>@L["clockify.title"]</strong>
+                        <button type="button" class="nv-ghost" disabled="@saving" @onclick="() => ToggleClock(editing)">@(IsRunning(editing.Id) ? L["clockify.stop"] : L["clockify.start"])</button>
+                    </div>
+                    <label>
+                        @L["clockify.minutes"]
+                        <span class="nv-clockify-log-row">
+                            <input class="nv-input" type="number" min="1" max="1440" @bind="logMinutes" />
+                            <button type="button" class="nv-btn" disabled="@saving" @onclick="LogTime">@L["clockify.log"]</button>
+                        </span>
+                    </label>
+                    @if (editLogs.Count > 0)
+                    {
+                        <ul>
+                            @foreach (var entry in editLogs)
+                            {
+                                <li>
+                                    <span>@entry.StartedAt.ToLocalTime().ToString("d. M. HH:mm", L.Culture)</span>
+                                    <strong>@FormatMinutes(entry.Minutes)</strong>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
                 <div class="nv-cal-panel-actions">
                     <span></span>
                     <button type="button" class="nv-btn" disabled="@saving" @onclick="SaveEdit">@L["tasks.save"]</button>
@@ -325,6 +363,12 @@
     private DotNetObjectReference<Tasks>? self;
     private ConfirmDialog? confirm;
     private ElementReference titleInput;
+    private ClockifyConnector? clockifyBar;
+    private ClockifyStatusDto? clock;
+    private List<ClockifyLogDto> editLogs = [];
+    private int logMinutes = 30;
+    private DateTimeOffset now = DateTimeOffset.UtcNow;
+    private CancellationTokenSource? tick;
 
     private int VisibleCount => Visible.Count();
     private int OpenCount => result.Items.Count(task => task.Status != WorkStatus.Done);
@@ -390,6 +434,13 @@
                 Priority = Enum.TryParse<TaskPriority>(priorityFilter, out var p) ? p : null,
                 TagId = tagFilter
             });
+            clock = await ClockifyApi.GetStatusAsync(userId);
+            ArmTick();
+            if (clockifyBar is not null)
+            {
+                await clockifyBar.Reload();
+            }
+
             error = null;
         }
         catch (Exception ex)
@@ -480,7 +531,7 @@
     private static DateTimeOffset? Stamp(DateTime? local) =>
         local is { } value ? new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(value)) : null;
 
-    private void OpenEdit(TaskDto task)
+    private async Task OpenEdit(TaskDto task)
     {
         editing = task;
         editTitle = task.Title;
@@ -488,9 +539,15 @@
         editDue = task.DueDate;
         editPriority = task.Priority.ToString();
         editReminder = task.ReminderAt?.ToLocalTime().DateTime;
+        logMinutes = 30;
+        await LoadLogs(task.Id);
     }
 
-    private void CloseEdit() => editing = null;
+    private void CloseEdit()
+    {
+        editing = null;
+        editLogs = [];
+    }
 
     private async Task SaveEdit()
     {
@@ -707,7 +764,185 @@
         {
         }
 
+        tick?.Cancel();
+        tick?.Dispose();
         self?.Dispose();
+    }
+
+    private async Task ReloadClock()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            clock = await ClockifyApi.GetStatusAsync(userId);
+            ArmTick();
+            if (editing is not null)
+            {
+                await LoadLogs(editing.Id);
+            }
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task ToggleClock(TaskDto? task)
+    {
+        if (task is null)
+        {
+            return;
+        }
+
+        if (clock?.Connected != true)
+        {
+            error = L["clockify.needConnect"];
+            await UiToast.Error(JS, error);
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            clock = IsRunning(task.Id)
+                ? await ClockifyApi.StopAsync(userId)
+                : await ClockifyApi.StartAsync(userId, task.Id);
+            error = null;
+            ArmTick();
+            if (clockifyBar is not null)
+            {
+                await clockifyBar.Reload();
+            }
+
+            if (editing?.Id == task.Id)
+            {
+                await LoadLogs(task.Id);
+            }
+
+            await UiToast.Success(JS, IsRunning(task.Id) ? L["clockify.started"] : L["clockify.stopped"], task.Title);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task LogTime()
+    {
+        if (editing is null)
+        {
+            return;
+        }
+
+        if (clock?.Connected != true)
+        {
+            error = L["clockify.needConnect"];
+            await UiToast.Error(JS, error);
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            clock = await ClockifyApi.LogAsync(userId, editing.Id, logMinutes);
+            await LoadLogs(editing.Id);
+            if (clockifyBar is not null)
+            {
+                await clockifyBar.Reload();
+            }
+
+            error = null;
+            await UiToast.Success(JS, L["clockify.logged"], FormatMinutes(logMinutes));
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task LoadLogs(Guid taskId)
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            editLogs = (await ClockifyApi.ListLogsAsync(userId, taskId)).ToList();
+        }
+        catch (Exception)
+        {
+            editLogs = [];
+        }
+    }
+
+    private bool IsRunning(Guid taskId) => clock?.RunningTaskId == taskId;
+
+    private string? LoggedLabel(Guid taskId)
+    {
+        if (IsRunning(taskId) && clock?.RunningStartedAt is { } started)
+        {
+            return Elapsed(started);
+        }
+
+        var minutes = clock?.TaskTimes.FirstOrDefault(item => item.TaskId == taskId)?.Minutes ?? 0;
+        return minutes > 0 ? FormatMinutes(minutes) : null;
+    }
+
+    private string FormatMinutes(int minutes) => minutes < 60
+        ? L.T("clockify.mins", minutes)
+        : L.T("clockify.hours", minutes / 60, minutes % 60);
+
+    private string Elapsed(DateTimeOffset started)
+    {
+        var span = now - started;
+        if (span < TimeSpan.Zero)
+        {
+            span = TimeSpan.Zero;
+        }
+
+        return span.TotalHours >= 1
+            ? $"{(int)span.TotalHours}:{span.Minutes:00}:{span.Seconds:00}"
+            : $"{span.Minutes:00}:{span.Seconds:00}";
+    }
+
+    private void ArmTick()
+    {
+        tick?.Cancel();
+        tick?.Dispose();
+        tick = null;
+        if (clock?.RunningStartedAt is null)
+        {
+            return;
+        }
+
+        tick = new CancellationTokenSource();
+        _ = Pulse(tick.Token);
+    }
+
+    private async Task Pulse(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(1000, ct);
+                now = DateTimeOffset.UtcNow;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private string Label(WorkStatus status) => status switch

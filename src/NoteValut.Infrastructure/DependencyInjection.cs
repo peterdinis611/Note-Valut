@@ -123,6 +123,12 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(15);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
         }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient("Clockify", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient("Ai", client =>
         {
             client.Timeout = TimeSpan.FromSeconds(45);
@@ -159,6 +165,7 @@ public static class DependencyInjection
         services.AddScoped<IWeatherService, WeatherService>();
         services.AddScoped<IGoogleCalendarService, GoogleCalendarService>();
         services.AddScoped<IJiraService, JiraService>();
+        services.AddScoped<IClockifyService, ClockifyService>();
         services.AddScoped<IAiService, AiService>();
         return services;
     }

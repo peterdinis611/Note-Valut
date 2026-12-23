@@ -28,6 +28,8 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<GoogleCalendarConnection> GoogleCalendarConnections => Set<GoogleCalendarConnection>();
     public DbSet<JiraConnection> JiraConnections => Set<JiraConnection>();
+    public DbSet<ClockifyConnection> ClockifyConnections => Set<ClockifyConnection>();
+    public DbSet<ClockifyTimeLog> ClockifyTimeLogs => Set<ClockifyTimeLog>();
     public DbSet<AiConnection> AiConnections => Set<AiConnection>();
     public DbSet<ReminderNotice> ReminderNotices => Set<ReminderNotice>();
 
@@ -196,6 +198,27 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.AccountId).HasMaxLength(128);
             e.Property(x => x.ProjectKey).HasMaxLength(24);
             e.Property(x => x.LastError).HasMaxLength(400);
+        });
+
+        builder.Entity<ClockifyConnection>(e =>
+        {
+            e.HasIndex(x => x.UserId).IsUnique();
+            e.Property(x => x.ProtectedApiKey).HasMaxLength(4000);
+            e.Property(x => x.ClockifyUserId).HasMaxLength(64);
+            e.Property(x => x.DisplayName).HasMaxLength(200);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.WorkspaceId).HasMaxLength(64);
+            e.Property(x => x.WorkspaceName).HasMaxLength(200);
+            e.Property(x => x.ProjectId).HasMaxLength(64);
+            e.Property(x => x.ProjectName).HasMaxLength(200);
+            e.Property(x => x.LastError).HasMaxLength(400);
+            e.Property(x => x.RunningEntryId).HasMaxLength(64);
+        });
+
+        builder.Entity<ClockifyTimeLog>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.TaskId, x.StartedAt });
+            e.Property(x => x.ClockifyEntryId).HasMaxLength(64);
         });
 
         builder.Entity<ReminderNotice>(e =>

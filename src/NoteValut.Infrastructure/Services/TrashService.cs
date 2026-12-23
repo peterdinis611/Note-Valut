@@ -196,6 +196,12 @@ public sealed class TrashService(NoteValutDbContext db, INoteFileService files) 
             return false;
         }
 
+        var logs = await db.ClockifyTimeLogs.Where(item => item.UserId == userId && item.TaskId == id).ToListAsync(ct);
+        if (logs.Count > 0)
+        {
+            db.ClockifyTimeLogs.RemoveRange(logs);
+        }
+
         db.Tasks.Remove(task);
         await db.SaveChangesAsync(ct);
         return true;

@@ -1,0 +1,355 @@
+@inject IClockifyService Clockify
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section class="nv-clockify @(status?.Connected == true ? "is-live" : null) @(status?.RunningTaskId is not null ? "is-running" : null)"
+         aria-labelledby="@(Embedded ? null : "nv-clockify-title")"
+         aria-label="@(Embedded ? L["clockify.title"] : null)">
+    <div class="nv-clockify-head @(Embedded ? "is-embedded" : null)">
+        @if (!Embedded)
+        {
+            <span class="nv-clockify-mark" aria-hidden="true">Ck</span>
+            <div>
+                <p class="nv-kicker">@L["clockify.kicker"]</p>
+                <h2 id="nv-clockify-title">@L["clockify.title"]</h2>
+                <p>@Lead</p>
+            </div>
+        }
+        <div class="nv-clockify-actions">
+            @if (status?.Connected == true)
+            {
+                @if (!Embedded && status.RunningTaskId is not null)
+                {
+                    <button type="button" class="nv-btn" disabled="@busy" @onclick="Stop">@L["clockify.stop"]</button>
+                }
+                @if (Embedded)
+                {
+                    <button type="button" class="nv-ghost" disabled="@busy" @onclick="Disconnect">@L["clockify.disconnect"]</button>
+                }
+                else
+                {
+                    <a class="nv-ghost" href="/settings?area=apps">@L["clockify.manage"]</a>
+                }
+            }
+            else if (Embedded)
+            {
+                <button type="button" class="nv-ghost" @onclick="() => setupOpen = !setupOpen">@(setupOpen ? L["clockify.hide"] : L["clockify.setup"])</button>
+            }
+            else
+            {
+                <a class="nv-btn" href="/settings?area=apps">@L["clockify.connect"]</a>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <p class="nv-error" role="alert">@error</p>
+    }
+    else if (!string.IsNullOrWhiteSpace(status?.LastError))
+    {
+        <p class="nv-error" role="alert">@UiError.From(new InvalidOperationException(status.LastError))</p>
+    }
+
+    @if (!Embedded && status?.Connected == true)
+    {
+        <div class="nv-clockify-ledger" aria-live="polite">
+            @if (status.RunningStartedAt is { } started)
+            {
+                <span class="nv-clockify-pulse" aria-hidden="true"></span>
+                <strong>@Elapsed(started)</strong>
+                <span>@L.T("clockify.runningOn", status.RunningTaskTitle ?? L["clockify.title"])</span>
+            }
+            else
+            {
+                <span>@L["clockify.idle"]</span>
+            }
+            <small>@(status.WorkspaceName ?? L["clockify.workspace"])@(string.IsNullOrWhiteSpace(status.ProjectName) ? "" : " · " + status.ProjectName)</small>
+        </div>
+    }
+
+    @if (setupOpen && status?.Connected != true && Embedded)
+    {
+        <div class="nv-clockify-setup">
+            <ol>
+                <li>@L["clockify.step1"]</li>
+                <li>@L["clockify.step2"]</li>
+                <li>@L["clockify.step3"]</li>
+            </ol>
+            <label>
+                @L["clockify.key"]
+                <input class="nv-input" type="password" maxlength="400" autocomplete="new-password" @bind="apiKey" />
+            </label>
+            <div class="nv-clockify-actions">
+                <button type="button" class="nv-btn" disabled="@busy" @onclick="Connect">@L["clockify.connect"]</button>
+            </div>
+        </div>
+    }
+
+    @if (Embedded && status?.Connected == true)
+    {
+        <div class="nv-clockify-setup">
+            <label>
+                @L["clockify.workspace"]
+                <select class="nv-select" value="@workspaceId" @onchange="OnWorkspace">
+                    @foreach (var item in workspaces)
+                    {
+                        <option value="@item.Id">@item.Name</option>
+                    }
+                </select>
+            </label>
+            <label>
+                @L["clockify.project"]
+                <select class="nv-select" value="@projectId" @onchange="OnProject">
+                    <option value="">@L["clockify.noProject"]</option>
+                    @foreach (var item in projects)
+                    {
+                        <option value="@item.Id">@item.Name</option>
+                    }
+                </select>
+            </label>
+            <div class="nv-clockify-actions">
+                <button type="button" class="nv-btn" disabled="@busy" @onclick="SaveTarget">@L["clockify.saveTarget"]</button>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public bool Embedded { get; set; }
+
+    private ClockifyStatusDto? status;
+    private List<ClockifyChoiceDto> workspaces = [];
+    private List<ClockifyChoiceDto> projects = [];
+    private string apiKey = "";
+    private string workspaceId = "";
+    private string projectId = "";
+    private string? error;
+    private bool setupOpen;
+    private bool busy;
+    private bool loaded;
+    private DateTimeOffset now = DateTimeOffset.UtcNow;
+    private CancellationTokenSource? tick;
+
+    private string Lead => status?.Connected == true
+        ? L.T("clockify.connectedLead", status.DisplayName ?? status.Email ?? L["clockify.account"])
+        : L["clockify.lead"];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!loaded)
+        {
+            loaded = true;
+            await Reload();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        tick?.Cancel();
+        tick?.Dispose();
+        await ValueTask.CompletedTask;
+    }
+
+    public async Task Reload()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Clockify.GetStatusAsync(userId);
+            workspaceId = status.WorkspaceId ?? "";
+            projectId = status.ProjectId ?? "";
+            setupOpen = Embedded && status.Connected != true;
+            error = null;
+            if (Embedded && status.Connected)
+            {
+                workspaces = (await Clockify.ListWorkspacesAsync(userId)).ToList();
+                projects = (await Clockify.ListProjectsAsync(userId)).ToList();
+            }
+            else
+            {
+                workspaces = [];
+                projects = [];
+            }
+
+            ArmTick();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task Connect()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Clockify.ConnectAsync(userId, new ConnectClockifyRequest { ApiKey = apiKey });
+            apiKey = "";
+            setupOpen = false;
+            error = null;
+            await Reload();
+            await UiToast.Success(JS, L["clockify.connectedToast"], status.DisplayName);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SaveTarget()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Clockify.SaveTargetAsync(userId, new SaveClockifyTargetRequest
+            {
+                WorkspaceId = workspaceId,
+                ProjectId = string.IsNullOrWhiteSpace(projectId) ? null : projectId
+            });
+            error = null;
+            await UiToast.Success(JS, L["clockify.targetSaved"]);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Stop()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Clockify.StopAsync(userId);
+            error = null;
+            ArmTick();
+            await UiToast.Success(JS, L["clockify.stopped"]);
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Disconnect()
+    {
+        var ok = await JS.InvokeAsync<bool>("noteValut.confirm", new
+        {
+            title = L["clockify.disconnectTitle"],
+            body = L["clockify.disconnectBody"],
+            confirmLabel = L["clockify.disconnect"],
+            cancelLabel = L["clockify.keep"]
+        });
+        if (!ok)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await Clockify.DisconnectAsync(userId);
+            apiKey = "";
+            await Reload();
+            await Changed.InvokeAsync();
+            await UiToast.Info(JS, L["clockify.disconnected"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task OnWorkspace(ChangeEventArgs args)
+    {
+        workspaceId = args.Value?.ToString() ?? "";
+        projectId = "";
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            status = await Clockify.SaveTargetAsync(userId, new SaveClockifyTargetRequest { WorkspaceId = workspaceId });
+            projects = (await Clockify.ListProjectsAsync(userId)).ToList();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private void OnProject(ChangeEventArgs args) => projectId = args.Value?.ToString() ?? "";
+
+    private void ArmTick()
+    {
+        tick?.Cancel();
+        tick?.Dispose();
+        tick = null;
+        if (status?.RunningStartedAt is null)
+        {
+            return;
+        }
+
+        tick = new CancellationTokenSource();
+        _ = Pulse(tick.Token);
+    }
+
+    private async Task Pulse(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(1000, ct);
+                now = DateTimeOffset.UtcNow;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private string Elapsed(DateTimeOffset started)
+    {
+        var span = now - started;
+        if (span < TimeSpan.Zero)
+        {
+            span = TimeSpan.Zero;
+        }
+
+        return span.TotalHours >= 1
+            ? $"{(int)span.TotalHours}:{span.Minutes:00}:{span.Seconds:00}"
+            : $"{span.Minutes:00}:{span.Seconds:00}";
+    }
+}

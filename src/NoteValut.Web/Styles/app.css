@@ -3007,7 +3007,8 @@ html.dark .nv-blank.is-missing .nv-blank-mark {
 
 .nv-main.nv-tasks .nv-filters { margin: 0; }
 
-.nv-main.nv-tasks .nv-jira {
+.nv-main.nv-tasks .nv-jira,
+.nv-main.nv-tasks .nv-clockify {
   padding: 10px 12px;
   border-radius: 12px;
 }
@@ -10203,9 +10204,11 @@ html.dark .nv-wire-row.nv-place-dev.is-on { box-shadow: inset 2px 0 0 #f3eee4; }
 }
 
 .nv-wire-row.nv-place-jira .nv-hn-place-mark { background: #c2410c; color: #fff; }
+.nv-wire-row.nv-place-clockify .nv-hn-place-mark { background: #0f6e6b; color: #fff; }
 .nv-wire-row.nv-place-gcal .nv-hn-place-mark { background: #1a73e8; color: #fff; }
 .nv-wire-row.nv-place-ai .nv-hn-place-mark { background: #b42318; color: #fff; }
 .nv-wire-row.nv-place-jira.is-on { box-shadow: inset 2px 0 0 #c2410c; }
+.nv-wire-row.nv-place-clockify.is-on { box-shadow: inset 2px 0 0 #0f6e6b; }
 .nv-wire-row.nv-place-gcal.is-on { box-shadow: inset 2px 0 0 #1a73e8; }
 .nv-wire-row.nv-place-ai.is-on { box-shadow: inset 2px 0 0 #b42318; }
 
@@ -10215,6 +10218,7 @@ html.dark .nv-wire-row.nv-place-dev.is-on { box-shadow: inset 2px 0 0 #f3eee4; }
 }
 
 .nv-account-panel .nv-jira,
+.nv-account-panel .nv-clockify,
 .nv-account-panel .nv-gcal,
 .nv-account-panel .nv-ai {
   margin: 0;
@@ -10288,4 +10292,393 @@ html.dark .nv-wire-row.nv-place-dev.is-on { box-shadow: inset 2px 0 0 #f3eee4; }
   .nv-share-bar { padding: 14px 16px; }
   .nv-share-sheet { padding: 28px 18px 56px; }
   .nv-share-sheet h1 { font-size: 32px; }
+}
+
+.nv-remind {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.nv-remind-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.nv-remind-btn svg { width: 16px; height: 16px; }
+
+.nv-remind-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #c4554d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.nv-remind-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: min(320px, calc(100vw - 32px));
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-side, var(--bg));
+  box-shadow: var(--shadow);
+}
+
+.nv-remind-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.nv-remind-head button {
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nv-remind-pop p,
+.nv-remind-pop small {
+  margin: 0;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.nv-remind-pop ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nv-remind-pop a {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.nv-remind-pop li.unread a { background: var(--bg-hover); }
+
+.nv-note-tools {
+  display: flex;
+  align-items: center;
+}
+
+.nv-note-pin {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+
+.nv-note-pin svg { width: 15px; height: 15px; }
+
+.nv-note-pin.on,
+.nv-note-pin:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.nv-trash-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.nv-trash-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nv-trash-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.nv-trash-kind {
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nv-trash-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nv-trash-copy strong {
+  overflow: hidden;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nv-trash-copy small { color: var(--mute); }
+
+.nv-trash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.nv-trash-actions .nv-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nv-trash-actions svg { width: 14px; height: 14px; }
+
+@media (max-width: 720px) {
+  .nv-trash-head { flex-direction: column; align-items: stretch; }
+  .nv-trash-row { grid-template-columns: 1fr; }
+  .nv-trash-actions { justify-content: flex-start; }
+  .nv-remind-pop { right: -48px; }
+}
+
+.nv-clockify {
+  flex: none;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, #0f6e6b 16%, var(--bg)), var(--bg) 42%),
+    repeating-linear-gradient(90deg, transparent, transparent 11px, color-mix(in srgb, #0f6e6b 10%, transparent) 12px);
+}
+
+.nv-clockify.is-live { box-shadow: inset 3px 0 0 #0f6e6b; }
+.nv-clockify.is-running { background: linear-gradient(105deg, color-mix(in srgb, #0f6e6b 22%, var(--bg)), var(--bg) 52%); }
+
+.nv-clockify-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.nv-clockify-head.is-embedded {
+  grid-template-columns: 1fr;
+  justify-items: end;
+}
+
+.nv-clockify-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #0f6e6b;
+  color: #f4efe4;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 18px;
+  letter-spacing: -0.04em;
+}
+
+.nv-clockify h2 {
+  margin: 0;
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.nv-clockify-head p:last-child {
+  margin: 3px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-clockify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.nv-clockify-actions .nv-ghost { margin-top: 0; }
+
+.nv-clockify-setup {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed color-mix(in srgb, #0f6e6b 35%, var(--line));
+}
+
+.nv-clockify-setup ol {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-clockify-setup label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+}
+
+.nv-clockify-ledger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, #0f6e6b 28%, var(--line));
+}
+
+.nv-clockify-ledger strong {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  color: #0f6e6b;
+}
+
+.nv-clockify-ledger span { font-size: 13px; }
+.nv-clockify-ledger small {
+  margin-left: auto;
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+}
+
+.nv-clockify-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c2410c;
+  box-shadow: 0 0 0 0 color-mix(in srgb, #c2410c 55%, transparent);
+  animation: nv-clockify-beat 1.4s ease-out infinite;
+}
+
+@keyframes nv-clockify-beat {
+  70% { box-shadow: 0 0 0 8px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.nv-kanban-clock {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+
+.nv-kanban-clock:hover,
+.nv-kanban-clock.is-on {
+  color: #0f6e6b;
+  background: color-mix(in srgb, #0f6e6b 14%, var(--bg));
+}
+
+.nv-kanban-clock svg { width: 14px; height: 14px; }
+
+.nv-kanban-time {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--mute);
+}
+
+.nv-kanban-time.is-on { color: #0f6e6b; font-weight: 600; }
+
+.nv-clockify-log {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0 2px;
+  border-top: 1px dashed var(--line);
+}
+
+.nv-clockify-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nv-clockify-log-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.nv-clockify-log ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.nv-clockify-log li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.nv-clockify-log li strong {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .nv-clockify-head { grid-template-columns: 44px minmax(0, 1fr); }
+  .nv-clockify-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .nv-clockify-ledger small { margin-left: 0; }
 }

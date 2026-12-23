@@ -90,6 +90,50 @@ public sealed class ConnectJiraRequest
     public string? ProjectKey { get; set; }
 }
 
+public sealed record ClockifyChoiceDto(string Id, string Name);
+
+public sealed record ClockifyTaskTimeDto(Guid TaskId, int Minutes, bool Running, DateTimeOffset? StartedAt);
+
+public sealed record ClockifyLogDto(
+    Guid Id,
+    Guid TaskId,
+    DateTimeOffset StartedAt,
+    DateTimeOffset? EndedAt,
+    int Minutes);
+
+public sealed record ClockifyStatusDto(
+    bool Connected,
+    string? DisplayName,
+    string? Email,
+    string? WorkspaceId,
+    string? WorkspaceName,
+    string? ProjectId,
+    string? ProjectName,
+    DateTimeOffset? ConnectedAt,
+    string? LastError,
+    Guid? RunningTaskId,
+    string? RunningTaskTitle,
+    DateTimeOffset? RunningStartedAt,
+    IReadOnlyList<ClockifyTaskTimeDto> TaskTimes);
+
+public sealed class ConnectClockifyRequest
+{
+    public string? ApiKey { get; set; }
+    public string? WorkspaceId { get; set; }
+    public string? ProjectId { get; set; }
+}
+
+public sealed class SaveClockifyTargetRequest
+{
+    public string? WorkspaceId { get; set; }
+    public string? ProjectId { get; set; }
+}
+
+public sealed class LogClockifyRequest
+{
+    public int Minutes { get; set; }
+}
+
 public sealed record AiStatusDto(
     bool Connected,
     string BaseUrl,

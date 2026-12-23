@@ -1,5 +1,6 @@
 @inject IJSRuntime JS
 @inject IJiraService Jira
+@inject IClockifyService Clockify
 @inject IGoogleCalendarService Google
 @inject IAiService Ai
 @inject AuthenticationStateProvider Auth
@@ -79,6 +80,10 @@
                             {
                                 <JiraConnector Embedded="true" Changed="ReloadAccounts" />
                             }
+                            else if (selectedAccount == "clockify")
+                            {
+                                <ClockifyConnector Embedded="true" Changed="ReloadAccounts" />
+                            }
                             else if (selectedAccount == "gcal")
                             {
                                 <GoogleCalendarConnector Embedded="true" Changed="ReloadAccounts" />
@@ -154,6 +159,7 @@
     private static readonly AccountDef[] Accounts =
     [
         new("jira", "Ji", "nv-place-jira", "jira.title", "apps.jiraKicker", "apps.jiraPlace", "apps.jiraOff", "apps.onTasks", "/tasks", "apps.openTasks"),
+        new("clockify", "Ck", "nv-place-clockify", "clockify.title", "apps.clockifyKicker", "apps.clockifyPlace", "apps.clockifyOff", "apps.onTasks", "/tasks", "apps.openTasks"),
         new("gcal", "31", "nv-place-gcal", "gcal.title", "apps.gcalKicker", "apps.gcalPlace", "apps.gcalOff", "apps.onCalendar", "/calendar", "apps.openCalendar"),
         new("ai", "Ai", "nv-place-ai", "ai.title", "apps.aiKicker", "apps.aiPlace", "apps.aiOff", "apps.onAi", "/settings?area=apps", "apps.openAi")
     ];
@@ -180,6 +186,7 @@
     private string filter = "all";
     private string? accountError;
     private JiraStatusDto? jira;
+    private ClockifyStatusDto? clockify;
     private GoogleCalendarStatusDto? gcal;
     private AiStatusDto? ai;
     private readonly Dictionary<string, AppState> states = Apps.ToDictionary(app => app.Id, _ => new AppState());
@@ -315,6 +322,7 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             jira = await Jira.GetStatusAsync(userId);
+            clockify = await Clockify.GetStatusAsync(userId);
             gcal = await Google.GetStatusAsync(userId, RedirectUri);
             ai = await Ai.GetStatusAsync(userId);
             accountError = null;
@@ -323,6 +331,7 @@
         {
             accountError = UiError.From(ex);
             jira ??= new JiraStatusDto(false, null, null, null, null, null, null, null);
+            clockify ??= new ClockifyStatusDto(false, null, null, null, null, null, null, null, null, null, null, null, []);
             gcal ??= new GoogleCalendarStatusDto(false, false, null, null, RedirectUri, null, null, null, []);
             ai ??= new AiStatusDto(false, "https://api.openai.com/v1", "gpt-4o-mini", null, null);
         }
@@ -362,6 +371,7 @@
     private bool AccountLinkedState(string id) => id switch
     {
         "jira" => jira?.Connected == true,
+        "clockify" => clockify?.Connected == true,
         "gcal" => gcal?.Connected == true,
         "ai" => ai?.Connected == true,
         _ => false
@@ -377,6 +387,7 @@
         return account.Id switch
         {
             "jira" => L.T("jira.connectedLead", jira?.DisplayName ?? jira?.Email ?? L["jira.account"]),
+            "clockify" => L.T("clockify.connectedLead", clockify?.DisplayName ?? clockify?.Email ?? L["clockify.account"]),
             "gcal" => L.T("gcal.connectedLead", gcal?.AccountEmail ?? L["gcal.account"]),
             "ai" => L.T("ai.connectedLead", ai?.Model ?? L["ai.title"]),
             _ => L[account.PlaceKey]

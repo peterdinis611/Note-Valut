@@ -1043,11 +1043,33 @@ html.dark .nv-theme-moon { display: none; }
 }
 
 .nv-land-sheet {
+  --bg: #f3eee4;
+  --paper: #fbf7ef;
+  --text: #1a1714;
+  --mute: #6d665c;
+  --line: rgba(26, 23, 20, 0.12);
+  --btn: #1a1714;
+  --btn-text: #fbf7ef;
+  --btn-hover: #000000;
+  --shadow-deep: rgba(26, 23, 20, 0.22);
   width: min(360px, 100vw);
   background: var(--paper);
   color: var(--text);
   border-left: 1px solid var(--line);
   box-shadow: -24px 0 48px var(--shadow-deep);
+  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+}
+
+html.dark .nv-land-sheet {
+  --bg: #161310;
+  --paper: #221c16;
+  --text: #f3eee4;
+  --mute: #b7aea2;
+  --line: rgba(243, 238, 228, 0.14);
+  --btn: #f3eee4;
+  --btn-text: #1a1714;
+  --btn-hover: #fff8ea;
+  --shadow-deep: rgba(0, 0, 0, 0.42);
 }
 
 .nv-land-sheet-nav {
