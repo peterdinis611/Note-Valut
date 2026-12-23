@@ -8,6 +8,12 @@ public static class LocaleCookie
 
     public static string Read(HttpContext? http)
     {
+        var requested = http?.Request.Query["lang"].ToString();
+        if (requested is "sk" or "en")
+        {
+            return requested;
+        }
+
         var stored = http?.Request.Cookies[Name];
         if (stored is "sk" or "en")
         {

@@ -6,6 +6,12 @@
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
       "Courier New", monospace;
+    --spacing: 0.25rem;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --leading-snug: 1.375;
+    --radius-lg: 0.5rem;
+    --radius-2xl: 1rem;
     --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
     --default-font-family: var(--font-sans);
     --default-mono-font-family: var(--font-mono);
@@ -175,11 +181,26 @@
   .static {
     position: static;
   }
+  .m-0 {
+    margin: 0px;
+  }
+  .mt-auto {
+    margin-top: auto;
+  }
+  .line-clamp-2 {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
   .block {
     display: block;
   }
   .contents {
     display: contents;
+  }
+  .flex {
+    display: flex;
   }
   .grid {
     display: grid;
@@ -190,8 +211,56 @@
   .inline {
     display: inline;
   }
+  .inline-flex {
+    display: inline-flex;
+  }
   .table {
     display: table;
+  }
+  .size-2 {
+    width: calc(var(--spacing) * 2);
+    height: calc(var(--spacing) * 2);
+  }
+  .size-4 {
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
+  }
+  .size-9 {
+    width: calc(var(--spacing) * 9);
+    height: calc(var(--spacing) * 9);
+  }
+  .min-h-7 {
+    min-height: calc(var(--spacing) * 7);
+  }
+  .min-h-8 {
+    min-height: calc(var(--spacing) * 8);
+  }
+  .min-h-10 {
+    min-height: calc(var(--spacing) * 10);
+  }
+  .w-\[8\.5rem\] {
+    width: 8.5rem;
+  }
+  .w-\[9\.5rem\] {
+    width: 9.5rem;
+  }
+  .w-full {
+    width: 100%;
+  }
+  .min-w-0 {
+    min-width: 0px;
+  }
+  .min-w-\[12rem\] {
+    min-width: 12rem;
+  }
+  .flex-1 {
+    flex: 1;
+  }
+  .flex-\[1_1_14rem\] {
+    flex: 1 1 14rem;
+  }
+  .shrink-0 {
+    flex-shrink: 0;
   }
   .transform {
     transform: var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, );
@@ -199,14 +268,149 @@
   .resize {
     resize: both;
   }
+  .flex-wrap {
+    flex-wrap: wrap;
+  }
+  .place-items-center {
+    place-items: center;
+  }
+  .items-baseline {
+    align-items: baseline;
+  }
+  .items-center {
+    align-items: center;
+  }
+  .items-end {
+    align-items: flex-end;
+  }
+  .justify-between {
+    justify-content: space-between;
+  }
+  .justify-center {
+    justify-content: center;
+  }
+  .gap-1 {
+    gap: var(--spacing);
+  }
+  .gap-1\.5 {
+    gap: calc(var(--spacing) * 1.5);
+  }
+  .gap-2 {
+    gap: calc(var(--spacing) * 2);
+  }
+  .gap-3 {
+    gap: calc(var(--spacing) * 3);
+  }
   .rounded {
     border-radius: 0.25rem;
+  }
+  .rounded-2xl {
+    border-radius: var(--radius-2xl);
+  }
+  .rounded-full {
+    border-radius: calc(infinity * 1px);
+  }
+  .rounded-lg {
+    border-radius: var(--radius-lg);
+  }
+  .border {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+  .border-\[\#c4554d\] {
+    border-color: #c4554d;
+  }
+  .border-\[var\(--accent\)\] {
+    border-color: var(--accent);
+  }
+  .border-\[var\(--line\)\] {
+    border-color: var(--line);
+  }
+  .border-\[var\(--text\)\] {
+    border-color: var(--text);
+  }
+  .bg-\[rgba\(196\,85\,77\,0\.12\)\] {
+    background-color: rgba(196,85,77,0.12);
+  }
+  .bg-\[var\(--accent-soft\)\] {
+    background-color: var(--accent-soft);
+  }
+  .bg-\[var\(--bg\)\] {
+    background-color: var(--bg);
+  }
+  .bg-\[var\(--bg-side\)\] {
+    background-color: var(--bg-side);
+  }
+  .bg-\[var\(--text\)\] {
+    background-color: var(--text);
+  }
+  .p-3 {
+    padding: calc(var(--spacing) * 3);
+  }
+  .px-2\.5 {
+    padding-inline: calc(var(--spacing) * 2.5);
+  }
+  .px-3 {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+  .px-4 {
+    padding-inline: calc(var(--spacing) * 4);
+  }
+  .pb-3 {
+    padding-bottom: calc(var(--spacing) * 3);
+  }
+  .pl-\[26px\] {
+    padding-left: 26px;
+  }
+  .font-\[\'Fraunces\'\,Georgia\,serif\] {
+    font-family: 'Fraunces',Georgia,serif;
+  }
+  .font-\[\'IBM_Plex_Mono\'\,ui-monospace\,monospace\] {
+    font-family: 'IBM Plex Mono',ui-monospace,monospace;
+  }
+  .text-\[12px\] {
+    font-size: 12px;
+  }
+  .text-\[13px\] {
+    font-size: 13px;
+  }
+  .text-\[20px\] {
+    font-size: 20px;
+  }
+  .leading-snug {
+    --tw-leading: var(--leading-snug);
+    line-height: var(--leading-snug);
+  }
+  .font-medium {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+  .font-semibold {
+    --tw-font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-semibold);
+  }
+  .tracking-\[-0\.03em\] {
+    --tw-tracking: -0.03em;
+    letter-spacing: -0.03em;
+  }
+  .text-\[var\(--bg\)\] {
+    color: var(--bg);
+  }
+  .text-\[var\(--mute\)\] {
+    color: var(--mute);
+  }
+  .text-\[var\(--text\)\] {
+    color: var(--text);
   }
   .italic {
     font-style: italic;
   }
   .underline {
     text-decoration-line: underline;
+  }
+  .shadow-\[var\(--shadow\)\] {
+    --tw-shadow: var(--shadow);
+    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
   .grayscale {
     --tw-grayscale: grayscale(100%);
@@ -218,6 +422,14 @@
   .ease-in-out {
     --tw-ease: var(--ease-in-out);
     transition-timing-function: var(--ease-in-out);
+  }
+  @media (hover: hover) {
+    .hover\:border-\[var\(--text\)\]:hover {
+      border-color: var(--text);
+    }
+    .hover\:text-\[var\(--text\)\]:hover {
+      color: var(--text);
+    }
   }
 }
 .nv-land, .nv-auth, .nv-onboard, .nv-folio-public {
@@ -3369,6 +3581,7 @@ html.dark .nv-code {
 }
 .nv-widget-body {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
 }
@@ -4416,9 +4629,10 @@ html.dark .nv-btn {
 }
 .nv-kanban {
   flex: 1 0 auto;
+  min-width: 0;
   min-height: 420px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(260px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   overflow: auto;
   padding-bottom: 4px;
@@ -5226,6 +5440,63 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
   }
   .nv-cal-page {
     padding: 8px;
+  }
+}
+@media (max-width: 640px) {
+  .nv-cal-dow span {
+    padding: 6px 2px;
+    text-align: center;
+  }
+  .nv-cal-day {
+    min-height: 56px;
+    padding: 4px 3px 6px;
+    gap: 4px;
+  }
+  .nv-cal-events {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+  }
+  .nv-cal-chip {
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border-radius: 999px;
+    font-size: 0;
+    color: transparent;
+  }
+  .nv-cal-more {
+    font-size: 10px;
+    line-height: 1;
+  }
+  .nv-cal-week {
+    overflow: auto;
+    max-height: min(68vh, 620px);
+  }
+  .nv-cal-week-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  .nv-cal-week-head, .nv-cal-week-body {
+    min-width: 640px;
+    grid-template-columns: 44px repeat(7, minmax(84px, 1fr));
+  }
+  .nv-cal-week-body {
+    overflow: visible;
+    flex: none;
+  }
+  .nv-cal-hours, .nv-cal-week-head > span:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+  }
+  .nv-cal-hours {
+    background: var(--bg);
+  }
+  .nv-cal-week-head > span:first-child {
+    background: var(--bg-side);
   }
 }
 .nv-note-card {
@@ -7079,7 +7350,7 @@ html.dark .nv-toast-info .nv-toast-life {
     padding: 8px 12px 12px;
   }
   .nv-kanban {
-    grid-template-columns: repeat(3, minmax(220px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .nv-title, .nv-doc-title {
     font-size: 32px;
@@ -7157,6 +7428,7 @@ html.dark .nv-toast-info .nv-toast-life {
   .nv-home-recent {
     display: flex;
     gap: 8px;
+    max-width: 100%;
     overflow-x: auto;
     padding: 8px 0 4px;
   }
@@ -8364,7 +8636,8 @@ html.dark .nv-toast-info .nv-toast-life {
   }
   .nv-settings-nav {
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
   .nv-settings-nav button {
     flex: 0 0 auto;
@@ -9569,9 +9842,19 @@ input.nv-flow-label:focus {
   .nv-flow-bar {
     align-items: stretch;
     flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px;
   }
   .nv-flow-tools {
+    flex-wrap: nowrap;
     justify-content: flex-start;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .nv-flow-tools-group {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
   }
 }
 .nv-jump {
@@ -11825,6 +12108,88 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
   syntax: "*";
   inherits: false;
 }
+@property --tw-border-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
+@property --tw-leading {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-font-weight {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-tracking {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-shadow-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-shadow-alpha {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@property --tw-inset-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-inset-shadow-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-inset-shadow-alpha {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@property --tw-ring-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-ring-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-inset-ring-color {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-inset-ring-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
+@property --tw-ring-inset {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-ring-offset-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --tw-ring-offset-color {
+  syntax: "*";
+  inherits: false;
+  initial-value: #fff;
+}
+@property --tw-ring-offset-shadow {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0 0 #0000;
+}
 @property --tw-blur {
   syntax: "*";
   inherits: false;
@@ -11890,6 +12255,24 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
       --tw-rotate-z: initial;
       --tw-skew-x: initial;
       --tw-skew-y: initial;
+      --tw-border-style: solid;
+      --tw-leading: initial;
+      --tw-font-weight: initial;
+      --tw-tracking: initial;
+      --tw-shadow: 0 0 #0000;
+      --tw-shadow-color: initial;
+      --tw-shadow-alpha: 100%;
+      --tw-inset-shadow: 0 0 #0000;
+      --tw-inset-shadow-color: initial;
+      --tw-inset-shadow-alpha: 100%;
+      --tw-ring-color: initial;
+      --tw-ring-shadow: 0 0 #0000;
+      --tw-inset-ring-color: initial;
+      --tw-inset-ring-shadow: 0 0 #0000;
+      --tw-ring-inset: initial;
+      --tw-ring-offset-width: 0px;
+      --tw-ring-offset-color: #fff;
+      --tw-ring-offset-shadow: 0 0 #0000;
       --tw-blur: initial;
       --tw-brightness: initial;
       --tw-contrast: initial;

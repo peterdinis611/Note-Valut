@@ -1,0 +1,106 @@
+@using System.Text.Json
+@inject IHttpContextAccessor Http
+@inject IConfiguration Config
+@inject NavigationManager Nav
+
+@{
+    var path = CurrentPath();
+    var indexable = SeoUrls.IsIndexable(path);
+    var origin = SeoUrls.Origin(Http.HttpContext, Config);
+    var canonical = indexable ? SeoUrls.Absolute(origin, path, L.Lang) : SeoUrls.Absolute(origin, path);
+    var title = TitleFor(path);
+    var description = DescriptionFor(path);
+    var image = origin.TrimEnd('/') + "/og.png";
+    var robots = indexable ? "index,follow,max-image-preview:large" : "noindex,nofollow";
+}
+
+<meta name="description" content="@description" />
+<meta name="robots" content="@robots" />
+<meta name="author" content="Note-Valut" />
+<link rel="canonical" href="@canonical" />
+@if (indexable)
+{
+    <link rel="alternate" hreflang="sk" href="@SeoUrls.Absolute(origin, path, "sk")" />
+    <link rel="alternate" hreflang="en" href="@SeoUrls.Absolute(origin, path, "en")" />
+    <link rel="alternate" hreflang="x-default" href="@SeoUrls.Absolute(origin, path)" />
+}
+<meta property="og:site_name" content="Note-Valut" />
+<meta property="og:type" content="website" />
+<meta property="og:locale" content="@(L.Lang == "sk" ? "sk_SK" : "en_GB")" />
+<meta property="og:locale:alternate" content="@(L.Lang == "sk" ? "en_GB" : "sk_SK")" />
+<meta property="og:title" content="@title" />
+<meta property="og:description" content="@description" />
+<meta property="og:url" content="@canonical" />
+<meta property="og:image" content="@image" />
+<meta property="og:image:alt" content="@L["seo.ogAlt"]" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="@title" />
+<meta name="twitter:description" content="@description" />
+<meta name="twitter:image" content="@image" />
+<meta name="twitter:image:alt" content="@L["seo.ogAlt"]" />
+@if (SeoUrls.Normalize(path) == "/")
+{
+    <script type="application/ld+json">@((MarkupString)JsonLd(origin, description))</script>
+}
+
+@code {
+    private string CurrentPath()
+    {
+        var requestPath = Http.HttpContext?.Request.Path.Value;
+        if (!string.IsNullOrWhiteSpace(requestPath))
+        {
+            return requestPath;
+        }
+
+        return Nav.ToAbsoluteUri(Nav.Uri).AbsolutePath;
+    }
+
+    private string TitleFor(string path) => SeoUrls.Normalize(path) switch
+    {
+        "/login" => L["auth.loginTitle"],
+        "/register" => L["auth.registerTitle"],
+        "/" => L["land.title"],
+        _ => "Note-Valut"
+    };
+
+    private string DescriptionFor(string path) => SeoUrls.Normalize(path) switch
+    {
+        "/login" => L["seo.loginDescription"],
+        "/register" => L["seo.registerDescription"],
+        "/" => L["seo.homeDescription"],
+        _ => L["seo.privateDescription"]
+    };
+
+    private string JsonLd(string origin, string description)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@graph"] = new object[]
+            {
+                new Dictionary<string, object?>
+                {
+                    ["@type"] = "WebSite",
+                    ["name"] = "Note-Valut",
+                    ["url"] = SeoUrls.Absolute(origin, "/"),
+                    ["inLanguage"] = new[] { "sk", "en" },
+                    ["description"] = description
+                },
+                new Dictionary<string, object?>
+                {
+                    ["@type"] = "SoftwareApplication",
+                    ["name"] = "Note-Valut",
+                    ["applicationCategory"] = "ProductivityApplication",
+                    ["operatingSystem"] = "Web",
+                    ["url"] = SeoUrls.Absolute(origin, "/"),
+                    ["description"] = description,
+                    ["inLanguage"] = L.HtmlLang
+                }
+            }
+        };
+
+        return JsonSerializer.Serialize(payload);
+    }
+}

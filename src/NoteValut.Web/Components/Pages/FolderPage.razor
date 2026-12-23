@@ -8,6 +8,8 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
+<PageTitle>@(folder?.Name ?? L["folder.page"]) · Note-Valut</PageTitle>
+
 <div class="nv-main">
     <Icon Name="folder" Class="nv-page-icon" />
     <p class="nv-kicker">@L["folder.page"]</p>

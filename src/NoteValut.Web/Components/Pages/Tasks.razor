@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @implements IAsyncDisposable
 @inject ITaskService TaskApi
+@inject ITagService TagsApi
 @inject AuthenticationStateProvider Auth
 @inject UserClock Clock
 @inject IJSRuntime JS
@@ -9,13 +10,19 @@
 <PageTitle>@L["nav.tasks"] · Note-Valut</PageTitle>
 
 <div class="nv-main nv-tasks">
-    <header class="nv-tasks-head">
-        <Icon Name="square-check" Class="nv-page-icon" />
-        <div>
-            <p class="nv-kicker">@L["tasks.kicker"]</p>
-            <h1 class="nv-title">@L["tasks.title"]</h1>
-            <p class="nv-kicker">@L.T("tasks.lead", result.TotalCount)</p>
+    <header class="nv-tasks-head flex flex-wrap items-end justify-between gap-3">
+        <div class="flex min-w-0 items-end gap-3">
+            <Icon Name="square-check" Class="nv-page-icon" />
+            <div class="min-w-0">
+                <p class="nv-kicker">@L["tasks.kicker"]</p>
+                <h1 class="nv-title">@L["tasks.title"]</h1>
+                <p class="nv-kicker">@L.T("tasks.lead", VisibleCount)</p>
+            </div>
         </div>
+        <button type="button" class="nv-btn inline-flex items-center gap-2" @onclick="ToggleComposer" aria-expanded="@composerOpen">
+            <Icon Name="plus" Class="size-4" />
+            @L["tasks.new"]
+        </button>
     </header>
     @if (!string.IsNullOrEmpty(error))
     {
@@ -24,8 +31,91 @@
 
     <JiraConnector Changed="Reload" />
 
-    <div class="nv-filters">
-        <input class="nv-input" placeholder="@L["tasks.filter"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
+    @if (composerOpen)
+    {
+        <section class="grid gap-2 rounded-2xl border border-[var(--line)] bg-[var(--bg-side)] p-3 shadow-[var(--shadow)]" aria-labelledby="nv-task-composer-title">
+            <div class="flex items-baseline justify-between gap-3">
+                <h2 id="nv-task-composer-title" class="m-0 font-['Fraunces',Georgia,serif] text-[20px] font-medium tracking-[-0.03em] text-[var(--text)]">@L["tasks.new"]</h2>
+                <button type="button" class="text-[12px] font-semibold text-[var(--mute)] hover:text-[var(--text)]" @onclick="ToggleComposer">@L["tasks.closeComposer"]</button>
+            </div>
+            <form class="grid gap-2" @onsubmit="CreateFromComposer" @onsubmit:preventDefault="true">
+                <div class="flex flex-wrap items-end gap-2">
+                    <label class="grid min-w-[12rem] flex-[1_1_14rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
+                        @L["tasks.titleLabel"]
+                        <input @ref="titleInput" class="nv-input w-full" maxlength="200" placeholder="@L["tasks.titlePlaceholder"]" @bind="draftTitle" @bind:event="oninput" />
+                    </label>
+                    <label class="grid w-[9.5rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
+                        @L["tasks.due"]
+                        <input class="nv-input w-full" type="date" @bind="draftDue" />
+                    </label>
+                    <label class="grid w-[8.5rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
+                        @L["tasks.priority"]
+                        <select class="nv-select w-full" @bind="draftPriority">
+                            <option value="High">@L["priority.high"]</option>
+                            <option value="Medium">@L["priority.medium"]</option>
+                            <option value="Low">@L["priority.low"]</option>
+                        </select>
+                    </label>
+                    <label class="grid w-[8.5rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
+                        @L["tasks.status"]
+                        <select class="nv-select w-full" @bind="draftStatus">
+                            <option value="Todo">@L["status.todo"]</option>
+                            <option value="InProgress">@L["status.inProgress"]</option>
+                            <option value="Done">@L["status.done"]</option>
+                        </select>
+                    </label>
+                    <button type="submit" class="nv-btn inline-flex min-h-10 items-center justify-center gap-2 px-4" disabled="@saving">
+                        <Icon Name="plus" Class="size-4" />
+                        @L["tasks.add"]
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <label class="grid min-w-[12rem] flex-1 gap-1 text-[12px] font-semibold text-[var(--mute)]">
+                        @L["tasks.description"]
+                        <input class="nv-input w-full" maxlength="4000" placeholder="@L["tasks.descriptionPlaceholder"]" @bind="draftDescription" @bind:event="oninput" />
+                    </label>
+                    <label class="grid min-w-[12rem] flex-1 gap-1 text-[12px] font-semibold text-[var(--mute)]">
+                        @L["tasks.tags"]
+                        <input class="nv-input w-full" maxlength="160" placeholder="@L["tasks.tagsHint"]" @bind="draftTagText" @bind:event="oninput" />
+                    </label>
+                </div>
+                @if (tags.Count > 0)
+                {
+                    <div class="flex flex-wrap gap-1.5" role="group" aria-label="@L["tasks.tags"]">
+                        @foreach (var tag in tags)
+                        {
+                            var on = draftTags.Contains(tag.Name);
+                            <button type="button"
+                                    class="inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold @(on ? "border-[var(--text)] bg-[var(--text)] text-[var(--bg)]" : "border-[var(--line)] bg-[var(--bg)] text-[var(--text)]")"
+                                    aria-pressed="@on"
+                                    @onclick="() => ToggleDraftTag(tag.Name)">
+                                <span class="size-2 rounded-full" style="background:@tag.Color"></span>
+                                @tag.Name
+                            </button>
+                        }
+                    </div>
+                }
+            </form>
+        </section>
+    }
+
+    <div class="flex flex-wrap gap-2">
+        <button type="button" class="inline-flex min-h-8 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--bg)] px-3 text-[12px] font-semibold text-[var(--text)]" @onclick='() => SetDue("all")'>
+            @L["tasks.statOpen"]
+            <span class="font-['IBM_Plex_Mono',ui-monospace,monospace] text-[var(--mute)]">@OpenCount</span>
+        </button>
+        <button type="button" class="inline-flex min-h-8 items-center gap-2 rounded-full border px-3 text-[12px] font-semibold @(dueFilter == "today" ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text)]" : "border-[var(--line)] bg-[var(--bg)] text-[var(--text)]")" @onclick='() => SetDue("today")'>
+            @L["tasks.statToday"]
+            <span class="font-['IBM_Plex_Mono',ui-monospace,monospace] text-[var(--mute)]">@TodayCount</span>
+        </button>
+        <button type="button" class="inline-flex min-h-8 items-center gap-2 rounded-full border px-3 text-[12px] font-semibold @(dueFilter == "overdue" ? "border-[#c4554d] bg-[rgba(196,85,77,0.12)] text-[var(--text)]" : "border-[var(--line)] bg-[var(--bg)] text-[var(--text)]")" @onclick='() => SetDue("overdue")'>
+            @L["tasks.statOverdue"]
+            <span class="font-['IBM_Plex_Mono',ui-monospace,monospace] text-[var(--mute)]">@OverdueCount</span>
+        </button>
+    </div>
+
+    <div class="nv-filters flex flex-wrap items-center gap-2">
+        <input class="nv-input min-w-0 flex-1" placeholder="@L["tasks.filter"]" maxlength="120" @bind="search" @bind:event="oninput" @bind:after="Reload" />
         <select class="nv-select" @bind="priorityFilter" @bind:after="Reload">
             <option value="">@L["priority.any"]</option>
             <option value="High">@L["priority.high"]</option>
@@ -33,6 +123,28 @@
             <option value="Low">@L["priority.low"]</option>
         </select>
     </div>
+
+    <div class="flex flex-wrap gap-1.5" role="group" aria-label="@L["tasks.dueFilter"]">
+        <button type="button" class="nv-chip @(dueFilter == "all" ? "hot" : null)" @onclick='() => SetDue("all")'>@L["tasks.dueAll"]</button>
+        <button type="button" class="nv-chip @(dueFilter == "today" ? "hot" : null)" @onclick='() => SetDue("today")'>@L["common.today"]</button>
+        <button type="button" class="nv-chip @(dueFilter == "week" ? "hot" : null)" @onclick='() => SetDue("week")'>@L["tasks.dueWeek"]</button>
+        <button type="button" class="nv-chip @(dueFilter == "overdue" ? "hot" : null)" @onclick='() => SetDue("overdue")'>@L["tasks.overdue"]</button>
+        <button type="button" class="nv-chip @(dueFilter == "none" ? "hot" : null)" @onclick='() => SetDue("none")'>@L["tasks.dueNone"]</button>
+    </div>
+
+    @if (tags.Count > 0)
+    {
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="@L["tasks.tagFilter"]">
+            <button type="button" class="nv-chip @(tagFilter is null ? "hot" : null)" @onclick="ClearTag">@L["tasks.allTags"]</button>
+            @foreach (var tag in tags)
+            {
+                <button type="button" class="nv-chip @(tagFilter == tag.Id ? "hot" : null)" @onclick="() => SetTag(tag.Id)">
+                    <span class="nv-tagdot" style="background:@tag.Color"></span>
+                    @tag.Name
+                </button>
+            }
+        </div>
+    }
 
     @if (loading)
     {
@@ -79,9 +191,17 @@
                                         <Icon Name="grip-vertical" Class="nv-kanban-grip" />
                                     </div>
                                 </div>
+                                @if (!string.IsNullOrWhiteSpace(task.Description))
+                                {
+                                    <p class="m-0 line-clamp-2 pl-[26px] text-[13px] leading-snug text-[var(--mute)]">@task.Description</p>
+                                }
                                 <div class="nv-kanban-meta">
                                     <span class="nv-kanban-due @dueTone">@DueLabel(task)</span>
                                     <span class="nv-kanban-prio @PriorityClass(task.Priority)">@PriorityLabel(task.Priority)</span>
+                                    @if (task.Subtasks.Count > 0)
+                                    {
+                                        <span class="nv-kanban-prio">@L.T("tasks.subtasks", task.Subtasks.Count(s => s.IsDone), task.Subtasks.Count)</span>
+                                    }
                                     @foreach (var tag in task.Tags)
                                     {
                                         <span class="nv-tag @(tag == "Health" ? "health" : tag == "Work" ? "work" : "plain")">@tag</span>
@@ -98,6 +218,17 @@
                             </article>
                         }
                     </div>
+                    <form class="mt-auto flex items-center gap-2 px-2.5 pb-3" @onsubmit="() => AddQuick(column.Status)" @onsubmit:preventDefault="true">
+                        <input class="nv-input min-w-0 flex-1"
+                               maxlength="200"
+                               placeholder="@L["tasks.quickPlaceholder"]"
+                               aria-label="@L.T("tasks.quickAdd", column.Label)"
+                               value="@QuickTitle(column.Status)"
+                               @oninput="e => SetQuick(column.Status, e.Value?.ToString())" />
+                        <button type="submit" class="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--line)] bg-[var(--bg)] text-[var(--text)] hover:border-[var(--text)]" aria-label="@L.T("tasks.quickAdd", column.Label)" disabled="@saving">
+                            <Icon Name="plus" Class="size-4" />
+                        </button>
+                    </form>
                 </section>
             }
         </div>
@@ -121,18 +252,63 @@
     ];
 
     private PagedResult<TaskDto> result = new() { Items = [], Page = 1, PageSize = 100, TotalCount = 0 };
+    private IReadOnlyList<TagDto> tags = [];
     private string search = "";
     private string priorityFilter = "";
+    private string dueFilter = "all";
+    private Guid? tagFilter;
+    private Guid? appliedTagQuery;
+    private string draftTitle = "";
+    private string draftDescription = "";
+    private DateOnly? draftDue;
+    private string draftPriority = "Medium";
+    private string draftStatus = "Todo";
+    private string draftTagText = "";
+    private readonly HashSet<string> draftTags = new(StringComparer.OrdinalIgnoreCase);
+    private string quickTodo = "";
+    private string quickDoing = "";
+    private string quickDone = "";
     private string? error;
     private bool loading = true;
+    private bool saving;
+    private bool composerOpen;
+    private bool focusComposer;
     private DateOnly today = DateOnly.FromDateTime(DateTime.Today);
     private DotNetObjectReference<Tasks>? self;
     private ConfirmDialog? confirm;
+    private ElementReference titleInput;
 
-    protected override async Task OnParametersSetAsync() => await Reload();
+    private int VisibleCount => Visible.Count();
+    private int OpenCount => result.Items.Count(task => task.Status != WorkStatus.Done);
+    private int TodayCount => result.Items.Count(task => task.DueDate == today && task.Status != WorkStatus.Done);
+    private int OverdueCount => result.Items.Count(task => task.DueDate is { } due && due < today && task.Status != WorkStatus.Done);
+    private IEnumerable<TaskDto> Visible => result.Items.Where(MatchesDue);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (appliedTagQuery != Tag)
+        {
+            tagFilter = Tag;
+            appliedTagQuery = Tag;
+        }
+
+        await Reload();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (focusComposer)
+        {
+            focusComposer = false;
+            try
+            {
+                await titleInput.FocusAsync();
+            }
+            catch (JSException)
+            {
+            }
+        }
+
         if (loading)
         {
             return;
@@ -157,13 +333,14 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             today = (await Clock.LoadAsync()).Today;
+            tags = await TagsApi.ListAsync(userId);
             result = await TaskApi.ListAsync(userId, new TaskQuery
             {
                 Page = 1,
                 PageSize = 100,
                 Search = string.IsNullOrWhiteSpace(search) ? null : search,
                 Priority = Enum.TryParse<TaskPriority>(priorityFilter, out var p) ? p : null,
-                TagId = Tag
+                TagId = tagFilter
             });
             error = null;
         }
@@ -179,7 +356,141 @@
     }
 
     private List<TaskDto> ColumnItems(WorkStatus status) =>
-        result.Items.Where(task => task.Status == status).ToList();
+        Visible.Where(task => task.Status == status).ToList();
+
+    private bool MatchesDue(TaskDto task) => dueFilter switch
+    {
+        "today" => task.DueDate == today,
+        "week" => task.DueDate is { } due && due >= today && due <= today.AddDays(6),
+        "overdue" => task.DueDate is { } due && due < today && task.Status != WorkStatus.Done,
+        "none" => task.DueDate is null,
+        _ => true
+    };
+
+    private void SetDue(string filter) => dueFilter = filter;
+
+    private async Task SetTag(Guid id)
+    {
+        tagFilter = id;
+        await Reload();
+    }
+
+    private async Task ClearTag()
+    {
+        tagFilter = null;
+        await Reload();
+    }
+
+    private void ToggleDraftTag(string name)
+    {
+        if (!draftTags.Add(name))
+        {
+            draftTags.Remove(name);
+        }
+    }
+
+    private void ToggleComposer()
+    {
+        composerOpen = !composerOpen;
+        focusComposer = composerOpen;
+    }
+
+    private string QuickTitle(WorkStatus status) => status switch
+    {
+        WorkStatus.InProgress => quickDoing,
+        WorkStatus.Done => quickDone,
+        _ => quickTodo
+    };
+
+    private void SetQuick(WorkStatus status, string? value)
+    {
+        var text = value ?? "";
+        if (status == WorkStatus.InProgress) quickDoing = text;
+        else if (status == WorkStatus.Done) quickDone = text;
+        else quickTodo = text;
+    }
+
+    private Task CreateFromComposer() => CreateTask(
+        draftTitle,
+        string.IsNullOrWhiteSpace(draftDescription) ? null : draftDescription,
+        draftDue,
+        Enum.TryParse<TaskPriority>(draftPriority, out var priority) ? priority : TaskPriority.Medium,
+        Enum.TryParse<WorkStatus>(draftStatus, out var status) ? status : WorkStatus.Todo,
+        ComposerTags(),
+        clearComposer: true);
+
+    private Task AddQuick(WorkStatus status) => CreateTask(
+        QuickTitle(status),
+        null,
+        null,
+        TaskPriority.Medium,
+        status,
+        null,
+        clearComposer: false);
+
+    private IReadOnlyList<string>? ComposerTags()
+    {
+        var names = new HashSet<string>(draftTags, StringComparer.OrdinalIgnoreCase);
+        foreach (var part in draftTagText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            names.Add(part);
+        }
+
+        return names.Count == 0 ? null : names.ToList();
+    }
+
+    private async Task CreateTask(string title, string? description, DateOnly? due, TaskPriority priority, WorkStatus status, IReadOnlyList<string>? taskTags, bool clearComposer)
+    {
+        if (saving)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            error = L["tasks.needTitle"];
+            await UiToast.Error(JS, error);
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await TaskApi.CreateAsync(userId, new CreateTaskRequest(title.Trim(), description, due, priority, null, taskTags));
+            if (status != WorkStatus.Todo)
+            {
+                await TaskApi.SetStatusAsync(userId, created.Id, status);
+            }
+
+            if (clearComposer)
+            {
+                draftTitle = "";
+                draftDescription = "";
+                draftDue = null;
+                draftPriority = "Medium";
+                draftStatus = "Todo";
+                draftTagText = "";
+                draftTags.Clear();
+            }
+            else
+            {
+                SetQuick(status, "");
+            }
+
+            await UiToast.Success(JS, L["toast.taskCreated"]);
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
 
     private async Task Toggle(TaskDto task)
     {

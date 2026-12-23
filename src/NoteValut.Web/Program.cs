@@ -12,6 +12,7 @@ using NoteValut.Web.Api;
 using NoteValut.Web.Auth;
 using NoteValut.Web.Components;
 using NoteValut.Web.Localization;
+using NoteValut.Web.Seo;
 using NoteValut.Web.Security;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Diagnostics;
@@ -247,6 +248,7 @@ app.MapJiraApi();
 app.MapAiApi();
 app.Map("/api/{**slug}", () => Results.NotFound());
 app.MapStaticAssets();
+app.MapSeoEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
