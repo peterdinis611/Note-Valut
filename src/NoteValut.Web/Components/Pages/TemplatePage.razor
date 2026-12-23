@@ -50,186 +50,144 @@ else if (template is not null && template.BuiltIn)
 }
 else if (template is not null)
 {
-    <div class="nv-editor nv-template-editor" data-note-editor @ref="editorRoot">
-        <div class="nv-editor-chrome">
-            <div class="nv-editor-bar">
-                <nav class="nv-editor-lead" aria-label="@L["editor.path"]">
-                    <a class="nv-editor-back" href="/templates">
-                        <Icon Name="chevron-left" />
-                        <span>@L["nav.templates"]</span>
-                    </a>
-                    <span class="nv-editor-sep" aria-hidden="true">/</span>
-                    <span class="nv-editor-crumb" data-editor-crumb>@(string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title)</span>
-                </nav>
-                <div class="nv-editor-status">
-                    <span class="nv-editor-stamp @(dirty || saving ? "is-saving" : null)" data-editor-stamp>
-                        <span class="nv-editor-saved" data-editor-saved>@savedLabel</span>
-                        <span class="nv-editor-meta">
-                            <span data-editor-words>@words</span>
-                            <span>@(words == 1 ? L["editor.word"] : L["editor.words"])</span>
-                            <span class="nv-editor-chars"> · <span data-editor-chars>@chars</span> @L["editor.chars"]</span>
-                        </span>
-                    </span>
-                    <div class="nv-editor-actions">
-                        <button class="nv-editor-action nv-editor-format" type="button" data-format-toggle title="@L["editor.format"]" aria-label="@L["editor.format"]" aria-pressed="false">
-                            <span aria-hidden="true">Aa</span>
-                        </button>
-                        <button class="nv-editor-action" type="button" @onclick="Use" title="@L["templates.use"]" aria-label="@L["templates.use"]">
-                            <Icon Name="copy-plus" />
-                            <span>@L["templates.use"]</span>
-                        </button>
-                        <button class="nv-editor-action nv-editor-delete" type="button" @onclick="AskDelete" title="@L["common.delete"]" aria-label="@L["common.delete"]">
-                            <Icon Name="trash-2" />
-                            <span>@L["common.delete"]</span>
-                        </button>
-                    </div>
-                </div>
+    <div class="nv-bench" data-stencil-bench>
+        <header class="nv-bench-bar">
+            <a class="nv-editor-back" href="/templates">
+                <Icon Name="chevron-left" />
+                <span>@L["nav.templates"]</span>
+            </a>
+            <span class="nv-bench-stamp @(dirty || saving ? "is-saving" : null)">@savedLabel</span>
+            <div class="nv-bench-actions">
+                <button class="nv-ghost" type="button" @onclick="Use">@L["templates.use"]</button>
+                <button class="nv-ghost nv-editor-delete" type="button" @onclick="AskDelete">@L["common.delete"]</button>
             </div>
-
-            <div class="nv-editor-tools" data-editor-toolbar>
-                <div class="nv-editor-tools-row">
-                    <span class="nv-editor-group">
-                        <button type="button" data-cmd="undo" title="@L["editor.undo"]" aria-label="@L["editor.undo"]"><Icon Name="undo-2" /></button>
-                        <button type="button" data-cmd="redo" title="@L["editor.redo"]" aria-label="@L["editor.redo"]"><Icon Name="redo-2" /></button>
-                    </span>
-                    <span class="nv-editor-split" aria-hidden="true"></span>
-                    <div class="nv-editor-menu" data-editor-menu>
-                        <button type="button" class="nv-editor-menu-btn nv-editor-style-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.style"]" aria-label="@L["editor.style"]">
-                            <span data-style-label>@L["editor.text"]</span>
-                            <Icon Name="chevron-down" Class="nv-editor-caret" />
-                        </button>
-                        <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                            <button type="button" data-cmd="paragraph"><Icon Name="pilcrow" /> @L["editor.normal"]</button>
-                            <button type="button" data-cmd="heading" data-level="1"><Icon Name="heading-1" /> @L["editor.h1"]</button>
-                            <button type="button" data-cmd="heading" data-level="2"><Icon Name="heading-2" /> @L["editor.h2"]</button>
-                            <button type="button" data-cmd="heading" data-level="3"><Icon Name="heading-3" /> @L["editor.h3"]</button>
-                        </div>
-                    </div>
-                    <span class="nv-editor-split" aria-hidden="true"></span>
-                    <span class="nv-editor-group">
-                        <button type="button" data-cmd="bold" title="@L["editor.bold"]" aria-label="@L["editor.bold"]"><Icon Name="bold" /></button>
-                        <button type="button" data-cmd="italic" title="@L["editor.italic"]" aria-label="@L["editor.italic"]"><Icon Name="italic" /></button>
-                        <button type="button" data-cmd="underline" title="@L["editor.underline"]" aria-label="@L["editor.underline"]"><Icon Name="underline" /></button>
-                        <button type="button" data-cmd="strike" title="@L["editor.strike"]" aria-label="@L["editor.strike"]"><Icon Name="strikethrough" /></button>
-                    </span>
-                    <span class="nv-editor-split" aria-hidden="true"></span>
-                    <span class="nv-editor-group">
-                        <button type="button" data-cmd="highlight" title="@L["editor.highlight"]" aria-label="@L["editor.highlight"]"><Icon Name="highlighter" /></button>
-                        <button type="button" data-cmd="color" title="@L["editor.color"]" aria-label="@L["editor.color"]"><Icon Name="palette" /></button>
-                        <button type="button" data-cmd="link" title="@L["editor.link"]" aria-label="@L["editor.link"]"><Icon Name="link" /></button>
-                    </span>
-                    <span class="nv-editor-split" aria-hidden="true"></span>
-                    <span class="nv-editor-group">
-                        <button type="button" data-cmd="bullet" title="@L["editor.bullet"]" aria-label="@L["editor.bullet"]"><Icon Name="list" /></button>
-                        <button type="button" data-cmd="ordered" title="@L["editor.ordered"]" aria-label="@L["editor.ordered"]"><Icon Name="list-ordered" /></button>
-                        <button type="button" data-cmd="todo" title="@L["editor.todo"]" aria-label="@L["editor.todo"]"><Icon Name="list-todo" /></button>
-                        <button type="button" data-cmd="quote" title="@L["editor.quote"]" aria-label="@L["editor.quote"]"><Icon Name="quote" /></button>
-                    </span>
-                    <span class="nv-editor-split" aria-hidden="true"></span>
-                    <div class="nv-editor-menu" data-editor-menu>
-                        <button type="button" class="nv-editor-menu-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.align"]" aria-label="@L["editor.align"]">
-                            <span data-align-icon><Icon Name="align-left" /></span>
-                            <Icon Name="chevron-down" Class="nv-editor-caret" />
-                        </button>
-                        <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                            <button type="button" data-cmd="align" data-value="left"><Icon Name="align-left" /> @L["editor.alignLeft"]</button>
-                            <button type="button" data-cmd="align" data-value="center"><Icon Name="align-center" /> @L["editor.alignCenter"]</button>
-                            <button type="button" data-cmd="align" data-value="right"><Icon Name="align-right" /> @L["editor.alignRight"]</button>
-                            <button type="button" data-cmd="align" data-value="justify"><Icon Name="align-justify" /> @L["editor.justify"]</button>
-                        </div>
-                    </div>
-                    <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
-                        <button type="button" class="nv-editor-menu-btn nv-editor-insert" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.insert"]" aria-label="@L["editor.insert"]">
-                            <Icon Name="plus" />
-                            <span>@L["editor.insert"]</span>
-                        </button>
-                        <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                            <button type="button" data-cmd="table"><Icon Name="table" /> @L["editor.table"]</button>
-                            <button type="button" data-cmd="image-url"><Icon Name="link" /> @L["editor.imageUrl"]</button>
-                            <button type="button" data-cmd="rule"><Icon Name="minus" /> @L["editor.divider"]</button>
-                            <button type="button" data-cmd="codeblock"><Icon Name="square-code" /> @L["editor.codeBlock"]</button>
-                            <button type="button" data-cmd="date"><Icon Name="calendar" /> @L["editor.date"]</button>
-                            <button type="button" data-cmd="time"><Icon Name="clock" /> @L["editor.time"]</button>
-                        </div>
-                    </div>
-                    <div class="nv-editor-menu nv-editor-menu-end" data-editor-menu>
-                        <button type="button" class="nv-editor-menu-btn nv-editor-more-btn" data-editor-menu-toggle aria-expanded="false" aria-haspopup="true" title="@L["editor.more"]" aria-label="@L["editor.more"]"><Icon Name="ellipsis" /></button>
-                        <div class="nv-editor-pop" data-editor-menu-panel hidden>
-                            <p>@L["editor.size"]</p>
-                            <button type="button" data-cmd="size" data-value="">@L["editor.sizeDefault"]</button>
-                            <button type="button" data-cmd="size" data-value="14px">@L["editor.sizeSmall"]</button>
-                            <button type="button" data-cmd="size" data-value="20px">@L["editor.sizeLarge"]</button>
-                            <p>@L["editor.type"]</p>
-                            <button type="button" data-cmd="code"><Icon Name="code" /> @L["editor.inline"]</button>
-                            <button type="button" data-cmd="sub"><Icon Name="subscript" /> @L["editor.sub"]</button>
-                            <button type="button" data-cmd="sup"><Icon Name="superscript" /> @L["editor.sup"]</button>
-                            <button type="button" data-cmd="clear"><Icon Name="eraser" /> @L["editor.clear"]</button>
-                            <p>@L["editor.list"]</p>
-                            <button type="button" data-cmd="indent"><Icon Name="indent-increase" /> @L["editor.indent"]</button>
-                            <button type="button" data-cmd="outdent"><Icon Name="indent-decrease" /> @L["editor.outdent"]</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="nv-table-bar" data-table-bar hidden>
-            <span>@L["editor.table"]</span>
-            <button type="button" data-cmd="row-after">@L["editor.addRow"]</button>
-            <button type="button" data-cmd="col-after">@L["editor.addCol"]</button>
-            <button type="button" data-cmd="row-del">@L["editor.removeRow"]</button>
-            <button type="button" data-cmd="col-del">@L["editor.removeCol"]</button>
-            <button type="button" data-cmd="header-row">@L["editor.headerRow"]</button>
-            <button type="button" data-cmd="table-del">@L["editor.deleteTable"]</button>
-        </div>
-        <div class="nv-swatches" data-color-menu hidden></div>
-        <div class="nv-swatches" data-highlight-menu hidden></div>
+        </header>
 
         @if (!string.IsNullOrEmpty(saveError))
         {
-            <p class="nv-error nv-banner nv-editor-error" role="alert">@saveError</p>
+            <p class="nv-error nv-banner" role="alert">@saveError</p>
         }
 
-        <div class="nv-editor-sheet">
-            <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" data-editor-title @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
-            <div class="nv-template-meta">
-                <label>
-                    <span>@L["templates.summary"]</span>
-                    <input class="nv-input" maxlength="240" @bind="summary" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
-                </label>
-                <label>
-                    <span>@L["templates.category"]</span>
-                    <select class="nv-select" @bind="category" @bind:after="Save">
-                        <option value="custom">@L["templates.mine"]</option>
-                        <option value="work">@L["templates.work"]</option>
-                        <option value="personal">@L["templates.personal"]</option>
-                        <option value="study">@L["templates.study"]</option>
-                    </select>
-                </label>
-            </div>
-            <div class="nv-bubble" data-editor-bubble hidden>
-                <button type="button" data-cmd="bold" aria-label="@L["editor.bold"]"><Icon Name="bold" /></button>
-                <button type="button" data-cmd="italic" aria-label="@L["editor.italic"]"><Icon Name="italic" /></button>
-                <button type="button" data-cmd="underline" aria-label="@L["editor.underline"]"><Icon Name="underline" /></button>
-                <button type="button" data-cmd="strike" aria-label="@L["editor.strike"]"><Icon Name="strikethrough" /></button>
-                <button type="button" data-cmd="highlight" aria-label="@L["editor.highlight"]"><Icon Name="highlighter" /></button>
-                <button type="button" data-cmd="color" aria-label="@L["editor.color"]"><Icon Name="palette" /></button>
-                <button type="button" data-cmd="calc" aria-label="@L["editor.calc"]" title="@L["editor.calc"]"><Icon Name="calculator" /></button>
-                <button type="button" data-cmd="link" aria-label="@L["editor.link"]"><Icon Name="link" /></button>
-            </div>
-            <div class="nv-code-lang" data-code-lang hidden>
-                <span>@L["editor.codeLanguage"]</span>
-                <button type="button" data-code-lang-toggle aria-haspopup="listbox" aria-expanded="false">
-                    <span data-code-lang-label>@L["editor.codeAuto"]</span>
-                </button>
-                <div class="nv-code-lang-pop" data-code-lang-menu hidden>
-                    <input class="nv-input" type="search" data-code-lang-search placeholder="@L["editor.codeSearch"]" aria-label="@L["editor.codeSearch"]" autocomplete="off" />
-                    <div class="nv-code-lang-list" data-code-lang-list role="listbox"></div>
-                    <p class="nv-code-lang-empty" data-code-lang-empty hidden>@L["editor.codeNone"]</p>
+        <div class="nv-bench-grid">
+            <aside class="nv-bench-tray" aria-label="@L["templates.blocks"]">
+                <p class="nv-bench-kicker">@L["templates.bench"]</p>
+                <h2>@L["templates.blocks"]</h2>
+                <p class="nv-bench-lead">@L["templates.dragHint"]</p>
+                <div class="nv-bench-palette">
+                    @foreach (var kind in TemplateStencil.Kinds)
+                    {
+                        <button type="button"
+                                class="nv-bench-chip"
+                                data-stencil-kind="@kind"
+                                @onclick="() => AddBlock(kind)">
+                            <Icon Name="@KindIcon(kind)" />
+                            <span>@KindLabel(kind)</span>
+                        </button>
+                    }
                 </div>
-            </div>
-            <div data-editor-host></div>
-            <p class="nv-editor-hint">@L["templates.hint"]</p>
+            </aside>
+
+            <section class="nv-bench-sheet">
+                <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" @bind="title" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
+                <div class="nv-template-meta">
+                    <label>
+                        <span>@L["templates.summary"]</span>
+                        <input class="nv-input" maxlength="240" @bind="summary" @bind:event="oninput" @bind:after="MarkDirty" @onblur="Save" />
+                    </label>
+                    <label>
+                        <span>@L["templates.category"]</span>
+                        <select class="nv-select" @bind="category" @bind:after="Save">
+                            <option value="custom">@L["templates.mine"]</option>
+                            <option value="work">@L["templates.work"]</option>
+                            <option value="personal">@L["templates.personal"]</option>
+                            <option value="study">@L["templates.study"]</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="nv-bench-canvas" data-stencil-canvas>
+                    @if (blocks.Count == 0)
+                    {
+                        <p class="nv-bench-empty" data-stencil-empty>@L["templates.dropHere"]</p>
+                    }
+                    @foreach (var block in blocks)
+                    {
+                        <article class="nv-bench-block is-@block.Kind" data-stencil-block="@block.Id">
+                            <button type="button" class="nv-bench-grip" data-stencil-grip aria-label="@L.T("templates.moveBlock", KindLabel(block.Kind))">
+                                <Icon Name="grip-vertical" />
+                            </button>
+                            <div class="nv-bench-body">
+                                <span class="nv-bench-kind">@KindLabel(block.Kind)</span>
+                                @if (block.Kind is "h1" or "h2" or "h3" or "text" or "quote" or "code")
+                                {
+                                    <textarea class="nv-bench-input"
+                                              rows="@(block.Kind is "text" or "quote" or "code" ? 2 : 1)"
+                                              placeholder="@KindPlaceholder(block.Kind)"
+                                              @bind="block.Text"
+                                              @bind:event="oninput"
+                                              @bind:after="MarkDirty"></textarea>
+                                }
+                                else if (block.Kind is "bullet" or "ordered" or "todo")
+                                {
+                                    <ol class="nv-bench-list @(block.Kind == "bullet" ? "is-bullet" : null) @(block.Kind == "todo" ? "is-todo" : null)">
+                                        @for (var i = 0; i < block.Items.Count; i++)
+                                        {
+                                            var index = i;
+                                            <li>
+                                                @if (block.Kind == "todo")
+                                                {
+                                                    <input type="checkbox" checked="@IsDone(block, index)" @onchange="e => ToggleDone(block, index, e)" />
+                                                }
+                                                <input class="nv-bench-input"
+                                                       value="@block.Items[index]"
+                                                       placeholder="@L["templates.itemPlaceholder"]"
+                                                       @oninput="e => SetItem(block, index, e)" />
+                                                <button type="button" class="nv-iconbtn" @onclick="() => RemoveItem(block, index)" aria-label="@L["templates.removeItem"]">
+                                                    <Icon Name="x" />
+                                                </button>
+                                            </li>
+                                        }
+                                    </ol>
+                                    <button type="button" class="nv-ghost nv-bench-add" @onclick="() => AddItem(block)">@L["templates.addItem"]</button>
+                                }
+                                else if (block.Kind == "table")
+                                {
+                                    <div class="nv-bench-table">
+                                        @for (var r = 0; r < block.Rows.Count; r++)
+                                        {
+                                            var row = r;
+                                            <div class="nv-bench-tr">
+                                                @for (var c = 0; c < block.Rows[row].Count; c++)
+                                                {
+                                                    var col = c;
+                                                    <input class="nv-bench-input"
+                                                           value="@block.Rows[row][col]"
+                                                           placeholder="@(row == 0 ? L["templates.headerCell"] : L["templates.cell"])"
+                                                           @oninput="e => SetCell(block, row, col, e)" />
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="nv-bench-table-tools">
+                                        <button type="button" class="nv-ghost" @onclick="() => AddRow(block)">@L["editor.addRow"]</button>
+                                        <button type="button" class="nv-ghost" @onclick="() => AddCol(block)">@L["editor.addCol"]</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <hr />
+                                }
+                            </div>
+                            <div class="nv-bench-tools">
+                                <button type="button" class="nv-iconbtn" @onclick="() => MoveBlock(block.Id, -1)" aria-label="@L["templates.moveUp"]"><Icon Name="chevron-up" /></button>
+                                <button type="button" class="nv-iconbtn" @onclick="() => MoveBlock(block.Id, 1)" aria-label="@L["templates.moveDown"]"><Icon Name="chevron-down" /></button>
+                                <button type="button" class="nv-iconbtn" @onclick="() => RemoveBlock(block.Id)" aria-label="@L["common.delete"]"><Icon Name="trash-2" /></button>
+                            </div>
+                        </article>
+                    }
+                    <p class="nv-editor-hint">@L["templates.hint"]</p>
+                </div>
+            </section>
         </div>
     </div>
 
@@ -248,18 +206,14 @@ else if (template is not null)
     private string content = "<p></p>";
     private string savedLabel = "";
     private string? saveError;
-    private int words;
-    private int chars;
     private bool saving;
     private bool dirty;
-    private Guid mountedId;
     private Guid loadedId;
-    private bool mounting;
+    private List<TemplateStencilBlock> blocks = [];
     private readonly SemaphoreSlim saveGate = new(1, 1);
     private CancellationTokenSource? fieldSaveCts;
     private DotNetObjectReference<TemplatePage>? self;
     private ConfirmDialog? confirm;
-    private ElementReference editorRoot;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -283,27 +237,8 @@ else if (template is not null)
 
         try
         {
-            await JS.InvokeVoidAsync("noteValut.ensureEditor");
-            var alive = mountedId == Id && await JS.InvokeAsync<bool>("noteValutEditor.alive");
-            if ((!alive || mountedId != Id) && !mounting)
-            {
-                mounting = true;
-                try
-                {
-                    self?.Dispose();
-                    self = DotNetObjectReference.Create(this);
-                    await JS.InvokeVoidAsync("noteValutEditor.mount", "[data-note-editor]", content, self);
-                    mountedId = Id;
-                }
-                finally
-                {
-                    mounting = false;
-                }
-            }
-            else if (alive)
-            {
-                await JS.InvokeVoidAsync("noteValutEditor.sync");
-            }
+            self ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValutStencil.bind", self);
         }
         catch (JSException)
         {
@@ -330,8 +265,7 @@ else if (template is not null)
             summary = template.Summary ?? "";
             category = template.Category;
             content = string.IsNullOrWhiteSpace(template.Content) ? "<p></p>" : template.Content;
-            words = CountWords(content);
-            chars = NoteValut.Application.Common.NoteHtml.PlainText(content).Length;
+            blocks = TemplateStencil.Parse(content);
             savedLabel = L["editor.saved"];
             saveError = null;
             dirty = false;
@@ -347,6 +281,7 @@ else if (template is not null)
     {
         dirty = true;
         savedLabel = L["editor.saving"];
+        content = TemplateStencil.Serialize(blocks);
         QueueFieldSave();
     }
 
@@ -372,18 +307,6 @@ else if (template is not null)
         });
     }
 
-    [JSInvokable]
-    public async Task<string> OnEditorChanged(string html, int wordCount, int charCount)
-    {
-        content = html ?? "<p></p>";
-        words = wordCount;
-        chars = charCount;
-        dirty = true;
-        savedLabel = L["editor.saving"];
-        await Save();
-        return savedLabel;
-    }
-
     private async Task Save()
     {
         if (template is null || template.BuiltIn)
@@ -391,6 +314,7 @@ else if (template is not null)
             return;
         }
 
+        content = TemplateStencil.Serialize(blocks);
         await saveGate.WaitAsync();
         try
         {
@@ -437,18 +361,188 @@ else if (template is not null)
             saving = false;
             saveGate.Release();
             await InvokeAsync(StateHasChanged);
-            try
-            {
-                await JS.InvokeVoidAsync("noteValutEditor.paintSaved", savedLabel, dirty);
-            }
-            catch (JSException)
-            {
-            }
-            catch (JSDisconnectedException)
-            {
-            }
         }
     }
+
+    private void AddBlock(string kind, string? beforeId = null)
+    {
+        var block = TemplateStencil.Create(kind);
+        var index = blocks.FindIndex(item => item.Id == beforeId);
+        if (index < 0)
+        {
+            blocks.Add(block);
+        }
+        else
+        {
+            blocks.Insert(index, block);
+        }
+
+        MarkDirty();
+    }
+
+    private void RemoveBlock(string id)
+    {
+        blocks.RemoveAll(item => item.Id == id);
+        if (blocks.Count == 0)
+        {
+            blocks.Add(TemplateStencil.Create("text"));
+        }
+
+        MarkDirty();
+    }
+
+    private void MoveBlock(string id, int delta)
+    {
+        var index = blocks.FindIndex(item => item.Id == id);
+        var next = index + delta;
+        if (index < 0 || next < 0 || next >= blocks.Count)
+        {
+            return;
+        }
+
+        (blocks[index], blocks[next]) = (blocks[next], blocks[index]);
+        MarkDirty();
+    }
+
+    private void PlaceBlock(string id, string? beforeId)
+    {
+        var index = blocks.FindIndex(item => item.Id == id);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var block = blocks[index];
+        blocks.RemoveAt(index);
+        var target = string.IsNullOrWhiteSpace(beforeId) ? blocks.Count : blocks.FindIndex(item => item.Id == beforeId);
+        if (target < 0)
+        {
+            target = blocks.Count;
+        }
+
+        blocks.Insert(target, block);
+        MarkDirty();
+    }
+
+    [JSInvokable]
+    public Task OnStencilDrop(string kind, string? beforeId)
+    {
+        return InvokeAsync(() =>
+        {
+            AddBlock(kind, beforeId);
+            StateHasChanged();
+        });
+    }
+
+    [JSInvokable]
+    public Task OnStencilReorder(string id, string? beforeId)
+    {
+        return InvokeAsync(() =>
+        {
+            if (id == beforeId)
+            {
+                return;
+            }
+
+            PlaceBlock(id, beforeId);
+            StateHasChanged();
+        });
+    }
+
+    private static bool IsDone(TemplateStencilBlock block, int index) =>
+        index < block.Done.Count && block.Done[index];
+
+    private void ToggleDone(TemplateStencilBlock block, int index, ChangeEventArgs e)
+    {
+        while (block.Done.Count < block.Items.Count)
+        {
+            block.Done.Add(false);
+        }
+
+        block.Done[index] = e.Value is true or "true" or "on";
+        MarkDirty();
+    }
+
+    private void SetItem(TemplateStencilBlock block, int index, ChangeEventArgs e)
+    {
+        block.Items[index] = e.Value?.ToString() ?? "";
+        MarkDirty();
+    }
+
+    private void AddItem(TemplateStencilBlock block)
+    {
+        block.Items.Add("");
+        if (block.Kind == "todo")
+        {
+            block.Done.Add(false);
+        }
+
+        MarkDirty();
+    }
+
+    private void RemoveItem(TemplateStencilBlock block, int index)
+    {
+        if (block.Items.Count <= 1)
+        {
+            block.Items[0] = "";
+            if (block.Done.Count > 0)
+            {
+                block.Done[0] = false;
+            }
+        }
+        else
+        {
+            block.Items.RemoveAt(index);
+            if (index < block.Done.Count)
+            {
+                block.Done.RemoveAt(index);
+            }
+        }
+
+        MarkDirty();
+    }
+
+    private void SetCell(TemplateStencilBlock block, int row, int col, ChangeEventArgs e)
+    {
+        block.Rows[row][col] = e.Value?.ToString() ?? "";
+        MarkDirty();
+    }
+
+    private void AddRow(TemplateStencilBlock block)
+    {
+        var width = block.Rows.FirstOrDefault()?.Count ?? 2;
+        block.Rows.Add(Enumerable.Repeat("", width).ToList());
+        MarkDirty();
+    }
+
+    private void AddCol(TemplateStencilBlock block)
+    {
+        foreach (var row in block.Rows)
+        {
+            row.Add("");
+        }
+
+        MarkDirty();
+    }
+
+    private string KindLabel(string kind) => L[$"templates.kind.{kind}"];
+
+    private string KindPlaceholder(string kind) => L[$"templates.place.{kind}"];
+
+    private static string KindIcon(string kind) => kind switch
+    {
+        "h1" => "heading-1",
+        "h2" => "heading-2",
+        "h3" => "heading-3",
+        "bullet" => "list",
+        "ordered" => "list-ordered",
+        "todo" => "list-todo",
+        "quote" => "quote",
+        "divider" => "minus",
+        "code" => "square-code",
+        "table" => "table",
+        _ => "pilcrow"
+    };
 
     private async Task Use()
     {
@@ -538,7 +632,7 @@ else if (template is not null)
                 await Save();
             }
 
-            await JS.InvokeVoidAsync("noteValutEditor.unmount");
+            await JS.InvokeVoidAsync("noteValutStencil.unbind");
         }
         catch (JSException)
         {
@@ -554,11 +648,5 @@ else if (template is not null)
         fieldSaveCts?.Dispose();
         self?.Dispose();
         saveGate.Dispose();
-    }
-
-    private static int CountWords(string html)
-    {
-        var text = NoteValut.Application.Common.NoteHtml.PlainText(html);
-        return string.IsNullOrWhiteSpace(text) ? 0 : text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
     }
 }

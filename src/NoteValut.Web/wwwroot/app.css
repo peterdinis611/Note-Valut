@@ -9773,6 +9773,287 @@ html.dark .nv-templates {
 .nv-stencil-delete {
   color: #c4554d;
 }
+.nv-bench {
+  --stencil: #9a4d12;
+  min-height: 100%;
+  padding: 18px 18px 48px;
+  background: radial-gradient(circle at 12% 0%, var(--stencil), transparent 32%), var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--stencil) 10%, transparent), transparent 32%), var(--bg);
+  }
+}
+html.dark .nv-bench {
+  --stencil: #e0b15a;
+  background: radial-gradient(circle at 12% 0%, var(--stencil), transparent 34%), var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--stencil) 12%, transparent), transparent 34%), var(--bg);
+  }
+}
+.nv-bench-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.nv-bench-stamp {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 12px;
+}
+.nv-bench-stamp.is-saving {
+  color: var(--mute);
+}
+.nv-bench-actions {
+  display: flex;
+  gap: 8px;
+}
+.nv-bench-grid {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.nv-bench-tray {
+  position: sticky;
+  top: 12px;
+  padding: 16px 14px 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--bg-elev), var(--bg-elev));
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg-elev) 70%, #9a4d12 8%), var(--bg-elev));
+  }
+  box-shadow: var(--shadow);
+}
+.nv-bench-kicker {
+  margin: 0 0 4px;
+  color: var(--stencil);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.nv-bench-tray h2 {
+  margin: 0 0 6px;
+  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.nv-bench-lead {
+  margin: 0 0 14px;
+  color: var(--mute);
+  font-size: 13px;
+}
+.nv-bench-palette {
+  display: grid;
+  gap: 6px;
+}
+.nv-bench-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px dashed var(--line);
+  @supports (color: color-mix(in lab, red, red)) {
+    border: 1px dashed color-mix(in srgb, var(--line) 80%, #9a4d12);
+  }
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: grab;
+}
+.nv-bench-chip svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mute);
+}
+.nv-bench-chip:hover, .nv-bench-chip:focus-visible {
+  border-style: solid;
+  background: #9a4d12;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #9a4d12 8%, var(--bg));
+  }
+}
+.nv-bench-sheet {
+  min-width: 0;
+  padding: 22px 22px 28px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--bg-elev), var(--bg-elev));
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg-elev) 92%, #f4efe6), var(--bg-elev));
+  }
+  box-shadow: var(--shadow-float);
+}
+html.dark .nv-bench-sheet {
+  background: linear-gradient(180deg, var(--bg-elev), var(--bg-elev));
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg-elev) 88%, #2a241c), var(--bg-elev));
+  }
+}
+.nv-bench-canvas {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  min-height: 180px;
+}
+.nv-bench-empty {
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--line);
+  color: var(--mute);
+  text-align: center;
+}
+.nv-bench-block {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 10px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.nv-bench-block.dragging {
+  opacity: 0.4;
+}
+.nv-bench-block.is-stencil-drop, .nv-bench-canvas.is-stencil-drop {
+  box-shadow: inset 0 2px 0 #9a4d12;
+}
+.nv-bench-grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+  cursor: grab;
+}
+.nv-bench-grip svg {
+  width: 15px;
+  height: 15px;
+}
+.nv-bench-kind {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--faint);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nv-bench-input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.nv-bench .nv-doc-title {
+  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-weight: 500;
+}
+.nv-bench-block.is-h1 .nv-bench-input {
+  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-size: 28px;
+  font-weight: 500;
+}
+.nv-bench-block.is-h2 .nv-bench-input {
+  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-size: 22px;
+}
+.nv-bench-block.is-h3 .nv-bench-input {
+  font-size: 18px;
+  font-weight: 650;
+}
+.nv-bench-block.is-quote .nv-bench-input {
+  padding-left: 10px;
+  border-left: 3px solid #9a4d12;
+  color: var(--mute);
+}
+.nv-bench-block.is-code .nv-bench-input {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 13px;
+}
+.nv-bench-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nv-bench-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 28px;
+  gap: 6px;
+  align-items: center;
+}
+.nv-bench-list.is-bullet li {
+  grid-template-columns: minmax(0, 1fr) 28px;
+}
+.nv-bench-list.is-ordered {
+  counter-reset: stencil;
+}
+.nv-bench-list:not(.is-todo):not(.is-bullet) li::before {
+  counter-increment: stencil;
+  content: counter(stencil) ".";
+  color: var(--faint);
+}
+.nv-bench-list:not(.is-todo):not(.is-bullet) li {
+  grid-template-columns: 18px minmax(0, 1fr) 28px;
+}
+.nv-bench-add, .nv-bench-table-tools {
+  margin-top: 8px;
+}
+.nv-bench-table {
+  display: grid;
+  gap: 6px;
+}
+.nv-bench-tr {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 6px;
+}
+.nv-bench-tr .nv-bench-input {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.nv-bench-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nv-bench-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  pointer-events: none;
+  opacity: 0.94;
+  box-shadow: var(--shadow-float);
+}
+body.nv-bench-drag, body.nv-bench-drag .nv-bench-chip, body.nv-bench-drag .nv-bench-grip {
+  cursor: grabbing;
+  user-select: none;
+}
+@media (max-width: 900px) {
+  .nv-bench {
+    padding: 12px 12px 36px;
+  }
+  .nv-bench-grid {
+    grid-template-columns: 1fr;
+  }
+  .nv-bench-tray {
+    position: static;
+  }
+  .nv-bench-palette {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .nv-template-preview .nv-template-lock {
   margin: 0 0 16px;
   color: var(--mute);

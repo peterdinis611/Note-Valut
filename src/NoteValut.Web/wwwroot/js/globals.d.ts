@@ -93,6 +93,11 @@ interface NoteValutNav {
   unbind(): void;
 }
 
+interface NoteValutStencil {
+  bind(ref: DotNetRef): void;
+  unbind(): void;
+}
+
 interface NoteValutWidgets {
   mountAll(vault: Record<string, unknown>): void;
   compile(source: string): Promise<{ ok: boolean; message: string }>;
@@ -258,6 +263,7 @@ interface Window {
   noteValutTasks?: NoteValutTasks;
   noteValutFolders?: NoteValutFolders;
   noteValutNav?: NoteValutNav;
+  noteValutStencil?: NoteValutStencil;
   noteValutWidgets?: NoteValutWidgets;
   noteValutCode?: NoteValutCode;
   __nvCaptureRef?: DotNetRef;

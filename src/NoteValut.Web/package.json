@@ -14,7 +14,7 @@
     "diagrams": "esbuild wwwroot/js/diagrams.ts --bundle --format=iife --outfile=wwwroot/build/diagrams.js --minify",
     "widgets": "esbuild wwwroot/js/widgets.ts --bundle --format=iife --outfile=wwwroot/build/widgets.js",
     "code": "esbuild wwwroot/js/code-editor.ts --bundle --format=iife --outfile=wwwroot/build/code-editor.js",
-    "app": "esbuild wwwroot/js/toast.ts wwwroot/js/notevalut.ts wwwroot/js/tasks.ts wwwroot/js/folders.ts wwwroot/js/nav.ts wwwroot/js/calendar.ts wwwroot/js/icons.ts --bundle --outdir=wwwroot/build --format=iife --target=es2020",
+    "app": "esbuild wwwroot/js/toast.ts wwwroot/js/notevalut.ts wwwroot/js/tasks.ts wwwroot/js/folders.ts wwwroot/js/nav.ts wwwroot/js/template-builder.ts wwwroot/js/calendar.ts wwwroot/js/icons.ts --bundle --outdir=wwwroot/build --format=iife --target=es2020",
     "reconnect": "esbuild Components/Layout/ReconnectModal.razor.ts --format=esm --outfile=Components/Layout/ReconnectModal.razor.js",
     "icons": "node Scripts/build-icons.ts",
     "js": "npm run icons && npm run typecheck && npm run math && npm run editor && npm run motion && npm run files && npm run diagrams && npm run widgets && npm run code && npm run app && npm run reconnect"
