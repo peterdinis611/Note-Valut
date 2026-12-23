@@ -860,13 +860,6 @@
             return;
         }
 
-        if (clock?.Connected != true)
-        {
-            error = L["clockify.needConnect"];
-            await UiToast.Error(JS, error);
-            return;
-        }
-
         saving = true;
         try
         {
@@ -875,6 +868,7 @@
                 ? await ClockifyApi.StopAsync(userId)
                 : await ClockifyApi.StartAsync(userId, task.Id);
             error = null;
+            editError = null;
             ArmTick();
             if (clockifyBar is not null)
             {
@@ -890,8 +884,10 @@
         }
         catch (Exception ex)
         {
-            editError = UiError.From(ex);
-            await UiToast.Error(JS, editError);
+            var message = UiError.From(ex);
+            error = message;
+            editError = editing is null ? null : message;
+            await UiToast.Error(JS, message);
         }
         finally
         {
@@ -911,13 +907,6 @@
             minutesError = L["clockify.minutesRange"];
             editError = minutesError;
             await UiToast.Error(JS, minutesError);
-            return;
-        }
-
-        if (clock?.Connected != true)
-        {
-            editError = L["clockify.needConnect"];
-            await UiToast.Error(JS, editError);
             return;
         }
 

@@ -172,6 +172,48 @@ const noteValut: NoteValutApi = {
   isSideCollapsed() {
     return localStorage.getItem("nv-side") === "collapsed";
   },
+  defaultNavOrder() {
+    return ["dashboard", "calendar", "notes", "templates", "tasks", "events", "diagrams", "widgets", "settings", "logs", "trash"];
+  },
+  normalizeNavOrder(ids: unknown) {
+    const known = this.defaultNavOrder();
+    const next: string[] = [];
+    if (Array.isArray(ids)) {
+      for (const id of ids) {
+        if (typeof id === "string" && known.includes(id) && !next.includes(id)) next.push(id);
+      }
+    }
+    for (const id of known) {
+      if (!next.includes(id)) next.push(id);
+    }
+    return next;
+  },
+  applyNavOrder(ids: string[]) {
+    const next = this.normalizeNavOrder(ids);
+    next.forEach((id, index) => {
+      document.documentElement.style.setProperty(`--nv-nav-${id}`, String(index));
+    });
+    return next;
+  },
+  navOrder() {
+    try {
+      return this.applyNavOrder(JSON.parse(localStorage.getItem("nv-nav-order") || "null"));
+    } catch {
+      return this.applyNavOrder(this.defaultNavOrder());
+    }
+  },
+  setNavOrder(ids: string[]) {
+    const next = this.applyNavOrder(ids);
+    localStorage.setItem("nv-nav-order", JSON.stringify(next));
+    this.notifyPrefs();
+    return next;
+  },
+  resetNavOrder() {
+    localStorage.removeItem("nv-nav-order");
+    const next = this.applyNavOrder(this.defaultNavOrder());
+    this.notifyPrefs();
+    return next;
+  },
   calendarView() {
     return localStorage.getItem("nv-cal-view") === "week" ? "week" : "month";
   },

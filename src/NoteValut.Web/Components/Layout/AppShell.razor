@@ -43,51 +43,29 @@
             <p class="nv-error nv-side-error" role="alert">@sideError</p>
         }
 
-        <nav class="nv-nav">
-            <NavLink href="/dashboard" class="nv-link" ActiveClass="active" Match="NavLinkMatch.All" @onclick="CloseNav" data-tip="@L["nav.dashboard"]">
-                <Icon Name="house" Class="nv-ico" />
-                <span class="nv-label">@L["nav.dashboard"]</span>
-            </NavLink>
-            <NavLink href="/calendar" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.calendar"]">
-                <Icon Name="calendar-days" Class="nv-ico" />
-                <span class="nv-label">@L["nav.calendar"]</span>
-            </NavLink>
-            <NavLink href="/notes" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.notes"]">
-                <Icon Name="file-text" Class="nv-ico" />
-                <span class="nv-label">@L["nav.notes"]</span>
-            </NavLink>
-            <NavLink href="/templates" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.templates"]">
-                <Icon Name="layout-template" Class="nv-ico" />
-                <span class="nv-label">@L["nav.templates"]</span>
-            </NavLink>
-            <NavLink href="/tasks" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.tasks"]">
-                <Icon Name="square-check" Class="nv-ico" />
-                <span class="nv-label">@L["nav.tasks"]</span>
-            </NavLink>
-            <NavLink href="/events" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.events"]">
-                <Icon Name="calendar" Class="nv-ico" />
-                <span class="nv-label">@L["nav.events"]</span>
-            </NavLink>
-            <NavLink href="/diagrams" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.diagrams"]">
-                <Icon Name="workflow" Class="nv-ico" />
-                <span class="nv-label">@L["nav.diagrams"]</span>
-            </NavLink>
-            <NavLink href="/widgets" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.widgets"]">
-                <Icon Name="code" Class="nv-ico" />
-                <span class="nv-label">@L["nav.widgets"]</span>
-            </NavLink>
-            <NavLink href="/settings" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.settings"]">
-                <Icon Name="settings" Class="nv-ico" />
-                <span class="nv-label">@L["nav.settings"]</span>
-            </NavLink>
-            <NavLink href="/logs" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.logs"]">
-                <Icon Name="scroll-text" Class="nv-ico" />
-                <span class="nv-label">@L["nav.logs"]</span>
-            </NavLink>
-            <NavLink href="/trash" class="nv-link" ActiveClass="active" @onclick="CloseNav" data-tip="@L["nav.trash"]">
-                <Icon Name="trash-2" Class="nv-ico" />
-                <span class="nv-label">@L["nav.trash"]</span>
-            </NavLink>
+        <nav class="nv-nav" aria-label="@L["nav.menu"]">
+            @foreach (var item in OrderedNav)
+            {
+                <div class="nv-nav-row" data-nav-id="@item.Id">
+                    <button type="button"
+                            class="nv-nav-grip"
+                            aria-label="@L.T("nav.move", L[item.LabelKey])"
+                            data-tip="@L.T("nav.move", L[item.LabelKey])"
+                            @onkeydown="e => OnNavKey(e, item.Id)">
+                        <Icon Name="grip-vertical" />
+                    </button>
+                    <NavLink href="@item.Href"
+                             class="nv-link"
+                             ActiveClass="active"
+                             Match="@(item.Exact ? NavLinkMatch.All : NavLinkMatch.Prefix)"
+                             @onclick="CloseNav"
+                             @onkeydown="e => OnNavKey(e, item.Id)"
+                             data-tip="@L[item.LabelKey]">
+                        <Icon Name="@item.Icon" Class="nv-ico" />
+                        <span class="nv-label">@L[item.LabelKey]</span>
+                    </NavLink>
+                </div>
+            }
         </nav>
 
         <div class="nv-side-group">
@@ -324,6 +302,22 @@
     private HashSet<Guid> knownParents = [];
     private bool foldersPrimed;
     private List<TagDto> tags = [];
+    private List<string> navOrder = DefaultNav.Select(item => item.Id).ToList();
+    private IEnumerable<NavEntry> OrderedNav => navOrder.Select(id => DefaultNav.First(item => item.Id == id));
+    private static readonly NavEntry[] DefaultNav =
+    [
+        new("dashboard", "/dashboard", "house", "nav.dashboard", true),
+        new("calendar", "/calendar", "calendar-days", "nav.calendar"),
+        new("notes", "/notes", "file-text", "nav.notes"),
+        new("templates", "/templates", "layout-template", "nav.templates"),
+        new("tasks", "/tasks", "square-check", "nav.tasks"),
+        new("events", "/events", "calendar", "nav.events"),
+        new("diagrams", "/diagrams", "workflow", "nav.diagrams"),
+        new("widgets", "/widgets", "code", "nav.widgets"),
+        new("settings", "/settings", "settings", "nav.settings"),
+        new("logs", "/logs", "scroll-text", "nav.logs"),
+        new("trash", "/trash", "trash-2", "nav.trash")
+    ];
     private DotNetObjectReference<AppShell>? self;
     private FolderDialog? folderDialog;
     private TagDialog? tagDialog;
@@ -344,15 +338,18 @@
         {
             dark = await JS.InvokeAsync<bool>("noteValut.isDark");
             collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
+            await LoadNavOrder();
             self = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("noteValut.bindPrefs", self);
             await BindFolderDrag();
+            await BindNavDrag();
             sideReady = true;
             StateHasChanged();
             return;
         }
 
         await BindFolderDrag();
+        await BindNavDrag();
         if (sideReady && !sideMotion)
         {
             sideMotion = true;
@@ -377,6 +374,102 @@
         catch (JSDisconnectedException)
         {
         }
+    }
+
+    private async Task BindNavDrag()
+    {
+        if (self is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutNav.bind", self);
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private async Task LoadNavOrder()
+    {
+        try
+        {
+            var stored = await JS.InvokeAsync<string[]>("noteValut.navOrder");
+            navOrder = NormalizeNavOrder(stored);
+        }
+        catch (JSException)
+        {
+            navOrder = NormalizeNavOrder(null);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private static List<string> NormalizeNavOrder(IEnumerable<string>? stored)
+    {
+        var known = DefaultNav.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        var next = new List<string>();
+        if (stored is not null)
+        {
+            foreach (var id in stored)
+            {
+                if (known.Contains(id) && !next.Contains(id))
+                {
+                    next.Add(id);
+                }
+            }
+        }
+
+        foreach (var item in DefaultNav)
+        {
+            if (!next.Contains(item.Id))
+            {
+                next.Add(item.Id);
+            }
+        }
+
+        return next;
+    }
+
+    private async Task OnNavKey(KeyboardEventArgs e, string id)
+    {
+        if (!e.AltKey || e.Key is not ("ArrowUp" or "ArrowDown"))
+        {
+            return;
+        }
+
+        var delta = e.Key == "ArrowUp" ? -1 : 1;
+        await MoveNav(id, delta);
+    }
+
+    private async Task MoveNav(string id, int delta)
+    {
+        var index = navOrder.IndexOf(id);
+        var next = index + delta;
+        if (index < 0 || next < 0 || next >= navOrder.Count)
+        {
+            return;
+        }
+
+        (navOrder[index], navOrder[next]) = (navOrder[next], navOrder[index]);
+        await JS.InvokeVoidAsync("noteValut.setNavOrder", navOrder);
+    }
+
+    [JSInvokable]
+    public async Task OnNavReordered(string[] ids)
+    {
+        await InvokeAsync(async () =>
+        {
+            navOrder = NormalizeNavOrder(ids);
+            await JS.InvokeVoidAsync("noteValut.setNavOrder", navOrder);
+            StateHasChanged();
+        });
     }
 
     private async ValueTask OnLocationChanging(LocationChangingContext context)
@@ -619,6 +712,7 @@
     {
         dark = await JS.InvokeAsync<bool>("noteValut.isDark");
         collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
+        await LoadNavOrder();
         await InvokeAsync(StateHasChanged);
     }
 
@@ -710,6 +804,8 @@
         Nav.NavigateTo($"/{path}?moved={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}", replace: true);
     }
 
+    private sealed record NavEntry(string Id, string Href, string Icon, string LabelKey, bool Exact = false);
+
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
@@ -723,6 +819,7 @@
         try
         {
             await JS.InvokeVoidAsync("noteValutFolders.unbind");
+            await JS.InvokeVoidAsync("noteValutNav.unbind");
         }
         catch (JSDisconnectedException)
         {

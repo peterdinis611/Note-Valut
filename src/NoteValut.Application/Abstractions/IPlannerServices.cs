@@ -217,11 +217,6 @@ public interface IJiraService
 public interface IClockifyService
 {
     Task<ClockifyStatusDto> GetStatusAsync(string userId, CancellationToken ct = default);
-    Task<ClockifyStatusDto> ConnectAsync(string userId, ConnectClockifyRequest request, CancellationToken ct = default);
-    Task<ClockifyStatusDto> SaveTargetAsync(string userId, SaveClockifyTargetRequest request, CancellationToken ct = default);
-    Task DisconnectAsync(string userId, CancellationToken ct = default);
-    Task<IReadOnlyList<ClockifyChoiceDto>> ListWorkspacesAsync(string userId, CancellationToken ct = default);
-    Task<IReadOnlyList<ClockifyChoiceDto>> ListProjectsAsync(string userId, CancellationToken ct = default);
     Task<IReadOnlyList<ClockifyLogDto>> ListLogsAsync(string userId, Guid taskId, CancellationToken ct = default);
     Task<ClockifyStatusDto> StartAsync(string userId, Guid taskId, CancellationToken ct = default);
     Task<ClockifyStatusDto> StopAsync(string userId, CancellationToken ct = default);

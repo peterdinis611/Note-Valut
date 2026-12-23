@@ -88,6 +88,11 @@ interface NoteValutFolders {
   unbind(): void;
 }
 
+interface NoteValutNav {
+  bind(ref: DotNetRef): void;
+  unbind(): void;
+}
+
 interface NoteValutWidgets {
   mountAll(vault: Record<string, unknown>): void;
   compile(source: string): Promise<{ ok: boolean; message: string }>;
@@ -146,6 +151,12 @@ interface NoteValutApi {
   hideBoot(): void;
   isDark(): boolean;
   isSideCollapsed(): boolean;
+  defaultNavOrder(): string[];
+  normalizeNavOrder(ids: unknown): string[];
+  applyNavOrder(ids: string[]): string[];
+  navOrder(): string[];
+  setNavOrder(ids: string[]): string[];
+  resetNavOrder(): string[];
   calendarView(): "week" | "month";
   setCalendarView(view: string): void;
   notifyPrefs(): void;
@@ -245,6 +256,7 @@ interface Window {
   noteValutIcons?: NoteValutIcons;
   noteValutTasks?: NoteValutTasks;
   noteValutFolders?: NoteValutFolders;
+  noteValutNav?: NoteValutNav;
   noteValutWidgets?: NoteValutWidgets;
   noteValutCode?: NoteValutCode;
   __nvCaptureRef?: DotNetRef;

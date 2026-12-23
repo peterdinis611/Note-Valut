@@ -303,6 +303,14 @@
                     </section>
 
                     <section>
+                        <h2>@L["settings.navOrder"]</h2>
+                        <p>@L["settings.navOrderHelp"]</p>
+                        <div class="nv-settings-choices">
+                            <button type="button" class="nv-chip" @onclick="ResetNavOrder">@L["settings.navOrderReset"]</button>
+                        </div>
+                    </section>
+
+                    <section>
                         <h2>@L["settings.calendar"]</h2>
                         <p>@L["settings.calendarHelp"]</p>
                         <div class="nv-settings-choices" role="group" aria-label="@L["settings.calendar"]">
@@ -649,6 +657,12 @@
     {
         collapsed = next;
         await JS.InvokeVoidAsync("noteValut.setSideCollapsed", next);
+    }
+
+    private async Task ResetNavOrder()
+    {
+        await JS.InvokeVoidAsync("noteValut.resetNavOrder");
+        await UiToast.Success(JS, L["toast.navOrderReset"]);
     }
 
     private async Task SetCalendar(string next)

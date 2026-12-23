@@ -13,18 +13,6 @@ public static class ClockifyApi
         api.MapGet("/", async (ICurrentUser user, IClockifyService clockify) =>
             Results.Ok(await clockify.GetStatusAsync(user.UserId)));
 
-        api.MapPut("/", async (ICurrentUser user, IClockifyService clockify, ConnectClockifyRequest request) =>
-            Results.Ok(await clockify.ConnectAsync(user.UserId, request)));
-
-        api.MapPut("/target", async (ICurrentUser user, IClockifyService clockify, SaveClockifyTargetRequest request) =>
-            Results.Ok(await clockify.SaveTargetAsync(user.UserId, request)));
-
-        api.MapGet("/workspaces", async (ICurrentUser user, IClockifyService clockify) =>
-            Results.Ok(await clockify.ListWorkspacesAsync(user.UserId)));
-
-        api.MapGet("/projects", async (ICurrentUser user, IClockifyService clockify) =>
-            Results.Ok(await clockify.ListProjectsAsync(user.UserId)));
-
         api.MapGet("/tasks/{id:guid}/logs", async (Guid id, ICurrentUser user, IClockifyService clockify) =>
             Results.Ok(await clockify.ListLogsAsync(user.UserId, id)));
 
@@ -42,12 +30,6 @@ public static class ClockifyApi
             }
 
             return Results.Ok(await clockify.LogAsync(user.UserId, id, request.Minutes));
-        });
-
-        api.MapDelete("/", async (ICurrentUser user, IClockifyService clockify) =>
-        {
-            await clockify.DisconnectAsync(user.UserId);
-            return Results.NoContent();
         });
 
         return app;

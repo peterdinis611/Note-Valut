@@ -70,6 +70,24 @@
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
   }
   document.documentElement.classList.toggle("nv-side-pre", localStorage.getItem("nv-side") === "collapsed");
+  var navDefaults = ["dashboard", "calendar", "notes", "templates", "tasks", "events", "diagrams", "widgets", "settings", "logs", "trash"];
+  var navOrder = [];
+  try {
+    var storedNav = JSON.parse(localStorage.getItem("nv-nav-order") || "null");
+    if (Array.isArray(storedNav)) {
+      storedNav.forEach(function (id) {
+        if (navDefaults.indexOf(id) !== -1 && navOrder.indexOf(id) === -1) navOrder.push(id);
+      });
+    }
+  } catch (error) {
+    navOrder = [];
+  }
+  navDefaults.forEach(function (id) {
+    if (navOrder.indexOf(id) === -1) navOrder.push(id);
+  });
+  navOrder.forEach(function (id, index) {
+    document.documentElement.style.setProperty("--nv-nav-" + id, String(index));
+  });
   document.documentElement.classList.add("nv-booting");
   var lang = localStorage.getItem("nv-lang");
   if ((lang === "sk" || lang === "en") && lang !== document.documentElement.lang) {
