@@ -9,6 +9,9 @@ public sealed class TemplateStencilBlock
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..10];
     public string Kind { get; set; } = "text";
     public string Text { get; set; } = "";
+    public string Body { get; set; } = "";
+    public string Tone { get; set; } = "note";
+    public bool Open { get; set; } = true;
     public List<string> Items { get; set; } = [];
     public List<bool> Done { get; set; } = [];
     public List<List<string>> Rows { get; set; } = [];
@@ -18,8 +21,10 @@ public static class TemplateStencil
 {
     public static readonly string[] Kinds =
     [
-        "h1", "h2", "h3", "text", "bullet", "ordered", "todo", "quote", "divider", "code", "table"
+        "h1", "h2", "h3", "text", "bullet", "ordered", "todo", "quote", "callout", "toggle", "divider", "code", "table"
     ];
+
+    public static readonly string[] Tones = ["note", "warn", "ok"];
 
     private static readonly Regex Tag = new(
         @"</?([a-zA-Z0-9]+)([^>]*)>",
@@ -117,9 +122,62 @@ public static class TemplateStencil
                 Rows = [["", ""], ["", ""]]
             },
             "divider" => new TemplateStencilBlock { Kind = kind },
+            "callout" => new TemplateStencilBlock { Kind = kind, Tone = "note" },
+            "toggle" => new TemplateStencilBlock { Kind = kind, Open = true },
             _ => new TemplateStencilBlock { Kind = kind }
         };
     }
+
+    public static TemplateStencilBlock Clone(TemplateStencilBlock block) => new()
+    {
+        Kind = block.Kind,
+        Text = block.Text,
+        Body = block.Body,
+        Tone = NormalizeTone(block.Tone),
+        Open = block.Open,
+        Items = [.. block.Items],
+        Done = [.. block.Done],
+        Rows = block.Rows.Select(row => row.ToList()).ToList()
+    };
+
+    public static void Convert(TemplateStencilBlock block, string kind)
+    {
+        kind = Kinds.Contains(kind) ? kind : block.Kind;
+        if (kind == block.Kind)
+        {
+            return;
+        }
+
+        var text = block.Text;
+        if (string.IsNullOrWhiteSpace(text) && block.Items.Count > 0)
+        {
+            text = string.Join(" ", block.Items.Where(item => !string.IsNullOrWhiteSpace(item)));
+        }
+
+        if (string.IsNullOrWhiteSpace(text) && block.Rows.Count > 0)
+        {
+            text = string.Join(" ", block.Rows.SelectMany(row => row).Where(cell => !string.IsNullOrWhiteSpace(cell)));
+        }
+
+        var body = string.IsNullOrWhiteSpace(block.Body) ? text : block.Body;
+        var items = block.Items.Count > 0 ? block.Items.ToList() : [text];
+        var done = block.Done.Count == items.Count ? block.Done.ToList() : items.Select(_ => false).ToList();
+        var rows = block.Rows.Count > 0
+            ? block.Rows.Select(row => row.ToList()).ToList()
+            : new List<List<string>> { new() { text, "" }, new() { "", "" } };
+
+        block.Kind = kind;
+        block.Text = kind is "bullet" or "ordered" or "todo" or "table" or "divider" ? "" : text;
+        block.Body = kind == "toggle" ? body : "";
+        block.Tone = NormalizeTone(block.Tone);
+        block.Open = kind != "toggle" || block.Open;
+        block.Items = kind is "bullet" or "ordered" or "todo" ? items : [];
+        block.Done = kind == "todo" ? done : [];
+        block.Rows = kind == "table" ? rows : [];
+    }
+
+    public static string NormalizeTone(string? tone) =>
+        Tones.Contains(tone) ? tone! : "note";
 
     private static IEnumerable<TemplateStencilBlock> FromElement(string tag, string attrs, string inner)
     {
@@ -135,6 +193,14 @@ public static class TemplateStencil
                 yield break;
             case "blockquote":
                 yield return TextBlock("quote", Plain(inner));
+                yield break;
+            case "aside" when attrs.Contains("callout", StringComparison.OrdinalIgnoreCase):
+                yield return new TemplateStencilBlock
+                {
+                    Kind = "callout",
+                    Text = Plain(inner),
+                    Tone = NormalizeTone(Attr(attrs, "data-tone"))
+                };
                 yield break;
             case "pre":
                 yield return TextBlock("code", Plain(inner));
@@ -153,6 +219,9 @@ public static class TemplateStencil
                 yield break;
             case "table":
                 yield return TableBlock(inner);
+                yield break;
+            case "div" when attrs.Contains("toggle", StringComparison.OrdinalIgnoreCase):
+                yield return ToggleBlock(attrs, inner);
                 yield break;
             case "div":
             case "section":
@@ -277,6 +346,8 @@ public static class TemplateStencil
         "h2" => $"<h2>{Encode(block.Text)}</h2>",
         "h3" => $"<h3>{Encode(block.Text)}</h3>",
         "quote" => $"<blockquote><p>{Encode(block.Text)}</p></blockquote>",
+        "callout" => $"<aside data-type=\"callout\" data-tone=\"{NormalizeTone(block.Tone)}\"><p>{Encode(block.Text)}</p></aside>",
+        "toggle" => ToggleHtml(block),
         "code" => $"<pre><code>{Encode(block.Text)}</code></pre>",
         "divider" => "<hr>",
         "bullet" => ListHtml("ul", block.Items, null),
@@ -330,6 +401,51 @@ public static class TemplateStencil
 
         html.Append("</tbody></table>");
         return html.ToString();
+    }
+
+    private static TemplateStencilBlock ToggleBlock(string attrs, string inner)
+    {
+        var title = InnerOf(inner, "toggle-title");
+        var body = InnerOf(inner, "toggle-body");
+        var open = !attrs.Contains("data-open=\"false\"", StringComparison.OrdinalIgnoreCase)
+                   && !attrs.Contains("data-open='false'", StringComparison.OrdinalIgnoreCase);
+        return new TemplateStencilBlock
+        {
+            Kind = "toggle",
+            Text = string.IsNullOrWhiteSpace(title) ? Plain(inner) : Plain(title),
+            Body = Plain(body),
+            Open = open
+        };
+    }
+
+    private static string ToggleHtml(TemplateStencilBlock block)
+    {
+        var open = block.Open ? "true" : "false";
+        return $"<div data-type=\"toggle\" data-open=\"{open}\"><p data-type=\"toggle-title\">{Encode(block.Text)}</p><div data-type=\"toggle-body\"><p>{Encode(block.Body)}</p></div></div>";
+    }
+
+    private static string InnerOf(string html, string marker)
+    {
+        var at = html.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (at < 0)
+        {
+            return "";
+        }
+
+        var open = html.LastIndexOf('<', at);
+        if (open < 0 || !TryReadTag(html, open, out var tag, out _, out _, out _, out var after))
+        {
+            return "";
+        }
+
+        var end = FindClose(html, after, tag);
+        return end >= after ? html[after..end] : html[after..];
+    }
+
+    private static string Attr(string attrs, string name)
+    {
+        var match = Regex.Match(attrs, name + "\\s*=\\s*[\"']([^\"']*)[\"']", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return match.Success ? match.Groups[1].Value : "";
     }
 
     private static TemplateStencilBlock TextBlock(string kind, string text) => new() { Kind = kind, Text = text };

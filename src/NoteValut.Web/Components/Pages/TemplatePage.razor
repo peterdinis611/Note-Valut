@@ -58,6 +58,7 @@ else if (template is not null)
             </a>
             <span class="nv-bench-stamp @(dirty || saving ? "is-saving" : null)">@savedLabel</span>
             <div class="nv-bench-actions">
+                <button class="nv-ghost" type="button" aria-pressed="@(preview ? "true" : "false")" @onclick="() => preview = !preview">@(preview ? L["templates.editBench"] : L["templates.preview"])</button>
                 <button class="nv-ghost" type="button" @onclick="Use">@L["templates.use"]</button>
                 <button class="nv-ghost nv-editor-delete" type="button" @onclick="AskDelete">@L["common.delete"]</button>
             </div>
@@ -73,8 +74,13 @@ else if (template is not null)
                 <p class="nv-bench-kicker">@L["templates.bench"]</p>
                 <h2>@L["templates.blocks"]</h2>
                 <p class="nv-bench-lead">@L["templates.dragHint"]</p>
+                <p class="nv-bench-count">@L.T("templates.blockCount", blocks.Count)</p>
+                <label class="nv-bench-filter">
+                    <span class="nv-sr">@L["templates.filterBlocks"]</span>
+                    <input class="nv-input" maxlength="40" placeholder="@L["templates.filterBlocks"]" @bind="blockFilter" @bind:event="oninput" />
+                </label>
                 <div class="nv-bench-palette">
-                    @foreach (var kind in TemplateStencil.Kinds)
+                    @foreach (var kind in VisibleKinds)
                     {
                         <button type="button"
                                 class="nv-bench-chip"
@@ -83,6 +89,10 @@ else if (template is not null)
                             <Icon Name="@KindIcon(kind)" />
                             <span>@KindLabel(kind)</span>
                         </button>
+                    }
+                    @if (!VisibleKinds.Any())
+                    {
+                        <p class="nv-bench-lead">@L["templates.noBlocks"]</p>
                     }
                 </div>
             </aside>
@@ -105,6 +115,14 @@ else if (template is not null)
                     </label>
                 </div>
 
+                @if (preview)
+                {
+                    <article class="nv-prose nv-bench-preview" aria-label="@L["templates.preview"]">
+                        @((MarkupString)TemplateStencil.Serialize(blocks))
+                    </article>
+                }
+                else
+                {
                 <div class="nv-bench-canvas" data-stencil-canvas>
                     @if (blocks.Count == 0)
                     {
@@ -117,15 +135,50 @@ else if (template is not null)
                                 <Icon Name="grip-vertical" />
                             </button>
                             <div class="nv-bench-body">
-                                <span class="nv-bench-kind">@KindLabel(block.Kind)</span>
-                                @if (block.Kind is "h1" or "h2" or "h3" or "text" or "quote" or "code")
+                                <div class="nv-bench-blockhead">
+                                    <span class="nv-bench-kind">@KindLabel(block.Kind)</span>
+                                    <select class="nv-select nv-bench-kindpick" aria-label="@L["templates.changeKind"]" value="@block.Kind" @onchange="e => ChangeKind(block, e)">
+                                        @foreach (var kind in TemplateStencil.Kinds)
+                                        {
+                                            <option value="@kind">@KindLabel(kind)</option>
+                                        }
+                                    </select>
+                                </div>
+                                @if (block.Kind is "h1" or "h2" or "h3" or "text" or "quote" or "code" or "callout")
                                 {
                                     <textarea class="nv-bench-input"
-                                              rows="@(block.Kind is "text" or "quote" or "code" ? 2 : 1)"
+                                              rows="@(block.Kind is "text" or "quote" or "code" or "callout" ? 2 : 1)"
                                               placeholder="@KindPlaceholder(block.Kind)"
                                               @bind="block.Text"
                                               @bind:event="oninput"
                                               @bind:after="MarkDirty"></textarea>
+                                    @if (block.Kind == "callout")
+                                    {
+                                        <div class="nv-bench-tones" role="group" aria-label="@L["templates.tone"]">
+                                            @foreach (var tone in TemplateStencil.Tones)
+                                            {
+                                                <button type="button" class="@(block.Tone == tone ? "on" : null)" @onclick="() => SetTone(block, tone)">@L[$"templates.tone.{tone}"]</button>
+                                            }
+                                        </div>
+                                    }
+                                }
+                                else if (block.Kind == "toggle")
+                                {
+                                    <input class="nv-bench-input nv-bench-toggle-title"
+                                           placeholder="@L["templates.place.toggle"]"
+                                           @bind="block.Text"
+                                           @bind:event="oninput"
+                                           @bind:after="MarkDirty" />
+                                    <textarea class="nv-bench-input"
+                                              rows="2"
+                                              placeholder="@L["templates.place.toggleBody"]"
+                                              @bind="block.Body"
+                                              @bind:event="oninput"
+                                              @bind:after="MarkDirty"></textarea>
+                                    <label class="nv-bench-open">
+                                        <input type="checkbox" checked="@block.Open" @onchange="e => SetOpen(block, e)" />
+                                        <span>@L["templates.toggleOpen"]</span>
+                                    </label>
                                 }
                                 else if (block.Kind is "bullet" or "ordered" or "todo")
                                 {
@@ -171,6 +224,8 @@ else if (template is not null)
                                     <div class="nv-bench-table-tools">
                                         <button type="button" class="nv-ghost" @onclick="() => AddRow(block)">@L["editor.addRow"]</button>
                                         <button type="button" class="nv-ghost" @onclick="() => AddCol(block)">@L["editor.addCol"]</button>
+                                        <button type="button" class="nv-ghost" disabled="@(block.Rows.Count <= 1)" @onclick="() => RemoveRow(block)">@L["templates.removeRow"]</button>
+                                        <button type="button" class="nv-ghost" disabled="@((block.Rows.FirstOrDefault()?.Count ?? 0) <= 1)" @onclick="() => RemoveCol(block)">@L["templates.removeCol"]</button>
                                     </div>
                                 }
                                 else
@@ -179,14 +234,17 @@ else if (template is not null)
                                 }
                             </div>
                             <div class="nv-bench-tools">
+                                <button type="button" class="nv-iconbtn" @onclick="() => DuplicateBlock(block.Id)" aria-label="@L["templates.duplicate"]"><Icon Name="copy-plus" /></button>
                                 <button type="button" class="nv-iconbtn" @onclick="() => MoveBlock(block.Id, -1)" aria-label="@L["templates.moveUp"]"><Icon Name="chevron-up" /></button>
                                 <button type="button" class="nv-iconbtn" @onclick="() => MoveBlock(block.Id, 1)" aria-label="@L["templates.moveDown"]"><Icon Name="chevron-down" /></button>
                                 <button type="button" class="nv-iconbtn" @onclick="() => RemoveBlock(block.Id)" aria-label="@L["common.delete"]"><Icon Name="trash-2" /></button>
                             </div>
                         </article>
+                        <button type="button" class="nv-bench-insert" @onclick="() => InsertAfter(block.Id)">@L["templates.insert"]</button>
                     }
                     <p class="nv-editor-hint">@L["templates.hint"]</p>
                 </div>
+                }
             </section>
         </div>
     </div>
@@ -205,6 +263,8 @@ else if (template is not null)
     private string category = "custom";
     private string content = "<p></p>";
     private string savedLabel = "";
+    private string blockFilter = "";
+    private bool preview;
     private string? saveError;
     private bool saving;
     private bool dirty;
@@ -368,6 +428,11 @@ else if (template is not null)
         }
     }
 
+    private IEnumerable<string> VisibleKinds =>
+        TemplateStencil.Kinds.Where(kind =>
+            string.IsNullOrWhiteSpace(blockFilter)
+            || KindLabel(kind).Contains(blockFilter.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
     private void AddBlock(string kind, string? beforeId = null)
     {
         var block = TemplateStencil.Create(kind);
@@ -381,6 +446,43 @@ else if (template is not null)
             blocks.Insert(index, block);
         }
 
+        MarkDirty();
+    }
+
+    private void InsertAfter(string id)
+    {
+        var index = blocks.FindIndex(item => item.Id == id);
+        blocks.Insert(index < 0 ? blocks.Count : index + 1, TemplateStencil.Create("text"));
+        MarkDirty();
+    }
+
+    private void DuplicateBlock(string id)
+    {
+        var index = blocks.FindIndex(item => item.Id == id);
+        if (index < 0)
+        {
+            return;
+        }
+
+        blocks.Insert(index + 1, TemplateStencil.Clone(blocks[index]));
+        MarkDirty();
+    }
+
+    private void ChangeKind(TemplateStencilBlock block, ChangeEventArgs e)
+    {
+        TemplateStencil.Convert(block, e.Value?.ToString() ?? block.Kind);
+        MarkDirty();
+    }
+
+    private void SetTone(TemplateStencilBlock block, string tone)
+    {
+        block.Tone = TemplateStencil.NormalizeTone(tone);
+        MarkDirty();
+    }
+
+    private void SetOpen(TemplateStencilBlock block, ChangeEventArgs e)
+    {
+        block.Open = e.Value is true or "true" or "on";
         MarkDirty();
     }
 
@@ -529,9 +631,40 @@ else if (template is not null)
         MarkDirty();
     }
 
+    private void RemoveRow(TemplateStencilBlock block)
+    {
+        if (block.Rows.Count <= 1)
+        {
+            return;
+        }
+
+        block.Rows.RemoveAt(block.Rows.Count - 1);
+        MarkDirty();
+    }
+
+    private void RemoveCol(TemplateStencilBlock block)
+    {
+        if ((block.Rows.FirstOrDefault()?.Count ?? 0) <= 1)
+        {
+            return;
+        }
+
+        foreach (var row in block.Rows)
+        {
+            row.RemoveAt(row.Count - 1);
+        }
+
+        MarkDirty();
+    }
+
     private string KindLabel(string kind) => L[$"templates.kind.{kind}"];
 
-    private string KindPlaceholder(string kind) => L[$"templates.place.{kind}"];
+    private string KindPlaceholder(string kind) => kind switch
+    {
+        "callout" => L["templates.place.callout"],
+        "toggle" => L["templates.place.toggle"],
+        _ => L[$"templates.place.{kind}"]
+    };
 
     private static string KindIcon(string kind) => kind switch
     {
@@ -542,6 +675,8 @@ else if (template is not null)
         "ordered" => "list-ordered",
         "todo" => "list-todo",
         "quote" => "quote",
+        "callout" => "megaphone",
+        "toggle" => "chevrons-down-up",
         "divider" => "minus",
         "code" => "square-code",
         "table" => "table",

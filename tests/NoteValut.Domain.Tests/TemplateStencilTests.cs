@@ -41,4 +41,38 @@ public class TemplateStencilTests
         Assert.Equal("table", parsed[3].Kind);
         Assert.Equal("2", parsed[3].Rows[1][1]);
     }
+
+    [Fact]
+    public void Serialize_roundtrip_keeps_callout_and_toggle()
+    {
+        var callout = TemplateStencil.Create("callout");
+        callout.Text = "Prineste čísla";
+        callout.Tone = "warn";
+        var toggle = TemplateStencil.Create("toggle");
+        toggle.Text = "Skryté";
+        toggle.Body = "Až po stretnutí";
+        toggle.Open = false;
+
+        var parsed = TemplateStencil.Parse(TemplateStencil.Serialize([callout, toggle]));
+        Assert.Equal("callout", parsed[0].Kind);
+        Assert.Equal("Prineste čísla", parsed[0].Text);
+        Assert.Equal("warn", parsed[0].Tone);
+        Assert.Equal("toggle", parsed[1].Kind);
+        Assert.Equal("Skryté", parsed[1].Text);
+        Assert.Equal("Až po stretnutí", parsed[1].Body);
+        Assert.False(parsed[1].Open);
+    }
+
+    [Fact]
+    public void Convert_keeps_text_when_the_block_changes_kind()
+    {
+        var block = TemplateStencil.Create("text");
+        block.Text = "Cieľ";
+        TemplateStencil.Convert(block, "callout");
+        Assert.Equal("callout", block.Kind);
+        Assert.Equal("Cieľ", block.Text);
+        TemplateStencil.Convert(block, "todo");
+        Assert.Equal("todo", block.Kind);
+        Assert.Equal("Cieľ", block.Items[0]);
+    }
 }

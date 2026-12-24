@@ -10052,6 +10052,25 @@ html.dark .nv-bench {
   color: var(--mute);
   font-size: 13px;
 }
+.nv-bench-count {
+  margin: -6px 0 10px;
+  color: var(--faint);
+  font-size: 12px;
+}
+.nv-bench-filter {
+  display: block;
+  margin: 0 0 10px;
+}
+.nv-bench-filter .nv-input {
+  width: 100%;
+}
+.nv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
 .nv-bench-palette {
   display: grid;
   gap: 6px;
@@ -10144,13 +10163,83 @@ html.dark .nv-bench-sheet {
   width: 15px;
   height: 15px;
 }
+.nv-bench-blockhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
 .nv-bench-kind {
   display: block;
-  margin-bottom: 4px;
   color: var(--faint);
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+.nv-bench-kindpick {
+  width: auto;
+  max-width: 180px;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.nv-bench-block.is-callout .nv-bench-input {
+  padding: 8px 10px;
+  border-left: 3px solid #c4a574;
+  background: color-mix(in srgb, #c4a574 12%, transparent);
+}
+.nv-bench-tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nv-bench-tones button {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+.nv-bench-tones button.on {
+  border-color: #9a4d12;
+  color: var(--text);
+  background: #9a4d12;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #9a4d12 10%, var(--bg));
+  }
+}
+.nv-bench-toggle-title {
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+.nv-bench-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--mute);
+  font-size: 13px;
+}
+.nv-bench-insert {
+  justify-self: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  font-size: 12px;
+  cursor: pointer;
+}
+.nv-bench-insert:hover, .nv-bench-insert:focus-visible {
+  color: var(--text);
+}
+.nv-bench-preview {
+  margin-top: 18px;
+  padding-top: 8px;
 }
 .nv-bench-input {
   width: 100%;
