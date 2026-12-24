@@ -17,7 +17,11 @@ function loadScript(src: string) {
     script.async = false;
     script.dataset.nvSrc = src;
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error(src));
+    script.onerror = () => {
+      loadedScripts.delete(src);
+      script.remove();
+      reject(new Error(src));
+    };
     document.body.appendChild(script);
   });
   loadedScripts.set(src, pending);
@@ -54,7 +58,7 @@ const noteValut: NoteValutApi = {
   async ensureEditor() {
     if (window.noteValutEditor && window.noteValutFiles && window.noteValutMath) return;
     await loadScript("/build/math.js?v=2");
-    await loadScript("/build/editor.js?v=24");
+    await loadScript("/build/editor.js?v=27");
     await loadScript("/build/files.js?v=12");
   },
   async ensureFuse() {

@@ -14389,6 +14389,15 @@ html.dark .nv-trips, html.dark .nv-trip {
   background: var(--bg);
   border: 1px solid var(--line);
 }
+.nv-base-board article small {
+  display: block;
+  margin-top: 4px;
+  color: var(--mute);
+}
+.nv-base-board article .nv-select {
+  width: 100%;
+  margin-top: 8px;
+}
 .nv-base-hero {
   display: grid;
   grid-template-columns: 1fr;

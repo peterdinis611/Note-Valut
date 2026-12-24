@@ -157,7 +157,10 @@ const ToggleTitle = TiptapNode.create({
   content: "inline*",
   defining: true,
   parseHTML() {
-    return [{ tag: 'p[data-type="toggle-title"]' }, { tag: "summary" }];
+    return [
+      { tag: 'p[data-type="toggle-title"]', priority: 100 },
+      { tag: "summary", priority: 100 }
+    ];
   },
   renderHTML({ HTMLAttributes }) {
     return ["p", mergeAttributes(HTMLAttributes, { "data-type": "toggle-title" }), 0];
@@ -185,7 +188,11 @@ const Toggle = TiptapNode.create({
     return {
       open: {
         default: true,
-        parseHTML: (element) => element.getAttribute("data-open") !== "false" && element.hasAttribute("open") !== false ? element.getAttribute("data-open") !== "false" : true,
+        parseHTML: (element) => {
+          if (element.hasAttribute("data-open")) return element.getAttribute("data-open") !== "false";
+          if (element.tagName === "DETAILS") return element.hasAttribute("open");
+          return true;
+        },
         renderHTML: (attributes) => ({ "data-open": attributes.open === false ? "false" : "true" })
       }
     };
@@ -1258,20 +1265,19 @@ function bindSurface(root: Element, host: Element) {
     }
     const title = (event.target as Element | null)?.closest?.('[data-type="toggle-title"], summary');
     const toggle = title?.closest('[data-type="toggle"]');
-    if (toggle instanceof HTMLElement && state.editor) {
-      const view = state.editor.view;
-      const pos = view.posAtDOM(title as Node, 0);
-      const $pos = view.state.doc.resolve(pos);
-      for (let depth = $pos.depth; depth > 0; depth--) {
-        const node = $pos.node(depth);
-        if (node.type.name !== "toggle") continue;
-        const nodePos = $pos.before(depth);
-        state.editor.commands.command(({ tr }) => {
-          tr.setNodeMarkup(nodePos, undefined, { ...node.attrs, open: node.attrs.open === false });
-          return true;
-        });
-        break;
-      }
+    if (title instanceof HTMLElement && toggle instanceof HTMLElement && state.editor) {
+      const box = title.getBoundingClientRect();
+      if ((event as MouseEvent).clientX - box.left > 28) return;
+      event.preventDefault();
+      state.editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== "toggle") return true;
+        if (state.editor?.view.nodeDOM(pos) !== toggle) return true;
+        state.editor.view.dispatch(state.editor.state.tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
+          open: node.attrs.open === false
+        }));
+        return false;
+      });
       return;
     }
     const image = (event.target as Element | null)?.closest?.("img");

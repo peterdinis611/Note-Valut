@@ -77,12 +77,13 @@ public class NoteHtmlSanitizerTests
         var clean = NoteHtmlSanitizer.Clean($"""
             <p><a data-type="wiki" data-note-id="{id}" href="/notes/{id}">Lisabon</a></p>
             <aside data-type="callout" data-tone="warn"><p>Watch</p></aside>
-            <div data-type="toggle" data-open="true"><p data-type="toggle-title">More</p><div data-type="toggle-body"><p>Hidden</p></div></div>
+            <div data-type="toggle" data-open="false"><p data-type="toggle-title">More</p><div data-type="toggle-body"><p>Hidden</p></div></div>
             """);
         Assert.Contains($"/notes/{id}", clean);
         Assert.Contains("data-type=\"wiki\"", clean);
         Assert.Contains("data-tone=\"warn\"", clean);
         Assert.Contains("data-type=\"toggle\"", clean);
+        Assert.Contains("data-open=\"false\"", clean);
         Assert.Contains("Hidden", clean);
         Assert.DoesNotContain("javascript:", clean, StringComparison.OrdinalIgnoreCase);
     }

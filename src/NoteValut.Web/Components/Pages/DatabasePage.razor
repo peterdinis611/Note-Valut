@@ -70,8 +70,8 @@
                             @foreach (var property in item.Properties)
                             {
                                 <th>
-                                    <span>@property.Name</span>
-                                    <button type="button" @onclick="() => RemoveProperty(property.Id)" aria-label="@L.T("db.removeProp", property.Name)">×</button>
+                                    <span>@PropertyLabel(property.Name)</span>
+                                    <button type="button" @onclick="() => RemoveProperty(property.Id)" aria-label="@L.T("db.removeProp", PropertyLabel(property.Name))">×</button>
                                 </th>
                             }
                             <th></th>
@@ -108,6 +108,16 @@
                             <article>
                                 <strong>@row.Title</strong>
                                 <small>@DateValue(row)</small>
+                                @if (StatusProp is not null)
+                                {
+                                    <select class="nv-select" value="@StatusValue(row)" @onchange="e => SetValue(row, StatusProp.Name, e.Value?.ToString())">
+                                        <option value="">@L["db.none"]</option>
+                                        @foreach (var option in StatusProp.Options)
+                                        {
+                                            <option value="@option">@StatusLabel(option)</option>
+                                        }
+                                    </select>
+                                }
                             </article>
                         }
                     </section>
@@ -120,7 +130,7 @@
                 @foreach (var row in item.Rows)
                 {
                     <article @key="row.Id">
-                        <p class="nv-kicker">@StatusValue(row)</p>
+                        <p class="nv-kicker">@StatusLabel(StatusValue(row))</p>
                         <strong>@row.Title</strong>
                         <small>@DateValue(row)</small>
                     </article>
@@ -352,5 +362,12 @@
         "Done" => L["db.done"],
         "" => L["db.none"],
         _ => value
+    };
+
+    private string PropertyLabel(string name) => name switch
+    {
+        "Status" => L["db.status"],
+        "Date" => L["db.date"],
+        _ => name
     };
 }
