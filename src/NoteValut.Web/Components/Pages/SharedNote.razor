@@ -37,12 +37,15 @@
     else
     {
         <article class="nv-share-sheet">
-            @if (!string.IsNullOrWhiteSpace(page.Cover))
-            {
-                <div class="nv-page-cover" data-cover="@(page.Cover)" aria-hidden="true"></div>
-            }
+            <NoteCover Cover="@(page.Cover)" ShareToken="@Token" />
             <p class="nv-kicker">@L["share.kicker"]</p>
-            <h1>@Heading</h1>
+            <h1>
+                @if (!string.IsNullOrWhiteSpace(page.Icon))
+                {
+                    <NoteMark Value="@(page.Icon)" />
+                }
+                @Title
+            </h1>
             <p class="nv-share-meta">@L.T("share.updated", page.UpdatedAt.ToLocalTime().ToString("d. MMM yyyy", L.Culture))</p>
             <div class="nv-prose nv-share-body">@((MarkupString)page.Html)</div>
             @if (page.Files.Count > 0)
@@ -70,8 +73,6 @@
     private bool loading = true;
 
     private string Title => string.IsNullOrWhiteSpace(page?.Title) ? L["common.untitled"] : page!.Title;
-
-    private string Heading => string.IsNullOrWhiteSpace(page?.Icon) ? Title : page!.Icon + " " + Title;
 
     protected override async Task OnParametersSetAsync()
     {

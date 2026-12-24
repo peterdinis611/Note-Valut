@@ -1,0 +1,24 @@
+@if (!string.IsNullOrWhiteSpace(Cover))
+{
+    @if (NoteAppearance.CoverFileId(Cover) is Guid fileId)
+    {
+        <div class="nv-page-cover is-photo" style="@PhotoStyle(fileId)" aria-hidden="true"></div>
+    }
+    else
+    {
+        <div class="nv-page-cover" data-cover="@Cover" aria-hidden="true"></div>
+    }
+}
+
+@code {
+    [Parameter] public string? Cover { get; set; }
+    [Parameter] public string? ShareToken { get; set; }
+
+    private string PhotoStyle(Guid fileId)
+    {
+        var url = string.IsNullOrWhiteSpace(ShareToken)
+            ? $"/api/files/{fileId}"
+            : $"/read/{ShareToken}/files/{fileId}";
+        return $"--nv-cover-image:url('{url}')";
+    }
+}

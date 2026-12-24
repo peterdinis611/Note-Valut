@@ -10,7 +10,7 @@
         <div class="nv-palette-card" @onclick:stopPropagation="true">
             <div class="nv-palette-head">
                 <strong>@L["capture.title"]</strong>
-                <span class="nv-kicker">@L["common.esc"]</span>
+                <DialogClose OnClick="Close" />
             </div>
             <div class="nv-modes">
                 @foreach (var mode in modes)

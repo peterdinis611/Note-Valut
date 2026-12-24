@@ -305,12 +305,18 @@
                                     <input class="nv-input" value="@fontQuery" placeholder="@L["settings.fontPlaceholder"]" maxlength="80" @oninput="SearchFonts" />
                                 </label>
                                 <div class="nv-font-hits" role="listbox" aria-label="@L["settings.fontSearch"]">
+                                    @if (CanLoadTypedFont)
+                                    {
+                                        <button type="button" class="nv-font-hit" role="option" style="@HitStyle(TypedFont)" @onclick="() => ApplyFont(TypedFont)">
+                                            <strong>@TypedFont</strong>
+                                            <small>@L["settings.fontTyped"]</small>
+                                        </button>
+                                    }
                                     @foreach (var hit in fontHits)
                                     {
-                                        var typed = !string.IsNullOrWhiteSpace(fontQuery) && string.Equals(hit, fontQuery.Trim(), StringComparison.OrdinalIgnoreCase) && !fontCatalogHit;
                                         <button type="button" class="nv-font-hit @(string.Equals(hit, ActiveFontLabel, StringComparison.OrdinalIgnoreCase) ? "on" : null)" role="option" style="@HitStyle(hit)" @onclick="() => ApplyFont(hit)">
                                             <strong>@hit</strong>
-                                            <small>@(typed ? L["settings.fontTyped"] : L["settings.fontGoogle"])</small>
+                                            <small>@L["settings.fontGoogle"]</small>
                                         </button>
                                     }
                                 </div>
@@ -544,8 +550,7 @@
     private string fontQuery = "";
     private string fontStatus = "";
     private bool fontFailed;
-    private bool fontCatalogHit = true;
-    private List<string> fontHits = [];
+    private string[] fontHits = [];
     private string calendarView = "month";
     private string? banner;
     private string? saved;
@@ -580,7 +585,17 @@
 
     private string DisplayFontStyle => string.IsNullOrEmpty(fontDisplay) ? "font-family:var(--nv-font-display)" : $"font-family:\"{fontDisplay}\", var(--nv-font-display)";
 
-    private static string HitStyle(string family) => $"font-family:\"{family}\", var(--nv-font-ui)";
+    private string TypedFont => fontQuery.Trim();
+
+    private bool CanLoadTypedFont =>
+        TypedFont.Length is >= 2 and <= 80
+        && TypedFont.All(ch => char.IsLetterOrDigit(ch) || ch is ' ' or '.' or '\'' or '-')
+        && !fontHits.Any(hit => string.Equals(hit, TypedFont, StringComparison.OrdinalIgnoreCase));
+
+    private static string HitStyle(string family) =>
+        family.All(ch => char.IsLetterOrDigit(ch) || ch is ' ' or '.' or '\'' or '-')
+            ? $"font-family:\"{family}\", var(--nv-font-ui)"
+            : "";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -624,8 +639,16 @@
         collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
         calendarView = await JS.InvokeAsync<string>("noteValut.calendarView");
         await ReadCustomTheme();
-        await ReadFonts();
-        await RefreshFontHits();
+        try
+        {
+            await ReadFonts();
+            await RefreshFontHits();
+        }
+        catch (JSException)
+        {
+            fontFailed = true;
+            fontStatus = L["settings.fontMissing"];
+        }
         StateHasChanged();
     }
 
@@ -745,13 +768,10 @@
 
     private async Task RefreshFontHits()
     {
-        fontHits = await JS.InvokeAsync<List<string>>("noteValut.searchVaultFonts", fontQuery) ?? [];
-        fontCatalogHit = fontHits.Any(hit =>
-            !string.Equals(hit, fontQuery.Trim(), StringComparison.OrdinalIgnoreCase)
-            || string.IsNullOrWhiteSpace(fontQuery)
-            || hit.Contains(fontQuery.Trim(), StringComparison.OrdinalIgnoreCase) && fontHits.Count > 1);
-        if (fontHits.Count == 0) return;
-        await JS.InvokeVoidAsync("noteValut.previewVaultFonts", fontHits);
+        fontHits = await JS.InvokeAsync<string[]>("noteValut.searchVaultFonts", fontQuery) ?? [];
+        var preview = CanLoadTypedFont ? fontHits.Append(TypedFont).ToArray() : fontHits;
+        if (preview.Length == 0) return;
+        await JS.InvokeVoidAsync("noteValut.previewVaultFonts", new object[] { preview });
     }
 
     private async Task ApplyFont(string family)

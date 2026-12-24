@@ -302,8 +302,21 @@ public sealed class NoteService(NoteValutDbContext db, INoteFileService files, R
             return null;
         }
 
-        note.Icon = DatabaseRules.NormalizeIcon(request.Icon);
-        note.Cover = DatabaseRules.NormalizeCover(request.Cover);
+        var icon = DatabaseRules.NormalizeIcon(request.Icon);
+        var cover = DatabaseRules.NormalizeCover(request.Cover);
+        if (NoteAppearance.CoverFileId(cover) is Guid coverFile)
+        {
+            var image = await db.NoteFiles.AnyAsync(
+                file => file.UserId == userId && file.NoteId == note.Id && file.Id == coverFile && file.Kind == "image",
+                ct);
+            if (!image)
+            {
+                throw new ValidationException("Choose an image from this page for the cover.");
+            }
+        }
+
+        note.Icon = icon;
+        note.Cover = cover;
         note.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         return Map(note);

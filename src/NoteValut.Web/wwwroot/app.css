@@ -3,7 +3,7 @@
 @layer theme, base, components, utilities;
 @layer theme {
   :root, :host {
-    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --font-sans: var(--nv-font-ui);
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
       "Courier New", monospace;
     --spacing: 0.25rem;
@@ -365,8 +365,8 @@
   .pl-\[26px\] {
     padding-left: 26px;
   }
-  .font-\[\'Fraunces\'\,Georgia\,serif\] {
-    font-family: 'Fraunces',Georgia,serif;
+  .\[font-family\:var\(--nv-font-display\)\] {
+    font-family: var(--nv-font-display);
   }
   .font-\[\'IBM_Plex_Mono\'\,ui-monospace\,monospace\] {
     font-family: 'IBM Plex Mono',ui-monospace,monospace;
@@ -502,7 +502,7 @@ html.dark .nv-land, html.dark .nv-auth, html.dark .nv-onboard, html.dark .nv-fol
   overflow-x: clip;
   background: radial-gradient(1200px 480px at 80% -10%, var(--glow), transparent 55%), var(--bg);
   color: var(--text);
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
   font-size: 16px;
   line-height: 1.55;
 }
@@ -526,7 +526,7 @@ html.dark .nv-land, html.dark .nv-auth, html.dark .nv-onboard, html.dark .nv-fol
   margin-top: 16px;
 }
 .nv-land h1, .nv-land h2, .nv-land h3 {
-  font-family: "Fraunces", "Iowan Old Style", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.04;
@@ -560,7 +560,7 @@ html.dark .nv-land, html.dark .nv-auth, html.dark .nv-onboard, html.dark .nv-fol
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -573,7 +573,7 @@ html.dark .nv-land, html.dark .nv-auth, html.dark .nv-onboard, html.dark .nv-fol
   border-radius: 9px 3px 9px 3px;
   background: var(--ink);
   color: var(--paper);
-  font-family: "Figtree", sans-serif;
+  font-family: var(--nv-font-ui);
   font-size: 11px;
   font-weight: 700;
 }
@@ -781,7 +781,7 @@ html.dark .nv-theme-moon {
   position: absolute;
   top: 8px;
   right: 8px;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 140px;
   line-height: 0.8;
   color: var(--mark);
@@ -952,7 +952,7 @@ html.dark .nv-theme-moon {
 }
 .nv-paper-side strong {
   display: block;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
 }
 .nv-paper-side p {
@@ -1032,7 +1032,7 @@ html.dark .nv-theme-moon {
   margin: 4px 8px 10px;
   color: var(--text);
   font-size: 14px;
-  font-family: "Figtree", sans-serif;
+  font-family: var(--nv-font-ui);
 }
 .nv-land-rail span, .nv-land-rail em {
   min-height: 28px;
@@ -1279,7 +1279,7 @@ html.dark .nv-theme-moon {
   transform: rotate(1.4deg);
 }
 .nv-cal-card > p {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
 }
 .nv-cal-grid {
@@ -1523,7 +1523,7 @@ html.dark .nv-theme-moon {
   color: var(--text);
   border-left: 1px solid var(--line);
   box-shadow: -24px 0 48px var(--shadow-deep);
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
 }
 html.dark .nv-land-sheet {
   --bg: #161310;
@@ -1547,7 +1547,7 @@ html.dark .nv-land-sheet {
   min-height: 48px;
   padding: 0 4px;
   border-bottom: 1px solid var(--line);
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -1626,7 +1626,7 @@ html.dark .nv-land-sheet {
   overflow-x: clip;
   color: var(--text);
   background: radial-gradient(900px 420px at 12% -8%, var(--glow), transparent 52%), radial-gradient(700px 380px at 100% 110%, rgba(196, 74, 58, 0.12), transparent 48%), repeating-linear-gradient(90deg, transparent 0 78px, var(--rule) 78px 79px), var(--bg);
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
 }
 .nv-onboard-stage {
   display: grid;
@@ -1700,7 +1700,7 @@ html.dark .nv-land-sheet {
   animation: nv-stamp 700ms cubic-bezier(.2,.8,.2,1) both;
 }
 .nv-onboard-seal span {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
@@ -1724,7 +1724,7 @@ html.dark .nv-land-sheet {
   top: 22px;
   right: 24px;
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 42px;
   letter-spacing: -0.06em;
   color: var(--ink);
@@ -1740,7 +1740,7 @@ html.dark .nv-land-sheet {
   margin: 8px 0 0;
   padding-right: 7.5rem;
   max-width: 16ch;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: clamp(36px, 5vw, 58px);
   font-weight: 700;
   letter-spacing: -0.05em;
@@ -1773,10 +1773,10 @@ html.dark .nv-land-sheet {
   min-height: 48px;
   padding: 8px 0;
   font-size: 22px;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
 }
 .nv-onboard select.nv-input {
-  font-family: "Figtree", sans-serif;
+  font-family: var(--nv-font-ui);
   font-size: 16px;
 }
 .nv-onboard-mail {
@@ -1944,6 +1944,8 @@ html.dark .nv-land-sheet {
   }
 }
 :root {
+  --nv-font-ui: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  --nv-font-display: "Fraunces", Georgia, serif;
   --bg: #ffffff;
   --bg-side: #f7f6f3;
   --bg-elev: #ffffff;
@@ -2009,7 +2011,7 @@ html, body {
   min-height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans);
+  font-family: var(--nv-font-ui);
   font-size: 16px;
   line-height: 1.5;
 }
@@ -3149,7 +3151,7 @@ a.nv-theme-pick {
 }
 .nv-widgets-empty-copy h2 {
   margin: 2px 0 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: clamp(24px, 4vw, 30px);
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -3259,7 +3261,7 @@ a.nv-theme-pick {
   min-width: 0;
 }
 .nv-widget-card-copy strong {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 20px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -4535,7 +4537,7 @@ html.dark .nv-btn {
 .nv-blank h2 {
   margin: 8px 0 0;
   max-width: 22ch;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: clamp(28px, 4vw, 40px);
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -4889,7 +4891,7 @@ html.dark .nv-blank.is-missing .nv-blank-mark {
 }
 .nv-tasks-head .nv-title {
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: clamp(28px, 3.4vw, 36px);
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -4962,7 +4964,7 @@ html.dark .nv-blank.is-missing .nv-blank-mark {
 }
 .nv-kanban-head h2 {
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -5264,13 +5266,13 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
   border-radius: 12px;
   background: #1a73e8;
   color: #fff;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 18px;
   letter-spacing: -0.04em;
 }
 .nv-gcal h2 {
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -6996,7 +6998,7 @@ html.dark .nv-prose ul[data-type="taskList"] li[data-checked="true"] input[type=
   padding: 88px 24px 24px;
   color: var(--text);
   background: radial-gradient(900px 360px at 80% -10%, var(--glow), transparent 55%), var(--bg);
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
 }
 .nv-auth-bar {
   position: absolute;
@@ -7085,7 +7087,7 @@ html.dark .nv-prose ul[data-type="taskList"] li[data-checked="true"] input[type=
 }
 .nv-auth-card h1 {
   margin: 8px 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -7201,6 +7203,35 @@ html.dark .nv-palette {
   gap: 8px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--line);
+}
+.nv-palette-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nv-dialog-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+.nv-dialog-close:hover, .nv-dialog-close:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.nv-dialog-close:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.nv-dialog-close svg {
+  width: 16px;
+  height: 16px;
 }
 .nv-modes {
   justify-content: flex-start;
@@ -8924,6 +8955,146 @@ html.dark .nv-toast-info .nv-toast-life {
 .nv-custom-theme .nv-ghost {
   justify-self: start;
 }
+.nv-font-bench {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  margin-top: 16px;
+}
+.nv-font-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.nv-font-slot {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: linear-gradient(180deg, transparent 0 78%, var(--accent) 78%), var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(180deg, transparent 0 78%, color-mix(in srgb, var(--accent) 18%, transparent) 78%), var(--bg);
+  }
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.nv-font-slot.on {
+  border-color: var(--text);
+}
+.nv-font-slot small {
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nv-font-slot strong {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.nv-font-slot span {
+  color: var(--mute);
+  font-size: 13px;
+}
+.nv-font-specimen {
+  display: grid;
+  gap: 8px;
+  padding: 16px 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: repeating-linear-gradient( to bottom, transparent 0 27px, var(--line) 27px 28px ), var(--bg-side);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: repeating-linear-gradient( to bottom, transparent 0 27px, color-mix(in srgb, var(--line) 80%, transparent) 27px 28px ), var(--bg-side);
+  }
+}
+.nv-font-specimen p {
+  margin: 0;
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nv-font-specimen strong {
+  display: block;
+  font-family: var(--nv-font-display);
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+.nv-font-specimen em {
+  display: block;
+  max-width: 36ch;
+  color: var(--text);
+  font-family: var(--nv-font-ui);
+  font-size: 16px;
+  font-style: normal;
+  line-height: 1.55;
+}
+.nv-font-search {
+  display: grid;
+  gap: 8px;
+}
+.nv-font-search label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.nv-font-hits {
+  display: grid;
+  gap: 6px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 2px;
+}
+.nv-font-hit {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.nv-font-hit:hover, .nv-font-hit.on {
+  border-color: var(--text);
+}
+.nv-font-hit strong {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.nv-font-hit small {
+  color: var(--mute);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11px;
+}
+.nv-font-status {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+.nv-font-status.bad {
+  color: #b42318;
+}
+html.dark .nv-font-status.bad {
+  color: #f0a8a0;
+}
+.nv-font-bench .nv-ghost {
+  justify-self: start;
+  margin-top: 0;
+}
 .nv-settings-choices, .nv-settings-confirm, .nv-settings-links {
   display: flex;
   flex-wrap: wrap;
@@ -9043,7 +9214,7 @@ html.dark .nv-toast-info .nv-toast-life {
   .nv-vault-counts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .nv-theme-picks, .nv-custom-colors {
+  .nv-theme-picks, .nv-custom-colors, .nv-font-slots {
     grid-template-columns: 1fr;
   }
   .nv-settings-facts {
@@ -9069,7 +9240,7 @@ html.dark .nv-toast-info .nv-toast-life {
 }
 .nv-connected-copy h2 {
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -9255,7 +9426,7 @@ html.dark .nv-toast-info .nv-toast-life {
   background: #ff6600;
 }
 .nv-hn-mark {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 18px;
   font-weight: 700;
   line-height: 1;
@@ -9271,7 +9442,7 @@ html.dark .nv-toast-info .nv-toast-life {
 }
 .nv-hn-head h3 {
   margin: 2px 0 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 32px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -9305,7 +9476,7 @@ html.dark .nv-toast-info .nv-toast-life {
 .nv-hn-rank {
   padding-top: 2px;
   color: #ff6600;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -9782,7 +9953,7 @@ html.dark .nv-templates {
   font-size: 12px;
 }
 .nv-stencil-sheet strong {
-  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 26px;
   font-weight: 500;
   line-height: 1.15;
@@ -9876,7 +10047,7 @@ html.dark .nv-bench {
 }
 .nv-bench-tray h2 {
   margin: 0 0 6px;
-  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -9995,16 +10166,16 @@ html.dark .nv-bench-sheet {
   resize: vertical;
 }
 .nv-bench .nv-doc-title {
-  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-weight: 500;
 }
 .nv-bench-block.is-h1 .nv-bench-input {
-  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 500;
 }
 .nv-bench-block.is-h2 .nv-bench-input {
-  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
 }
 .nv-bench-block.is-h3 .nv-bench-input {
@@ -10659,7 +10830,7 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
 }
 .nv-board-empty h2 {
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -10731,7 +10902,7 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
 }
 .nv-dash-row strong {
   display: block;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 20px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -10804,7 +10975,7 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
 }
 .nv-widget-library-head h2 {
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -10893,7 +11064,7 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
 }
 .nv-dash-offer strong {
   display: block;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -11197,7 +11368,7 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
   border-radius: 18px;
   background: #ff6600;
   color: #fff;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 30px;
   font-weight: 700;
   box-shadow: 0 12px 28px color-mix(in srgb, #ff6600 26%, transparent);
@@ -11236,7 +11407,7 @@ html.dark body:has(.nv-land) .nv-jump:hover, html.dark body:has(.nv-auth) .nv-ju
 }
 .nv-hn-place h3 {
   margin: 4px 0 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -11711,7 +11882,7 @@ html.dark .nv-hn-place.nv-place-dev .nv-hn-place-mark {
 }
 .nv-weather-temp {
   display: block;
-  font-family: Fraunces, serif;
+  font-family: var(--nv-font-display);
   font-size: clamp(52px, 11cqi, 78px);
   font-weight: 500;
   line-height: 0.82;
@@ -11783,7 +11954,7 @@ html.dark .nv-hn-place.nv-place-dev .nv-hn-place-mark {
   text-transform: uppercase;
 }
 .nv-weather-days strong {
-  font-family: Fraunces, serif;
+  font-family: var(--nv-font-display);
   font-size: 20px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -11844,7 +12015,7 @@ html.dark .nv-hn-place.nv-place-dev .nv-hn-place-mark {
 }
 .nv-wire-focus-copy h3 {
   margin: 2px 0 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -11875,7 +12046,7 @@ html.dark .nv-hn-place.nv-place-dev .nv-hn-place-mark {
 .nv-lorem-copy p {
   margin: 0;
   color: var(--text);
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 16px;
   line-height: 1.55;
 }
@@ -11990,7 +12161,7 @@ html.dark .nv-hn-place.nv-place-dev .nv-hn-place-mark {
   font-size: 11px;
 }
 .nv-bbc-lead strong {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -12156,7 +12327,7 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
   min-width: 0;
 }
 .nv-wire-pick-copy strong {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.04em;
@@ -12411,7 +12582,7 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
   height: 44px;
   border-radius: 12px;
   color: #fff;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 18px;
   letter-spacing: -0.04em;
 }
@@ -12423,7 +12594,7 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
 }
 .nv-jira h2, .nv-ai h2 {
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -12498,7 +12669,7 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
 }
 .nv-ai.is-page.is-live:not(.is-open) .nv-ai-copy h2 {
   font-size: 15px;
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
   letter-spacing: -0.01em;
 }
 .nv-ai.is-page .nv-ai-fields {
@@ -12594,7 +12765,7 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
   @supports (color: color-mix(in lab, red, red)) {
     background: radial-gradient(720px 280px at 12% 0%, var(--glow), transparent 58%), radial-gradient(640px 320px at 100% 100%, color-mix(in srgb, var(--margin) 28%, transparent), transparent 60%), var(--bg);
   }
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
 }
 .nv-folio-public .nv-auth-tools {
   display: flex;
@@ -12634,7 +12805,7 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
   border: 3px solid var(--folio-stamp);
   border-radius: 50%;
   color: var(--folio-stamp);
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: clamp(64px, 9vw, 92px);
   font-weight: 700;
   letter-spacing: -0.08em;
@@ -12685,7 +12856,7 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
 .nv-folio-card h1 {
   margin: 10px 0 0;
   max-width: 14ch;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: clamp(34px, 5vw, 52px);
   font-weight: 700;
   letter-spacing: -0.045em;
@@ -13085,7 +13256,7 @@ html.dark .nv-remind-kicker {
   color: #e0b15a;
 }
 .nv-remind-head strong {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -13266,7 +13437,7 @@ html.dark .nv-remind-unread {
   color: #9a4d12;
 }
 .nv-remind-empty strong {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 18px;
   font-weight: 500;
 }
@@ -13345,7 +13516,7 @@ html.dark .nv-remind-unread {
 }
 .nv-trash-copy strong {
   overflow: hidden;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 20px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -13427,13 +13598,13 @@ html.dark .nv-remind-unread {
   border-radius: 12px;
   background: #0f6e6b;
   color: #f4efe4;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 18px;
   letter-spacing: -0.04em;
 }
 .nv-clockify h2 {
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -13620,7 +13791,7 @@ html.dark .nv-trips, html.dark .nv-trip {
   gap: 16px;
 }
 .nv-trips .nv-title, .nv-trip-hero h1 {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-weight: 500;
   letter-spacing: -0.04em;
 }
@@ -13744,7 +13915,7 @@ html.dark .nv-trips, html.dark .nv-trip {
   border-right: 1px dashed var(--trip-line);
 }
 .nv-trip-stub em {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-style: normal;
   line-height: 1;
@@ -13763,7 +13934,7 @@ html.dark .nv-trips, html.dark .nv-trip {
   min-width: 0;
 }
 .nv-trip-copy strong {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 26px;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -13845,7 +14016,7 @@ html.dark .nv-trips, html.dark .nv-trip {
 }
 .nv-trip-itinerary > header h2, .nv-trip-pack header h2 {
   margin: 4px 0 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 500;
 }
@@ -13861,7 +14032,7 @@ html.dark .nv-trips, html.dark .nv-trip {
   gap: 12px;
 }
 .nv-trip-day > header strong {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 20px;
   font-weight: 500;
   text-transform: capitalize;
@@ -14028,6 +14199,14 @@ html.dark .nv-trips, html.dark .nv-trip {
   border-radius: 10px 10px 2px 2px;
   background: linear-gradient(135deg, rgba(255,255,255,0.18), transparent 42%), repeating-linear-gradient(90deg, transparent 0 18px, rgba(255,255,255,0.06) 18px 19px);
 }
+.nv-page-cover.is-photo {
+  height: 168px;
+  background-color: #1d2430;
+  background-image: linear-gradient(180deg, transparent 42%, rgba(12, 14, 16, 0.28)), var(--nv-cover-image);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
 .nv-page-cover[data-cover="sand"] {
   background-color: #c4a574;
 }
@@ -14077,12 +14256,75 @@ html.dark .nv-trips, html.dark .nv-trip {
   gap: 8px;
   margin-bottom: 12px;
 }
+.nv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.nv-page-icon-search {
+  display: block;
+  margin: 0 0 10px;
+}
+.nv-page-icon-search .nv-input {
+  width: 100%;
+}
 .nv-page-icons button, .nv-page-covers button {
   min-width: 36px;
   height: 36px;
   border: 1px solid var(--line);
   background: var(--bg);
+  color: var(--text);
   cursor: pointer;
+}
+.nv-page-icons button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.nv-page-icons button svg, .nv-page-icon svg, .nv-page-emoji.nv-ico, .nv-note-mark svg, .nv-share-sheet h1 svg {
+  width: 18px;
+  height: 18px;
+}
+.nv-page-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.nv-share-sheet h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nv-share-sheet h1 svg {
+  width: 28px;
+  height: 28px;
+}
+.nv-page-cover-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px dashed var(--line);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+}
+.nv-page-cover-upload.on {
+  outline: 2px solid var(--text);
+}
+.nv-page-cover-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.nv-page-cover-upload svg {
+  width: 16px;
+  height: 16px;
 }
 .nv-page-icons button.on, .nv-page-covers button.on {
   outline: 2px solid var(--text);
@@ -14120,7 +14362,7 @@ html.dark .nv-trips, html.dark .nv-trip {
   gap: 8px;
   align-items: center;
   margin: 0 0 8px;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
 }
 .nv-page-toc button {
   display: block;

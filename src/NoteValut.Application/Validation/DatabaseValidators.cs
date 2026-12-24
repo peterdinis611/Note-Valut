@@ -32,7 +32,18 @@ public static class DatabaseRules
             return null;
         }
 
-        if (value.Length > PlannerRules.NoteIconMax || value.Contains('<') || value.Contains('>'))
+        if (value.StartsWith(NoteAppearance.IconPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var name = NoteAppearance.IconName(NoteAppearance.IconPrefix + value[NoteAppearance.IconPrefix.Length..].Trim().ToLowerInvariant());
+            if (name is null)
+            {
+                throw new NoteValut.Application.Common.ValidationException("That page icon is not valid.");
+            }
+
+            return NoteAppearance.IconPrefix + name;
+        }
+
+        if (value.Length > 8 || value.Contains('<') || value.Contains('>'))
         {
             throw new NoteValut.Application.Common.ValidationException("That page icon is not valid.");
         }
@@ -42,12 +53,19 @@ public static class DatabaseRules
 
     public static string? NormalizeCover(string? cover)
     {
-        var value = cover?.Trim().ToLowerInvariant();
+        var value = cover?.Trim();
         if (string.IsNullOrWhiteSpace(value))
         {
             return null;
         }
 
+        var fileId = NoteAppearance.CoverFileId(value);
+        if (fileId is Guid id)
+        {
+            return NoteAppearance.CoverFile(id);
+        }
+
+        value = value.ToLowerInvariant();
         if (!Covers.Contains(value))
         {
             throw new NoteValut.Application.Common.ValidationException("Choose a cover for this page.");

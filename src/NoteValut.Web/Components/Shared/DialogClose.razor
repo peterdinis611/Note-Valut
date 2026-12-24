@@ -1,0 +1,8 @@
+<button type="button" class="nv-dialog-close" disabled="@Disabled" @onclick="OnClick" aria-label="@L["common.close"]">
+    <Icon Name="x" />
+</button>
+
+@code {
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+}

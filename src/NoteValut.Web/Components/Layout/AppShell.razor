@@ -83,7 +83,7 @@
                         <NavLink href="@($"/notes/{note.Id}")" class="@RecentClass(note)" ActiveClass="active" @onclick="CloseNav" title="@RecentTitle(note)">
                             @if (!string.IsNullOrWhiteSpace(note.Icon))
                             {
-                                <span class="nv-page-emoji nv-ico">@note.Icon</span>
+                                <NoteMark Value="@note.Icon" Class="nv-ico" />
                             }
                             else
                             {
@@ -121,7 +121,7 @@
                         <NavLink href="@($"/notes/{note.Id}")" class="@RecentClass(note)" ActiveClass="active" @onclick="CloseNav" title="@RecentTitle(note)">
                             @if (!string.IsNullOrWhiteSpace(note.Icon))
                             {
-                                <span class="nv-page-emoji nv-ico">@note.Icon</span>
+                                <NoteMark Value="@note.Icon" Class="nv-ico" />
                             }
                             else
                             {

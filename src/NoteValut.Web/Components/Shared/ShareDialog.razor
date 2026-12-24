@@ -10,7 +10,7 @@
         <div class="nv-palette-card nv-folder-dialog nv-share-dialog" role="dialog" aria-modal="true" aria-labelledby="nv-share-title" @onclick:stopPropagation="true" @onkeydown="OnKey">
             <div class="nv-palette-head">
                 <strong id="nv-share-title">@L["share.title"]</strong>
-                <span class="nv-kicker">@L["common.esc"]</span>
+                <DialogClose OnClick="Close" />
             </div>
             <div class="nv-folder-body">
                 <section class="nv-share-block">

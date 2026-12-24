@@ -1,0 +1,16 @@
+@if (!string.IsNullOrWhiteSpace(Value))
+{
+    @if (NoteAppearance.IconName(Value) is string name)
+    {
+        <Icon Name="@name" Class="@Class" />
+    }
+    else
+    {
+        <span class="@($"nv-page-emoji {Class}")">@Value</span>
+    }
+}
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

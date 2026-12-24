@@ -357,10 +357,7 @@ const noteValut: NoteValutApi = {
   searchVaultFonts(query) {
     const needle = String(query || "").trim().toLowerCase();
     const catalog = this.vaultFontCatalog as string[];
-    const hits = catalog.filter((name) => !needle || name.toLowerCase().includes(needle)).slice(0, 10);
-    const typed = this.cleanFont(query);
-    if (typed && !hits.some((name) => name.toLowerCase() === typed.toLowerCase())) hits.unshift(typed);
-    return hits;
+    return catalog.filter((name) => !needle || name.toLowerCase().includes(needle)).slice(0, 10);
   },
   googleFontHref(family) {
     return "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(family).replace(/%20/g, "+") + "&display=swap";
@@ -429,7 +426,8 @@ const noteValut: NoteValutApi = {
     return this.readVaultFonts();
   },
   async previewVaultFonts(names) {
-    const unique = [...new Set((names || []).map((name) => this.cleanFont(name)).filter(Boolean))].slice(0, 10);
+    const list = Array.isArray(names) ? names : [];
+    const unique = [...new Set(list.map((name) => this.cleanFont(name)).filter(Boolean))].slice(0, 10);
     await Promise.all(unique.map((name) => this.loadGoogleFont(name)));
     return unique;
   },
@@ -1468,7 +1466,7 @@ const noteValut: NoteValutApi = {
       const body = escapeConfirm(options.body);
       const detail = options.detail ? `<p class="nv-confirm-detail">${escapeConfirm(options.detail)}</p>` : "";
       layer.innerHTML = `<div class="nv-palette-card nv-confirm" role="alertdialog" aria-modal="true" aria-labelledby="nv-js-confirm-title" aria-describedby="nv-js-confirm-body">
-        <div class="nv-palette-head"><strong id="nv-js-confirm-title">${title}</strong><span class="nv-kicker">${escapeConfirm(window.nvT("js.esc"))}</span></div>
+        <div class="nv-palette-head"><strong id="nv-js-confirm-title">${title}</strong><button type="button" class="nv-dialog-close" data-confirm-close aria-label="${escapeConfirm(window.nvT("js.close"))}">${window.noteValutIcons?.svg("x") || ""}</button></div>
         <div class="nv-confirm-body">
           <p id="nv-js-confirm-body">${body}</p>
           ${detail}
@@ -1490,6 +1488,7 @@ const noteValut: NoteValutApi = {
         if (event.target === layer) finish(false);
       });
       layer.querySelector("[data-confirm-cancel]")?.addEventListener("click", () => finish(false));
+      layer.querySelector("[data-confirm-close]")?.addEventListener("click", () => finish(false));
       layer.querySelector("[data-confirm-ok]")?.addEventListener("click", () => finish(true));
       document.addEventListener("keydown", onKey);
       document.body.append(layer);

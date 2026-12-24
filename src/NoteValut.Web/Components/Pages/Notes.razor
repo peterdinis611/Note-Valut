@@ -74,7 +74,7 @@
                         <span class="nv-note-mark" aria-hidden="true">
                             @if (!string.IsNullOrWhiteSpace(row.Note.Icon))
                             {
-                                <span class="nv-page-emoji">@row.Note.Icon</span>
+                                <NoteMark Value="@row.Note.Icon" />
                             }
                             else
                             {

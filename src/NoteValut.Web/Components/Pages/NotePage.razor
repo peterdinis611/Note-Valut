@@ -233,15 +233,12 @@ else if (note is not null)
         }
 
         <div class="nv-editor-sheet">
-            @if (!string.IsNullOrWhiteSpace(note.Cover))
-            {
-                <div class="nv-page-cover" data-cover="@note.Cover" aria-hidden="true"></div>
-            }
+            <NoteCover Cover="@note.Cover" />
             <div class="nv-page-identity">
                 <button type="button" class="nv-page-icon" @onclick="ToggleLook" aria-label="@L["editor.look"]">
                     @if (!string.IsNullOrWhiteSpace(note.Icon))
                     {
-                        <span>@note.Icon</span>
+                        <NoteMark Value="@note.Icon" />
                     }
                     else
                     {
@@ -254,10 +251,17 @@ else if (note is not null)
             {
                 <div class="nv-page-look" role="dialog" aria-label="@L["editor.look"]">
                     <p>@L["editor.icon"]</p>
+                    <label class="nv-page-icon-search">
+                        <span class="nv-sr">@L["editor.iconSearch"]</span>
+                        <input class="nv-input" value="@lookQuery" placeholder="@L["editor.iconSearch"]" maxlength="40" @oninput="FilterIcons" />
+                    </label>
                     <div class="nv-page-icons">
-                        @foreach (var mark in PageIcons)
+                        @foreach (var mark in VisibleIcons)
                         {
-                            <button type="button" class="@(note.Icon == mark ? "on" : null)" @onclick="() => SaveLook(mark, note.Cover)">@mark</button>
+                            var stored = NoteAppearance.IconPrefix + mark;
+                            <button type="button" class="@(note.Icon == stored ? "on" : null)" title="@mark" aria-label="@mark" @onclick="() => SaveLook(stored, note.Cover)">
+                                <Icon Name="@mark" />
+                            </button>
                         }
                         <button type="button" class="nv-ghost" @onclick="() => SaveLook(null, note.Cover)">@L["editor.iconNone"]</button>
                     </div>
@@ -267,6 +271,11 @@ else if (note is not null)
                         {
                             <button type="button" class="@(note.Cover == cover ? "on" : null)" data-cover="@cover" @onclick="() => SaveLook(note.Icon, cover)" aria-label="@cover"></button>
                         }
+                        <label class="nv-page-cover-upload @(NoteAppearance.CoverFileId(note.Cover) is null ? null : "on")">
+                            <Icon Name="image" />
+                            <span>@L["editor.coverUpload"]</span>
+                            <InputFile accept="image/png,image/jpeg,image/gif,image/webp" OnChange="UploadCover" disabled="@coverBusy" />
+                        </label>
                         <button type="button" class="nv-ghost" @onclick="() => SaveLook(note.Icon, null)">@L["editor.coverNone"]</button>
                     </div>
                 </div>
@@ -288,7 +297,7 @@ else if (note is not null)
                             <a href="@($"/notes/{child.Id}")">
                                 @if (!string.IsNullOrWhiteSpace(child.Icon))
                                 {
-                                    <span class="nv-page-emoji">@child.Icon</span>
+                                    <NoteMark Value="@child.Icon" />
                                 }
                                 else
                                 {
@@ -356,7 +365,16 @@ else if (note is not null)
                         @foreach (var link in backlinks)
                         {
                             <a href="@($"/notes/{link.Id}")">
-                                <span>@(string.IsNullOrWhiteSpace(link.Icon) ? "↗" : link.Icon)</span>
+                                <span>
+                                    @if (string.IsNullOrWhiteSpace(link.Icon))
+                                    {
+                                        <text>↗</text>
+                                    }
+                                    else
+                                    {
+                                        <NoteMark Value="@link.Icon" />
+                                    }
+                                </span>
                                 <strong>@link.Title</strong>
                             </a>
                         }
@@ -474,8 +492,14 @@ else if (note is not null)
     private NoteRevisionDetailDto? historyPick;
     private bool historyOpen;
     private bool lookOpen;
-    private static readonly string[] PageIcons = ["📌", "🗺️", "🧭", "📓", "🔑", "🌿", "☕", "✈️"];
     private static readonly string[] PageCovers = ["sand", "ink", "moss", "clay", "night"];
+    private string lookQuery = "";
+    private bool coverBusy;
+
+    private IEnumerable<string> VisibleIcons =>
+        string.IsNullOrWhiteSpace(lookQuery)
+            ? NoteAppearance.Icons
+            : NoteAppearance.Icons.Where(name => name.Contains(lookQuery.Trim(), StringComparison.OrdinalIgnoreCase));
     private NoteFileDto? viewer;
     private bool viewerDirty;
     private bool exporting;
@@ -848,6 +872,8 @@ else if (note is not null)
 
     private void ToggleLook() => lookOpen = !lookOpen;
 
+    private void FilterIcons(ChangeEventArgs args) => lookQuery = args.Value?.ToString() ?? "";
+
     private async Task SaveLook(string? icon, string? cover)
     {
         if (note is null)
@@ -867,13 +893,46 @@ else if (note is not null)
             }
 
             note = updated;
-            lookOpen = false;
             await Pulse.NotifyAsync();
         }
         catch (Exception ex)
         {
             saveError = UiError.From(ex);
             await UiToast.Error(JS, saveError);
+        }
+    }
+
+    private async Task UploadCover(InputFileChangeEventArgs args)
+    {
+        if (note is null)
+        {
+            return;
+        }
+
+        var upload = args.File;
+        coverBusy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await using var stream = upload.OpenReadStream(12 * 1024 * 1024);
+            var saved = await FilesApi.AddAsync(userId, Id, upload.Name, upload.ContentType, stream, upload.Size);
+            if (saved.Kind != "image")
+            {
+                await FilesApi.DeleteAsync(userId, saved.Id);
+                await UiToast.Error(JS, L["editor.coverImageOnly"]);
+                return;
+            }
+
+            files = (await FilesApi.ListAsync(userId, Id)).ToList();
+            await SaveLook(note.Icon, NoteAppearance.CoverFile(saved.Id));
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+        finally
+        {
+            coverBusy = false;
         }
     }
 
@@ -1116,6 +1175,7 @@ else if (note is not null)
             var userId = await Auth.RequireUserIdAsync();
             await FilesApi.DeleteAsync(userId, file.Id);
             files = (await FilesApi.ListAsync(userId, Id)).ToList();
+            note = await NotesApi.GetAsync(userId, Id) ?? note;
             if (viewer?.Id == file.Id)
             {
                 await CloseViewer();

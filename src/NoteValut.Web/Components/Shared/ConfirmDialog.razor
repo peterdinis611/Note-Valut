@@ -4,7 +4,7 @@
         <div class="nv-palette-card nv-confirm" role="alertdialog" aria-modal="true" aria-labelledby="@titleId" aria-describedby="@bodyId" @onclick:stopPropagation="true" @onkeydown="OnKey">
             <div class="nv-palette-head">
                 <strong id="@titleId">@title</strong>
-                <span class="nv-kicker">@L["common.esc"]</span>
+                <DialogClose Disabled="@busy" OnClick="Cancel" />
             </div>
             <div class="nv-confirm-body">
                 <p id="@bodyId">@body</p>

@@ -5418,6 +5418,41 @@ html.dark .nv-palette {
   border-bottom: 1px solid var(--line);
 }
 
+.nv-palette-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nv-dialog-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+}
+
+.nv-dialog-close:hover,
+.nv-dialog-close:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.nv-dialog-close:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.nv-dialog-close svg {
+  width: 16px;
+  height: 16px;
+}
+
 .nv-modes { justify-content: flex-start; }
 
 .nv-mode {
@@ -12301,6 +12336,17 @@ html.dark .nv-trip {
     repeating-linear-gradient(90deg, transparent 0 18px, rgba(255,255,255,0.06) 18px 19px);
 }
 
+.nv-page-cover.is-photo {
+  height: 168px;
+  background-color: #1d2430;
+  background-image:
+    linear-gradient(180deg, transparent 42%, rgba(12, 14, 16, 0.28)),
+    var(--nv-cover-image);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
 .nv-page-cover[data-cover="sand"] { background-color: #c4a574; }
 .nv-page-cover[data-cover="ink"] { background-color: #2c3a34; }
 .nv-page-cover[data-cover="moss"] { background-color: #3f6b4e; }
@@ -12347,13 +12393,92 @@ html.dark .nv-trip {
   margin-bottom: 12px;
 }
 
+.nv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.nv-page-icon-search {
+  display: block;
+  margin: 0 0 10px;
+}
+
+.nv-page-icon-search .nv-input {
+  width: 100%;
+}
+
 .nv-page-icons button,
 .nv-page-covers button {
   min-width: 36px;
   height: 36px;
   border: 1px solid var(--line);
   background: var(--bg);
+  color: var(--text);
   cursor: pointer;
+}
+
+.nv-page-icons button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.nv-page-icons button svg,
+.nv-page-icon svg,
+.nv-page-emoji.nv-ico,
+.nv-note-mark svg,
+.nv-share-sheet h1 svg {
+  width: 18px;
+  height: 18px;
+}
+
+.nv-page-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.nv-share-sheet h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nv-share-sheet h1 svg {
+  width: 28px;
+  height: 28px;
+}
+
+.nv-page-cover-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px dashed var(--line);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.nv-page-cover-upload.on {
+  outline: 2px solid var(--text);
+}
+
+.nv-page-cover-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nv-page-cover-upload svg {
+  width: 16px;
+  height: 16px;
 }
 
 .nv-page-icons button.on,

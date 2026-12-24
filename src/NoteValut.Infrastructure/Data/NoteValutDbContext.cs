@@ -143,8 +143,8 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.ShareToken).HasMaxLength(64);
             e.HasIndex(x => x.ShareToken).IsUnique();
             e.HasOne(x => x.Parent).WithMany(x => x.Children).HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
-            e.Property(x => x.Icon).HasMaxLength(8);
-            e.Property(x => x.Cover).HasMaxLength(16);
+            e.Property(x => x.Icon).HasMaxLength(40);
+            e.Property(x => x.Cover).HasMaxLength(48);
         });
 
         builder.Entity<NoteLink>(e =>

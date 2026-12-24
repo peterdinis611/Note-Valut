@@ -138,6 +138,13 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
             return false;
         }
 
+        var note = await db.Notes.FirstOrDefaultAsync(item => item.UserId == userId && item.Id == file.NoteId, ct);
+        if (note is not null && NoteValut.Application.Validation.NoteAppearance.CoverFileId(note.Cover) == file.Id)
+        {
+            note.Cover = null;
+            note.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
         db.NoteFiles.Remove(file);
         await db.SaveChangesAsync(ct);
         TryDelete(PathFor(userId, file.Id));

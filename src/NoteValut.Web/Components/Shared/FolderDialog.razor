@@ -8,7 +8,7 @@
         <div class="nv-palette-card nv-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="nv-folder-title" @onclick:stopPropagation="true" @onkeydown="OnKey">
             <div class="nv-palette-head">
                 <strong id="nv-folder-title">@L["folder.title"]</strong>
-                <span class="nv-kicker">@L["common.esc"]</span>
+                <DialogClose Disabled="@busy" OnClick="Close" />
             </div>
             <div class="nv-folder-body">
                 <p class="nv-folder-copy">@(parentId is null ? L["folder.copy"] : L.T("folder.copyInside", parentName ?? L["folder.page"]))</p>

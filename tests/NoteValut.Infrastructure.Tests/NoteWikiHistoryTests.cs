@@ -79,4 +79,33 @@ public class NoteWikiHistoryTests : IAsyncLifetime
         Assert.True(await trash.PurgeAsync("user-wiki-purge", "note", source.Id));
         Assert.Empty(await trash.ListAsync("user-wiki-purge"));
     }
+
+    [Fact]
+    public async Task Page_can_keep_a_lucide_icon_and_an_uploaded_cover()
+    {
+        using var scope = _host.Services.CreateScope();
+        var notes = scope.ServiceProvider.GetRequiredService<INoteService>();
+        var files = scope.ServiceProvider.GetRequiredService<INoteFileService>();
+
+        var page = await notes.CreateAsync("user-look", new CreateNoteRequest("Obal", null, null));
+        var other = await notes.CreateAsync("user-look", new CreateNoteRequest("Ina", null, null));
+        var icon = await notes.SetAppearanceAsync("user-look", page.Id, new SaveNoteAppearanceRequest("icon:compass", "moss"));
+        Assert.Equal("icon:compass", icon?.Icon);
+
+        await using var png = new MemoryStream(Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+        var image = await files.AddAsync("user-look", page.Id, "cover.png", "image/png", png, png.Length);
+        var cover = await notes.SetAppearanceAsync("user-look", page.Id, new SaveNoteAppearanceRequest("icon:compass", $"file:{image.Id}"));
+        Assert.Equal($"file:{image.Id:D}", cover?.Cover);
+
+        await using var otherPng = new MemoryStream(Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+        var foreign = await files.AddAsync("user-look", other.Id, "other.png", "image/png", otherPng, otherPng.Length);
+        await Assert.ThrowsAsync<NoteValut.Application.Common.ValidationException>(() =>
+            notes.SetAppearanceAsync("user-look", page.Id, new SaveNoteAppearanceRequest("icon:compass", $"file:{foreign.Id}")));
+
+        Assert.True(await files.DeleteAsync("user-look", image.Id));
+        var cleared = await notes.GetAsync("user-look", page.Id);
+        Assert.Null(cleared?.Cover);
+    }
 }
