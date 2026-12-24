@@ -18,6 +18,83 @@
     return date.toLocaleDateString(locale(), { month: short ? "short" : "long" });
   }
 
+  const holidayCache = new Map<number, Map<string, string>>();
+
+  function easterSunday(year: number) {
+    const a = year % 19;
+    const b = Math.floor(year / 100);
+    const c = year % 100;
+    const d = Math.floor(b / 4);
+    const e = b % 4;
+    const f = Math.floor((b + 8) / 25);
+    const g = Math.floor((b - f + 1) / 3);
+    const h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4);
+    const k = c % 4;
+    const l = (32 + 2 * e + 2 * i - h - k) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const month = Math.floor((h + l - 7 * m + 114) / 31);
+    const day = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(year, month - 1, day);
+  }
+
+  function holidayName(key: string) {
+    const slovak = window.__nvI18n?.lang === "sk";
+    const names: Record<string, [string, string]> = {
+      republic: ["Deň vzniku Slovenskej republiky", "Day of the Establishment of the Slovak Republic"],
+      epiphany: ["Zjavenie Pána", "Epiphany"],
+      goodFriday: ["Veľký piatok", "Good Friday"],
+      easterMonday: ["Veľkonočný pondelok", "Easter Monday"],
+      labour: ["Sviatok práce", "Labour Day"],
+      victory: ["Deň víťazstva nad fašizmom", "Victory over Fascism Day"],
+      cyril: ["Sviatok svätého Cyrila a Metoda", "St Cyril and Methodius Day"],
+      uprising: ["Výročie SNP", "Slovak National Uprising Anniversary"],
+      constitution: ["Deň Ústavy Slovenskej republiky", "Constitution Day"],
+      sorrow: ["Sedembolestná Panna Mária", "Our Lady of Sorrows"],
+      saints: ["Sviatok všetkých svätých", "All Saints' Day"],
+      freedom: ["Deň boja za slobodu a demokraciu", "Struggle for Freedom and Democracy Day"],
+      christmasEve: ["Štedrý deň", "Christmas Eve"],
+      christmas: ["Prvý sviatok vianočný", "Christmas Day"],
+      stephen: ["Druhý sviatok vianočný", "St Stephen's Day"]
+    };
+    const pair = names[key];
+    return pair ? pair[slovak ? 0 : 1] : key;
+  }
+
+  function holidaysFor(year: number) {
+    const cached = holidayCache.get(year);
+    if (cached) return cached;
+    const easter = easterSunday(year);
+    const goodFriday = new Date(easter);
+    goodFriday.setDate(easter.getDate() - 2);
+    const easterMonday = new Date(easter);
+    easterMonday.setDate(easter.getDate() + 1);
+    const days = new Map<string, string>();
+    const add = (date: Date, key: string) => days.set(dateKey(date), holidayName(key));
+    add(new Date(year, 0, 1), "republic");
+    add(new Date(year, 0, 6), "epiphany");
+    add(goodFriday, "goodFriday");
+    add(easterMonday, "easterMonday");
+    add(new Date(year, 4, 1), "labour");
+    add(new Date(year, 4, 8), "victory");
+    add(new Date(year, 6, 5), "cyril");
+    add(new Date(year, 7, 29), "uprising");
+    add(new Date(year, 8, 1), "constitution");
+    add(new Date(year, 8, 15), "sorrow");
+    add(new Date(year, 10, 1), "saints");
+    add(new Date(year, 10, 17), "freedom");
+    add(new Date(year, 11, 24), "christmasEve");
+    add(new Date(year, 11, 25), "christmas");
+    add(new Date(year, 11, 26), "stephen");
+    holidayCache.set(year, days);
+    return days;
+  }
+
+  function holidayOn(day: Date) {
+    if (!state.holidays) return "";
+    return holidaysFor(day.getFullYear()).get(dateKey(day)) || "";
+  }
+
   type CalView = "week" | "month";
 
   type CalTag = { id?: string; name: string };
@@ -72,6 +149,7 @@
     tags: CalTag[];
     draft: CalDraft | null;
     google: CalEvent | null;
+    holidays: boolean;
     error: string;
     loading: boolean;
   } = {
@@ -82,6 +160,7 @@
     tags: [],
     draft: null,
     google: null,
+    holidays: localStorage.getItem("nv-cal-holidays") !== "0",
     error: "",
     loading: false
   };
@@ -330,14 +409,17 @@
       const day = addDays(range.from, i);
       const outside = day.getMonth() !== state.cursor.getMonth();
       const items = eventsOn(day);
-      html += `<button type="button" class="nv-cal-day${outside ? " is-outside" : ""}${sameDay(day, today) ? " is-today" : ""}" data-cal-day="${dateKey(day)}">
+      const holiday = holidayOn(day);
+      const room = holiday ? 2 : 3;
+      html += `<button type="button" class="nv-cal-day${outside ? " is-outside" : ""}${sameDay(day, today) ? " is-today" : ""}${holiday ? " is-holiday" : ""}" data-cal-day="${dateKey(day)}">
         <span class="nv-cal-num">${day.getDate()}</span>
         <span class="nv-cal-events">`;
-      items.slice(0, 3).forEach((event) => {
+      if (holiday) html += `<span class="nv-cal-holiday" data-cal-holiday="${dateKey(day)}">${escapeHtml(holiday)}</span>`;
+      items.slice(0, room).forEach((event) => {
         const start = new Date(event.start);
         html += `<span class="nv-cal-chip${event.source === "google" ? " is-google" : ""}" data-cal-event="${event.id}"><small>${event.allDay ? window.nvT("js.allDay") : timeKey(start)}</small>${escapeHtml(event.title)}</span>`;
       });
-      if (items.length > 3) html += `<span class="nv-cal-more">${window.nvT("js.more", items.length - 3)}</span>`;
+      if (items.length > room) html += `<span class="nv-cal-more">${window.nvT("js.more", items.length - room)}</span>`;
       html += `</span></button>`;
     }
     html += `</div>`;
@@ -351,7 +433,8 @@
     let head = `<div class="nv-cal-week-head"><span></span>`;
     for (let i = 0; i < 7; i++) {
       const day = addDays(start, i);
-      head += `<button type="button" class="nv-cal-week-day${sameDay(day, today) ? " is-today" : ""}" data-cal-day="${dateKey(day)}"><small>${names[i]}</small><strong>${day.getDate()}</strong></button>`;
+      const holiday = holidayOn(day);
+      head += `<button type="button" class="nv-cal-week-day${sameDay(day, today) ? " is-today" : ""}${holiday ? " is-holiday" : ""}" data-cal-day="${dateKey(day)}"><small>${names[i]}</small><strong>${day.getDate()}</strong>${holiday ? `<em>${escapeHtml(holiday)}</em>` : ""}</button>`;
     }
     head += `</div>`;
     let body = `<div class="nv-cal-week-body"><div class="nv-cal-hours">`;
@@ -510,6 +593,7 @@
           <button type="button" data-cal-prev aria-label="${window.nvT("js.previous")}">${ico("chevron-left")}</button>
           <button type="button" data-cal-today>${window.nvT("js.today")}</button>
           <button type="button" data-cal-next aria-label="${window.nvT("js.next")}">${ico("chevron-right")}</button>
+          <button type="button" class="nv-cal-holiday-toggle${state.holidays ? " on" : ""}" data-cal-holidays aria-pressed="${state.holidays}">${window.nvT("js.holidays")}</button>
           <button type="button" class="nv-cal-new" data-cal-new>${ico("plus")} ${window.nvT("js.newEvent")}</button>
         </div>
       </header>
@@ -538,6 +622,12 @@
       state.view = target.dataset.calView === "week" ? "week" : "month";
       localStorage.setItem("nv-cal-view", state.view);
       return void loadEvents();
+    }
+    if (target.matches("[data-cal-holidays]")) {
+      state.holidays = !state.holidays;
+      localStorage.setItem("nv-cal-holidays", state.holidays ? "1" : "0");
+      render();
+      return;
     }
     if (target.matches("[data-cal-new]")) {
       return openDraft({ date: dateKey(state.cursor) });

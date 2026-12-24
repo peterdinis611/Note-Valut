@@ -1107,6 +1107,7 @@
   "js.previous": "Previous",
   "js.next": "Next",
   "js.newEvent": "New event",
+  "js.holidays": "Holidays",
   "js.editEvent": "Edit event",
   "js.calendar": "Calendar",
   "js.calendarView": "Calendar view",

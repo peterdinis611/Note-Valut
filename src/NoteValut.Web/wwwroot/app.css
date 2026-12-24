@@ -5518,6 +5518,28 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
     background: color-mix(in srgb, var(--bg-side) 55%, var(--bg));
   }
 }
+.nv-cal-day.is-holiday .nv-cal-num {
+  color: #8a3b2a;
+}
+.nv-cal-holiday {
+  display: block;
+  overflow: hidden;
+  padding: 1px 0 1px 6px;
+  border-left: 2px solid #8a3b2a;
+  color: #8a3b2a;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html.dark .nv-cal-day.is-holiday .nv-cal-num, html.dark .nv-cal-holiday {
+  color: #e2a08c;
+  border-color: #e2a08c;
+}
+.nv-cal-holiday-toggle.on {
+  border-color: #8a3b2a;
+  color: #8a3b2a;
+}
 .nv-cal-day.is-today .nv-cal-num {
   display: grid;
   place-items: center;
@@ -5592,6 +5614,19 @@ body.nv-kanban-drag, body.nv-kanban-drag .nv-kanban-card {
 }
 .nv-cal-week-day small {
   color: var(--mute);
+}
+.nv-cal-week-day em {
+  max-width: 100%;
+  overflow: hidden;
+  color: #8a3b2a;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html.dark .nv-cal-week-day em {
+  color: #e2a08c;
 }
 .nv-cal-week-day.is-today strong {
   display: grid;
