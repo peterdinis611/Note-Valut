@@ -4632,7 +4632,9 @@ html.dark .nv-cal-week-day em { color: #e2a08c; }
 }
 
 .nv-editor-page-pop {
-  min-width: 268px;
+  min-width: 292px;
+  max-height: min(72vh, 640px);
+  overflow: auto;
 }
 
 .nv-editor-move {
@@ -4730,7 +4732,7 @@ html.dark .nv-cal-week-day em { color: #e2a08c; }
 }
 
 .nv-editor-pop.nv-editor-page-pop {
-  min-width: min(268px, calc(100vw - 16px));
+  min-width: min(292px, calc(100vw - 16px));
 }
 
 .nv-editor-pop button {
@@ -6028,7 +6030,8 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
   .nv-notes-head { align-items: center; }
   .nv-editor-chrome { border-bottom: 1px solid var(--line); }
   .nv-editor-bar { align-items: stretch; flex-direction: column; gap: 8px; padding: 8px 12px 8px; }
-  .nv-editor-status { justify-content: space-between; width: 100%; }
+  .nv-editor-lead { max-width: 100%; overflow: hidden; }
+  .nv-editor-status { justify-content: space-between; width: 100%; margin-left: 0; }
   .nv-editor-stamp { min-width: 0; }
   .nv-editor-saved { overflow: hidden; text-overflow: ellipsis; }
   .nv-editor-tools { justify-content: flex-start; padding: 0 12px 10px; }

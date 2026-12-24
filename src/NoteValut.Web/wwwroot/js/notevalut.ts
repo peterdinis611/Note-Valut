@@ -61,7 +61,7 @@ const noteValut: NoteValutApi = {
   async ensureEditor() {
     if (window.noteValutEditor && window.noteValutFiles && window.noteValutMath) return;
     await loadScript("/build/math.js?v=2");
-    await loadScript("/build/editor.js?v=28");
+    await loadScript("/build/editor.js?v=29");
     await loadScript("/build/files.js?v=13");
   },
   async mountPageIcons(host: HTMLElement, options: { selected?: string | null; search: string; none: string; empty: string; count: string }, dotnet: DotNetRef) {

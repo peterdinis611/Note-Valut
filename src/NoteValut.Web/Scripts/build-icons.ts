@@ -99,6 +99,7 @@ const names = [
   "calculator",
   "layout-template",
   "copy-plus",
+  "copy",
   "database",
   "layout-grid",
   "images",

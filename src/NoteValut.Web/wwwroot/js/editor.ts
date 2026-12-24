@@ -887,8 +887,15 @@ function placeMenu(toggle: Element, panel: HTMLElement) {
   }
   panel.style.top = `${Math.max(pad, top)}px`;
   if (end) {
-    panel.style.left = "auto";
-    panel.style.right = `${Math.max(pad, window.innerWidth - box.right)}px`;
+    const right = Math.max(pad, window.innerWidth - box.right);
+    const left = window.innerWidth - right - width;
+    if (left < pad) {
+      panel.style.right = "auto";
+      panel.style.left = `${pad}px`;
+    } else {
+      panel.style.left = "auto";
+      panel.style.right = `${right}px`;
+    }
   } else {
     panel.style.right = "auto";
     panel.style.left = `${Math.max(pad, Math.min(box.left, window.innerWidth - width - pad))}px`;

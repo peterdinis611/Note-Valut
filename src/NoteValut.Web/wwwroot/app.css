@@ -6431,7 +6431,9 @@ html.dark .nv-cal-week-day em {
   background: var(--bg-hover);
 }
 .nv-editor-page-pop {
-  min-width: 268px;
+  min-width: 292px;
+  max-height: min(72vh, 640px);
+  overflow: auto;
 }
 .nv-editor-move {
   display: grid;
@@ -6516,7 +6518,7 @@ html.dark .nv-cal-week-day em {
   font-size: 12px;
 }
 .nv-editor-pop.nv-editor-page-pop {
-  min-width: min(268px, calc(100vw - 16px));
+  min-width: min(292px, calc(100vw - 16px));
 }
 .nv-editor-pop button {
   display: flex;
@@ -7861,9 +7863,14 @@ html.dark .nv-toast-info .nv-toast-life {
     gap: 8px;
     padding: 8px 12px 8px;
   }
+  .nv-editor-lead {
+    max-width: 100%;
+    overflow: hidden;
+  }
   .nv-editor-status {
     justify-content: space-between;
     width: 100%;
+    margin-left: 0;
   }
   .nv-editor-stamp {
     min-width: 0;

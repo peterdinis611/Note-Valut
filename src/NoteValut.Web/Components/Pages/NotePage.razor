@@ -6,6 +6,7 @@
 @inject INoteFileService FilesApi
 @inject IAiService Ai
 @inject ITaskService TaskApi
+@inject IFolderService Folders
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -70,6 +71,9 @@ else if (note is not null)
                             </button>
                             <div class="nv-editor-pop nv-editor-page-pop" data-editor-menu-panel hidden>
                                 <button type="button" @onclick="OpenShare"><Icon Name="link" /> @L["share.open"]</button>
+                                <button type="button" @onclick="CopyLink"><Icon Name="copy" /> @L["editor.copyLink"]</button>
+                                <button type="button" @onclick="DuplicatePage"><Icon Name="copy-plus" /> @L["editor.duplicate"]</button>
+                                <button type="button" disabled="@exporting" @onclick="ExportPdf"><Icon Name="download" /> @L["editor.export"]</button>
                                 <button type="button" @onclick="TogglePin"><Icon Name="pin" /> @(note.Pinned ? L["notes.unpin"] : L["notes.pin"])</button>
                                 <button type="button" @onclick="OpenHistory"><Icon Name="history" /> @L["editor.history"]</button>
                                 <button type="button" @onclick="ToggleLook"><Icon Name="smile" /> @L["editor.look"]</button>
@@ -87,6 +91,16 @@ else if (note is not null)
                                         @foreach (var candidate in NestTargets)
                                         {
                                             <option value="@candidate.Id">@candidate.Title</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label class="nv-editor-move">
+                                    <span>@L["editor.folder"]</span>
+                                    <select class="nv-select" value="@(note.FolderId?.ToString() ?? "")" @onchange="MoveFolder">
+                                        <option value="">@L["common.unfiled"]</option>
+                                        @foreach (var folder in folders)
+                                        {
+                                            <option value="@folder.Id">@folder.Name</option>
                                         }
                                     </select>
                                 </label>
@@ -471,6 +485,7 @@ else if (note is not null)
     private CancellationTokenSource? titleSaveCts;
     private DotNetObjectReference<NotePage>? self;
     private List<NoteListItemDto> vaultPages = [];
+    private List<FolderDto> folders = [];
     private List<NoteListItemDto> children = [];
     private List<NoteListItemDto> ancestors = [];
     private List<NoteFileDto> files = [];
@@ -615,6 +630,7 @@ else if (note is not null)
             missing = note is null;
             files = note is null ? [] : (await FilesApi.ListAsync(userId, Id)).ToList();
             vaultPages = note is null ? [] : (await NotesApi.ListAsync(userId, new NoteQuery { Limit = 80 })).ToList();
+            folders = note is null ? [] : (await Folders.ListAsync(userId)).Where(folder => folder.Kind != FolderKind.Tasks).OrderBy(folder => folder.Name).ToList();
             children = note is null ? [] : (await NotesApi.ListAsync(userId, new NoteQuery { ParentId = Id, Limit = 80 })).OrderBy(n => n.Title).ToList();
             ancestors = note is null ? [] : await LoadAncestors(userId, note.ParentId);
             backlinks = note is null ? [] : (await NotesApi.BacklinksAsync(userId, Id)).ToList();
@@ -1005,6 +1021,93 @@ else if (note is not null)
             await JS.InvokeVoidAsync("noteValutEditor.setContent", content);
             await UiToast.Success(JS, L["editor.historyRestored"]);
             await Pulse.NotifyAsync();
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
+    }
+
+    private async Task CopyLink()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.copyText", Nav.Uri);
+            await UiToast.Success(JS, L["toast.linkCopied"]);
+        }
+        catch (Exception ex)
+        {
+            saveError = L["editor.copyFailed"];
+            await UiToast.Error(JS, saveError);
+        }
+    }
+
+    private async Task DuplicatePage()
+    {
+        if (note is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (dirty)
+            {
+                await Save();
+            }
+
+            var userId = await Auth.RequireUserIdAsync();
+            var copyTitle = L.T("editor.copyTitle", string.IsNullOrWhiteSpace(title) ? L["common.untitled"] : title);
+            if (copyTitle.Length > 200)
+            {
+                copyTitle = copyTitle[..200];
+            }
+
+            var created = await NotesApi.CreateAsync(userId, new CreateNoteRequest(copyTitle, note.FolderId, note.ParentId, content));
+            if (!string.IsNullOrWhiteSpace(note.Icon) || !string.IsNullOrWhiteSpace(note.Cover))
+            {
+                var cover = note.Cover is not null && note.Cover.StartsWith("file:", StringComparison.Ordinal) ? null : note.Cover;
+                await NotesApi.SetAppearanceAsync(userId, created.Id, new SaveNoteAppearanceRequest(note.Icon, cover));
+            }
+
+            await UiToast.Success(JS, L["toast.pageDuplicated"], created.Title);
+            Nav.NavigateTo($"/notes/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
+    }
+
+    private async Task MoveFolder(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        Guid? folderId = Guid.TryParse(raw, out var parsed) ? parsed : null;
+        if (note is null || folderId == note.FolderId)
+        {
+            return;
+        }
+
+        try
+        {
+            if (dirty)
+            {
+                await Save();
+            }
+
+            var userId = await Auth.RequireUserIdAsync();
+            var saved = await NotesApi.SaveAsync(userId, Id, new SaveNoteRequest(title, folderId, [], content));
+            if (saved is null)
+            {
+                missing = true;
+                note = null;
+                return;
+            }
+
+            note = saved;
+            await UiToast.Success(JS, L["toast.pageMovedFolder"]);
         }
         catch (Exception ex)
         {
