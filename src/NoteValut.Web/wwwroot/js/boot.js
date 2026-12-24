@@ -69,6 +69,31 @@
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
   }
+  function cleanFont(value) {
+    var name = String(value || "").trim().replace(/\s+/g, " ");
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9 .'-]{0,78}[A-Za-z0-9])?$/.test(name)) return "";
+    return name;
+  }
+  function loadFont(family) {
+    if (!family) return;
+    var id = "nv-font-" + family.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    if (document.getElementById(id)) return;
+    var link = document.createElement("link");
+    link.id = id;
+    link.rel = "stylesheet";
+    link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(family).replace(/%20/g, "+") + "&display=swap";
+    document.head.appendChild(link);
+  }
+  var fontUi = cleanFont(localStorage.getItem("nv-font-ui"));
+  var fontDisplay = cleanFont(localStorage.getItem("nv-font-display"));
+  if (fontUi) {
+    loadFont(fontUi);
+    document.documentElement.style.setProperty("--nv-font-ui", '"' + fontUi + '", "Figtree", "Avenir Next", "Segoe UI", sans-serif');
+  }
+  if (fontDisplay) {
+    loadFont(fontDisplay);
+    document.documentElement.style.setProperty("--nv-font-display", '"' + fontDisplay + '", "Fraunces", Georgia, serif');
+  }
   document.documentElement.classList.toggle("nv-side-pre", localStorage.getItem("nv-side") === "collapsed");
   var navDefaults = ["dashboard", "calendar", "notes", "databases", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
   var navOrder = [];

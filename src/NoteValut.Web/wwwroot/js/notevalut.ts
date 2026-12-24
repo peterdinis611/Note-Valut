@@ -325,6 +325,114 @@ const noteValut: NoteValutApi = {
     const [r, g, b] = this.hexRgb(value);
     return (r * 299 + g * 587 + b * 114) / 1000;
   },
+  vaultFontCatalog: [
+    "Atkinson Hyperlegible", "Bitter", "Cabin", "Cardo", "Cormorant Garamond", "Crimson Pro",
+    "DM Sans", "DM Serif Display", "EB Garamond", "Figtree", "Fraunces", "IBM Plex Sans",
+    "IBM Plex Serif", "Instrument Sans", "Instrument Serif", "Josefin Sans", "Karla", "Lato",
+    "Libre Baskerville", "Libre Franklin", "Literata", "Lora", "Manrope", "Merriweather",
+    "Montserrat", "Newsreader", "Noto Sans", "Noto Serif", "Nunito Sans", "Outfit",
+    "Playfair Display", "Public Sans", "Source Sans 3", "Source Serif 4", "Spectral",
+    "Work Sans", "Archivo", "Besley", "Bodoni Moda", "Bricolage Grotesque", "Commissioner",
+    "Domine", "Epilogue", "Familjen Grotesk", "Geist", "Hanken Grotesk", "Inclusive Sans",
+    "Lexend", "Mulish", "News Cycle", "Petrona", "Piazzolla", "Radio Canada", "Recursive",
+    "Schibsted Grotesk", "Sofia Sans", "Sora", "Syne", "Urbanist", "Vollkorn", "Young Serif",
+    "Alegreya", "Alegreya Sans", "Andada Pro", "Asap", "Barlow", "Be Vietnam Pro",
+    "Brygada 1918", "Carlito", "Chivo", "Courier Prime", "Faustina", "Gelasio", "Heebo",
+    "Inconsolata", "Jost", "Kalam", "Kreon", "Libre Caslon Text", "Maven Pro", "Mukta",
+    "Neuton", "Old Standard TT", "Overpass", "PT Sans", "PT Serif", "Questrial", "Raleway",
+    "Red Hat Display", "Red Hat Text", "Rubik", "Signika", "Slabo 27px", "Space Mono",
+    "Tinos", "Ubuntu", "Vollkorn SC", "Zilla Slab"
+  ],
+  cleanFont(value) {
+    const name = String(value || "").trim().replace(/\s+/g, " ");
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9 .'-]{0,78}[A-Za-z0-9])?$/.test(name)) return "";
+    return name;
+  },
+  readVaultFonts() {
+    return {
+      ui: this.cleanFont(localStorage.getItem("nv-font-ui")),
+      display: this.cleanFont(localStorage.getItem("nv-font-display"))
+    };
+  },
+  searchVaultFonts(query) {
+    const needle = String(query || "").trim().toLowerCase();
+    const catalog = this.vaultFontCatalog as string[];
+    const hits = catalog.filter((name) => !needle || name.toLowerCase().includes(needle)).slice(0, 10);
+    const typed = this.cleanFont(query);
+    if (typed && !hits.some((name) => name.toLowerCase() === typed.toLowerCase())) hits.unshift(typed);
+    return hits;
+  },
+  googleFontHref(family) {
+    return "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(family).replace(/%20/g, "+") + "&display=swap";
+  },
+  loadGoogleFont(family) {
+    const clean = this.cleanFont(family);
+    if (!clean) return Promise.resolve(false);
+    const id = "nv-font-" + clean.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const existing = document.getElementById(id) as HTMLLinkElement | null;
+    const ready = existing
+      ? Promise.resolve(true)
+      : new Promise<boolean>((resolve) => {
+          const link = document.createElement("link");
+          link.id = id;
+          link.rel = "stylesheet";
+          link.href = this.googleFontHref(clean);
+          link.onload = () => resolve(true);
+          link.onerror = () => {
+            link.remove();
+            resolve(false);
+          };
+          document.head.appendChild(link);
+        });
+    return ready.then(async (ok) => {
+      if (!ok || !document.fonts) return ok;
+      try {
+        const faces = await document.fonts.load(`16px "${clean}"`);
+        return faces.length > 0;
+      } catch {
+        return false;
+      }
+    });
+  },
+  applyVaultFonts() {
+    const fonts = this.readVaultFonts();
+    const root = document.documentElement;
+    if (fonts.ui) {
+      void this.loadGoogleFont(fonts.ui);
+      root.style.setProperty("--nv-font-ui", `"${fonts.ui}", "Figtree", "Avenir Next", "Segoe UI", sans-serif`);
+    } else {
+      root.style.removeProperty("--nv-font-ui");
+    }
+    if (fonts.display) {
+      void this.loadGoogleFont(fonts.display);
+      root.style.setProperty("--nv-font-display", `"${fonts.display}", "Fraunces", Georgia, serif`);
+    } else {
+      root.style.removeProperty("--nv-font-display");
+    }
+    return fonts;
+  },
+  async setVaultFont(slot, family) {
+    const clean = this.cleanFont(family);
+    if (!clean) return { ok: false, ...this.readVaultFonts() };
+    const loaded = await this.loadGoogleFont(clean);
+    if (!loaded) return { ok: false, ...this.readVaultFonts() };
+    localStorage.setItem(slot === "display" ? "nv-font-display" : "nv-font-ui", clean);
+    this.applyVaultFonts();
+    this.notifyPrefs();
+    return { ok: true, ...this.readVaultFonts() };
+  },
+  resetVaultFonts() {
+    localStorage.removeItem("nv-font-ui");
+    localStorage.removeItem("nv-font-display");
+    this.applyVaultFonts();
+    this.notifyPrefs();
+    return this.readVaultFonts();
+  },
+  async previewVaultFonts(names) {
+    const unique = [...new Set((names || []).map((name) => this.cleanFont(name)).filter(Boolean))].slice(0, 10);
+    await Promise.all(unique.map((name) => this.loadGoogleFont(name)));
+    return unique;
+  },
   toggleTheme() {
     this.setTheme(!document.documentElement.classList.contains("dark"));
   },
@@ -1301,6 +1409,7 @@ const noteValut: NoteValutApi = {
     return { ok: true };
   },
   watchTheme() {
+    this.applyVaultFonts();
     if (window.__nvThemeWatch) return;
     window.__nvThemeWatch = true;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -1311,6 +1420,10 @@ const noteValut: NoteValutApi = {
     };
     media.addEventListener("change", sync);
     window.addEventListener("storage", (e) => {
+      if (e.key === "nv-font-ui" || e.key === "nv-font-display") {
+        api.applyVaultFonts();
+        return;
+      }
       if (e.key !== "nv-theme" && e.key !== "nv-theme-custom") return;
       const stored = localStorage.getItem("nv-theme");
       if (stored === "custom") {

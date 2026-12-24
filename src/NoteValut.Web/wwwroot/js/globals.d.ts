@@ -178,6 +178,16 @@ interface NoteValutApi {
   hexRgb(value: string): number[];
   mixHex(a: string, b: string, amount: number): string;
   luma(value: string): number;
+  vaultFontCatalog: string[];
+  cleanFont(value: string | null | undefined): string;
+  readVaultFonts(): { ui: string; display: string };
+  searchVaultFonts(query: string): string[];
+  googleFontHref(family: string): string;
+  loadGoogleFont(family: string): Promise<boolean>;
+  applyVaultFonts(): { ui: string; display: string };
+  setVaultFont(slot: string, family: string): Promise<{ ok: boolean; ui: string; display: string }>;
+  resetVaultFonts(): { ui: string; display: string };
+  previewVaultFonts(names: string[]): Promise<string[]>;
   toggleTheme(): void;
   bindPrefs(dotNet: DotNetRef): void;
   bindSideTips(): void;

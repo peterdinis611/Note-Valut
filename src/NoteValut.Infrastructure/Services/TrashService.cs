@@ -187,11 +187,22 @@ public sealed class TrashService(NoteValutDbContext db, INoteFileService files) 
             .Where(item => item.UserId == userId && item.DeletedAt != null)
             .ToListAsync(ct);
         var doomed = tree.Where(item => item.Id == note.Id || IsUnder(item, note.Id, tree)).ToList();
+        var doomedIds = doomed.Select(item => item.Id).ToList();
         foreach (var item in doomed)
         {
             await files.DeleteForNoteAsync(userId, item.Id, ct);
             item.ParentId = null;
         }
+
+        var links = await db.NoteLinks.IgnoreQueryFilters()
+            .Where(link => doomedIds.Contains(link.SourceId) || doomedIds.Contains(link.TargetId))
+            .ToListAsync(ct);
+        db.NoteLinks.RemoveRange(links);
+
+        var revisions = await db.NoteRevisions.IgnoreQueryFilters()
+            .Where(revision => doomedIds.Contains(revision.NoteId))
+            .ToListAsync(ct);
+        db.NoteRevisions.RemoveRange(revisions);
 
         await db.SaveChangesAsync(ct);
         db.Notes.RemoveRange(doomed);

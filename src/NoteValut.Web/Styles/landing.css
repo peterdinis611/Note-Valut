@@ -75,7 +75,7 @@ html.dark .nv-folio-public {
     radial-gradient(1200px 480px at 80% -10%, var(--glow), transparent 55%),
     var(--bg);
   color: var(--text);
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
   font-size: 16px;
   line-height: 1.55;
 }
@@ -103,7 +103,7 @@ html.dark .nv-folio-public {
 }
 
 .nv-land h1, .nv-land h2, .nv-land h3 {
-  font-family: "Fraunces", "Iowan Old Style", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.04;
@@ -133,7 +133,7 @@ html.dark .nv-folio-public {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -147,7 +147,7 @@ html.dark .nv-folio-public {
   border-radius: 9px 3px 9px 3px;
   background: var(--ink);
   color: var(--paper);
-  font-family: "Figtree", sans-serif;
+  font-family: var(--nv-font-ui);
   font-size: 11px;
   font-weight: 700;
 }
@@ -343,7 +343,7 @@ html.dark .nv-theme-moon { display: none; }
   position: absolute;
   top: 8px;
   right: 8px;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 140px;
   line-height: 0.8;
   color: var(--mark);
@@ -533,7 +533,7 @@ html.dark .nv-theme-moon { display: none; }
 
 .nv-paper-side strong {
   display: block;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 22px;
 }
 
@@ -622,7 +622,7 @@ html.dark .nv-theme-moon { display: none; }
   margin: 4px 8px 10px;
   color: var(--text);
   font-size: 14px;
-  font-family: "Figtree", sans-serif;
+  font-family: var(--nv-font-ui);
 }
 
 .nv-land-rail span, .nv-land-rail em {
@@ -838,7 +838,7 @@ html.dark .nv-theme-moon { display: none; }
 }
 
 .nv-cal-card > p {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
 }
 
@@ -1057,7 +1057,7 @@ html.dark .nv-theme-moon { display: none; }
   color: var(--text);
   border-left: 1px solid var(--line);
   box-shadow: -24px 0 48px var(--shadow-deep);
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
 }
 
 html.dark .nv-land-sheet {
@@ -1084,7 +1084,7 @@ html.dark .nv-land-sheet {
   min-height: 48px;
   padding: 0 4px;
   border-bottom: 1px solid var(--line);
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -1137,7 +1137,7 @@ html.dark .nv-land-sheet {
     radial-gradient(700px 380px at 100% 110%, rgba(196, 74, 58, 0.12), transparent 48%),
     repeating-linear-gradient(90deg, transparent 0 78px, var(--rule) 78px 79px),
     var(--bg);
-  font-family: "Figtree", "Avenir Next", "Segoe UI", sans-serif;
+  font-family: var(--nv-font-ui);
 }
 
 .nv-onboard-stage {
@@ -1222,7 +1222,7 @@ html.dark .nv-land-sheet {
 }
 
 .nv-onboard-seal span {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 28px;
   font-weight: 700;
   line-height: 1;
@@ -1251,7 +1251,7 @@ html.dark .nv-land-sheet {
   top: 22px;
   right: 24px;
   margin: 0;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: 42px;
   letter-spacing: -0.06em;
   color: var(--ink);
@@ -1268,7 +1268,7 @@ html.dark .nv-land-sheet {
   margin: 8px 0 0;
   padding-right: 7.5rem;
   max-width: 16ch;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
   font-size: clamp(36px, 5vw, 58px);
   font-weight: 700;
   letter-spacing: -0.05em;
@@ -1305,10 +1305,10 @@ html.dark .nv-land-sheet {
   min-height: 48px;
   padding: 8px 0;
   font-size: 22px;
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--nv-font-display);
 }
 
-.nv-onboard select.nv-input { font-family: "Figtree", sans-serif; font-size: 16px; }
+.nv-onboard select.nv-input { font-family: var(--nv-font-ui); font-size: 16px; }
 
 .nv-onboard-mail {
   margin: 10px 0 0;

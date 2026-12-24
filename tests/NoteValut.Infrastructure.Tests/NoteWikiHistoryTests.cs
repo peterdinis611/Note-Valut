@@ -52,4 +52,31 @@ public class NoteWikiHistoryTests : IAsyncLifetime
         Assert.Equal("🗺️", look?.Icon);
         Assert.Equal("moss", look?.Cover);
     }
+
+    [Fact]
+    public async Task Linked_pages_with_history_can_be_purged_from_trash()
+    {
+        using var scope = _host.Services.CreateScope();
+        var notes = scope.ServiceProvider.GetRequiredService<INoteService>();
+        var trash = scope.ServiceProvider.GetRequiredService<ITrashService>();
+
+        var target = await notes.CreateAsync("user-wiki-purge", new CreateNoteRequest("Cieľ", null, null));
+        var source = await notes.CreateAsync("user-wiki-purge", new CreateNoteRequest("Zdroj", null, null));
+        await notes.SaveAsync("user-wiki-purge", source.Id, new SaveNoteRequest(
+            "Zdroj",
+            null,
+            [],
+            "<p>Pozri [[Cieľ]]</p>"));
+        await notes.SaveAsync("user-wiki-purge", source.Id, new SaveNoteRequest(
+            "Zdroj",
+            null,
+            [],
+            "<p>Neskôr</p>"));
+
+        Assert.True(await notes.DeleteAsync("user-wiki-purge", target.Id));
+        Assert.True(await notes.DeleteAsync("user-wiki-purge", source.Id));
+        Assert.True(await trash.PurgeAsync("user-wiki-purge", "note", target.Id));
+        Assert.True(await trash.PurgeAsync("user-wiki-purge", "note", source.Id));
+        Assert.Empty(await trash.ListAsync("user-wiki-purge"));
+    }
 }

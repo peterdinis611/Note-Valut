@@ -279,6 +279,51 @@
                     </section>
 
                     <section>
+                        <h2>@L["settings.font"]</h2>
+                        <p>@L["settings.fontHelp"]</p>
+                        <div class="nv-font-bench">
+                            <div class="nv-font-slots" role="group" aria-label="@L["settings.font"]">
+                                <button type="button" class="nv-font-slot @(fontSlot == "ui" ? "on" : null)" @onclick='() => SetFontSlot("ui")'>
+                                    <small>@L["settings.fontUi"]</small>
+                                    <strong style="@UiFontStyle">@UiFontLabel</strong>
+                                    <span>@(string.IsNullOrEmpty(fontUi) ? L["settings.fontDefaultUi"] : L["settings.fontGoogle"])</span>
+                                </button>
+                                <button type="button" class="nv-font-slot @(fontSlot == "display" ? "on" : null)" @onclick='() => SetFontSlot("display")'>
+                                    <small>@L["settings.fontDisplay"]</small>
+                                    <strong style="@DisplayFontStyle">@DisplayFontLabel</strong>
+                                    <span>@(string.IsNullOrEmpty(fontDisplay) ? L["settings.fontDefaultDisplay"] : L["settings.fontGoogle"])</span>
+                                </button>
+                            </div>
+                            <div class="nv-font-specimen" aria-hidden="true">
+                                <p>@L["settings.fontSpecimen"] · @ActiveFontLabel</p>
+                                <strong>Note-Valut</strong>
+                                <em>@L["settings.fontSample"]</em>
+                            </div>
+                            <div class="nv-font-search">
+                                <label>
+                                    @L["settings.fontSearch"]
+                                    <input class="nv-input" value="@fontQuery" placeholder="@L["settings.fontPlaceholder"]" maxlength="80" @oninput="SearchFonts" />
+                                </label>
+                                <div class="nv-font-hits" role="listbox" aria-label="@L["settings.fontSearch"]">
+                                    @foreach (var hit in fontHits)
+                                    {
+                                        var typed = !string.IsNullOrWhiteSpace(fontQuery) && string.Equals(hit, fontQuery.Trim(), StringComparison.OrdinalIgnoreCase) && !fontCatalogHit;
+                                        <button type="button" class="nv-font-hit @(string.Equals(hit, ActiveFontLabel, StringComparison.OrdinalIgnoreCase) ? "on" : null)" role="option" style="@HitStyle(hit)" @onclick="() => ApplyFont(hit)">
+                                            <strong>@hit</strong>
+                                            <small>@(typed ? L["settings.fontTyped"] : L["settings.fontGoogle"])</small>
+                                        </button>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrEmpty(fontStatus))
+                                {
+                                    <p class="nv-font-status @(fontFailed ? "bad" : null)" role="status">@fontStatus</p>
+                                }
+                            </div>
+                            <button type="button" class="nv-ghost" @onclick="ResetFonts">@L["settings.fontReset"]</button>
+                        </div>
+                    </section>
+
+                    <section>
                         <h2>@L["lang.label"]</h2>
                         <p>@L["lang.help"]</p>
                         <div class="nv-theme-picks" role="group" aria-label="@L["lang.label"]">
@@ -493,6 +538,14 @@
     private string customBg = "#191919";
     private string customText = "#e3e2e0";
     private string customSide = "#202020";
+    private string fontSlot = "ui";
+    private string fontUi = "";
+    private string fontDisplay = "";
+    private string fontQuery = "";
+    private string fontStatus = "";
+    private bool fontFailed;
+    private bool fontCatalogHit = true;
+    private List<string> fontHits = [];
     private string calendarView = "month";
     private string? banner;
     private string? saved;
@@ -516,6 +569,18 @@
     private string ThemeLabel => themeMode == "custom" ? L["settings.custom"] : dark ? L["settings.dark"] : L["settings.light"];
 
     private string CustomSwatch => $"background:linear-gradient(135deg,{customBg} 0 42%,{customAccent} 42% 68%,{customSide} 68%)";
+
+    private string UiFontLabel => string.IsNullOrEmpty(fontUi) ? L["settings.fontDefaultUi"] : fontUi;
+
+    private string DisplayFontLabel => string.IsNullOrEmpty(fontDisplay) ? L["settings.fontDefaultDisplay"] : fontDisplay;
+
+    private string ActiveFontLabel => fontSlot == "display" ? DisplayFontLabel : UiFontLabel;
+
+    private string UiFontStyle => string.IsNullOrEmpty(fontUi) ? "" : $"font-family:\"{fontUi}\", var(--nv-font-ui)";
+
+    private string DisplayFontStyle => string.IsNullOrEmpty(fontDisplay) ? "font-family:var(--nv-font-display)" : $"font-family:\"{fontDisplay}\", var(--nv-font-display)";
+
+    private static string HitStyle(string family) => $"font-family:\"{family}\", var(--nv-font-ui)";
 
     protected override async Task OnParametersSetAsync()
     {
@@ -559,6 +624,8 @@
         collapsed = await JS.InvokeAsync<bool>("noteValut.isSideCollapsed");
         calendarView = await JS.InvokeAsync<string>("noteValut.calendarView");
         await ReadCustomTheme();
+        await ReadFonts();
+        await RefreshFontHits();
         StateHasChanged();
     }
 
@@ -651,6 +718,82 @@
         public string Bg { get; set; } = "#191919";
         public string Text { get; set; } = "#e3e2e0";
         public string Side { get; set; } = "#202020";
+    }
+
+    private async Task ReadFonts()
+    {
+        var fonts = await JS.InvokeAsync<VaultFonts>("noteValut.readVaultFonts");
+        fontUi = fonts?.Ui ?? "";
+        fontDisplay = fonts?.Display ?? "";
+    }
+
+    private async Task SetFontSlot(string slot)
+    {
+        fontSlot = slot == "display" ? "display" : "ui";
+        fontFailed = false;
+        fontStatus = "";
+        await RefreshFontHits();
+    }
+
+    private async Task SearchFonts(ChangeEventArgs args)
+    {
+        fontQuery = args.Value?.ToString() ?? "";
+        fontFailed = false;
+        fontStatus = "";
+        await RefreshFontHits();
+    }
+
+    private async Task RefreshFontHits()
+    {
+        fontHits = await JS.InvokeAsync<List<string>>("noteValut.searchVaultFonts", fontQuery) ?? [];
+        fontCatalogHit = fontHits.Any(hit =>
+            !string.Equals(hit, fontQuery.Trim(), StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(fontQuery)
+            || hit.Contains(fontQuery.Trim(), StringComparison.OrdinalIgnoreCase) && fontHits.Count > 1);
+        if (fontHits.Count == 0) return;
+        await JS.InvokeVoidAsync("noteValut.previewVaultFonts", fontHits);
+    }
+
+    private async Task ApplyFont(string family)
+    {
+        fontFailed = false;
+        fontStatus = L["settings.fontLoading"];
+        var result = await JS.InvokeAsync<VaultFontResult>("noteValut.setVaultFont", fontSlot, family);
+        if (result is null || !result.Ok)
+        {
+            fontFailed = true;
+            fontStatus = L["settings.fontMissing"];
+            return;
+        }
+
+        fontUi = result.Ui ?? "";
+        fontDisplay = result.Display ?? "";
+        fontStatus = "";
+        await RefreshFontHits();
+    }
+
+    private async Task ResetFonts()
+    {
+        await JS.InvokeVoidAsync("noteValut.resetVaultFonts");
+        fontUi = "";
+        fontDisplay = "";
+        fontQuery = "";
+        fontFailed = false;
+        fontStatus = "";
+        await RefreshFontHits();
+    }
+
+    private sealed class VaultFonts
+    {
+        public string Ui { get; set; } = "";
+        public string Display { get; set; } = "";
+    }
+
+    private sealed class VaultFontResult
+    {
+        public bool Ok { get; set; }
+        public string Ui { get; set; } = "";
+        public string Display { get; set; } = "";
     }
 
     private async Task SetSidebar(bool next)
