@@ -12,13 +12,10 @@
 
 <div class="nv-main nv-tasks">
     <header class="nv-tasks-head flex flex-wrap items-end justify-between gap-3">
-        <div class="flex min-w-0 items-end gap-3">
-            <Icon Name="square-check" Class="nv-page-icon" />
-            <div class="min-w-0">
-                <p class="nv-kicker">@L["tasks.kicker"]</p>
-                <h1 class="nv-title">@L["tasks.title"]</h1>
-                <p class="nv-kicker">@L.T("tasks.lead", VisibleCount)</p>
-            </div>
+        <div class="min-w-0">
+            <p class="nv-kicker">@L["tasks.kicker"]</p>
+            <h1 class="nv-title">@L["tasks.title"]</h1>
+            <p class="nv-kicker">@L.T("tasks.lead", VisibleCount)</p>
         </div>
         <button type="button" class="nv-btn inline-flex items-center gap-2" @onclick="ToggleComposer" aria-expanded="@composerOpen">
             <Icon Name="plus" Class="size-4" />

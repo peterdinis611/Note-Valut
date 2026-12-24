@@ -10,7 +10,6 @@
 <PageTitle>@L["tag.page"] · Note-Valut</PageTitle>
 
 <div class="nv-main">
-    <Icon Name="tag" Class="nv-page-icon" />
     <p class="nv-kicker">@L["tag.page"]</p>
     <h1 class="nv-title">@(tag is null ? L["tag.page"] : $"#{tag.Name}")</h1>
     @if (!string.IsNullOrEmpty(error))

@@ -4881,11 +4881,6 @@ html.dark .nv-blank.is-missing .nv-blank-mark {
   align-items: flex-end;
   gap: 12px;
 }
-.nv-tasks-head .nv-page-icon {
-  width: 28px;
-  height: 28px;
-  margin: 0 0 4px;
-}
 .nv-tasks-head .nv-kicker {
   margin: 0;
 }
