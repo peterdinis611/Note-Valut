@@ -179,9 +179,7 @@
             return;
         }
 
-        var seq = ++searchSeq;
-        await Task.Delay(160);
-        if (seq != searchSeq)
+        if (!await JS.InvokeAsync<bool>("noteValut.wait", "capture-search", 160))
         {
             return;
         }

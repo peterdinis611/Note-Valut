@@ -763,7 +763,7 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Icon")
-                        .HasMaxLength(40)
+                        .HasMaxLength(48)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("ParentId")

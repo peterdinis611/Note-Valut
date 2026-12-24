@@ -73,6 +73,10 @@
         <DemoEntry Label="@L["auth.demoContinue"]" ButtonClass="nv-btn" />
         <form method="post" action="/account/login">
             <AntiforgeryToken />
+            @if (SafeNext is string next)
+            {
+                <input type="hidden" name="next" value="@next" />
+            }
             <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" value="@LoginEmail" required maxlength="256" aria-invalid="@(EmailInvalid ? "true" : null)" />
             <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" value="@LoginPassword" required maxlength="128" aria-invalid="@(PasswordInvalid ? "true" : null)" />
             <button class="nv-btn nv-btn-ghost" type="submit">@L["auth.signIn"]</button>
@@ -93,6 +97,12 @@
     [SupplyParameterFromQuery] public string? Error { get; set; }
     [SupplyParameterFromQuery] public string? Email { get; set; }
     [SupplyParameterFromQuery] public string? Confirmed { get; set; }
+    [SupplyParameterFromQuery] public string? Next { get; set; }
+
+    private string? SafeNext =>
+        !string.IsNullOrWhiteSpace(Next) && Next.StartsWith('/') && !Next.StartsWith("//") && !Next.Contains('\\')
+            ? Next
+            : null;
 
     private string LoginEmail => Error == "confirm" && !string.IsNullOrWhiteSpace(Email)
         ? Email

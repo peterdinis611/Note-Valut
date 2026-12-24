@@ -251,20 +251,7 @@ else if (note is not null)
             {
                 <div class="nv-page-look" role="dialog" aria-label="@L["editor.look"]">
                     <p>@L["editor.icon"]</p>
-                    <label class="nv-page-icon-search">
-                        <span class="nv-sr">@L["editor.iconSearch"]</span>
-                        <input class="nv-input" value="@lookQuery" placeholder="@L["editor.iconSearch"]" maxlength="40" @oninput="FilterIcons" />
-                    </label>
-                    <div class="nv-page-icons">
-                        @foreach (var mark in VisibleIcons)
-                        {
-                            var stored = NoteAppearance.IconPrefix + mark;
-                            <button type="button" class="@(note.Icon == stored ? "on" : null)" title="@mark" aria-label="@mark" @onclick="() => SaveLook(stored, note.Cover)">
-                                <Icon Name="@mark" />
-                            </button>
-                        }
-                        <button type="button" class="nv-ghost" @onclick="() => SaveLook(null, note.Cover)">@L["editor.iconNone"]</button>
-                    </div>
+                    <div class="nv-page-icon-bench" @ref="lookIcons" data-selected="@note.Icon"></div>
                     <p>@L["editor.cover"]</p>
                     <div class="nv-page-covers">
                         @foreach (var cover in PageCovers)
@@ -493,13 +480,8 @@ else if (note is not null)
     private bool historyOpen;
     private bool lookOpen;
     private static readonly string[] PageCovers = ["sand", "ink", "moss", "clay", "night"];
-    private string lookQuery = "";
     private bool coverBusy;
-
-    private IEnumerable<string> VisibleIcons =>
-        string.IsNullOrWhiteSpace(lookQuery)
-            ? NoteAppearance.Icons
-            : NoteAppearance.Icons.Where(name => name.Contains(lookQuery.Trim(), StringComparison.OrdinalIgnoreCase));
+    private ElementReference lookIcons;
     private NoteFileDto? viewer;
     private bool viewerDirty;
     private bool exporting;
@@ -578,6 +560,28 @@ else if (note is not null)
         }
         catch (JSDisconnectedException)
         {
+        }
+
+        if (lookOpen)
+        {
+            try
+            {
+                self ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("noteValut.mountPageIcons", lookIcons, new
+                {
+                    selected = note.Icon,
+                    search = L["editor.iconSearch"],
+                    none = L["editor.iconNone"],
+                    empty = L["editor.iconEmpty"],
+                    count = L["editor.iconCount"]
+                }, self);
+            }
+            catch (JSException)
+            {
+            }
+            catch (JSDisconnectedException)
+            {
+            }
         }
 
         if (viewer is not null && viewerDirty)
@@ -872,7 +876,11 @@ else if (note is not null)
 
     private void ToggleLook() => lookOpen = !lookOpen;
 
-    private void FilterIcons(ChangeEventArgs args) => lookQuery = args.Value?.ToString() ?? "";
+    [JSInvokable]
+    public Task PickPageIcon(string name) => SaveLook(NoteAppearance.IconPrefix + name, note?.Cover);
+
+    [JSInvokable]
+    public Task ClearPageIcon() => SaveLook(null, note?.Cover);
 
     private async Task SaveLook(string? icon, string? cover)
     {

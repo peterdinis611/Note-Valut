@@ -11149,6 +11149,24 @@ html.dark .nv-wire-row.nv-place-dev.is-on { box-shadow: inset 2px 0 0 #f3eee4; }
   transform: translateY(-1px);
 }
 
+.nv-folio.is-locked {
+  --folio-stamp: #8a5a12;
+}
+
+.nv-folio.is-sealed {
+  --folio-stamp: #7a3b2e;
+}
+
+.nv-folio.is-locked .nv-folio-stamp span {
+  border-radius: 28px 28px 18px 18px;
+  transform: rotate(-6deg);
+}
+
+.nv-folio.is-sealed .nv-folio-stamp span {
+  border-style: dashed;
+  transform: rotate(8deg);
+}
+
 .nv-folio.is-fault .nv-folio-card {
   clip-path: polygon(0 14px, 7% 0, 16% 12px, 27% 0, 39% 13px, 52% 0, 64% 11px, 76% 0, 88% 12px, 100% 0, 100% 100%, 0 100%);
   padding-top: 48px;
@@ -12481,12 +12499,51 @@ html.dark .nv-trip {
   text-transform: uppercase;
 }
 
+.nv-page-icon-bench {
+  margin-bottom: 12px;
+}
+
+.nv-page-icon-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+}
+
+.nv-page-icon-meta p {
+  margin: 0;
+  color: var(--mute);
+  font-family: var(--nv-font-mono, "IBM Plex Mono", monospace);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.nv-page-icon-empty {
+  margin: 8px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .nv-page-icons,
 .nv-page-covers {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.nv-page-icons {
+  max-height: 312px;
+  overflow: auto;
+  align-content: flex-start;
+  padding: 2px;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-elev) 88%, transparent), var(--bg));
 }
 
 .nv-sr {
@@ -12817,6 +12874,36 @@ html.dark .nv-trip {
 .nv-base-views button.on {
   background: var(--text);
   color: var(--bg);
+}
+
+.nv-base-table-tools,
+.nv-base-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.nv-base-table-tools .nv-input { max-width: 280px; }
+
+.nv-base-table-tools p,
+.nv-base-pager span {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-base-sort,
+.nv-sheet-sort {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  padding: 0;
 }
 
 .nv-base-table-wrap { overflow: auto; }

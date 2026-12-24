@@ -1,5 +1,8 @@
 import Fuse from "fuse.js";
+import { Debouncer } from "@tanstack/pacer";
 import { bindCaptureHotkeys, bindDashboardEscape, bindPagerHotkeys, unbindPagerHotkeys } from "./hotkeys";
+
+const waits = new Map<string, { debouncer: Debouncer<() => void>; resolve: (ready: boolean) => void }>();
 
 const loadedScripts = new Map<string, Promise<void>>();
 
@@ -58,8 +61,30 @@ const noteValut: NoteValutApi = {
   async ensureEditor() {
     if (window.noteValutEditor && window.noteValutFiles && window.noteValutMath) return;
     await loadScript("/build/math.js?v=2");
-    await loadScript("/build/editor.js?v=27");
-    await loadScript("/build/files.js?v=12");
+    await loadScript("/build/editor.js?v=28");
+    await loadScript("/build/files.js?v=13");
+  },
+  async mountPageIcons(host: HTMLElement, options: { selected?: string | null; search: string; none: string; empty: string; count: string }, dotnet: DotNetRef) {
+    if (!host) return;
+    await loadScript("/build/page-icons.js?v=2");
+    window.noteValutPageIcons?.mount(host, options, dotnet);
+  },
+  wait(key: string, ms: number) {
+    return new Promise<boolean>((resolve) => {
+      const previous = waits.get(key);
+      previous?.debouncer.cancel();
+      previous?.resolve(false);
+      const debouncer = new Debouncer(() => {
+        waits.delete(key);
+        resolve(true);
+      }, { wait: ms });
+      waits.set(key, { debouncer, resolve });
+      debouncer.maybeExecute();
+    });
+  },
+  async orderDatabase(request: unknown) {
+    await loadScript("/build/table.js?v=1");
+    return window.noteValutTable?.order(request) ?? { ids: [], page: 0, pageCount: 1, total: 0 };
   },
   async ensureFuse() {
     if (this.fuse) return this.fuse;

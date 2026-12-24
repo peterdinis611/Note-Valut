@@ -17,7 +17,9 @@
     "app": "esbuild wwwroot/js/toast.ts wwwroot/js/notevalut.ts wwwroot/js/tasks.ts wwwroot/js/folders.ts wwwroot/js/nav.ts wwwroot/js/template-builder.ts wwwroot/js/calendar.ts wwwroot/js/icons.ts --bundle --outdir=wwwroot/build --format=iife --target=es2020",
     "reconnect": "esbuild Components/Layout/ReconnectModal.razor.ts --format=esm --outfile=Components/Layout/ReconnectModal.razor.js",
     "icons": "node Scripts/build-icons.ts",
-    "js": "npm run icons && npm run typecheck && npm run math && npm run editor && npm run motion && npm run files && npm run diagrams && npm run widgets && npm run code && npm run app && npm run reconnect"
+    "page-icons": "esbuild wwwroot/js/page-icon-picker.ts --bundle --format=iife --outfile=wwwroot/build/page-icons.js --minify",
+    "table": "esbuild wwwroot/js/table.ts --bundle --format=iife --outfile=wwwroot/build/table.js --minify",
+    "js": "npm run icons && npm run typecheck && npm run math && npm run editor && npm run motion && npm run files && npm run diagrams && npm run widgets && npm run code && npm run page-icons && npm run table && npm run app && npm run reconnect"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",
@@ -28,6 +30,8 @@
   "dependencies": {
     "@embedpdf/viewer": "^3.9.0",
     "@tanstack/hotkeys": "^1.1.0",
+    "@tanstack/pacer": "^0.23.1",
+    "@tanstack/table-core": "^9.3.7",
     "@tiptap/core": "^3.35.3",
     "@tiptap/extension-character-count": "^3.35.3",
     "@tiptap/extension-code-block-lowlight": "^3.35.3",

@@ -1,0 +1,218 @@
+@page "/401"
+@page "/403"
+@page "/500"
+@page "/Error"
+@layout MainLayout
+@attribute [AllowAnonymous]
+@using System.Diagnostics
+@using Microsoft.AspNetCore.Diagnostics
+@inject NavigationManager Nav
+@inject PersistentComponentState AppState
+@inject AuthenticationStateProvider Auth
+@implements IDisposable
+
+<PageTitle>@L[TitleKey]</PageTitle>
+
+<AuthorizeView>
+    <Authorized>
+        <div class="nv-main wide nv-folio-wrap">
+            <StatusFolio Tone="@Tone"
+                         Code="@Code"
+                         Kicker="@L[KickerKey]"
+                         Title="@L[HeadingKey]"
+                         Lead="@L[LeadKey]"
+                         DetailLabel="@DetailLabel"
+                         DetailValue="@DetailValue"
+                         PrimaryHref="@PrimaryHref"
+                         PrimaryLabel="@PrimaryLabel"
+                         SecondaryHref="@SecondaryHref"
+                         SecondaryLabel="@SecondaryLabel" />
+        </div>
+    </Authorized>
+    <NotAuthorized>
+        <div class="nv-folio-public">
+            <div class="nv-auth-bar">
+                <a class="nv-land-brand" href="/">
+                    <span class="nv-land-logo" aria-hidden="true">NV</span>
+                    Note-Valut
+                </a>
+                <div class="nv-auth-tools">
+                    <LanguageSwitch />
+                    <ThemeToggle />
+                </div>
+            </div>
+            <StatusFolio Tone="@Tone"
+                         Code="@Code"
+                         Kicker="@L[KickerKey]"
+                         Title="@L[HeadingKey]"
+                         Lead="@L[LeadKey]"
+                         DetailLabel="@DetailLabel"
+                         DetailValue="@DetailValue"
+                         PrimaryHref="@PrimaryHref"
+                         PrimaryLabel="@PrimaryLabel"
+                         SecondaryHref="@SecondaryHref"
+                         SecondaryLabel="@SecondaryLabel" />
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+
+    private PersistingComponentStateSubscription persist;
+    private string Code { get; set; } = "500";
+    private string Tone { get; set; } = "fault";
+    private string TitleKey { get; set; } = "error.title";
+    private string KickerKey { get; set; } = "error.kicker";
+    private string HeadingKey { get; set; } = "error.heading";
+    private string LeadKey { get; set; } = "error.body";
+    private string? DetailLabel { get; set; }
+    private string? DetailValue { get; set; }
+    private string PrimaryHref { get; set; } = "/";
+    private string PrimaryLabel { get; set; } = "";
+    private string SecondaryHref { get; set; } = "/";
+    private string SecondaryLabel { get; set; } = "";
+    private string RequestedPath { get; set; } = "/";
+    private bool SignedIn { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        persist = AppState.RegisterOnPersisting(PersistAsync);
+        Code = ResolveCode();
+        RequestedPath = ResolvePath();
+        var state = await Auth.GetAuthenticationStateAsync();
+        SignedIn = state.User.Identity?.IsAuthenticated == true || HttpContext?.User.Identity?.IsAuthenticated == true;
+        ApplyCopy();
+
+        if (HttpContext is not null)
+        {
+            var status = Code switch
+            {
+                "401" => StatusCodes.Status401Unauthorized,
+                "403" => StatusCodes.Status403Forbidden,
+                _ => StatusCodes.Status500InternalServerError
+            };
+            HttpContext.Response.OnStarting(static state =>
+            {
+                var (http, code) = ((HttpContext Http, int Code))state!;
+                http.Response.StatusCode = code;
+                return Task.CompletedTask;
+            }, (HttpContext, status));
+        }
+    }
+
+    private void ApplyCopy()
+    {
+        if (Code == "401")
+        {
+            Tone = "locked";
+            TitleKey = "gate.pageTitle";
+            KickerKey = "gate.kicker";
+            HeadingKey = "gate.title";
+            LeadKey = "gate.lead";
+            DetailLabel = L["missing.path"];
+            DetailValue = RequestedPath;
+            PrimaryHref = "/login?next=" + Uri.EscapeDataString(RequestedPath);
+            PrimaryLabel = L["missing.signIn"];
+            SecondaryHref = "/";
+            SecondaryLabel = L["missing.home"];
+            return;
+        }
+
+        if (Code == "403")
+        {
+            Tone = "sealed";
+            TitleKey = "sealed.pageTitle";
+            KickerKey = "sealed.kicker";
+            HeadingKey = "sealed.title";
+            LeadKey = SignedIn ? "sealed.lead" : "sealed.leadOut";
+            DetailLabel = L["missing.path"];
+            DetailValue = RequestedPath;
+            PrimaryHref = SignedIn ? "/dashboard" : "/login";
+            PrimaryLabel = SignedIn ? L["missing.back"] : L["missing.signIn"];
+            SecondaryHref = SignedIn ? "/notes" : "/";
+            SecondaryLabel = SignedIn ? L["missing.notes"] : L["missing.home"];
+            return;
+        }
+
+        Tone = "fault";
+        TitleKey = "error.title";
+        KickerKey = "error.kicker";
+        HeadingKey = "error.heading";
+        LeadKey = "error.body";
+        if (!AppState.TryTakeFromJson<string>("nv-error-id", out var requestId))
+        {
+            requestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+        }
+
+        if (!AppState.TryTakeFromJson<string>("nv-error-retry", out var retry))
+        {
+            retry = RequestedPath;
+        }
+
+        DetailLabel = string.IsNullOrWhiteSpace(requestId) ? null : L["error.request"];
+        DetailValue = requestId;
+        PrimaryHref = string.IsNullOrWhiteSpace(retry) ? "/" : retry;
+        PrimaryLabel = L["error.retry"];
+        SecondaryHref = SignedIn ? "/dashboard" : "/";
+        SecondaryLabel = SignedIn ? L["missing.back"] : L["missing.home"];
+    }
+
+    private string ResolveCode()
+    {
+        var path = HttpContext?.Request.Path.Value ?? Nav.ToBaseRelativePath(Nav.Uri);
+        if (path.Contains("401", StringComparison.OrdinalIgnoreCase)) return "401";
+        if (path.Contains("403", StringComparison.OrdinalIgnoreCase)) return "403";
+        return "500";
+    }
+
+    private string ResolvePath()
+    {
+        var replay = HttpContext?.Features.Get<IStatusCodeReExecuteFeature>();
+        if (!string.IsNullOrWhiteSpace(replay?.OriginalPath))
+        {
+            return replay.OriginalPath + replay.OriginalQueryString;
+        }
+
+        if (IsLocalPath(From))
+        {
+            return From!;
+        }
+
+        var from = HttpContext?.Request.Query["from"].ToString();
+        if (IsLocalPath(from))
+        {
+            return from!;
+        }
+
+        var failed = HttpContext?.Features.Get<IExceptionHandlerPathFeature>()?.Path;
+        if (!string.IsNullOrWhiteSpace(failed) && !IsStatusPath(failed))
+        {
+            return failed + HttpContext?.Request.QueryString.Value;
+        }
+
+        return Code == "500" ? "/" : "/" + Code;
+    }
+
+    private static bool IsLocalPath(string? path) =>
+        !string.IsNullOrWhiteSpace(path)
+        && path.StartsWith('/')
+        && !path.StartsWith("//")
+        && !path.Contains('\\');
+
+    private static bool IsStatusPath(string path) =>
+        path.Equals("/Error", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/500", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/401", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/403", StringComparison.OrdinalIgnoreCase);
+
+    private Task PersistAsync()
+    {
+        AppState.PersistAsJson("nv-error-id", DetailValue);
+        AppState.PersistAsJson("nv-error-retry", PrimaryHref);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => persist.Dispose();
+}

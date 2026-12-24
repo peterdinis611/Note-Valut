@@ -33,6 +33,11 @@ public static class SeoEndpoints
                 .AppendLine("Disallow: /read/")
                 .AppendLine("Disallow: /locale/")
                 .AppendLine("Disallow: /confirm-email")
+                .AppendLine("Disallow: /401")
+                .AppendLine("Disallow: /403")
+                .AppendLine("Disallow: /500")
+                .AppendLine("Disallow: /Error")
+                .AppendLine("Disallow: /not-found")
                 .AppendLine("Disallow: /register/check-email")
                 .AppendLine($"Sitemap: {origin}/sitemap.xml")
                 .ToString();

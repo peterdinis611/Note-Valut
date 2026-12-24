@@ -91,6 +91,10 @@ public class NoteWikiHistoryTests : IAsyncLifetime
         var other = await notes.CreateAsync("user-look", new CreateNoteRequest("Ina", null, null));
         var icon = await notes.SetAppearanceAsync("user-look", page.Id, new SaveNoteAppearanceRequest("icon:compass", "moss"));
         Assert.Equal("icon:compass", icon?.Icon);
+        var catalog = await notes.SetAppearanceAsync("user-look", page.Id, new SaveNoteAppearanceRequest("icon:accessibility", "moss"));
+        Assert.Equal("icon:accessibility", catalog?.Icon);
+        await Assert.ThrowsAsync<NoteValut.Application.Common.ValidationException>(() =>
+            notes.SetAppearanceAsync("user-look", page.Id, new SaveNoteAppearanceRequest("icon:not-a-lucide-mark", "moss")));
 
         await using var png = new MemoryStream(Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));

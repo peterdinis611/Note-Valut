@@ -1,8 +1,20 @@
 @inject NavigationManager Nav
+@inject AuthenticationStateProvider Auth
 
 @code {
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        Nav.NavigateTo("/login", forceLoad: true);
+        var state = await Auth.GetAuthenticationStateAsync();
+        var signedIn = state.User.Identity?.IsAuthenticated == true;
+        var current = "/" + Nav.ToBaseRelativePath(Nav.Uri).Trim('/');
+        if (current == "/")
+        {
+            current = "/dashboard";
+        }
+
+        var target = signedIn
+            ? "/403?from=" + Uri.EscapeDataString(current)
+            : "/401?from=" + Uri.EscapeDataString(current);
+        Nav.NavigateTo(target, forceLoad: true);
     }
 }

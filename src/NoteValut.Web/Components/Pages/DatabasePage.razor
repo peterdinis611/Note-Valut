@@ -62,15 +62,21 @@
 
         @if (view == "table")
         {
+            <div class="nv-base-table-tools">
+                <input class="nv-input" type="search" maxlength="120" placeholder="@L["db.filter"]" aria-label="@L["db.filter"]" value="@tableFilter" @oninput="FilterTable" />
+                <p>@L.T("db.shown", tableShown)</p>
+            </div>
             <div class="nv-base-table-wrap">
                 <table class="nv-base-table">
                     <thead>
                         <tr>
-                            <th>@L["db.name"]</th>
+                            <th>
+                                <button type="button" class="nv-base-sort" @onclick='() => SortTable("title")'>@L["db.name"]@SortMark("title")</button>
+                            </th>
                             @foreach (var property in item.Properties)
                             {
                                 <th>
-                                    <span>@PropertyLabel(property.Name)</span>
+                                    <button type="button" class="nv-base-sort" @onclick="() => SortTable(property.Name)">@PropertyLabel(property.Name)@SortMark(property.Name)</button>
                                     <button type="button" @onclick="() => RemoveProperty(property.Id)" aria-label="@L.T("db.removeProp", PropertyLabel(property.Name))">×</button>
                                 </th>
                             }
@@ -78,7 +84,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var row in item.Rows)
+                        @foreach (var row in VisibleRows)
                         {
                             <tr @key="row.Id">
                                 <td><input class="nv-input" value="@row.Title" @onchange="e => RenameRow(row, e)" /></td>
@@ -92,6 +98,14 @@
                     </tbody>
                 </table>
             </div>
+            @if (tablePages > 1)
+            {
+                <div class="nv-base-pager">
+                    <button type="button" class="nv-ghost" disabled="@(tablePage <= 0)" @onclick="() => GoTable(tablePage - 1)">@L["pager.prev"]</button>
+                    <span>@L.T("db.page", tablePage + 1, tablePages)</span>
+                    <button type="button" class="nv-ghost" disabled="@(tablePage + 1 >= tablePages)" @onclick="() => GoTable(tablePage + 1)">@L["pager.next"]</button>
+                </div>
+            }
         }
         else if (view == "board")
         {
@@ -166,6 +180,30 @@
     private string propName = "";
     private string propKind = "text";
     private string? error;
+    private string tableFilter = "";
+    private string? tableSort;
+    private bool tableDesc;
+    private int tablePage;
+    private int tablePages = 1;
+    private int tableShown;
+    private List<Guid> tableOrder = [];
+    private const int TablePageSize = 20;
+    private bool tableSynced;
+
+    private IEnumerable<DatabaseRowDto> VisibleRows
+    {
+        get
+        {
+            if (item is null) return [];
+            if (tableOrder.Count == 0 && string.IsNullOrWhiteSpace(tableFilter) && tableSort is null)
+            {
+                return item.Rows;
+            }
+
+            var byId = item.Rows.ToDictionary(row => row.Id);
+            return tableOrder.Where(byId.ContainsKey).Select(id => byId[id]);
+        }
+    }
 
     private DatabasePropertyDto? StatusProp => item?.Properties.FirstOrDefault(property => property.Kind == "select");
     private DatabasePropertyDto? DateProp => item?.Properties.FirstOrDefault(property => property.Kind == "date");
@@ -188,6 +226,18 @@
 
     protected override async Task OnParametersSetAsync() => await Load();
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (loading || item is null || view != "table" || tableSynced)
+        {
+            return;
+        }
+
+        tableSynced = true;
+        await RefreshTable();
+        StateHasChanged();
+    }
+
     private async Task Load()
     {
         loading = true;
@@ -199,6 +249,7 @@
             {
                 title = item.Title;
                 view = item.View;
+                tableSynced = false;
             }
             error = null;
         }
@@ -296,6 +347,7 @@
             title = updated.Title;
             view = updated.View;
             error = null;
+            await RefreshTable();
         }
         catch (Exception ex)
         {
@@ -363,6 +415,82 @@
         "" => L["db.none"],
         _ => value
     };
+
+    private async Task FilterTable(ChangeEventArgs args)
+    {
+        tableFilter = args.Value?.ToString() ?? "";
+        tablePage = 0;
+        if (!await JS.InvokeAsync<bool>("noteValut.wait", "database-filter", 180))
+        {
+            return;
+        }
+
+        await RefreshTable();
+    }
+
+    private async Task SortTable(string key)
+    {
+        if (tableSort == key) tableDesc = !tableDesc;
+        else
+        {
+            tableSort = key;
+            tableDesc = false;
+        }
+
+        tablePage = 0;
+        await RefreshTable();
+    }
+
+    private async Task GoTable(int page)
+    {
+        tablePage = page;
+        await RefreshTable();
+    }
+
+    private string SortMark(string key) => tableSort == key ? (tableDesc ? " ↓" : " ↑") : "";
+
+    private async Task RefreshTable()
+    {
+        if (item is null)
+        {
+            tableOrder = [];
+            tableShown = 0;
+            tablePages = 1;
+            return;
+        }
+
+        try
+        {
+            var result = await JS.InvokeAsync<TableSlice>("noteValut.orderDatabase", new
+            {
+                rows = item.Rows.Select(row => new { id = row.Id.ToString("D"), title = row.Title, values = row.Values }),
+                columns = item.Properties.Select(property => property.Name).ToArray(),
+                filter = tableFilter,
+                sort = tableSort,
+                desc = tableDesc,
+                page = tablePage,
+                pageSize = TablePageSize
+            });
+            tableOrder = result.Ids.Select(Guid.Parse).ToList();
+            tablePage = result.Page;
+            tablePages = Math.Max(1, result.PageCount);
+            tableShown = result.Total;
+        }
+        catch (JSException)
+        {
+            tableOrder = item.Rows.Select(row => row.Id).ToList();
+            tableShown = item.Rows.Count;
+            tablePages = 1;
+        }
+    }
+
+    private sealed class TableSlice
+    {
+        public string[] Ids { get; set; } = [];
+        public int Page { get; set; }
+        public int PageCount { get; set; }
+        public int Total { get; set; }
+    }
 
     private string PropertyLabel(string name) => name switch
     {

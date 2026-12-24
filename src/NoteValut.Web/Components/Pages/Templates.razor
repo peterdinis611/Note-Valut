@@ -161,9 +161,7 @@
 
     private async Task SearchChanged()
     {
-        var seq = ++searchSeq;
-        await Task.Delay(180);
-        if (seq != searchSeq)
+        if (!await JS.InvokeAsync<bool>("noteValut.wait", "templates-search", 180))
         {
             return;
         }

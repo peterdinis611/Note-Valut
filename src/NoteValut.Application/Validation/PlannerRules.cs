@@ -32,7 +32,7 @@ public static class PlannerRules
     public const int DatabasePropertyMax = 12;
     public const int DatabaseRowMax = 200;
     public const int DatabaseValueMax = 400;
-    public const int NoteIconMax = 40;
+    public const int NoteIconMax = 48;
     public const int NoteCoverMax = 48;
 
     public static string RequireTitle(string? title) => title?.Trim() ?? "";

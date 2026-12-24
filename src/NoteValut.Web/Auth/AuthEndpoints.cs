@@ -16,7 +16,8 @@ public static class AuthEndpoints
             HttpContext http,
             JwtTokenService tokens,
             [FromForm] string email,
-            [FromForm] string password) =>
+            [FromForm] string password,
+            [FromForm] string? next) =>
         {
             var loginErrors = AuthRules.ValidateLogin(email, password);
             if (loginErrors.Count > 0)
@@ -44,7 +45,12 @@ public static class AuthEndpoints
             }
 
             tokens.WriteCookies(http, attempt.Auth);
-            return Results.Redirect(attempt.Auth.User.OnboardingCompleted ? "/dashboard" : "/onboarding");
+            if (!attempt.Auth.User.OnboardingCompleted)
+            {
+                return Results.Redirect("/onboarding");
+            }
+
+            return Results.Redirect(SafeNext(next) ?? "/dashboard");
         }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
         app.MapGet("/account/entra", (Microsoft.Extensions.Options.IOptions<EntraOptions> entra) =>
@@ -490,4 +496,9 @@ public static class AuthEndpoints
 
     private static string CheckEmailPath(string email, bool sent) =>
         $"/register/check-email?email={Uri.EscapeDataString(email)}&sent={(sent ? "1" : "0")}";
+
+    private static string? SafeNext(string? next) =>
+        !string.IsNullOrWhiteSpace(next) && next.StartsWith('/') && !next.StartsWith("//") && !next.Contains('\\')
+            ? next
+            : null;
 }

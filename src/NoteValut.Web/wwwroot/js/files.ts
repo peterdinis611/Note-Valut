@@ -1,5 +1,29 @@
+import { Debouncer } from "@tanstack/pacer";
+import {
+  columnFilteringFeature,
+  constructTable,
+  createFilteredRowModel,
+  createSortedRowModel,
+  filterFns,
+  globalFilteringFeature,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures
+} from "@tanstack/table-core";
+import { storeReactivityBindings } from "@tanstack/table-core/store-reactivity-bindings";
 import html2pdf from "html2pdf.js";
 import * as XLSX from "xlsx";
+
+const sheetFeatures = tableFeatures({
+  coreReactivityFeature: storeReactivityBindings(),
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns,
+  globalFilteringFeature,
+  columnFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+  filterFns
+});
 
 type EmbedPdfViewer = HTMLElement & {
   config?: Record<string, unknown>;
@@ -122,17 +146,34 @@ function columnName(index: number) {
   return name;
 }
 
-function renderTable(host: HTMLElement, rows: string[][], query = "") {
+function renderTable(host: HTMLElement, rows: string[][], query = "", sort = "", desc = false, onSort?: (column: string) => void) {
   host.replaceChildren();
-  const needle = query.trim().toLowerCase();
+  const needle = query.trim();
   const header = rows[0] || [];
-  const bodyRows = rows.slice(1).filter((row) => !needle || row.some((cell) => cell.toLowerCase().includes(needle)) || header.some((cell) => cell.toLowerCase().includes(needle)));
-  const visible = needle && header.some((cell) => cell.toLowerCase().includes(needle)) ? rows.slice(1) : bodyRows;
-  const width = Math.max(header.length, ...visible.map((row) => row.length), 1);
+  const width = Math.max(header.length, ...rows.slice(1).map((row) => row.length), 1);
+  const data = rows.slice(1).map((row, index) => {
+    const record: Record<string, string> = { id: String(index) };
+    for (let col = 0; col < width; col += 1) record["c" + col] = row[col] ?? "";
+    return record;
+  });
+  const table = constructTable({
+    features: sheetFeatures,
+    columns: Array.from({ length: width }, (_, col) => ({
+      id: "c" + col,
+      accessorFn: (row: Record<string, string>) => row["c" + col] ?? "",
+      header: header[col] || columnName(col)
+    })),
+    data,
+    globalFilterFn: "includesString",
+    getRowId: (row: Record<string, string>) => row.id
+  });
+  table.setGlobalFilter(needle);
+  table.setSorting(sort ? [{ id: sort, desc }] : []);
+  const visible = table.getRowModel().rows.map((row) => rows[Number(row.id) + 1] ?? []);
   const wrap = document.createElement("div");
   wrap.className = "nv-sheet-wrap";
-  const table = document.createElement("table");
-  table.className = "nv-sheet-grid";
+  const grid = document.createElement("table");
+  grid.className = "nv-sheet-grid";
   const head = document.createElement("tr");
   const corner = document.createElement("th");
   corner.className = "nv-sheet-index";
@@ -140,10 +181,16 @@ function renderTable(host: HTMLElement, rows: string[][], query = "") {
   head.append(corner);
   for (let col = 0; col < width; col += 1) {
     const cell = document.createElement("th");
-    cell.textContent = header[col] || columnName(col);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "nv-sheet-sort";
+    const id = "c" + col;
+    button.textContent = (header[col] || columnName(col)) + (sort === id ? (desc ? " ↓" : " ↑") : "");
+    button.addEventListener("click", () => onSort?.(id));
+    cell.append(button);
     head.append(cell);
   }
-  table.append(head);
+  grid.append(head);
   visible.slice(0, 400).forEach((row, index) => {
     const tr = document.createElement("tr");
     const mark = document.createElement("th");
@@ -155,19 +202,20 @@ function renderTable(host: HTMLElement, rows: string[][], query = "") {
       cell.textContent = row[col] ?? "";
       tr.append(cell);
     }
-    table.append(tr);
+    grid.append(tr);
   });
-  wrap.append(table);
+  wrap.append(grid);
   host.append(wrap);
   const note = document.createElement("p");
   note.className = "nv-view-meta";
+  const matched = table.getFilteredRowModel().rows.length;
   const shown = Math.min(visible.length, 400);
   note.textContent = needle
-    ? (shown === 1 ? window.nvT("js.matchingOne") : window.nvT("js.matchingMany", shown))
+    ? (matched === 1 ? window.nvT("js.matchingOne") : window.nvT("js.matchingMany", matched))
     : `${rows.length === 1 ? window.nvT("js.rowOne") : window.nvT("js.rowMany", rows.length)} · ${width === 1 ? window.nvT("js.colOne") : window.nvT("js.colMany", width)}`;
   host.append(note);
-  if (visible.length > 400) {
-    message(host, window.nvT("js.firstRows", visible.length));
+  if (matched > 400) {
+    message(host, window.nvT("js.firstRows", matched));
   }
   if (!rows.length) message(host, window.nvT("js.sheetEmpty"));
 }
@@ -182,8 +230,18 @@ function renderSheet(host: HTMLElement, rows: string[][]) {
   search.placeholder = window.nvT("js.filterRows");
   search.setAttribute("aria-label", window.nvT("js.filterRows"));
   const body = document.createElement("div");
-  const draw = () => renderTable(body, rows, search.value);
-  search.addEventListener("input", draw);
+  let sort = "";
+  let desc = false;
+  const draw = () => renderTable(body, rows, search.value, sort, desc, (column) => {
+    if (sort === column) desc = !desc;
+    else {
+      sort = column;
+      desc = false;
+    }
+    draw();
+  });
+  const filterSoon = new Debouncer(() => draw(), { wait: 180 });
+  search.addEventListener("input", () => filterSoon.maybeExecute());
   bar.append(search);
   shell.append(bar, body);
   host.append(shell);

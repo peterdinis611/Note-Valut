@@ -1,4 +1,4 @@
-<article class="nv-folio @(Fault ? "is-fault" : "is-missing")">
+<article class="nv-folio @ToneClass">
     <div class="nv-folio-stamp" aria-hidden="true">
         <span>@Code</span>
     </div>
@@ -38,4 +38,13 @@
     [Parameter] public string? SecondaryHref { get; set; }
     [Parameter] public string? SecondaryLabel { get; set; }
     [Parameter] public bool Fault { get; set; }
+    [Parameter] public string? Tone { get; set; }
+
+    private string ToneClass => Tone switch
+    {
+        "locked" => "is-locked",
+        "sealed" => "is-sealed",
+        "fault" => "is-fault",
+        _ => Fault ? "is-fault" : "is-missing"
+    };
 }

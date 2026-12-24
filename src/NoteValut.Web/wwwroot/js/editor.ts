@@ -1,3 +1,4 @@
+import { Debouncer } from "@tanstack/pacer";
 import { Editor, Mark, Node as TiptapNode, mergeAttributes } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
@@ -346,29 +347,31 @@ function paintSaving() {
   paintStatus(window.nvT("js.saving"), true);
 }
 
+const saveSoon = new Debouncer(() => {
+  const seq = state.saveSeq;
+  const dotNet = state.dotNet;
+  const editor = state.editor;
+  if (!dotNet || !editor) return;
+  void dotNet.invokeMethodAsync<string>(
+    "OnEditorChanged",
+    editor.getHTML(),
+    wordCount(editor),
+    charCount(editor)
+  ).then((label) => {
+    if (seq !== state.saveSeq || !state.editor) return;
+    paintStatus(label || window.nvT("js.saved"), false);
+  }).catch(() => {
+    if (seq !== state.saveSeq || !state.editor) return;
+    paintStatus(window.nvT("js.failed"), true);
+  });
+}, { wait: 560 });
+
 function notify() {
   if (!state.editor || !state.dotNet) return;
   paintCounts();
   paintSaving();
-  window.clearTimeout(state.timer);
-  const seq = ++state.saveSeq;
-  state.timer = window.setTimeout(() => {
-    const dotNet = state.dotNet;
-    const editor = state.editor;
-    if (!dotNet || !editor) return;
-    void dotNet.invokeMethodAsync<string>(
-      "OnEditorChanged",
-      editor.getHTML(),
-      wordCount(editor),
-      charCount(editor)
-    ).then((label) => {
-      if (seq !== state.saveSeq || !state.editor) return;
-      paintStatus(label || window.nvT("js.saved"), false);
-    }).catch(() => {
-      if (seq !== state.saveSeq || !state.editor) return;
-      paintStatus(window.nvT("js.failed"), true);
-    });
-  }, 560);
+  state.saveSeq += 1;
+  saveSoon.maybeExecute();
 }
 
 function queueToolbar() {
@@ -1467,7 +1470,7 @@ function setEditorContent(html: string) {
 
 function unmountEditor() {
   formatOpen = false;
-  window.clearTimeout(state.timer);
+  saveSoon.cancel();
   if (state.toolbarFrame) window.cancelAnimationFrame(state.toolbarFrame);
   hideSlash();
   hidePalette();

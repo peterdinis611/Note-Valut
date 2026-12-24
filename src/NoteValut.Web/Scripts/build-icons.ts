@@ -164,7 +164,38 @@ function inner(name: string) {
   return (node as unknown as LucideNode[]).map(renderNode).join("");
 }
 
+function kebab(name: string) {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2")
+    .replace(/([a-zA-Z])([0-9])/g, "$1-$2")
+    .toLowerCase();
+}
+
 const markup = Object.fromEntries(names.map((name) => [name, inner(name)]));
+
+const pageCatalog = new Map<string, string>();
+for (const key of Object.keys(icons).sort()) {
+  const name = kebab(key);
+  if (pageCatalog.has(name)) continue;
+  const node = (icons as Record<string, IconNode | undefined>)[key];
+  if (!node) continue;
+  pageCatalog.set(name, (node as unknown as LucideNode[]).map(renderNode).join(""));
+}
+
+const featured = [
+  "book", "bookmark", "briefcase", "camera", "coffee", "compass", "database",
+  "feather", "flag", "flame", "folder", "gift", "globe", "heart", "house",
+  "image", "key-round", "leaf", "lightbulb", "luggage", "map", "map-pin",
+  "mountain", "music", "newspaper", "notebook-pen", "palette", "pencil",
+  "pin", "plane", "sparkles", "star", "tag", "target", "tent", "users",
+  "utensils", "wallet", "wrench", "zap"
+];
+for (const name of featured) {
+  if (!pageCatalog.has(name)) throw new Error(`Featured Lucide icon missing: ${name}`);
+}
+
+const pageNames = [...featured, ...[...pageCatalog.keys()].filter((name) => !featured.includes(name)).sort()];
 
 const csharp = `// Generated from the lucide package. Do not edit by hand.
 namespace NoteValut.Web.Components.Shared;
@@ -192,8 +223,47 @@ function svg(name: string, className?: string) {
 window.noteValutIcons = { svg };
 `;
 
+const pageCsharp = `// Generated from the lucide package. Do not edit by hand.
+namespace NoteValut.Web.Components.Shared;
+
+internal static class PageIcons
+{
+    private static readonly Dictionary<string, string> MarkupByName = new(StringComparer.Ordinal)
+    {
+${pageNames.map((name) => `        ["${name}"] = """${pageCatalog.get(name)}""",`).join("\n")}
+    };
+
+    public static bool TryMarkup(string name, out string markup) =>
+        MarkupByName.TryGetValue(name, out markup!);
+}
+`;
+
+const pageNamesCsharp = `// Generated from the lucide package. Do not edit by hand.
+namespace NoteValut.Application.Validation;
+
+public static class LucidePageIcons
+{
+    private static readonly HashSet<string> Names = new(StringComparer.Ordinal)
+    {
+${pageNames.map((name) => `        "${name}",`).join("\n")}
+    };
+
+    public static int Count => Names.Count;
+
+    public static bool Contains(string name) => Names.Contains(name);
+}
+`;
+
+const pageData = `export const pageIconNames = ${JSON.stringify(pageNames)};
+export const pageIconMarkup: Record<string, string> = ${JSON.stringify(Object.fromEntries(pageNames.map((name) => [name, pageCatalog.get(name)])))};
+`;
+
 mkdirSync(join(root, "Components/Shared"), { recursive: true });
 mkdirSync(join(root, "wwwroot/js"), { recursive: true });
+mkdirSync(join(root, "../NoteValut.Application/Validation"), { recursive: true });
 writeFileSync(join(root, "Components/Shared/LucideIcons.cs"), csharp);
+writeFileSync(join(root, "Components/Shared/PageIcons.cs"), pageCsharp);
+writeFileSync(join(root, "../NoteValut.Application/Validation/LucidePageIcons.cs"), pageNamesCsharp);
 writeFileSync(join(root, "wwwroot/js/icons.ts"), ts);
-console.log(`wrote ${names.length} lucide icons`);
+writeFileSync(join(root, "wwwroot/js/page-icon-data.ts"), pageData);
+console.log(`wrote ${names.length} lucide icons and ${pageNames.length} page icons`);

@@ -6,6 +6,14 @@ interface NoteValutIcons {
   svg(name: string, className?: string): string;
 }
 
+interface NoteValutPageIcons {
+  mount(host: HTMLElement, options: { selected?: string | null; search: string; none: string; empty: string; count: string }, dotnet: DotNetRef): void;
+}
+
+interface NoteValutTable {
+  order(request: unknown): { ids: string[]; page: number; pageCount: number; total: number };
+}
+
 interface NoteValutToastOptions {
   kind?: string;
   title?: string;
@@ -145,6 +153,9 @@ interface NoteValutApi {
   dashGap: number;
   ensureFuse(): Promise<typeof import("fuse.js").default>;
   ensureEditor(): Promise<void>;
+  mountPageIcons(host: HTMLElement, options: { selected?: string | null; search: string; none: string; empty: string; count: string }, dotnet: DotNetRef): Promise<void>;
+  wait(key: string, ms: number): Promise<boolean>;
+  orderDatabase(request: unknown): Promise<{ ids: string[]; page: number; pageCount: number; total: number }>;
   setSearchIndex(items: SearchItem[] | null | undefined): Promise<void>;
   fuzzySearch(term: string, limit?: number): Promise<SearchItem[]>;
   bindCapture(dotNet: DotNetRef): void;
@@ -270,6 +281,8 @@ interface Window {
   noteValutMotion?: NoteValutMotion;
   noteValutToast?: NoteValutToast;
   noteValutIcons?: NoteValutIcons;
+  noteValutPageIcons?: NoteValutPageIcons;
+  noteValutTable?: NoteValutTable;
   noteValutTasks?: NoteValutTasks;
   noteValutFolders?: NoteValutFolders;
   noteValutNav?: NoteValutNav;

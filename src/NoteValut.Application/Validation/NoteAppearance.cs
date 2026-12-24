@@ -24,7 +24,7 @@ public static class NoteAppearance
         }
 
         var name = value[IconPrefix.Length..];
-        return Icons.Contains(name) ? name : null;
+        return LucidePageIcons.Contains(name) ? name : null;
     }
 
     public static Guid? CoverFileId(string? cover)

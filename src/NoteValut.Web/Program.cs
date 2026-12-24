@@ -85,7 +85,18 @@ builder.Services.AddAuthentication(options =>
                 }
 
                 context.HandleResponse();
-                context.Response.Redirect("/login");
+                var next = context.Request.Path + context.Request.QueryString;
+                context.Response.Redirect("/401?from=" + Uri.EscapeDataString(next));
+                return Task.CompletedTask;
+            },
+            OnForbidden = context =>
+            {
+                if (!context.Request.Path.StartsWithSegments("/api"))
+                {
+                    var next = context.Request.Path + context.Request.QueryString;
+                    context.Response.Redirect("/403?from=" + Uri.EscapeDataString(next));
+                }
+
                 return Task.CompletedTask;
             }
         };
@@ -170,9 +181,24 @@ app.Use(async (http, next) =>
 {
     await next(http);
 
-    if (http.Request.Path.StartsWithSegments("/api")
+    var status = http.Response.StatusCode;
+    var statusPath = status switch
+    {
+        StatusCodes.Status401Unauthorized => "/401",
+        StatusCodes.Status403Forbidden => "/403",
+        StatusCodes.Status404NotFound => "/not-found",
+        StatusCodes.Status500InternalServerError => "/500",
+        _ => null
+    };
+
+    if (statusPath is null
+        || http.Request.Path.StartsWithSegments("/api")
+        || http.Request.Path.StartsWithSegments("/401")
+        || http.Request.Path.StartsWithSegments("/403")
+        || http.Request.Path.StartsWithSegments("/500")
+        || http.Request.Path.StartsWithSegments("/Error")
+        || http.Request.Path.StartsWithSegments("/not-found")
         || http.Response.HasStarted
-        || http.Response.StatusCode != StatusCodes.Status404NotFound
         || http.Response.ContentLength is > 0
         || !string.IsNullOrEmpty(http.Response.ContentType))
     {
@@ -194,9 +220,9 @@ app.Use(async (http, next) =>
     http.RequestServices = scope.ServiceProvider;
     http.SetEndpoint(null);
     http.Response.Clear();
-    http.Response.StatusCode = StatusCodes.Status404NotFound;
+    http.Response.StatusCode = status;
     http.Request.PathBase = PathString.Empty;
-    http.Request.Path = "/not-found";
+    http.Request.Path = statusPath;
     http.Request.QueryString = QueryString.Empty;
 
     try
@@ -204,7 +230,7 @@ app.Use(async (http, next) =>
         await next(http);
         if (!http.Response.HasStarted)
         {
-            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            http.Response.StatusCode = status;
         }
     }
     finally

@@ -931,7 +931,9 @@
             "logs" => L["crumb.logs"],
             "trash" => L["crumb.trash"],
             "not-found" => L["crumb.missing"],
-            "error" or "Error" => L["crumb.error"],
+            "401" => L["crumb.gate"],
+            "403" => L["crumb.sealed"],
+            "500" or "error" or "Error" => L["crumb.error"],
             _ => L["crumb.missing"]
         };
     }
