@@ -249,6 +249,8 @@
             {
                 title = item.Title;
                 view = item.View;
+                tableShown = item.Rows.Count;
+                tableOrder = item.Rows.Select(row => row.Id).ToList();
                 tableSynced = false;
             }
             error = null;

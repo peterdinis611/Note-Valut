@@ -104,7 +104,6 @@
     private List<SearchHitDto> hits = [];
     private HashSet<string> catalogParents = [];
     private DotNetObjectReference<QuickCapture>? self;
-    private int searchSeq;
 
     private bool TitleInvalid => error == L["error.titleRequired"] || error == L["error.titleMax"];
     private bool EndInvalid => error == L["error.eventEnd"];

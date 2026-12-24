@@ -14363,8 +14363,11 @@ html.dark .nv-trips, html.dark .nv-trip {
   align-items: center;
 }
 .nv-page-icon {
+  display: grid;
+  place-items: center;
   width: 52px;
   height: 52px;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 14px 4px 14px 4px;
   background: var(--bg-soft);
@@ -14757,6 +14760,31 @@ html.dark .nv-trips, html.dark .nv-trip {
 .nv-base-views button.on {
   background: var(--text);
   color: var(--bg);
+}
+.nv-base-table-tools, .nv-base-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.nv-base-table-tools .nv-input {
+  max-width: 280px;
+}
+.nv-base-table-tools p, .nv-base-pager span {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+}
+.nv-base-sort, .nv-sheet-sort {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  padding: 0;
 }
 .nv-base-table-wrap {
   overflow: auto;

@@ -12475,8 +12475,11 @@ html.dark .nv-trip {
 }
 
 .nv-page-icon {
+  display: grid;
+  place-items: center;
   width: 52px;
   height: 52px;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 14px 4px 14px 4px;
   background: var(--bg-soft);
