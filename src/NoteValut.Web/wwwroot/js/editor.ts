@@ -17,7 +17,8 @@ import CharacterCount from "@tiptap/extension-character-count";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { common, createLowlight } from "lowlight";
 
-function evaluateExpression(source: string) {
+async function evaluateExpression(source: string) {
+  if (!window.noteValutMath) await window.noteValut.ensureMath();
   const math = window.noteValutMath;
   if (!math) return { ok: false as const, error: "missing" };
   return math.evaluate(source);
@@ -481,10 +482,10 @@ function applyMathResult(from: number, to: number, value: string, splitAfter: bo
   notify();
 }
 
-function tryEvaluateCalcLine(splitAfter: boolean) {
+async function tryEvaluateCalcLine(splitAfter: boolean) {
   const found = calcLineMatch();
   if (!found) return false;
-  const result = evaluateExpression(found.expr);
+  const result = await evaluateExpression(found.expr);
   if (!result.ok) {
     window.noteValutToast?.warning(mathErrorMessage(result.error));
     return true;
@@ -493,13 +494,13 @@ function tryEvaluateCalcLine(splitAfter: boolean) {
   return true;
 }
 
-function evaluateSelectionOrLine() {
+async function evaluateSelectionOrLine() {
   const editor = state.editor;
   if (!editor) return;
   const { from, to, empty } = editor.state.selection;
   if (!empty) {
     const selected = editor.state.doc.textBetween(from, to, " ", " ");
-    const result = evaluateExpression(selected);
+    const result = await evaluateExpression(selected);
     if (!result.ok) {
       window.noteValutToast?.warning(mathErrorMessage(result.error));
       return;
@@ -509,7 +510,7 @@ function evaluateSelectionOrLine() {
     notify();
     return;
   }
-  if (!tryEvaluateCalcLine(false)) {
+  if (!await tryEvaluateCalcLine(false)) {
     editor.chain().focus().insertContent("=").run();
   }
 }
@@ -547,7 +548,7 @@ function runCommand(cmd: string | null, level: string | null, value: string | nu
   else if (cmd === "outdent") chain.liftListItem(listItemName(editor)).run();
   else if (cmd === "date") chain.insertContent(todayLabel()).run();
   else if (cmd === "time") chain.insertContent(timeLabel()).run();
-  else if (cmd === "calc") evaluateSelectionOrLine();
+  else if (cmd === "calc") void evaluateSelectionOrLine();
   else if (cmd === "align") chain.setTextAlign(value || "left").run();
   else if (cmd === "sub") chain.toggleSubscript().run();
   else if (cmd === "sup") chain.toggleSuperscript().run();
@@ -1438,9 +1439,10 @@ function onKey(event: Event) {
   }
 
   if (!state.slash && (keyEvent.key === " " || keyEvent.key === "Tab" || keyEvent.key === "Enter") && !keyEvent.shiftKey && !keyEvent.altKey && !keyEvent.metaKey && !keyEvent.ctrlKey) {
-    if (tryEvaluateCalcLine(keyEvent.key === "Enter")) {
+    if (calcLineMatch()) {
       keyEvent.preventDefault();
       keyEvent.stopPropagation();
+      void tryEvaluateCalcLine(keyEvent.key === "Enter");
       return;
     }
   }

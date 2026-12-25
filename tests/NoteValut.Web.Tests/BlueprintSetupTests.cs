@@ -16,8 +16,8 @@ public class BlueprintSetupTests : IClassFixture<NoteValutAppFactory>
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("css/bb-theme.css", html);
-        Assert.Contains("_content/BlazorBlueprint.Components/blazorblueprint.css", html);
+        Assert.Contains("bb-theme", html);
+        Assert.Contains("blazorblueprint", html);
     }
 
     [Fact]

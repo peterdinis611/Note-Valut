@@ -463,6 +463,7 @@
 
         try
         {
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "folders");
             await JS.InvokeVoidAsync("noteValutFolders.bind", self);
         }
         catch (JSException)
@@ -482,6 +483,7 @@
 
         try
         {
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "nav");
             await JS.InvokeVoidAsync("noteValutNav.bind", self);
         }
         catch (JSException)
@@ -608,7 +610,7 @@
             var userId = await Auth.RequireUserIdAsync();
             pinned = (await Notes.ListPinnedAsync(userId)).ToList();
             recent = (await Notes.ListAsync(userId, new NoteQuery { Limit = 8, ExcludePinned = true })).ToList();
-            await Reminders.DispatchDueAsync();
+            await Reminders.DispatchDueAsync(userId);
             await LoadReminders(userId);
             folders = (await Folders.ListAsync(userId)).ToList();
             tags = (await Tags.ListAsync(userId)).ToList();
@@ -679,7 +681,7 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            await Reminders.DispatchDueAsync();
+            await Reminders.DispatchDueAsync(userId);
             await LoadReminders(userId);
             remindFocus = true;
         }
@@ -1059,6 +1061,9 @@
         {
             await JS.InvokeVoidAsync("noteValutFolders.unbind");
             await JS.InvokeVoidAsync("noteValutNav.unbind");
+        }
+        catch (JSException)
+        {
         }
         catch (JSDisconnectedException)
         {

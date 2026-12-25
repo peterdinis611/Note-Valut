@@ -17,6 +17,7 @@
     {
         try
         {
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "diagrams");
             await JS.InvokeVoidAsync("noteValut.mountDiagram");
         }
         catch (JSException)
@@ -32,6 +33,9 @@
         try
         {
             await JS.InvokeVoidAsync("noteValut.unmountDiagram");
+        }
+        catch (JSException)
+        {
         }
         catch (JSDisconnectedException)
         {

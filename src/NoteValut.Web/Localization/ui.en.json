@@ -1835,5 +1835,22 @@
   "confirm.dbTitle": "Move this database to trash?",
   "confirm.dbBody": "{0} will go to the trash.",
   "confirm.dbDetail": "Rows stay with the database until you delete it from the trash.",
-  "trash.kind.database": "Database"
+  "trash.kind.database": "Database",
+  "clip.kicker": "Cutting room",
+  "clip.title": "Clip video",
+  "clip.in": "In",
+  "clip.out": "Out",
+  "clip.markIn": "Mark in",
+  "clip.markOut": "Mark out",
+  "clip.preview": "Play selection",
+  "clip.save": "Save clip",
+  "clip.whole": "Upload whole video",
+  "clip.skip": "Skip",
+  "clip.hint": "Drag the handles, or press I and O. Space plays the preview.",
+  "clip.cutting": "Cutting the selected span. A longer clip takes a moment.",
+  "clip.fail": "The video could not be clipped.",
+  "clip.unsupported": "This browser cannot clip video. Upload the whole file.",
+  "clip.tooBig": "The clip is over 12 MB. Shorten the selection and try again.",
+  "clip.open": "Clip video",
+  "clip.saved": "Clip attached"
 }

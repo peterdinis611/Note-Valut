@@ -11,7 +11,7 @@ using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class NoteService(NoteValutDbContext db, INoteFileService files, RequestGuard validation) : INoteService
+public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) : INoteService
 {
     public async Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {

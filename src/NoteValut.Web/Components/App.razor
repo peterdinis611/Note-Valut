@@ -16,17 +16,61 @@
     <meta name="theme-color" content="#2c4a3e" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#d7c7a4" media="(prefers-color-scheme: dark)" />
     <SeoHead />
+    <style>
+        :root { --bg: #ffffff; --bg-soft: #f1f1ef; --bg-hover: #ececea; --text: #37352f; --mute: #787774; --line: rgba(55, 53, 47, 0.16); --accent: #2eaadc; }
+        html.dark { --bg: #191919; --bg-soft: #2f2f2f; --bg-hover: #3a3a3a; --text: #e3e2e0; --mute: #9b9a97; --line: rgba(255, 255, 255, 0.13); --accent: #2eaadc; }
+        html, body { margin: 0; background: var(--bg); color: var(--text); }
+        .nv-boot { display: none; }
+        html.nv-booting .nv-boot { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 88%, transparent); }
+        html.nv-booting body { overflow: hidden; }
+        .nv-reload { display: grid; justify-items: center; gap: 14px; width: min(280px, 100%); padding: 28px 16px; text-align: center; font: 14px/1.4 "Figtree", "Avenir Next", sans-serif; }
+        .nv-reload p { margin: 0; color: var(--mute); }
+        .nv-reload-mark { position: relative; width: 42px; height: 42px; }
+        .nv-reload-mark span { position: absolute; inset: 0; border: 1.5px solid var(--line); border-radius: 12px; animation: nv-reload-pulse 1.4s ease-in-out infinite; }
+        .nv-reload-mark span:last-child { inset: 8px; border-color: var(--accent); border-radius: 8px; animation-delay: 0.18s; }
+        .nv-reload-lines { display: grid; gap: 7px; width: 100%; }
+        .nv-reload-lines i { display: block; height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--bg-soft), var(--bg-hover), var(--bg-soft)); background-size: 200% 100%; animation: nv-reload-sheen 1.3s linear infinite; }
+        .nv-reload-lines i:nth-child(2) { width: 82%; justify-self: center; animation-delay: 0.12s; }
+        .nv-reload-lines i:nth-child(3) { width: 64%; justify-self: center; animation-delay: 0.24s; }
+        @@keyframes nv-reload-pulse { 0%, 100% { transform: scale(1); opacity: 0.55; } 50% { transform: scale(0.92); opacity: 1; } }
+        @@keyframes nv-reload-sheen { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+    </style>
     <ResourcePreloader />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/bb-theme.css?v=1" />
-    <link rel="stylesheet" href="_content/BlazorBlueprint.Components/blazorblueprint.css" />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500&display=swap" />
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+    <noscript>
+        <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    </noscript>
+    <link rel="preload" href="@Assets["css/bb-theme.css"]" as="style" />
+    <link rel="preload" href="@Assets["app.css"]" as="style" />
+    <link rel="stylesheet" href="@Assets["css/bb-theme.css"]" />
+    <link rel="stylesheet" href="@Assets["_content/BlazorBlueprint.Components/blazorblueprint.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["NoteValut.Web.styles.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="InteractiveServer" />
-    <script src="js/boot.js?v=8"></script>
+    <script src="@Assets["js/boot.js"]"></script>
+    <script>
+        window.nvAssets = {
+            "build/editor.js": "@Assets["build/editor.js"]",
+            "build/files.js": "@Assets["build/files.js"]",
+            "build/math.js": "@Assets["build/math.js"]",
+            "build/sheet.js": "@Assets["build/sheet.js"]",
+            "build/pdf-export.js": "@Assets["build/pdf-export.js"]",
+            "build/video-clip.js": "@Assets["build/video-clip.js"]",
+            "build/calendar.js": "@Assets["build/calendar.js"]",
+            "build/diagrams.js": "@Assets["build/diagrams.js"]",
+            "build/widgets.js": "@Assets["build/widgets.js"]",
+            "build/tasks.js": "@Assets["build/tasks.js"]",
+            "build/folders.js": "@Assets["build/folders.js"]",
+            "build/nav.js": "@Assets["build/nav.js"]",
+            "build/template-builder.js": "@Assets["build/template-builder.js"]",
+            "build/code-editor.js": "@Assets["build/code-editor.js"]",
+            "build/page-icons.js": "@Assets["build/page-icons.js"]"
+        };
+    </script>
 </head>
 
 <body>
@@ -40,20 +84,12 @@
     @L.Script()
     <Routes @rendermode="InteractiveServer" />
     <ReconnectModal />
-    <script src="build/icons.js?v=22"></script>
-    <script src="build/toast.js?v=9"></script>
-    <script src="build/motion.js?v=13"></script>
-    <script src="build/notevalut.js?v=67"></script>
-    <script src="build/tasks.js?v=3"></script>
-    <script src="build/folders.js?v=2"></script>
-    <script src="build/nav.js?v=2"></script>
-    <script src="build/template-builder.js?v=1"></script>
-    <script src="build/calendar.js?v=13"></script>
-    <script src="build/diagrams.js?v=5"></script>
-    <script src="build/widgets.js?v=3"></script>
-    <script src="build/code-editor.js?v=1"></script>
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script src="js/boot-ready.js?v=1"></script>
+    <script src="@Assets["build/icons.js"]" defer></script>
+    <script src="@Assets["build/toast.js"]" defer></script>
+    <script src="@Assets["build/motion.js"]" defer></script>
+    <script src="@Assets["build/notevalut.js"]" defer></script>
+    <script src="@Assets["_framework/blazor.web.js"]" defer></script>
+    <script src="@Assets["js/boot-ready.js"]" defer></script>
 </body>
 
 </html>

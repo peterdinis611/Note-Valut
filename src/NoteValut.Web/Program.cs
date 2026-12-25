@@ -18,6 +18,8 @@ using NoteValut.Web.Seo;
 using NoteValut.Web.Security;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.ResponseCompression;
+using System.IO.Compression;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -118,6 +120,20 @@ builder.WebHost.ConfigureKestrel(options =>
     options.AddServerHeader = false;
 });
 builder.Services.AddNoteValutRateLimiting(builder.Configuration);
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+    [
+        "application/javascript",
+        "text/javascript",
+        "image/svg+xml",
+        "application/json",
+        "application/wasm"
+    ]);
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Optimal);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -130,6 +146,7 @@ builder.Services.AddBlazorBlueprintComponents(configureTheme: options =>
 
 var app = builder.Build();
 
+app.UseResponseCompression();
 await DatabaseSeeder.SeedAsync(app.Services);
 app.Services.GetRequiredService<IAppLogStore>().Write(new AppLogEntry(
     0,
@@ -241,7 +258,10 @@ app.Use(async (http, next) =>
         http.Request.QueryString = originalQuery;
     }
 });
-app.UseHttpsRedirection();
+if (HasHttpsEndpoint(app))
+{
+    app.UseHttpsRedirection();
+}
 app.UseNoteValutSecurityHeaders();
 app.UseRateLimiter();
 app.Use(async (http, next) =>
@@ -315,5 +335,29 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
+
+static bool HasHttpsEndpoint(WebApplication app)
+{
+    if (app.Urls.Any(url => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+    {
+        return true;
+    }
+
+    var configured = app.Configuration["ASPNETCORE_URLS"] ?? app.Configuration["urls"] ?? "";
+    if (configured.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Any(url => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+    {
+        return true;
+    }
+
+    if (!string.IsNullOrWhiteSpace(app.Configuration["HTTPS_PORT"])
+        || !string.IsNullOrWhiteSpace(app.Configuration["ASPNETCORE_HTTPS_PORT"]))
+    {
+        return true;
+    }
+
+    return app.Configuration.GetSection("Kestrel:Endpoints").GetChildren()
+        .Any(endpoint => (endpoint["Url"] ?? "").StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+}
 
 public partial class Program;

@@ -69,6 +69,7 @@ interface NoteValutFiles {
   bindUploader(noteId: string, dotNet: DotNetRef): void;
   bindPage(dotNet: DotNetRef): void;
   previewImage(src: string, alt?: string): void;
+  attachPicked(noteId: string, dotNet: DotNetRef): Promise<void>;
 }
 
 interface NoteValutMotion {
@@ -153,6 +154,8 @@ interface NoteValutApi {
   dashGap: number;
   ensureFuse(): Promise<typeof import("fuse.js").default>;
   ensureEditor(): Promise<void>;
+  ensureMath(): Promise<void>;
+  ensureFeature(name: string): Promise<void>;
   mountPageIcons(host: HTMLElement, options: { selected?: string | null; search: string; none: string; empty: string; count: string }, dotnet: DotNetRef): Promise<void>;
   wait(key: string, ms: number): Promise<boolean>;
   orderDatabase(request: unknown): Promise<{ ids: string[]; page: number; pageCount: number; total: number }>;
@@ -208,6 +211,7 @@ interface NoteValutApi {
   setDashWidget(id: string, on: boolean): void;
   markDashFocus(id: string): void;
   revealDashWidget(id?: string): boolean;
+  readDashApps(ids: string[]): { hidden: string[]; linked: Record<string, boolean> };
   readDashHidden(): string[];
   syncDashWidgets(): string[];
   isAppLinked(id: string): boolean;
@@ -270,8 +274,26 @@ interface NvI18n {
   errors: Record<string, string>;
 }
 
+interface NoteValutSheet {
+  read(buffer: ArrayBuffer): Array<{ name: string; rows: string[][] }>;
+}
+
+interface NoteValutPdf {
+  exportPdf(title: string, html: string): Promise<void>;
+  exportPdfBytes(title: string, html: string): Promise<string>;
+}
+
+interface NoteValutClip {
+  offer(file: File): Promise<File | null>;
+  fromUrl(url: string, fileName: string): Promise<File | null>;
+}
+
 interface Window {
+  nvAssets?: Record<string, string>;
   noteValut: NoteValutApi;
+  noteValutSheet?: NoteValutSheet;
+  noteValutPdf?: NoteValutPdf;
+  noteValutClip?: NoteValutClip;
   __nvI18n?: NvI18n;
   nvT(key: string, ...args: Array<string | number>): string;
   nvErr(message: string): string;

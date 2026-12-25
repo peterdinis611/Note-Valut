@@ -123,6 +123,7 @@ public interface IReminderService
     Task DismissReadAsync(string userId, CancellationToken ct = default);
     Task SnoozeAsync(string userId, Guid id, int minutes, CancellationToken ct = default);
     Task<int> DispatchDueAsync(CancellationToken ct = default);
+    Task<int> DispatchDueAsync(string userId, CancellationToken ct = default);
 }
 
 public interface INoteTemplateService

@@ -496,6 +496,7 @@
         try
         {
             await JS.InvokeVoidAsync("noteValut.applyDashboard");
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "widgets");
             await JS.InvokeVoidAsync("noteValutWidgets.mountAll", VaultPayload());
             await JS.InvokeVoidAsync("noteValut.revealDashWidget");
         }
@@ -556,15 +557,15 @@
     private async Task LoadDashFlags()
     {
         hiddenBoard.Clear();
-        var hidden = await JS.InvokeAsync<string[]>("noteValut.readDashHidden");
-        foreach (var id in hidden)
+        var state = await JS.InvokeAsync<DashAppState>("noteValut.readDashApps", WireApps.Select(app => app.Id).ToArray());
+        foreach (var id in state.Hidden)
         {
             hiddenBoard.Add(id);
         }
 
         foreach (var app in WireApps)
         {
-            var linked = await JS.InvokeAsync<bool>("noteValut.isAppLinked", app.Id);
+            var linked = state.Linked.TryGetValue(app.Id, out var on) && on;
             linkedApps[app.Id] = linked;
             dashApps[app.Id] = linked && !hiddenBoard.Contains(app.Id);
         }
@@ -861,4 +862,5 @@
 
     private sealed record DayItem(string Kind, Guid Id, string Title, bool Done, string When);
     private sealed record UpcomingItem(string Title, string When, string Href, DateTime Sort);
+    private sealed record DashAppState(string[] Hidden, Dictionary<string, bool> Linked);
 }

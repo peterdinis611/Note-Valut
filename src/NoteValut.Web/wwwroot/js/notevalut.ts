@@ -6,28 +6,36 @@ const waits = new Map<string, { debouncer: Debouncer<() => void>; resolve: (read
 
 const loadedScripts = new Map<string, Promise<void>>();
 
+function assetUrl(src: string) {
+  const path = src.replace(/^\//, "").split("?")[0];
+  const mapped = window.nvAssets?.[path];
+  if (!mapped) return src;
+  return mapped.startsWith("/") ? mapped : `/${mapped}`;
+}
+
 function loadScript(src: string) {
-  const existing = loadedScripts.get(src);
+  const resolved = assetUrl(src);
+  const existing = loadedScripts.get(resolved);
   if (existing) return existing;
   const pending = new Promise<void>((resolve, reject) => {
-    const found = document.querySelector(`script[data-nv-src="${src}"]`);
+    const found = document.querySelector(`script[data-nv-src="${resolved}"]`);
     if (found) {
       resolve();
       return;
     }
     const script = document.createElement("script");
-    script.src = src;
+    script.src = resolved;
     script.async = false;
-    script.dataset.nvSrc = src;
+    script.dataset.nvSrc = resolved;
     script.onload = () => resolve();
     script.onerror = () => {
-      loadedScripts.delete(src);
+      loadedScripts.delete(resolved);
       script.remove();
-      reject(new Error(src));
+      reject(new Error(resolved));
     };
     document.body.appendChild(script);
   });
-  loadedScripts.set(src, pending);
+  loadedScripts.set(resolved, pending);
   return pending;
 }
 
@@ -59,10 +67,29 @@ const noteValut: NoteValutApi = {
   fuseReady: null,
   dashGap: 16,
   async ensureEditor() {
-    if (window.noteValutEditor && window.noteValutFiles && window.noteValutMath) return;
+    if (window.noteValutEditor && window.noteValutFiles) return;
+    await Promise.all([
+      loadScript("/build/editor.js?v=30"),
+      loadScript("/build/files.js?v=14"),
+    ]);
+  },
+  async ensureMath() {
     await loadScript("/build/math.js?v=2");
-    await loadScript("/build/editor.js?v=29");
-    await loadScript("/build/files.js?v=13");
+  },
+  async ensureFeature(name: string) {
+    const scripts: Record<string, string> = {
+      calendar: "/build/calendar.js?v=14",
+      diagrams: "/build/diagrams.js?v=6",
+      widgets: "/build/widgets.js?v=4",
+      tasks: "/build/tasks.js?v=4",
+      folders: "/build/folders.js?v=3",
+      nav: "/build/nav.js?v=3",
+      stencil: "/build/template-builder.js?v=2",
+      code: "/build/code-editor.js?v=2",
+    };
+    const src = scripts[name];
+    if (!src) throw new Error(name);
+    await loadScript(src);
   },
   async mountPageIcons(host: HTMLElement, options: { selected?: string | null; search: string; none: string; empty: string; count: string }, dotnet: DotNetRef) {
     if (!host) return;
@@ -566,6 +593,12 @@ const noteValut: NoteValutApi = {
       latitude,
       longitude
     }));
+  },
+  readDashApps(ids: string[]) {
+    const hidden = this.readDashHidden();
+    const linked: Record<string, boolean> = {};
+    for (const id of ids) linked[id] = this.isAppLinked(id);
+    return { hidden, linked };
   },
   readDashHidden() {
     try {

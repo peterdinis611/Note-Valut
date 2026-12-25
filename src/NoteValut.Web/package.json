@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node Scripts/build-frontend.mjs",
     "css": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css",
     "css:watch": "npx @tailwindcss/cli -i ./Styles/app.css -o ./wwwroot/app.css --watch",
     "copy:toast": "mkdir -p wwwroot/build/embedpdf && cp node_modules/@embedpdf/viewer/dist/embedpdf.js node_modules/@embedpdf/viewer/dist/embedpdf.wasm node_modules/@embedpdf/viewer/dist/embedpdf-worker.js node_modules/@embedpdf/viewer/dist/encoder-worker.js wwwroot/build/embedpdf/ && rm -rf wwwroot/build/embedpdf/chunks && cp -R node_modules/@embedpdf/viewer/dist/chunks wwwroot/build/embedpdf/chunks",
@@ -19,7 +20,7 @@
     "icons": "node Scripts/build-icons.ts",
     "page-icons": "esbuild wwwroot/js/page-icon-picker.ts --bundle --format=iife --outfile=wwwroot/build/page-icons.js --minify",
     "table": "esbuild wwwroot/js/table.ts --bundle --format=iife --outfile=wwwroot/build/table.js --minify",
-    "js": "npm run icons && npm run typecheck && npm run math && npm run editor && npm run motion && npm run files && npm run diagrams && npm run widgets && npm run code && npm run page-icons && npm run table && npm run app && npm run reconnect"
+    "js": "node Scripts/build-frontend.mjs --js"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.11",

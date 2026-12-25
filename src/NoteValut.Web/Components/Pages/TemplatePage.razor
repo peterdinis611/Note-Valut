@@ -302,6 +302,7 @@ else if (template is not null)
         try
         {
             self ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "stencil");
             await JS.InvokeVoidAsync("noteValutStencil.bind", self);
         }
         catch (JSException)

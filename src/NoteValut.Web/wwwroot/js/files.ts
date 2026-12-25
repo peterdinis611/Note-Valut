@@ -11,8 +11,33 @@ import {
   tableFeatures
 } from "@tanstack/table-core";
 import { storeReactivityBindings } from "@tanstack/table-core/store-reactivity-bindings";
-import html2pdf from "html2pdf.js";
-import * as XLSX from "xlsx";
+
+const loadedChunks = new Map<string, Promise<void>>();
+
+function assetUrl(path: string) {
+  const mapped = window.nvAssets?.[path];
+  const src = mapped || path;
+  return src.startsWith("/") ? src : `/${src}`;
+}
+
+function loadChunk(path: string) {
+  const existing = loadedChunks.get(path);
+  if (existing) return existing;
+  const pending = new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = assetUrl(path);
+    script.async = false;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      loadedChunks.delete(path);
+      script.remove();
+      reject(new Error(path));
+    };
+    document.body.appendChild(script);
+  });
+  loadedChunks.set(path, pending);
+  return pending;
+}
 
 const sheetFeatures = tableFeatures({
   coreReactivityFeature: storeReactivityBindings(),
@@ -395,6 +420,9 @@ function renderVideo(host: HTMLElement, file: NoteValutFile) {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void shell.requestFullscreen();
   });
+  const clip = iconButton(window.nvT("clip.open"), "scissors", () => {
+    void clipAttached(file);
+  });
   const sync = () => {
     play.innerHTML = window.noteValutIcons?.svg(video.paused ? "play" : "pause") || "";
     play.setAttribute("aria-label", video.paused ? window.nvT("js.play") : window.nvT("js.pause"));
@@ -416,7 +444,7 @@ function renderVideo(host: HTMLElement, file: NoteValutFile) {
     if (video.paused) void video.play();
     else video.pause();
   });
-  bar.append(play, seek, time, mute, full);
+  bar.append(play, seek, time, mute, clip, full);
   shell.append(video, bar);
   host.append(shell);
 }
@@ -499,24 +527,25 @@ async function render(host: HTMLElement, file: NoteValutFile) {
       return;
     }
     if (file.kind === "sheet") {
-      const workbook = XLSX.read(await fetchBuffer(file.id), { type: "array" });
+      await loadChunk("build/sheet.js");
+      const sheets = window.noteValutSheet?.read(await fetchBuffer(file.id)) ?? [];
       clear(host);
       const tabs = document.createElement("div");
       tabs.className = "nv-sheet-tabs";
       const body = document.createElement("div");
       const show = (name: string) => {
         body.replaceChildren();
-        const rows = XLSX.utils.sheet_to_json<string[]>(workbook.Sheets[name], { header: 1, raw: false, defval: "" });
+        const rows = sheets.find((sheet) => sheet.name === name)?.rows ?? [];
         renderSheet(body, rows.length ? rows : [[]]);
         tabs.querySelectorAll("button").forEach((button) => button.classList.toggle("on", button.textContent === name));
       };
-      workbook.SheetNames.forEach((name, index) => {
+      sheets.forEach((sheet, index) => {
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = name;
-        button.addEventListener("click", () => show(name));
+        button.textContent = sheet.name;
+        button.addEventListener("click", () => show(sheet.name));
         tabs.append(button);
-        if (index === 0) show(name);
+        if (index === 0) show(sheet.name);
       });
       host.append(tabs, body);
       return;
@@ -591,58 +620,14 @@ async function pdfStep(_delta: number) {
 async function pdfZoom(_delta: number) {
 }
 
-function pdfOptions(filename: string) {
-  return {
-    margin: [14, 14, 16, 14],
-    filename,
-    image: { type: "jpeg", quality: 0.96 },
-    html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-    pagebreak: { mode: ["css", "legacy"] }
-  };
-}
-
-function pdfSheet(title: string, html: string) {
-  const sheet = document.createElement("article");
-  sheet.className = "nv-pdf-export";
-  const heading = document.createElement("h1");
-  heading.textContent = title || window.nvT("js.untitled");
-  const body = document.createElement("div");
-  body.innerHTML = html || "<p></p>";
-  window.noteValutEditor?.paintCode(body);
-  sheet.append(heading, body);
-  const safe = (title || "page").replace(/[\\/:*?"<>|]+/g, " ").trim() || "page";
-  return { sheet, filename: `${safe}.pdf` };
-}
-
-async function withPdf<T>(title: string, html: string, run: (worker: { save(): Promise<void>; outputPdf(type: string): Promise<Blob> }, filename: string) => Promise<T>) {
-  const { sheet, filename } = pdfSheet(title, html);
-  document.body.append(sheet);
-  try {
-    const worker = html2pdf() as unknown as {
-      set(options: Record<string, unknown>): {
-        from(src: HTMLElement): { save(): Promise<void>; outputPdf(type: string): Promise<Blob> };
-      };
-    };
-    return await run(worker.set(pdfOptions(filename)).from(sheet), filename);
-  } finally {
-    sheet.remove();
-  }
-}
-
 async function exportPdf(title: string, html: string) {
-  await withPdf(title, html, (worker) => worker.save());
+  await loadChunk("build/pdf-export.js");
+  await window.noteValutPdf?.exportPdf(title, html);
 }
 
 async function exportPdfBytes(title: string, html: string) {
-  const blob = await withPdf(title, html, (worker) => worker.outputPdf("blob"));
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = "";
-  const chunk = 0x8000;
-  for (let index = 0; index < bytes.length; index += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
-  }
-  return btoa(binary);
+  await loadChunk("build/pdf-export.js");
+  return await window.noteValutPdf?.exportPdfBytes(title, html) ?? "";
 }
 
 const maxUpload = 12 * 1024 * 1024;
@@ -714,6 +699,40 @@ function clearQueueSoon() {
   }, 700);
 }
 
+function isVideoFile(file: File) {
+  return file.type.startsWith("video/") || /\.(mp4|webm|ogg|ogv|mov|m4v)$/i.test(file.name);
+}
+
+async function prepareUpload(file: File) {
+  if (!isVideoFile(file)) return file;
+  await loadChunk("build/video-clip.js");
+  if (!window.noteValutClip) return file;
+  return window.noteValutClip.offer(file);
+}
+
+async function clipAttached(file: NoteValutFile) {
+  const page = window.__nvFilePage;
+  if (!page || !file.id) return;
+  try {
+    await loadChunk("build/video-clip.js");
+    const clipped = await window.noteValutClip?.fromUrl(file.url || fileUrl(file.id), file.fileName);
+    if (!clipped) return;
+    const noteId = await page.invokeMethodAsync("CurrentNoteId") as string;
+    await upload(noteId, clipped);
+    await page.invokeMethodAsync("OnFilesChanged");
+    window.noteValutToast?.success(window.nvT("clip.saved"));
+  } catch (error) {
+    window.noteValutToast?.error(window.nvErr(error instanceof Error ? error.message : window.nvT("clip.fail")));
+  }
+}
+
+async function attachPicked(noteId: string, dotNet: DotNetRef) {
+  const input = document.querySelector("[data-uploader] input[type=file]");
+  const files = input instanceof HTMLInputElement ? [...(input.files || [])] : [];
+  await attachFiles(noteId, files, dotNet, false);
+  if (input instanceof HTMLInputElement) input.value = "";
+}
+
 async function attachFiles(noteId: string, files: File[], dotNet: DotNetRef, insertImages: boolean) {
   const batch = files.slice(0, 8);
   if (!batch.length) return;
@@ -729,7 +748,20 @@ async function attachFiles(noteId: string, files: File[], dotNet: DotNetRef, ins
       continue;
     }
     try {
-      const saved = await upload(noteId, file, (ratio) => setQueue(row, ratio));
+      const ready = await prepareUpload(file);
+      if (!ready) {
+        row?.remove();
+        continue;
+      }
+      if (ready.size > maxUpload) {
+        setQueue(row, 1, window.nvT("js.tooLarge"));
+        window.noteValutToast?.warning({
+          message: window.nvT("js.overSize", ready.name),
+          detail: window.nvT("js.smaller")
+        });
+        continue;
+      }
+      const saved = await upload(noteId, ready, (ratio) => setQueue(row, ratio));
       if (insertImages && saved.kind === "image") {
         window.noteValutEditor?.insertImage(`/api/files/${saved.id}`, saved.fileName);
       }
@@ -812,5 +844,6 @@ window.noteValutFiles = {
   bindDrop,
   bindUploader,
   bindPage,
-  previewImage
+  previewImage,
+  attachPicked
 };

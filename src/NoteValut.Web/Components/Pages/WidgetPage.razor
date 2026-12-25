@@ -140,6 +140,7 @@
         try
         {
             self ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "widgets");
             await JS.InvokeVoidAsync("noteValutWidgets.bindDrop", self);
             dropBound = true;
         }
@@ -291,6 +292,7 @@
     {
         try
         {
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "widgets");
             var result = await JS.InvokeAsync<CompileResult>("noteValutWidgets.compile", source);
             compiled = result.Ok;
             error = result.Ok ? null : (string.IsNullOrWhiteSpace(result.Message) ? L["widgets.compileFailed"] : result.Message);

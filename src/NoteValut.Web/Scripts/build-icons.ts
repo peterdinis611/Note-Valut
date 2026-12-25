@@ -1,5 +1,5 @@
 import { icons, type IconNode, type SVGProps } from "lucide";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -72,6 +72,7 @@ const names = [
   "minus",
   "paperclip",
   "upload",
+  "scissors",
   "circle-check",
   "circle-alert",
   "info",
@@ -262,9 +263,20 @@ export const pageIconMarkup: Record<string, string> = ${JSON.stringify(Object.fr
 mkdirSync(join(root, "Components/Shared"), { recursive: true });
 mkdirSync(join(root, "wwwroot/js"), { recursive: true });
 mkdirSync(join(root, "../NoteValut.Application/Validation"), { recursive: true });
-writeFileSync(join(root, "Components/Shared/LucideIcons.cs"), csharp);
-writeFileSync(join(root, "Components/Shared/PageIcons.cs"), pageCsharp);
-writeFileSync(join(root, "../NoteValut.Application/Validation/LucidePageIcons.cs"), pageNamesCsharp);
-writeFileSync(join(root, "wwwroot/js/icons.ts"), ts);
-writeFileSync(join(root, "wwwroot/js/page-icon-data.ts"), pageData);
-console.log(`wrote ${names.length} lucide icons and ${pageNames.length} page icons`);
+function writeIfChanged(path: string, contents: string) {
+  try {
+    if (readFileSync(path, "utf8") === contents) return false;
+  } catch {
+  }
+  writeFileSync(path, contents);
+  return true;
+}
+
+const changed = [
+  writeIfChanged(join(root, "Components/Shared/LucideIcons.cs"), csharp),
+  writeIfChanged(join(root, "Components/Shared/PageIcons.cs"), pageCsharp),
+  writeIfChanged(join(root, "../NoteValut.Application/Validation/LucidePageIcons.cs"), pageNamesCsharp),
+  writeIfChanged(join(root, "wwwroot/js/icons.ts"), ts),
+  writeIfChanged(join(root, "wwwroot/js/page-icon-data.ts"), pageData),
+].filter(Boolean).length;
+console.log(`wrote ${names.length} lucide icons and ${pageNames.length} page icons${changed ? "" : " (unchanged)"}`);

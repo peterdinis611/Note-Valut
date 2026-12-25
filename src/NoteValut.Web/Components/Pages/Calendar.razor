@@ -21,6 +21,7 @@
     {
         try
         {
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "calendar");
             await JS.InvokeVoidAsync("noteValut.mountCalendar");
         }
         catch (JSException)
@@ -35,6 +36,7 @@
     {
         try
         {
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "calendar");
             await JS.InvokeVoidAsync("noteValut.reloadCalendar");
         }
         catch (JSException)
@@ -50,6 +52,9 @@
         try
         {
             await JS.InvokeVoidAsync("noteValut.unmountCalendar");
+        }
+        catch (JSException)
+        {
         }
         catch (JSDisconnectedException)
         {

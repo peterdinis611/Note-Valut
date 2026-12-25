@@ -148,15 +148,23 @@ public sealed class ReminderService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<int> DispatchDueAsync(CancellationToken ct = default)
+    public Task<int> DispatchDueAsync(CancellationToken ct = default) => DispatchDueCoreAsync(null, ct);
+
+    public Task<int> DispatchDueAsync(string userId, CancellationToken ct = default) => DispatchDueCoreAsync(userId, ct);
+
+    private async Task<int> DispatchDueCoreAsync(string? userId, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
-        var tasks = await db.Tasks
-            .Where(task => task.ReminderAt != null && task.Status != WorkStatus.Done)
-            .ToListAsync(ct);
-        var events = await db.Events
-            .Where(item => item.ReminderMinutesBefore != null)
-            .ToListAsync(ct);
+        var tasksQuery = db.Tasks.Where(task => task.ReminderAt != null && task.Status != WorkStatus.Done);
+        var eventsQuery = db.Events.Where(item => item.ReminderMinutesBefore != null);
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            tasksQuery = tasksQuery.Where(task => task.UserId == userId);
+            eventsQuery = eventsQuery.Where(item => item.UserId == userId);
+        }
+
+        var tasks = await tasksQuery.ToListAsync(ct);
+        var events = await eventsQuery.ToListAsync(ct);
 
         var fired = 0;
         foreach (var task in tasks.Where(task => task.ReminderAt <= now && IsPending(task.ReminderAt, task.ReminderFiredAt)))

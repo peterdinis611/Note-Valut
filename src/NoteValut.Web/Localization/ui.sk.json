@@ -1835,5 +1835,22 @@
   "confirm.dbTitle": "Presunúť databázu do koša?",
   "confirm.dbBody": "{0} pôjde do koša.",
   "confirm.dbDetail": "Riadky ostanú s databázou, kým ju z koša natrvalo nezmažete.",
-  "trash.kind.database": "Databáza"
+  "trash.kind.database": "Databáza",
+  "clip.kicker": "Strižňa",
+  "clip.title": "Orezať video",
+  "clip.in": "Začiatok",
+  "clip.out": "Koniec",
+  "clip.markIn": "Označiť začiatok",
+  "clip.markOut": "Označiť koniec",
+  "clip.preview": "Prehrať výber",
+  "clip.save": "Uložiť klip",
+  "clip.whole": "Nahrať celé video",
+  "clip.skip": "Preskočiť",
+  "clip.hint": "Potiahnite úchyty, alebo stlačte I a O. Medzerník prehrá náhľad.",
+  "clip.cutting": "Strihám vybraný úsek. Pri dlhšom klipe to chvíľu trvá.",
+  "clip.fail": "Video sa nepodarilo orezať.",
+  "clip.unsupported": "Tento prehliadač nevie video orezať. Nahrajte celé video.",
+  "clip.tooBig": "Klip má viac ako 12 MB. Skráťte výber a skúste to znova.",
+  "clip.open": "Orezať video",
+  "clip.saved": "Klip je priložený"
 }

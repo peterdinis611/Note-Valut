@@ -1036,7 +1036,7 @@ else if (note is not null)
             await JS.InvokeVoidAsync("noteValut.copyText", Nav.Uri);
             await UiToast.Success(JS, L["toast.linkCopied"]);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             saveError = L["editor.copyFailed"];
             await UiToast.Error(JS, saveError);
@@ -1183,8 +1183,26 @@ else if (note is not null)
 
     private async Task Attach(InputFileChangeEventArgs args)
     {
-        await SaveFiles(args.GetMultipleFiles(8), insertImages: false);
+        _ = args;
+        attaching = true;
+        try
+        {
+            self ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("noteValut.ensureEditor");
+            await JS.InvokeVoidAsync("noteValutFiles.attachPicked", Id, self);
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+        finally
+        {
+            attaching = false;
+        }
     }
+
+    [JSInvokable]
+    public Task<string> CurrentNoteId() => Task.FromResult(Id.ToString());
 
     private async Task AttachImage(InputFileChangeEventArgs args)
     {

@@ -89,8 +89,8 @@ public static class PlannerApi
         api.MapGet("/reminders/upcoming", async (ICurrentUser user, IReminderService reminders) =>
             Results.Ok(await reminders.UpcomingAsync(user.UserId)));
 
-        api.MapPost("/reminders/dispatch", async (IReminderService reminders) =>
-            Results.Ok(new { fired = await reminders.DispatchDueAsync() }));
+        api.MapPost("/reminders/dispatch", async (ICurrentUser user, IReminderService reminders) =>
+            Results.Ok(new { fired = await reminders.DispatchDueAsync(user.UserId) }));
 
         api.MapPost("/reminders/read-all", async (ICurrentUser user, IReminderService reminders) =>
         {

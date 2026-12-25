@@ -6668,7 +6668,7 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
 
 .nv-video-bar {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto 36px 36px;
+  grid-template-columns: 36px minmax(0, 1fr) auto 36px 36px 36px;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
@@ -6893,7 +6893,7 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
   .nv-file-chip { grid-template-columns: 36px minmax(0, 1fr); }
   .nv-file-chip small { display: none; }
   .nv-viewer-bar { align-items: flex-start; flex-direction: column; }
-  .nv-video-bar { grid-template-columns: 36px minmax(0, 1fr) 36px 36px; }
+  .nv-video-bar { grid-template-columns: 36px minmax(0, 1fr) 36px 36px 36px 36px; }
   .nv-video-time { grid-column: 1 / -1; }
 }
 
@@ -13014,4 +13014,224 @@ html.dark .nv-trip {
   .nv-page-identity,
   .nv-base-ledger a { grid-template-columns: 1fr; }
   .nv-bases-head { display: grid; }
+}
+
+.nv-clip {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(215, 164, 74, 0.16), transparent 36%),
+    rgba(12, 10, 8, 0.78);
+}
+
+.nv-clip-bench {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  max-height: calc(100dvh - 36px);
+  overflow: hidden;
+  padding: 18px 18px 16px;
+  border: 1px solid rgba(232, 214, 176, 0.22);
+  border-radius: 18px;
+  background: #16130f;
+  color: #f4efe4;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
+}
+
+.nv-clip-scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+.nv-clip-head,
+.nv-clip-actions,
+.nv-clip-tools,
+.nv-clip-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nv-clip-kicker {
+  margin: 0;
+  color: #d7a44a;
+  font: 500 11px/1 "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.nv-clip-head h2 {
+  margin: 6px 0 0;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.nv-clip-close,
+.nv-clip-tools button,
+.nv-clip-actions button {
+  border: 0;
+  cursor: pointer;
+}
+
+.nv-clip-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(244, 239, 228, 0.08);
+  color: #f4efe4;
+}
+
+.nv-clip-stage {
+  position: relative;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #090807;
+}
+
+.nv-clip-stage video {
+  display: block;
+  width: 100%;
+  max-height: min(36vh, 320px);
+  background: #090807;
+}
+
+.nv-clip-fail {
+  margin: 0;
+  padding: 28px 16px;
+  color: #f0c7b0;
+  text-align: center;
+}
+
+.nv-clip-strip {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 12px;
+  min-height: 54px;
+}
+
+.nv-clip-strip img {
+  display: block;
+  width: 100%;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 4px;
+  filter: saturate(0.86);
+}
+
+.nv-clip-track {
+  position: relative;
+  height: 28px;
+  margin-top: 10px;
+}
+
+.nv-clip-track::before {
+  content: "";
+  position: absolute;
+  inset: 11px 0;
+  border-radius: 99px;
+  background: rgba(244, 239, 228, 0.12);
+}
+
+.nv-clip-range {
+  position: absolute;
+  top: 11px;
+  height: 6px;
+  border-radius: 99px;
+  background: #d7a44a;
+}
+
+.nv-clip-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+  appearance: none;
+}
+
+.nv-clip-track input::-webkit-slider-thumb {
+  pointer-events: auto;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #16130f;
+  border-radius: 50%;
+  background: #f4efe4;
+  box-shadow: 0 0 0 2px #d7a44a;
+}
+
+.nv-clip-track i {
+  position: absolute;
+  top: 4px;
+  width: 2px;
+  height: 20px;
+  background: #f4efe4;
+  transform: translateX(-1px);
+}
+
+.nv-clip-times {
+  margin-top: 8px;
+  color: #cbbfae;
+  font: 500 12px/1 "IBM Plex Mono", ui-monospace, monospace;
+}
+
+.nv-clip-times strong { color: #f4efe4; }
+
+.nv-clip-tools { margin-top: 14px; justify-content: flex-start; flex-wrap: wrap; }
+
+.nv-clip-tools button,
+.nv-clip-actions .nv-ghost {
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(244, 239, 228, 0.08);
+  color: #f4efe4;
+}
+
+.nv-clip-status {
+  margin: 12px 0 0;
+  color: #cbbfae;
+  font-size: 13px;
+}
+
+.nv-clip-progress {
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(244, 239, 228, 0.12);
+}
+
+.nv-clip-progress i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #d7a44a;
+}
+
+.nv-clip-actions { margin-top: 16px; justify-content: flex-end; flex: none; }
+
+.nv-clip-actions .nv-btn {
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: #d7a44a;
+  color: #1a140c;
+}
+
+@media (max-width: 700px) {
+  .nv-clip { padding: 0; }
+  .nv-clip-bench { width: 100%; max-height: 100dvh; border-radius: 0; }
+  .nv-clip-head h2 { font-size: 22px; }
+  .nv-clip-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

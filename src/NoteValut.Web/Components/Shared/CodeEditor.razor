@@ -43,6 +43,7 @@
             if (!mounted)
             {
                 self = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("noteValut.ensureFeature", "code");
                 await JS.InvokeVoidAsync("noteValutCode.mount", root, Value ?? "", self, MaxLength);
                 mounted = true;
                 applied = Value ?? "";
