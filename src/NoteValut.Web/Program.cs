@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
@@ -320,6 +321,13 @@ app.MapAiApi();
 app.Map("/api/{**slug}", () => Results.NotFound());
 app.MapStaticAssets();
 app.MapSeoEndpoints();
+app.MapGet("/health", async (NoteValutDbContext db) =>
+{
+    var ok = await db.Database.CanConnectAsync();
+    return ok
+        ? Results.Ok(new { status = "ok" })
+        : Results.Json(new { status = "down" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous().DisableRateLimiting();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

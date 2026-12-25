@@ -41,7 +41,17 @@ dotnet test
 dotnet run --project src/NoteValut.Web
 ```
 
-Open the URL from `launchSettings.json` (http://localhost:5269). The public landing page is `/`.
+Open the URL from `launchSettings.json` (http://localhost:5269). The public landing page is `/`. `GET /health` returns `{ "status": "ok" }` when the vault database is reachable.
+
+## Tests and CI
+
+```bash
+dotnet test
+dotnet test --filter Category=Smoke
+./scripts/smoke.sh
+```
+
+GitHub Actions runs the same checks on every push and pull request. On `main` and version tags, CD publishes a tarball, pushes `ghcr.io/<owner>/note-valut`, and deploys over SSH when `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, and `JWT_KEY` are set.
 
 New accounts stay locked until the person opens the confirmation link from email. In Development, messages land in `src/NoteValut.Web/App_Data/mail` and the link is also written to the app log. For a real inbox, set `Email:SmtpHost`, `Email:From`, and the SMTP credentials.
 
