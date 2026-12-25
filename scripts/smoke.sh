@@ -205,7 +205,17 @@ if [[ "$admin_code" != "302" || "$admin_location" != "/login?from="* ]]; then
   exit 1
 fi
 
-vault_login="$(curl -sS -D - -o /dev/null -X POST "$ADMIN_BASE/account/login" -d 'email=hannah.h@example.com&password=NoteValut1!&next=/')"
+admin_login_html="$(curl -sS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" "$ADMIN_BASE/login")"
+admin_token="$(printf '%s' "$admin_login_html" | sed -n 's/.*name="__RequestVerificationToken"[^>]*value="\([^"]*\)".*/\1/p' | head -n 1)"
+if [[ -z "$admin_token" ]]; then
+  admin_token="$(printf '%s' "$admin_login_html" | sed -n 's/.*value="\([^"]*\)"[^>]*name="__RequestVerificationToken".*/\1/p' | head -n 1)"
+fi
+if [[ -z "$admin_token" ]]; then
+  echo "Admin login page did not include an antiforgery token." >&2
+  exit 1
+fi
+
+vault_login="$(curl -sS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" -D - -o /dev/null -X POST "$ADMIN_BASE/account/login" --data-urlencode "email=hannah.h@example.com" --data-urlencode "password=NoteValut1!" --data-urlencode "next=/" --data-urlencode "__RequestVerificationToken=$admin_token")"
 vault_login_location="$(printf '%s' "$vault_login" | awk 'BEGIN{IGNORECASE=1} /^Location:/{sub(/\r$/,""); print $2; exit}')"
 if [[ "$vault_login_location" != "/login?error=bad" ]]; then
   echo "Vault demo login must not open administration, got $vault_login_location" >&2
@@ -213,7 +223,13 @@ if [[ "$vault_login_location" != "/login?error=bad" ]]; then
   exit 1
 fi
 
-admin_login="$(curl -sS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" -D - -o /dev/null -X POST "$ADMIN_BASE/account/login" -d 'email=desk@localhost&password=NoteValutAdmin1!&next=/')"
+admin_login_html="$(curl -sS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" "$ADMIN_BASE/login")"
+admin_token="$(printf '%s' "$admin_login_html" | sed -n 's/.*name="__RequestVerificationToken"[^>]*value="\([^"]*\)".*/\1/p' | head -n 1)"
+if [[ -z "$admin_token" ]]; then
+  admin_token="$(printf '%s' "$admin_login_html" | sed -n 's/.*value="\([^"]*\)"[^>]*name="__RequestVerificationToken".*/\1/p' | head -n 1)"
+fi
+
+admin_login="$(curl -sS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" -D - -o /dev/null -X POST "$ADMIN_BASE/account/login" --data-urlencode "email=desk@localhost" --data-urlencode "password=NoteValutAdmin1!" --data-urlencode "next=/" --data-urlencode "__RequestVerificationToken=$admin_token")"
 admin_login_code="$(printf '%s' "$admin_login" | awk 'BEGIN{code=""} /^HTTP/{code=$2} END{print code}')"
 admin_login_location="$(printf '%s' "$admin_login" | awk 'BEGIN{IGNORECASE=1} /^Location:/{sub(/\r$/,""); print $2; exit}')"
 if [[ "$admin_login_code" != "302" || "$admin_login_location" != "/" ]]; then

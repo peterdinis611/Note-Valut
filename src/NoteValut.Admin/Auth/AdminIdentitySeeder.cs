@@ -11,7 +11,7 @@ public static class AdminIdentitySeeder
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AdminDbContext>();
-        await db.Database.EnsureCreatedAsync();
+        await AdminSchema.EnsureAsync(db);
 
         if (await db.Operators.AnyAsync())
         {

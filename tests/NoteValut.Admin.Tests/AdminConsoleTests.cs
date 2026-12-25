@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using NoteValut.Application.Common;
@@ -19,6 +20,8 @@ public sealed class AdminConsoleTests : IClassFixture<AdminAppFactory>
         var client = Client();
         var response = await client.GetAsync("/health");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
     }
 
     [Fact]
@@ -28,6 +31,19 @@ public sealed class AdminConsoleTests : IClassFixture<AdminAppFactory>
         var response = await client.GetAsync("/");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith("/login?from=", response.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task Login_without_antiforgery_is_rejected()
+    {
+        var client = Client();
+        var login = await client.PostAsync("/account/login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["email"] = "desk@localhost",
+            ["password"] = "NoteValutAdmin1!",
+            ["next"] = "/"
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, login.StatusCode);
     }
 
     [Fact]
@@ -62,15 +78,49 @@ public sealed class AdminConsoleTests : IClassFixture<AdminAppFactory>
         }
     }
 
+    [Fact]
+    public async Task Logout_revokes_the_desk_session()
+    {
+        var client = Client();
+        var login = await LoginAsync(client, "desk@localhost", "NoteValutAdmin1!");
+        Assert.Equal("/", login.Headers.Location?.OriginalString);
+
+        var home = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+
+        var token = await AntiforgeryAsync(client, "/");
+        var logout = await client.PostAsync("/account/logout", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token
+        }));
+        Assert.Equal(HttpStatusCode.Redirect, logout.StatusCode);
+
+        var after = await client.GetAsync("/");
+        Assert.Equal(HttpStatusCode.Redirect, after.StatusCode);
+    }
+
     private HttpClient Client() => _factory.CreateClient(new() { AllowAutoRedirect = false });
 
-    private static Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password) =>
-        client.PostAsync("/account/login", new FormUrlEncodedContent(new Dictionary<string, string>
+    private static async Task<HttpResponseMessage> LoginAsync(HttpClient client, string email, string password)
+    {
+        var token = await AntiforgeryAsync(client, "/login");
+        return await client.PostAsync("/account/login", new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["email"] = email,
             ["password"] = password,
-            ["next"] = "/"
+            ["next"] = "/",
+            ["__RequestVerificationToken"] = token
         }));
+    }
+
+    private static async Task<string> AntiforgeryAsync(HttpClient client, string path)
+    {
+        var page = await client.GetAsync(path);
+        var html = await page.Content.ReadAsStringAsync();
+        var match = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"|value=\"([^\"]+)\"[^>]*name=\"__RequestVerificationToken\"");
+        Assert.True(match.Success, "The antiforgery token was missing.");
+        return match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+    }
 
     private async Task CreateUserAsync(string email, string password, string role)
     {

@@ -12,6 +12,9 @@ public sealed class AdminOperator
     public int AccessFailedCount { get; set; }
     public DateTime? LockoutEndUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? LastLoginUtc { get; set; }
+    public string LastLoginIp { get; set; } = string.Empty;
+    public DateTime? LastFailedUtc { get; set; }
 
     public bool IsLocked => LockoutEndUtc is { } end && end > DateTime.UtcNow;
     public bool IsSuper => string.Equals(Role, AdminRoles.SuperAdmin, StringComparison.Ordinal);

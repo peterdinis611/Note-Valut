@@ -1,6 +1,8 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using NoteValut.Admin.Auth;
@@ -26,6 +28,7 @@ builder.Services.AddScoped<AdminDirectory>();
 builder.Services.AddScoped<AdminTokenService>();
 builder.Services.AddScoped<AdminDesk>();
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddAdminRateLimiting(builder.Configuration);
 builder.Services.Configure<AdminJwtOptions>(builder.Configuration.GetSection(AdminJwtOptions.SectionName));
 
 var jwt = builder.Configuration.GetSection(AdminJwtOptions.SectionName).Get<AdminJwtOptions>() ?? new AdminJwtOptions();
@@ -56,7 +59,7 @@ builder.Services.AddAuthentication(options =>
             ValidIssuer = jwt.Issuer,
             ValidAudience = jwt.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
-            ClockSkew = TimeSpan.FromMinutes(1),
+            ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = System.Security.Claims.ClaimTypes.Name,
             RoleClaimType = System.Security.Claims.ClaimTypes.Role
         };
@@ -76,6 +79,8 @@ builder.Services.AddAuthentication(options =>
                 var id = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
                     ?? context.Principal?.FindFirst("sub")?.Value;
                 var stamp = context.Principal?.FindFirst("nva-stamp")?.Value;
+                var sessionId = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value
+                    ?? context.Principal?.FindFirst("jti")?.Value;
                 if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(stamp))
                 {
                     context.Fail("The session is no longer valid.");
@@ -83,11 +88,13 @@ builder.Services.AddAuthentication(options =>
                 }
 
                 var directory = context.HttpContext.RequestServices.GetRequiredService<AdminDirectory>();
+                var tokens = context.HttpContext.RequestServices.GetRequiredService<AdminTokenService>();
                 var user = await directory.FindByIdAsync(id);
                 if (user is null
                     || user.IsLocked
                     || !AdminRoles.IsKnown(user.Role)
-                    || !string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal))
+                    || !string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal)
+                    || !await tokens.SessionIsActiveAsync(sessionId, id))
                 {
                     context.Fail("The session is no longer valid.");
                 }
@@ -126,7 +133,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseAdminSecurityHeaders();
 app.UseStaticFiles();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -136,11 +145,11 @@ app.MapGet("/health", async (NoteValutDbContext db, AdminDbContext admin) =>
     var vault = await db.Database.CanConnectAsync();
     var desk = await admin.Database.CanConnectAsync();
     return vault && desk ? Results.Ok(new { status = "ok" }) : Results.Json(new { status = "down" }, statusCode: 503);
-}).AllowAnonymous();
+}).AllowAnonymous().DisableRateLimiting();
 
 app.MapPost("/account/login", async (HttpContext http, AdminTokenService tokens, [Microsoft.AspNetCore.Mvc.FromForm] string email, [Microsoft.AspNetCore.Mvc.FromForm] string password, [Microsoft.AspNetCore.Mvc.FromForm] string? next) =>
 {
-    var attempt = await tokens.TryLoginAsync(email ?? "", password ?? "");
+    var attempt = await tokens.TryLoginAsync(email ?? "", password ?? "", AdminRateLimiting.ClientKey(http));
     if (attempt.Token is null)
     {
         return Results.Redirect("/login?error=" + Uri.EscapeDataString(attempt.Error ?? "bad"));
@@ -149,13 +158,56 @@ app.MapPost("/account/login", async (HttpContext http, AdminTokenService tokens,
     tokens.WriteCookie(http, attempt.Token, attempt.Expires);
     var target = string.IsNullOrWhiteSpace(next) || !next.StartsWith('/') || next.StartsWith("//") ? "/" : next;
     return Results.Redirect(target);
-}).AllowAnonymous().DisableAntiforgery();
+}).AllowAnonymous().RequireRateLimiting(AdminRateLimiting.Auth);
 
-app.MapPost("/account/logout", (HttpContext http, AdminTokenService tokens) =>
+app.MapPost("/account/logout", async (HttpContext http, AdminTokenService tokens) =>
 {
+    await tokens.SignOutAsync(http);
+    return Results.Redirect("/login");
+}).RequireAuthorization();
+
+app.MapPost("/account/logout-all", async (HttpContext http, AdminDirectory directory, AdminTokenService tokens, ICurrentUser current) =>
+{
+    if (current.IsAuthenticated)
+    {
+        await directory.RevokeAllSessionsAsync(current.UserId);
+    }
+
     tokens.ClearCookie(http);
     return Results.Redirect("/login");
-}).DisableAntiforgery();
+}).RequireAuthorization();
+
+app.MapPost("/account/password", async (
+    HttpContext http,
+    AdminDirectory directory,
+    AdminTokenService tokens,
+    ICurrentUser current,
+    [Microsoft.AspNetCore.Mvc.FromForm] string currentPassword,
+    [Microsoft.AspNetCore.Mvc.FromForm] string nextPassword,
+    [Microsoft.AspNetCore.Mvc.FromForm] string confirmPassword) =>
+{
+    if (!current.IsAuthenticated)
+    {
+        return Results.Redirect("/login");
+    }
+
+    if (!string.Equals(nextPassword, confirmPassword, StringComparison.Ordinal))
+    {
+        return Results.Redirect("/security?error=confirm");
+    }
+
+    try
+    {
+        await directory.ChangePasswordAsync(current.UserId, currentPassword ?? "", nextPassword ?? "");
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.Redirect("/security?error=password");
+    }
+
+    tokens.ClearCookie(http);
+    return Results.Redirect("/login?error=changed");
+}).RequireAuthorization().RequireRateLimiting(AdminRateLimiting.Auth);
 
 app.MapGet("/accounts/{id}/backup.zip", async (string id, AdminDirectory directory, ICurrentUser current, UserManager<ApplicationUser> users, IVaultBackupService backup) =>
 {
@@ -188,7 +240,7 @@ app.MapGet("/locale/{lang}", (string lang, HttpContext http, string? redirect) =
     {
         Path = "/",
         MaxAge = TimeSpan.FromDays(365),
-        SameSite = SameSiteMode.Lax,
+        SameSite = SameSiteMode.Strict,
         IsEssential = true
     });
     var target = string.IsNullOrWhiteSpace(redirect) || !redirect.StartsWith('/') || redirect.StartsWith("//") ? "/" : redirect;

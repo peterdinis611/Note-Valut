@@ -1,6 +1,7 @@
 @page "/security"
 @attribute [Authorize]
 @inject AdminDesk Desk
+@inject AdminDirectory Directory
 @inject AuthenticationStateProvider Auth
 
 <PageTitle>@L["security.title"] · @L["app.name"]</PageTitle>
@@ -14,6 +15,73 @@
 @if (!string.IsNullOrWhiteSpace(banner))
 {
     <p class="na-error" role="alert">@banner</p>
+}
+
+<section class="na-security-desk">
+    <h2>@L["security.desk"]</h2>
+    <p class="na-lead">@L["security.deskLead"]</p>
+    <form class="na-login na-password" method="post" action="/account/password">
+        <AntiforgeryToken />
+        <label>
+            <span>@L["security.current"]</span>
+            <input name="currentPassword" type="password" autocomplete="current-password" required />
+        </label>
+        <label>
+            <span>@L["security.next"]</span>
+            <input name="nextPassword" type="password" autocomplete="new-password" required />
+        </label>
+        <label>
+            <span>@L["security.confirm"]</span>
+            <input name="confirmPassword" type="password" autocomplete="new-password" required />
+        </label>
+        <button type="submit">@L["security.change"]</button>
+    </form>
+    <form method="post" action="/account/logout-all">
+        <AntiforgeryToken />
+        <button type="submit">@L["security.logoutAll"]</button>
+    </form>
+</section>
+
+<h2>@L["security.deskSessions"] · @deskSessions.Count</h2>
+@if (deskSessions.Count == 0)
+{
+    <p class="na-lead">@L["security.noDeskSessions"]</p>
+}
+else
+{
+    <ul class="na-invites">
+        @foreach (var session in deskSessions)
+        {
+            <li>
+                <div>
+                    <strong>@OperatorName(session.OperatorId)</strong>
+                    <small>@session.Ip · @session.CreatedAtUtc.ToLocalTime().ToString("g", L.Culture) → @session.ExpiresAtUtc.ToLocalTime().ToString("g", L.Culture)</small>
+                </div>
+                @if (CanRevokeDesk(session))
+                {
+                    <button type="button" disabled="@busy" @onclick="() => RevokeDesk(session.Id)">@L["security.revoke"]</button>
+                }
+            </li>
+        }
+    </ul>
+}
+
+<h2>@L["security.deskLocked"]</h2>
+@if (lockedOperators.Count == 0)
+{
+    <p class="na-lead">@L["overview.clear"]</p>
+}
+else
+{
+    <ul class="na-queue">
+        @foreach (var row in lockedOperators)
+        {
+            <li>
+                @row.DisplayName
+                <small>@row.Email · @row.AccessFailedCount</small>
+            </li>
+        }
+    </ul>
 }
 
 @if (board is not null)
@@ -54,18 +122,50 @@
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
+
     private SecurityBoard? board;
+    private List<AdminSession> deskSessions = [];
+    private List<AdminOperator> operators = [];
+    private List<AdminOperator> lockedOperators = [];
     private string actorId = "";
+    private bool actorSuper;
     private string? banner;
     private bool busy;
 
     protected override async Task OnInitializedAsync()
     {
-        actorId = await Auth.RequireUserIdAsync();
+        var actor = await Auth.RequireActorAsync();
+        actorId = actor.Id;
+        actorSuper = actor.Super;
+        banner = Error switch
+        {
+            "confirm" => L["security.confirmBad"],
+            "password" => L["security.passwordBad"],
+            _ => null
+        };
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => board = await Desk.SecurityAsync(actorId);
+    private async Task LoadAsync()
+    {
+        board = await Desk.SecurityAsync(actorId);
+        operators = await Directory.ListAsync();
+        lockedOperators = operators.Where(item => item.IsLocked || item.AccessFailedCount > 0).ToList();
+        deskSessions = (await Directory.ActiveSessionsAsync())
+            .Where(item => actorSuper || item.OperatorId == actorId)
+            .ToList();
+        if (!actorSuper)
+        {
+            lockedOperators = lockedOperators.Where(item => item.Id == actorId).ToList();
+        }
+    }
+
+    private string OperatorName(string id) =>
+        operators.FirstOrDefault(item => item.Id == id)?.DisplayName ?? id;
+
+    private bool CanRevokeDesk(AdminSession session) =>
+        actorSuper || session.OperatorId == actorId;
 
     private RenderFragment Watch(IReadOnlyList<WatchRow> rows) => __builder =>
     {
@@ -89,6 +189,8 @@
     private Task Revoke(Guid id) => Run(() => Desk.RevokeSessionAsync(actorId, id));
 
     private Task RevokeAll(string userId) => Run(() => Desk.RevokeAllSessionsAsync(actorId, userId));
+
+    private Task RevokeDesk(string id) => Run(() => Directory.RevokeSessionForAsync(actorId, id));
 
     private async Task Run(Func<Task> action)
     {

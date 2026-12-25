@@ -26,6 +26,7 @@
             <a href="@VaultUrl">@L["nav.vault"]</a>
             <a href="/locale/@(L.Lang == "sk" ? "en" : "sk")?redirect=@Uri.EscapeDataString(Current)">@(L.Lang == "sk" ? "EN" : "SK")</a>
             <form method="post" action="/account/logout">
+                <AntiforgeryToken />
                 <button type="submit">@L["nav.logout"]</button>
             </form>
         </div>

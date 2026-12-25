@@ -221,6 +221,14 @@ h1 {
   color: var(--mute);
 }
 .na-operator-form { flex-wrap: wrap; }
+.na-security-desk {
+  display: grid;
+  gap: 0.8rem;
+  max-width: 28rem;
+  margin-bottom: 1.4rem;
+}
+.na-password { width: 100%; }
+.na-security-desk form[action="/account/logout-all"] button { width: 100%; }
 
 .na-logs li { padding: 0.75rem 0.9rem; background: var(--bg-panel); }
 .na-logs .error, .na-logs .critical { border-left: 3px solid var(--bad); }
