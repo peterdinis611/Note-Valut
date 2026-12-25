@@ -11,7 +11,11 @@ using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) : INoteService
+public sealed class NoteService(
+    NoteValutDbContext db,
+    RequestGuard validation,
+    Microsoft.AspNetCore.Identity.UserManager<NoteValut.Infrastructure.Identity.ApplicationUser> users,
+    IInboxService inbox) : INoteService
 {
     public async Task<IReadOnlyList<NoteListItemDto>> ListAsync(string userId, NoteQuery query, CancellationToken ct = default)
     {
@@ -139,6 +143,7 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
         });
 
         await db.SaveChangesAsync(ct);
+        await inbox.NotifyMentionsAsync(userId, userId, ContentKinds.Note, note.Id, note.Title, $"/notes/{note.Id}", NoteHtml.PlainText(note.Content), ct);
         return await GetAsync(userId, id, ct);
     }
 
@@ -784,21 +789,30 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
         }
 
         var comments = await db.NoteComments.AsNoTracking()
-            .Where(comment => comment.UserId == userId && comment.NoteId == noteId)
+            .Where(comment => comment.NoteId == noteId)
             .ToListAsync(ct);
         return comments
             .OrderBy(comment => comment.CreatedAt)
-            .Select(comment => new NoteCommentDto(comment.Id, comment.BlockId, comment.Body, comment.UpdatedAt))
+            .Select(MapComment)
             .ToList();
     }
 
-    public async Task<NoteCommentDto> SaveCommentAsync(string userId, Guid noteId, SaveNoteCommentRequest request, CancellationToken ct = default)
+    public Task<NoteCommentDto> SaveCommentAsync(string userId, Guid noteId, SaveNoteCommentRequest request, CancellationToken ct = default) =>
+        SaveCommentAsync(userId, noteId, request, userId, ct);
+
+    public async Task<NoteCommentDto> SaveCommentAsync(string userId, Guid noteId, SaveNoteCommentRequest request, string actorId, CancellationToken ct = default)
     {
         var note = await db.Notes.FirstOrDefaultAsync(item => item.UserId == userId && item.Id == noteId, ct)
             ?? throw new ValidationException("That page is gone.");
-        if (note.LockedAt is not null)
+
+        if (request.Resolve && request.Id is Guid resolveId)
         {
-            throw new ValidationException("Unlock this page before editing it.");
+            var existing = await db.NoteComments.FirstOrDefaultAsync(item => item.NoteId == noteId && item.Id == resolveId, ct)
+                ?? throw new ValidationException("That comment is gone.");
+            existing.ResolvedAt = existing.ResolvedAt is null ? DateTimeOffset.UtcNow : null;
+            existing.UpdatedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync(ct);
+            return MapComment(existing);
         }
 
         var blockId = (request.BlockId ?? "").Trim();
@@ -818,48 +832,73 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
             throw new ValidationException($"A comment can be at most {PlannerRules.NoteCommentMax} characters.");
         }
 
-        var comment = await db.NoteComments.FirstOrDefaultAsync(
-            item => item.UserId == userId && item.NoteId == noteId && item.BlockId == blockId, ct);
-        if (comment is null)
+        NoteComment comment;
+        if (request.Id is Guid commentId)
         {
+            comment = await db.NoteComments.FirstOrDefaultAsync(item => item.NoteId == noteId && item.Id == commentId, ct)
+                ?? throw new ValidationException("That comment is gone.");
+            if (comment.AuthorId != actorId && comment.UserId != actorId)
+            {
+                throw new ValidationException("You can edit only your own comment.");
+            }
+
+            comment.Body = body;
+            comment.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+        else
+        {
+            var actor = await users.FindByIdAsync(actorId);
             comment = new NoteComment
             {
                 UserId = userId,
                 NoteId = noteId,
+                ParentId = request.ParentId,
+                AuthorId = actorId,
+                AuthorName = string.IsNullOrWhiteSpace(actor?.DisplayName) ? actor?.Email ?? "" : actor.DisplayName,
                 BlockId = blockId,
                 Body = body
             };
             db.NoteComments.Add(comment);
         }
-        else
-        {
-            comment.Body = body;
-            comment.UpdatedAt = DateTimeOffset.UtcNow;
-        }
 
         await db.SaveChangesAsync(ct);
-        return new NoteCommentDto(comment.Id, comment.BlockId, comment.Body, comment.UpdatedAt);
+        await inbox.NotifyCommentAsync(actorId, userId, note.Title, $"/notes/{note.Id}", body, ct);
+        await inbox.NotifyMentionsAsync(actorId, userId, ContentKinds.Note, note.Id, note.Title, $"/notes/{note.Id}", body, ct);
+        return MapComment(comment);
     }
 
-    public async Task<bool> DeleteCommentAsync(string userId, Guid noteId, Guid commentId, CancellationToken ct = default)
+    public Task<bool> DeleteCommentAsync(string userId, Guid noteId, Guid commentId, CancellationToken ct = default) =>
+        DeleteCommentAsync(userId, noteId, commentId, userId, ct);
+
+    public async Task<bool> DeleteCommentAsync(string userId, Guid noteId, Guid commentId, string actorId, CancellationToken ct = default)
     {
         var note = await db.Notes.AsNoTracking().FirstOrDefaultAsync(item => item.UserId == userId && item.Id == noteId, ct);
-        if (note?.LockedAt is not null)
+        if (note is null)
         {
-            throw new ValidationException("Unlock this page before editing it.");
+            return false;
         }
 
         var comment = await db.NoteComments.FirstOrDefaultAsync(
-            item => item.UserId == userId && item.NoteId == noteId && item.Id == commentId, ct);
+            item => item.NoteId == noteId && item.Id == commentId, ct);
         if (comment is null)
         {
             return false;
         }
 
+        if (comment.AuthorId != actorId && comment.UserId != actorId && userId != actorId)
+        {
+            throw new ValidationException("You can remove only your own comment.");
+        }
+
+        var replies = await db.NoteComments.Where(item => item.ParentId == comment.Id).ToListAsync(ct);
+        db.NoteComments.RemoveRange(replies);
         db.NoteComments.Remove(comment);
         await db.SaveChangesAsync(ct);
         return true;
     }
+
+    private static NoteCommentDto MapComment(NoteComment comment) =>
+        new(comment.Id, comment.BlockId, comment.Body, comment.UpdatedAt, comment.ParentId, comment.AuthorName, comment.ResolvedAt);
 
     public async Task<SyncedBlockDto> CreateSyncedBlockAsync(string userId, string? content, CancellationToken ct = default)
     {

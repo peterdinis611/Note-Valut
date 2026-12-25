@@ -139,4 +139,65 @@ public class DatabaseServiceTests : IAsyncLifetime
         Assert.Equal("2", shelves.Rows[0].Values["Count"]);
         Assert.Equal("rollup", shelves.Properties.Single(property => property.Name == "Count").Kind);
     }
+
+    [Fact]
+    public async Task Formula_views_templates_csv_and_buttons_work()
+    {
+        using var scope = _host.Services.CreateScope();
+        var databases = scope.ServiceProvider.GetRequiredService<IDatabaseService>();
+
+        var created = await databases.CreateAsync("user-plus", new CreateDatabaseRequest("Plus"));
+        Assert.Equal("status", created.Properties.Single(property => property.Name == "Status").Kind);
+
+        created = (await databases.AddPropertyAsync("user-plus", created.Id, new SaveDatabasePropertyRequest(
+            "Label",
+            "formula",
+            ["concat(title, \" · \", prop(\"Status\"))"])))!;
+        created = (await databases.AddPropertyAsync("user-plus", created.Id, new SaveDatabasePropertyRequest("Opened", "created")))!;
+        created = (await databases.AddRowAsync("user-plus", created.Id, new SaveDatabaseRowRequest(
+            "Write brief",
+            new Dictionary<string, string> { ["Status"] = "Doing", ["Date"] = "2026-12-24" })))!;
+
+        Assert.Equal("Write brief · Doing", created.Rows[0].Values["Label"]);
+        Assert.False(string.IsNullOrWhiteSpace(created.Rows[0].Values["Opened"]));
+
+        created = (await databases.SaveTemplateAsync("user-plus", created.Id, new SaveDatabaseRowTemplateRequest(
+            "Draft",
+            "From template",
+            new Dictionary<string, string> { ["Status"] = "Todo" })))!;
+        var templateId = created.Templates!.Single().Id;
+        created = (await databases.AddRowAsync("user-plus", created.Id, new SaveDatabaseRowRequest("", TemplateId: templateId)))!;
+        Assert.Contains(created.Rows, row => row.Title == "From template");
+
+        created = (await databases.SaveSavedViewAsync(
+            "user-plus",
+            created.Id,
+            "user-plus",
+            new SaveDatabaseSavedViewRequest("Mine", "list", "brief", "title", false)))!;
+        Assert.Contains(created.SavedViews!, view => view.Name == "Mine" && view.View == "list");
+
+        var csv = await databases.ExportCsvAsync("user-plus", created.Id);
+        Assert.Contains("Write brief", csv);
+        var imported = await databases.ImportCsvAsync("user-plus", created.Id, "Title,Status,Date\nImported,Todo,2026-12-26\n");
+        Assert.Equal(1, imported.Added);
+
+        created = (await databases.SaveActionAsync("user-plus", created.Id, new SaveDatabaseActionRequest(
+            "Done later",
+            [new DatabaseActionStepDto("set", "Status", "Done"), new DatabaseActionStepDto("shiftDate", "Date", Days: 7)])))!;
+        var rowId = created.Rows.First(row => row.Title == "Write brief").Id;
+        created = (await databases.RunActionAsync("user-plus", created.Id, rowId, created.Actions!.Single().Id))!;
+        var updated = created.Rows.Single(row => row.Id == rowId);
+        Assert.Equal("Done", updated.Values["Status"]);
+        Assert.Equal("2026-12-31", updated.Values["Date"]);
+
+        var page = await databases.GetRowPageAsync("user-plus", created.Id, rowId);
+        Assert.NotNull(page);
+        var comment = await databases.SaveRowCommentAsync(
+            "user-plus",
+            created.Id,
+            rowId,
+            "user-plus",
+            new SaveDatabaseRowCommentRequest("Looks good"));
+        Assert.Equal("Looks good", comment.Body);
+    }
 }

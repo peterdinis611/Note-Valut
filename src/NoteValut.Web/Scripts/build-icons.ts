@@ -107,6 +107,8 @@ const names = [
   "copy-plus",
   "copy",
   "database",
+  "inbox",
+  "gantt-chart",
   "layout-grid",
   "images",
   "history",

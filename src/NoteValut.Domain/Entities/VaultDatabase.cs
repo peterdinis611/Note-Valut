@@ -9,7 +9,10 @@ public class VaultDatabase : Entity
     public string? Filter { get; set; }
     public string? SortKey { get; set; }
     public bool SortDesc { get; set; }
+    public string ActionsJson { get; set; } = "[]";
     public DateTimeOffset? DeletedAt { get; set; }
     public ICollection<DatabaseProperty> Properties { get; set; } = new List<DatabaseProperty>();
     public ICollection<DatabaseRow> Rows { get; set; } = new List<DatabaseRow>();
+    public ICollection<DatabaseSavedView> SavedViews { get; set; } = new List<DatabaseSavedView>();
+    public ICollection<DatabaseRowTemplate> Templates { get; set; } = new List<DatabaseRowTemplate>();
 }

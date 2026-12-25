@@ -21,9 +21,46 @@ public sealed record DatabasePropertyDto(
     Guid? TargetDatabaseId = null,
     string? RollupRelation = null,
     string? RollupProperty = null,
-    string? RollupOp = null);
+    string? RollupOp = null,
+    string? Formula = null);
 
-public sealed record DatabaseRowDto(Guid Id, string Title, IReadOnlyDictionary<string, string> Values, int SortOrder);
+public sealed record DatabaseRowDto(
+    Guid Id,
+    string Title,
+    IReadOnlyDictionary<string, string> Values,
+    int SortOrder,
+    string Content = "<p></p>",
+    DateTimeOffset CreatedAt = default,
+    DateTimeOffset UpdatedAt = default);
+
+public sealed record DatabaseSavedViewDto(
+    Guid Id,
+    string Name,
+    string View,
+    string? Filter,
+    string? SortKey,
+    bool SortDesc);
+
+public sealed record DatabaseRowTemplateDto(
+    Guid Id,
+    string Name,
+    string Title,
+    IReadOnlyDictionary<string, string> Values,
+    string Content);
+
+public sealed record DatabaseActionStepDto(string Kind, string Property, string? Value = null, int Days = 0);
+
+public sealed record DatabaseActionDto(Guid Id, string Name, IReadOnlyList<DatabaseActionStepDto> Steps);
+
+public sealed record DatabasePersonDto(string Id, string Name);
+
+public sealed record DatabaseRowCommentDto(
+    Guid Id,
+    Guid? ParentId,
+    string AuthorName,
+    string Body,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ResolvedAt);
 
 public sealed record DatabaseDto(
     Guid Id,
@@ -34,7 +71,11 @@ public sealed record DatabaseDto(
     IReadOnlyList<DatabaseRowDto> Rows,
     string? Filter = null,
     string? SortKey = null,
-    bool SortDesc = false);
+    bool SortDesc = false,
+    IReadOnlyList<DatabaseSavedViewDto>? SavedViews = null,
+    IReadOnlyList<DatabaseRowTemplateDto>? Templates = null,
+    IReadOnlyList<DatabaseActionDto>? Actions = null,
+    IReadOnlyList<DatabasePersonDto>? People = null);
 
 public sealed record CreateDatabaseRequest(string Title);
 
@@ -44,7 +85,32 @@ public sealed record SaveDatabaseViewRequest(string? Filter, string? SortKey, bo
 
 public sealed record SaveDatabasePropertyRequest(string Name, string Kind, IReadOnlyList<string>? Options = null);
 
-public sealed record SaveDatabaseRowRequest(string Title, IReadOnlyDictionary<string, string>? Values = null);
+public sealed record SaveDatabaseRowRequest(
+    string Title,
+    IReadOnlyDictionary<string, string>? Values = null,
+    string? Content = null,
+    Guid? TemplateId = null);
+
+public sealed record SaveDatabaseSavedViewRequest(string Name, string View, string? Filter, string? SortKey, bool SortDesc);
+
+public sealed record SaveDatabaseRowTemplateRequest(
+    string Name,
+    string Title,
+    IReadOnlyDictionary<string, string>? Values = null,
+    string? Content = null);
+
+public sealed record SaveDatabaseActionRequest(string Name, IReadOnlyList<DatabaseActionStepDto>? Steps = null);
+
+public sealed record SaveDatabaseRowCommentRequest(string Body, Guid? ParentId = null, Guid? Id = null, bool Resolve = false);
+
+public sealed record ImportCsvRequest(string Csv);
+
+public sealed record CsvImportResultDto(int Added, int Skipped, IReadOnlyList<string> Warnings);
+
+public sealed record DatabaseRowPageDto(
+    DatabaseDto Database,
+    DatabaseRowDto Row,
+    IReadOnlyList<DatabaseRowCommentDto> Comments);
 
 public sealed record ImportSqlRequest(string Script);
 

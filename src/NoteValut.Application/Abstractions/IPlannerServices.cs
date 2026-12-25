@@ -92,7 +92,9 @@ public interface INoteService
     Task<IReadOnlyList<NoteDto>> ImportMarkdownAsync(string userId, IReadOnlyList<(string FileName, string Markdown)> files, CancellationToken ct = default);
     Task<IReadOnlyList<NoteCommentDto>> ListCommentsAsync(string userId, Guid noteId, CancellationToken ct = default);
     Task<NoteCommentDto> SaveCommentAsync(string userId, Guid noteId, SaveNoteCommentRequest request, CancellationToken ct = default);
+    Task<NoteCommentDto> SaveCommentAsync(string userId, Guid noteId, SaveNoteCommentRequest request, string actorId, CancellationToken ct = default);
     Task<bool> DeleteCommentAsync(string userId, Guid noteId, Guid commentId, CancellationToken ct = default);
+    Task<bool> DeleteCommentAsync(string userId, Guid noteId, Guid commentId, string actorId, CancellationToken ct = default);
     Task<SyncedBlockDto> CreateSyncedBlockAsync(string userId, string? content, CancellationToken ct = default);
     Task<SyncedBlockDto?> GetSyncedBlockAsync(string userId, Guid id, CancellationToken ct = default);
     Task<NoteGraphDto> GraphAsync(string userId, Guid? aroundId = null, int depth = 2, CancellationToken ct = default);
@@ -107,6 +109,7 @@ public interface IDatabaseService
 {
     Task<IReadOnlyList<DatabaseListItemDto>> ListAsync(string userId, CancellationToken ct = default);
     Task<DatabaseDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<DatabaseDto?> GetAsync(string userId, Guid id, string viewerId, CancellationToken ct = default);
     Task<DatabaseDto> CreateAsync(string userId, CreateDatabaseRequest request, CancellationToken ct = default);
     Task<DatabaseDto?> SaveAsync(string userId, Guid id, SaveDatabaseRequest request, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
@@ -118,6 +121,36 @@ public interface IDatabaseService
     Task<DatabaseDto?> SaveViewAsync(string userId, Guid id, SaveDatabaseViewRequest request, CancellationToken ct = default);
     Task<SqlImportResultDto> ImportSqlAsync(string userId, string script, CancellationToken ct = default);
     Task<DatabaseSchemaDto> SchemaAsync(string userId, CancellationToken ct = default);
+    Task<DatabaseRowPageDto?> GetRowPageAsync(string userId, Guid id, Guid rowId, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveSavedViewAsync(string userId, Guid id, string viewerId, SaveDatabaseSavedViewRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> DeleteSavedViewAsync(string userId, Guid id, string viewerId, Guid viewId, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveTemplateAsync(string userId, Guid id, SaveDatabaseRowTemplateRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> DeleteTemplateAsync(string userId, Guid id, Guid templateId, CancellationToken ct = default);
+    Task<string> ExportCsvAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<CsvImportResultDto> ImportCsvAsync(string userId, Guid id, string csv, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveActionAsync(string userId, Guid id, SaveDatabaseActionRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> DeleteActionAsync(string userId, Guid id, Guid actionId, CancellationToken ct = default);
+    Task<DatabaseDto?> RunActionAsync(string userId, Guid id, Guid rowId, Guid actionId, CancellationToken ct = default);
+    Task<IReadOnlyList<DatabaseRowCommentDto>> ListRowCommentsAsync(string userId, Guid id, Guid rowId, CancellationToken ct = default);
+    Task<DatabaseRowCommentDto> SaveRowCommentAsync(string userId, Guid id, Guid rowId, string actorId, SaveDatabaseRowCommentRequest request, CancellationToken ct = default);
+    Task<bool> DeleteRowCommentAsync(string userId, Guid id, Guid rowId, Guid commentId, string actorId, CancellationToken ct = default);
+    Task<IReadOnlyList<DatabasePersonDto>> PeopleAsync(string userId, CancellationToken ct = default);
+}
+
+public interface IInboxService
+{
+    Task<IReadOnlyList<InboxItemDto>> ListAsync(string userId, CancellationToken ct = default);
+    Task<int> UnreadCountAsync(string userId, CancellationToken ct = default);
+    Task MarkReadAsync(string userId, Guid id, CancellationToken ct = default);
+    Task MarkAllReadAsync(string userId, CancellationToken ct = default);
+    Task NotifyMentionsAsync(string actorId, string ownerId, string kind, Guid itemId, string title, string href, string text, CancellationToken ct = default);
+    Task NotifyCommentAsync(string actorId, string ownerId, string title, string href, string body, CancellationToken ct = default);
+}
+
+public interface IPresenceService
+{
+    IReadOnlyList<PresenceSeatDto> List(string kind, Guid id);
+    void Beat(string kind, Guid id, string userId, string name, bool editing);
 }
 
 public interface IVaultFileService

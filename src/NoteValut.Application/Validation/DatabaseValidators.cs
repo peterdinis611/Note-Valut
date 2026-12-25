@@ -6,8 +6,13 @@ namespace NoteValut.Application.Validation;
 
 public static class DatabaseRules
 {
-    public static readonly string[] Views = ["table", "board", "gallery", "calendar"];
-    public static readonly string[] Kinds = ["text", "number", "select", "date", "checkbox", "multi", "url", "file", "relation", "rollup"];
+    public static readonly string[] Views = ["table", "board", "gallery", "calendar", "list", "timeline"];
+    public static readonly string[] Kinds =
+    [
+        "text", "number", "select", "date", "checkbox", "multi", "url", "file", "relation", "rollup",
+        "formula", "status", "person", "created", "edited"
+    ];
+    public static readonly string[] ComputedKinds = ["rollup", "formula", "created", "edited"];
     public static readonly string[] RollupOps = ["count", "sum", "avg", "min", "max", "show"];
     public static readonly string[] Covers = ["sand", "ink", "moss", "clay", "night"];
 
@@ -124,7 +129,9 @@ public sealed class SaveDatabaseRowRequestValidator : AbstractValidator<SaveData
     {
         RuleFor(request => request.Title)
             .Must(title => !string.IsNullOrWhiteSpace(title))
-            .WithMessage("A row needs a name.")
+            .When(request => request.TemplateId is null)
+            .WithMessage("A row needs a name.");
+        RuleFor(request => request.Title)
             .Must(title => string.IsNullOrWhiteSpace(title) || title.Trim().Length <= PlannerRules.TitleMax)
             .WithMessage($"Title can be at most {PlannerRules.TitleMax} characters.");
     }

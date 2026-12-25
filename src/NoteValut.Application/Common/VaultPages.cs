@@ -24,10 +24,12 @@ public static class VaultPages
     public const string Permissions = "permissions";
     public const string Logs = "logs";
     public const string Trash = "trash";
+    public const string Inbox = "inbox";
 
     public static readonly VaultPageInfo[] All =
     [
         new(Dashboard, "/dashboard", "nav.dashboard", AlwaysOpen: true),
+        new(Inbox, "/inbox", "nav.inbox", AlwaysOpen: true),
         new(Calendar, "/calendar", "nav.calendar"),
         new(Notes, "/notes", "nav.notes"),
         new(Graph, "/graph", "nav.graph"),
@@ -128,6 +130,7 @@ public static class VaultPages
         return first switch
         {
             "dashboard" or "daily" => Dashboard,
+            "inbox" => Inbox,
             "calendar" => Calendar,
             "notes" or "folders" or "tags" => Notes,
             "graph" => Graph,
@@ -207,6 +210,11 @@ public static class VaultPages
         if (first is "search" or "capture" or "reminders")
         {
             return Dashboard;
+        }
+
+        if (first is "inbox" or "presence" or "people")
+        {
+            return Inbox;
         }
 
         if (first is "jira" or "ai" || rest.StartsWith("calendar/google", StringComparison.OrdinalIgnoreCase))

@@ -1,0 +1,248 @@
+@page "/databases/{Id:guid}/rows/{RowId:guid}"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject IDatabaseService DatabasesApi
+@inject IContentShareService ContentShares
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(row?.Title ?? L["db.rowPage"]) · Note-Valut</PageTitle>
+
+<div class="nv-main nv-row-page">
+    @if (loading)
+    {
+        <PageReload Label="@L["db.loading"]" />
+    }
+    else if (rowPage is null || row is null)
+    {
+        <EmptySheet Missing="true" Icon="database" Kicker="@L["empty.missing"]" Title="@L["db.rowGone"]" Lead="@L["db.gone"]">
+            <Actions>
+                <a class="nv-btn" href="@($"/databases/{Id}")">@L["db.backRow"]</a>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <a class="nv-editor-back" href="@($"/databases/{Id}")"><Icon Name="chevron-left" /> @rowPage.Database.Title</a>
+        <input class="nv-doc-title" maxlength="200" value="@title" disabled="@(!canEdit)" @oninput="e => title = e.Value?.ToString() ?? string.Empty" @onblur="Save" />
+        @if (sharedPage)
+        {
+            <p class="nv-lock-banner" role="status">@L.T("share.openedFrom", sharedFrom)</p>
+        }
+        <PresenceStrip Kind="database" Id="Id" Editing="@canEdit" />
+
+        <section class="nv-row-props">
+            <p class="nv-kicker">@L["db.properties"]</p>
+            @foreach (var property in rowPage.Database.Properties)
+            {
+                <label>
+                    <span>@property.Name</span>
+                    @if (property.Kind is "formula" or "created" or "edited" or "rollup")
+                    {
+                        <strong>@(ValueOf(property.Name) is { Length: > 0 } shown ? shown : "—")</strong>
+                    }
+                    else if (property.Kind is "select" or "status")
+                    {
+                        <select class="nv-select" disabled="@(!canEdit)" value="@ValueOf(property.Name)" @onchange="e => SetValue(property.Name, e.Value?.ToString())">
+                            <option value=""></option>
+                            @foreach (var option in property.Options)
+                            {
+                                <option value="@option">@option</option>
+                            }
+                        </select>
+                    }
+                    else if (property.Kind == "person")
+                    {
+                        <select class="nv-select" disabled="@(!canEdit)" value="@ValueOf(property.Name)" @onchange="e => SetValue(property.Name, e.Value?.ToString())">
+                            <option value=""></option>
+                            @foreach (var person in rowPage.Database.People ?? [])
+                            {
+                                <option value="@person.Id">@person.Name</option>
+                            }
+                        </select>
+                    }
+                    else if (property.Kind == "checkbox")
+                    {
+                        <input type="checkbox" disabled="@(!canEdit)" checked="@(ValueOf(property.Name) == "true")" @onchange="e => ToggleCheck(property.Name, e)" />
+                    }
+                    else
+                    {
+                        <input class="nv-input" disabled="@(!canEdit)" value="@ValueOf(property.Name)" @onchange="e => SetValue(property.Name, e.Value?.ToString())" />
+                    }
+                </label>
+            }
+        </section>
+
+        <section class="nv-editor" data-note-editor>
+            <div data-editor-host></div>
+        </section>
+
+        <section class="nv-row-comments">
+            <p class="nv-kicker">@L["db.comments"]</p>
+            @foreach (var comment in comments.Where(item => item.ParentId is null))
+            {
+                <article class="@(comment.ResolvedAt is null ? null : "is-resolved")">
+                    <strong>@comment.AuthorName</strong>
+                    <p>@comment.Body</p>
+                    @foreach (var reply in comments.Where(item => item.ParentId == comment.Id))
+                    {
+                        <p class="nv-row-reply"><strong>@reply.AuthorName</strong> @reply.Body</p>
+                    }
+                    <button type="button" class="nv-ghost" @onclick="() => ReplyTo(comment.Id)">@L["db.reply"]</button>
+                    <button type="button" class="nv-ghost" @onclick="() => Resolve(comment)">@(comment.ResolvedAt is null ? L["db.resolve"] : L["db.reopen"])</button>
+                </article>
+            }
+            <form @onsubmit="SendComment" @onsubmit:preventDefault="true">
+                <textarea class="nv-input" maxlength="500" placeholder="@(replyTo is null ? L["db.commentPlaceholder"] : L["db.replyPlaceholder"])" @bind="commentBody"></textarea>
+                <button type="submit" class="nv-btn">@L["db.sendComment"]</button>
+            </form>
+        </section>
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <p class="nv-error" role="alert">@error</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [Parameter] public Guid RowId { get; set; }
+
+    private DatabaseRowPageDto? rowPage;
+    private DatabaseRowDto? row;
+    private bool loading = true;
+    private bool canEdit = true;
+    private bool sharedPage;
+    private string sharedFrom = "";
+    private string ownerId = "";
+    private string title = "";
+    private string content = "<p></p>";
+    private string commentBody = "";
+    private Guid? replyTo;
+    private string? error;
+    private List<DatabaseRowCommentDto> comments = [];
+    private Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
+    private bool mounted;
+
+    protected override async Task OnParametersSetAsync() => await Load();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (rowPage is null || mounted) return;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.ensureEditor");
+            await JS.InvokeVoidAsync("noteValutEditor.mount", "[data-note-editor]", content, DotNetObjectReference.Create(this));
+            mounted = true;
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    [JSInvokable]
+    public Task<string> OnEditorChanged(string html, int wordCount, int charCount)
+    {
+        _ = wordCount;
+        _ = charCount;
+        content = html;
+        return Task.FromResult(L["js.saved"]);
+    }
+
+    private async Task Load()
+    {
+        loading = true;
+        try
+        {
+            var viewerId = await Auth.RequireUserIdAsync();
+            var access = await ContentShares.OpenAsync(viewerId, ContentKinds.Database, Id);
+            if (access is null)
+            {
+                rowPage = null;
+                return;
+            }
+
+            ownerId = access.OwnerId;
+            canEdit = access.CanEdit;
+            sharedPage = access.Shared;
+            sharedFrom = access.OwnerName;
+            rowPage = await DatabasesApi.GetRowPageAsync(ownerId, Id, RowId);
+            row = rowPage?.Row;
+            comments = rowPage?.Comments.ToList() ?? [];
+            title = row?.Title ?? "";
+            content = row?.Content ?? "<p></p>";
+            values = row is null ? new(StringComparer.OrdinalIgnoreCase) : new(row.Values, StringComparer.OrdinalIgnoreCase);
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            rowPage = null;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private string ValueOf(string name) => values.TryGetValue(name, out var value) ? value : "";
+
+    private Task ToggleCheck(string name, ChangeEventArgs e) =>
+        SetValue(name, e.Value is true || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase) ? "true" : "false");
+
+    private async Task SetValue(string name, string? value)
+    {
+        values[name] = value ?? "";
+        await Save();
+    }
+
+    private async Task Save()
+    {
+        if (!canEdit || row is null) return;
+        try
+        {
+            if (mounted)
+            {
+                content = await JS.InvokeAsync<string>("noteValutEditor.html");
+            }
+
+            await DatabasesApi.SaveRowAsync(ownerId, Id, RowId, new SaveDatabaseRowRequest(title.Trim(), values, content));
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private void ReplyTo(Guid id) => replyTo = id;
+
+    private async Task SendComment()
+    {
+        if (string.IsNullOrWhiteSpace(commentBody)) return;
+        var viewerId = await Auth.RequireUserIdAsync();
+        await DatabasesApi.SaveRowCommentAsync(ownerId, Id, RowId, viewerId, new SaveDatabaseRowCommentRequest(commentBody.Trim(), replyTo));
+        commentBody = "";
+        replyTo = null;
+        comments = (await DatabasesApi.ListRowCommentsAsync(ownerId, Id, RowId)).ToList();
+    }
+
+    private async Task Resolve(DatabaseRowCommentDto comment)
+    {
+        var viewerId = await Auth.RequireUserIdAsync();
+        await DatabasesApi.SaveRowCommentAsync(ownerId, Id, RowId, viewerId, new SaveDatabaseRowCommentRequest(comment.Body, Id: comment.Id, Resolve: true));
+        comments = (await DatabasesApi.ListRowCommentsAsync(ownerId, Id, RowId)).ToList();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (mounted) await JS.InvokeVoidAsync("noteValutEditor.unmount");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

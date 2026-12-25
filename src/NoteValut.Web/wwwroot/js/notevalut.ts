@@ -1714,3 +1714,15 @@ const noteValut: NoteValutApi = {
 };
 
 window.noteValut = noteValut;
+
+window.noteValutPresence = {
+  async beat(kind: string, id: string, editing: boolean) {
+    const response = await fetch("/api/presence", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, id, editing })
+    });
+    return response.ok ? await response.json() : [];
+  }
+};

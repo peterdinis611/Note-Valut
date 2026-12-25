@@ -189,9 +189,34 @@ public sealed record NotePreviewDto(Guid Id, string Title, string? Icon, string?
 
 public sealed record NoteMarkdownFileDto(string FileName, string Markdown);
 
-public sealed record NoteCommentDto(Guid Id, string BlockId, string Body, DateTimeOffset UpdatedAt);
+public sealed record NoteCommentDto(
+    Guid Id,
+    string BlockId,
+    string Body,
+    DateTimeOffset UpdatedAt,
+    Guid? ParentId = null,
+    string AuthorName = "",
+    DateTimeOffset? ResolvedAt = null);
 
-public sealed record SaveNoteCommentRequest(string BlockId, string Body);
+public sealed record SaveNoteCommentRequest(
+    string BlockId,
+    string Body,
+    Guid? Id = null,
+    Guid? ParentId = null,
+    bool Resolve = false);
+
+public sealed record InboxItemDto(
+    Guid Id,
+    string Kind,
+    string Title,
+    string Body,
+    string Href,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ReadAt);
+
+public sealed record PresenceSeatDto(string UserId, string Name, bool Editing, DateTimeOffset SeenAt);
+
+public sealed record PresenceBeatRequest(string Kind, Guid Id, bool Editing = false);
 
 public sealed record LinkPreviewDto(string Url, string Title, string? Description);
 

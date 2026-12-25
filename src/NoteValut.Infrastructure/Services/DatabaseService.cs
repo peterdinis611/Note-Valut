@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
@@ -6,11 +7,16 @@ using NoteValut.Application.Dtos;
 using NoteValut.Application.Validation;
 using NoteValut.Domain.Entities;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Identity;
 using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validation) : IDatabaseService
+public sealed partial class DatabaseService(
+    NoteValutDbContext db,
+    RequestGuard validation,
+    UserManager<ApplicationUser> users,
+    IInboxService inbox) : IDatabaseService
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
@@ -29,7 +35,13 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
     public async Task<DatabaseDto?> GetAsync(string userId, Guid id, CancellationToken ct = default)
     {
         var item = await LoadAsync(userId, id, tracking: false, ct);
-        return item is null ? null : await MapAsync(userId, item, ct);
+        return item is null ? null : await MapAsync(userId, item, userId, ct);
+    }
+
+    public async Task<DatabaseDto?> GetAsync(string userId, Guid id, string viewerId, CancellationToken ct = default)
+    {
+        var item = await LoadAsync(userId, id, tracking: false, ct);
+        return item is null ? null : await MapAsync(userId, item, string.IsNullOrWhiteSpace(viewerId) ? userId : viewerId, ct);
     }
 
     public async Task<DatabaseDto> CreateAsync(string userId, CreateDatabaseRequest request, CancellationToken ct = default)
@@ -52,7 +64,7 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
         {
             DatabaseId = database.Id,
             Name = "Status",
-            Kind = "select",
+            Kind = "status",
             Options = "Todo|Doing|Done",
             SortOrder = 0
         });
@@ -175,11 +187,43 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
 
         var values = CleanValues(item, request.Values);
         await EnsureLinksAsync(userId, item, values, ct);
+        var content = "<p></p>";
+        var title = request.Title.Trim();
+        if (request.TemplateId is Guid templateId)
+        {
+            var template = await db.DatabaseRowTemplates.FirstOrDefaultAsync(
+                row => row.DatabaseId == item.Id && row.Id == templateId, ct);
+            if (template is null)
+            {
+                throw new ValidationException("That row template is gone.");
+            }
+
+            title = string.IsNullOrWhiteSpace(title) ? template.Title : title;
+            var seeded = ReadValues(template.ValuesJson);
+            foreach (var pair in values)
+            {
+                seeded[pair.Key] = pair.Value;
+            }
+
+            values = CleanValues(item, seeded);
+            content = NoteHtmlSanitizer.Clean(template.Content);
+        }
+        else if (!string.IsNullOrWhiteSpace(request.Content))
+        {
+            content = NoteHtmlSanitizer.Clean(request.Content);
+        }
+
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new ValidationException("A row needs a name.");
+        }
+
         db.DatabaseRows.Add(new DatabaseRow
         {
             DatabaseId = item.Id,
-            Title = request.Title.Trim(),
+            Title = title,
             ValuesJson = WriteValues(values),
+            Content = content,
             SortOrder = item.Rows.Count == 0 ? 0 : item.Rows.Max(row => row.SortOrder) + 1
         });
         item.UpdatedAt = DateTimeOffset.UtcNow;
@@ -206,6 +250,11 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
         await EnsureLinksAsync(userId, item, values, ct);
         row.Title = request.Title.Trim();
         row.ValuesJson = WriteValues(values);
+        if (request.Content is not null)
+        {
+            row.Content = NoteHtmlSanitizer.Clean(request.Content);
+        }
+
         row.UpdatedAt = DateTimeOffset.UtcNow;
         item.UpdatedAt = row.UpdatedAt;
         await db.SaveChangesAsync(ct);
@@ -522,19 +571,53 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
         return await query
             .Include(item => item.Properties)
             .Include(item => item.Rows)
+            .Include(item => item.SavedViews)
+            .Include(item => item.Templates)
             .FirstOrDefaultAsync(item => item.UserId == userId && item.Id == id, ct);
     }
 
-    private async Task<DatabaseDto> MapAsync(string userId, VaultDatabase item, CancellationToken ct)
+    private async Task<DatabaseDto> MapAsync(string userId, VaultDatabase item, string viewerId, CancellationToken ct)
     {
         var properties = item.Properties.OrderBy(property => property.SortOrder).Select(MapProperty).ToList();
         var rows = item.Rows.OrderBy(row => row.SortOrder).Select(row => new DatabaseRowDto(
             row.Id,
             row.Title,
             ReadValues(row.ValuesJson),
-            row.SortOrder)).ToList();
+            row.SortOrder,
+            string.IsNullOrWhiteSpace(row.Content) ? "<p></p>" : row.Content,
+            row.CreatedAt,
+            row.UpdatedAt)).ToList();
         rows = await ApplyRollupsAsync(userId, item, properties, rows, ct);
-        return new DatabaseDto(item.Id, item.Title, item.View, item.UpdatedAt, properties, rows, item.Filter, item.SortKey, item.SortDesc);
+        rows = ApplyComputed(item, properties, rows);
+        var views = item.SavedViews
+            .Where(view => view.UserId == viewerId)
+            .OrderBy(view => view.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(view => new DatabaseSavedViewDto(view.Id, view.Name, view.View, view.Filter, view.SortKey, view.SortDesc))
+            .ToList();
+        var templates = item.Templates
+            .OrderBy(template => template.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(template => new DatabaseRowTemplateDto(
+                template.Id,
+                template.Name,
+                template.Title,
+                ReadValues(template.ValuesJson),
+                template.Content))
+            .ToList();
+        var people = await PeopleAsync(userId, ct);
+        return new DatabaseDto(
+            item.Id,
+            item.Title,
+            item.View,
+            item.UpdatedAt,
+            properties,
+            rows,
+            item.Filter,
+            item.SortKey,
+            item.SortDesc,
+            views,
+            templates,
+            ReadActions(item.ActionsJson),
+            people);
     }
 
     private static DatabasePropertyDto MapProperty(DatabaseProperty property)
@@ -555,13 +638,14 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             property.Id,
             property.Name,
             property.Kind,
-            property.Kind is "select" or "multi" ? SplitOptions(property.Options)
+            property.Kind is "select" or "multi" or "status" ? SplitOptions(property.Options)
                 : property.Kind == "relation" && !string.IsNullOrWhiteSpace(property.Options) ? [property.Options] : [],
             property.SortOrder,
             target,
             relation,
             rollupProperty,
-            op);
+            op,
+            property.Kind == "formula" ? property.Options : null);
     }
 
     private async Task<List<DatabaseRowDto>> ApplyRollupsAsync(
@@ -707,12 +791,12 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                 throw new ValidationException($"A value can be at most {PlannerRules.DatabaseValueMax} characters.");
             }
 
-            if (property.Kind == "rollup")
+            if (DatabaseRules.ComputedKinds.Contains(property.Kind))
             {
                 continue;
             }
 
-            if (property.Kind == "select")
+            if (property.Kind is "select" or "status")
             {
                 var options = SplitOptions(property.Options);
                 if (options.Count > 0 && !options.Contains(value, StringComparer.OrdinalIgnoreCase))
@@ -765,6 +849,13 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                 if (!Guid.TryParse(fileId, out _))
                 {
                     throw new ValidationException("Choose a file for this row.");
+                }
+            }
+            else if (property.Kind == "person")
+            {
+                if (!Guid.TryParse(value, out _))
+                {
+                    throw new ValidationException("Choose a person for this row.");
                 }
             }
             else if (property.Kind == "relation")
@@ -842,9 +933,16 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
 
     private async Task<string?> OptionsForAsync(string userId, Guid databaseId, string kind, IReadOnlyList<string>? options, CancellationToken ct)
     {
-        if (kind is "select" or "multi")
+        if (kind is "select" or "multi" or "status")
         {
             return JoinOptions(options);
+        }
+
+        if (kind == "formula")
+        {
+            var formula = options?.FirstOrDefault()?.Trim() ?? "";
+            DatabaseFormula.Require(formula);
+            return formula;
         }
 
         if (kind == "rollup")

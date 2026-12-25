@@ -1,0 +1,78 @@
+@page "/inbox"
+@attribute [Authorize]
+@inject IInboxService InboxApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+
+<PageTitle>@L["inbox.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main nv-inbox">
+    <header class="nv-bases-head">
+        <div>
+            <p class="nv-kicker">@L["inbox.kicker"]</p>
+            <h1 class="nv-title">@L["inbox.title"]</h1>
+            <p class="nv-bases-lead">@L["inbox.lead"]</p>
+        </div>
+        <button type="button" class="nv-ghost" @onclick="ReadAll">@L["inbox.readAll"]</button>
+    </header>
+
+    @if (loading)
+    {
+        <PageReload Label="@L["inbox.loading"]" />
+    }
+    else if (items.Count == 0)
+    {
+        <EmptySheet Icon="inbox" Kicker="@L["inbox.kicker"]" Title="@L["inbox.emptyTitle"]" Lead="@L["inbox.empty"]" />
+    }
+    else
+    {
+        <ol class="nv-inbox-list">
+            @foreach (var item in items)
+            {
+                <li class="@(item.ReadAt is null ? "is-unread" : null)">
+                    <p class="nv-kicker">@KindLabel(item.Kind)</p>
+                    <a href="@item.Href" @onclick="() => Open(item)">@item.Title</a>
+                    <p>@item.Body</p>
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    private bool loading = true;
+    private List<InboxItemDto> items = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        loading = true;
+        var userId = await Auth.RequireUserIdAsync();
+        items = (await InboxApi.ListAsync(userId)).ToList();
+        loading = false;
+    }
+
+    private async Task Open(InboxItemDto item)
+    {
+        var userId = await Auth.RequireUserIdAsync();
+        await InboxApi.MarkReadAsync(userId, item.Id);
+    }
+
+    private async Task ReadAll()
+    {
+        var userId = await Auth.RequireUserIdAsync();
+        await InboxApi.MarkAllReadAsync(userId);
+        await Reload();
+    }
+
+    private string KindLabel(string kind) => kind switch
+    {
+        "mention" => L["inbox.mention"],
+        "invite" => L["inbox.invite"],
+        _ => L["inbox.comment"]
+    };
+}

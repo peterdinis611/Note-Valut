@@ -3,7 +3,7 @@ import { Editor, Node as TiptapNode, mergeAttributes } from "@tiptap/core";
 type DatabaseListItem = { id: string; title: string };
 type DatabaseRow = { id: string; title: string; values: Record<string, string> };
 type DatabaseDetail = { id: string; title: string; properties: { name: string; kind: string }[]; rows: DatabaseRow[] };
-type NoteComment = { id: string; blockId: string; body: string };
+type NoteComment = { id: string; blockId: string; body: string; parentId?: string | null; authorName?: string; resolvedAt?: string | null };
 
 const commentState: {
   noteId: string | null;
@@ -332,15 +332,35 @@ export function paintComments(root: Element) {
   rail.innerHTML = "";
   const sheet = root.querySelector(".nv-editor-sheet") || root;
   const sheetBox = sheet.getBoundingClientRect();
-  commentState.comments.forEach((comment) => {
+  const roots = commentState.comments.filter((comment) => !comment.parentId);
+  roots.forEach((comment) => {
     const block = prose.querySelector(`[data-block-id="${CSS.escape(comment.blockId)}"]`);
     if (!block) return;
     const card = document.createElement("article");
-    card.className = "nv-comment";
+    card.className = "nv-comment" + (comment.resolvedAt ? " is-resolved" : "");
     card.dataset.commentId = comment.id;
     const box = block.getBoundingClientRect();
     card.style.top = `${Math.max(0, box.top - sheetBox.top)}px`;
-    card.innerHTML = `<p>${escapeHtml(comment.body)}</p>`;
+    const replies = commentState.comments.filter((item) => item.parentId === comment.id);
+    card.innerHTML = `<p><strong>${escapeHtml(comment.authorName || "")}</strong> ${escapeHtml(comment.body)}</p>`
+      + replies.map((reply) => `<p class="nv-comment-reply"><strong>${escapeHtml(reply.authorName || "")}</strong> ${escapeHtml(reply.body)}</p>`).join("");
+    const reply = document.createElement("button");
+    reply.type = "button";
+    reply.textContent = window.nvT("js.commentReply");
+    reply.addEventListener("click", () => openComposer(root, comment.blockId, comment.id));
+    card.appendChild(reply);
+    const resolve = document.createElement("button");
+    resolve.type = "button";
+    resolve.textContent = comment.resolvedAt ? window.nvT("js.commentReopen") : window.nvT("js.commentResolve");
+    resolve.addEventListener("click", () => {
+      void fetch(`/api/notes/${commentState.noteId}/comments`, {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ blockId: comment.blockId, body: comment.body, id: comment.id, resolve: true })
+      }).then(() => refreshComments(root));
+    });
+    card.appendChild(resolve);
     if (!commentState.locked) {
       const remove = document.createElement("button");
       remove.type = "button";
@@ -369,24 +389,36 @@ export function commentHovered(editor: Editor, root: Element, hover: HTMLElement
   const target = block || focused;
   if (!target) return;
   const blockId = ensureBlockId(editor, target);
-  const existing = commentState.comments.find((comment) => comment.blockId === blockId);
-  const body = window.prompt(window.nvT("js.commentPrompt"), existing?.body || "");
-  if (body === null) return;
-  if (!body.trim()) {
-    if (existing) {
-      void fetch(`/api/notes/${commentState.noteId}/comments/${existing.id}`, {
-        method: "DELETE",
-        credentials: "same-origin"
-      }).then(() => refreshComments(root));
-    }
-    return;
-  }
-  void fetch(`/api/notes/${commentState.noteId}/comments`, {
-    method: "PUT",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ blockId, body: body.trim() })
-  }).then(() => refreshComments(root));
+  openComposer(root, blockId, null);
+}
+
+function openComposer(root: Element, blockId: string, parentId: string | null) {
+  const rail = commentState.rail;
+  if (!rail) return;
+  rail.querySelector("[data-comment-compose]")?.remove();
+  const form = document.createElement("form");
+  form.dataset.commentCompose = "1";
+  form.className = "nv-comment nv-comment-compose";
+  const field = document.createElement("textarea");
+  field.maxLength = 500;
+  field.placeholder = window.nvT(parentId ? "js.commentReplyPrompt" : "js.commentPrompt");
+  const send = document.createElement("button");
+  send.type = "submit";
+  send.textContent = window.nvT("js.commentSend");
+  form.append(field, send);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const body = field.value.trim();
+    if (!body) return;
+    void fetch(`/api/notes/${commentState.noteId}/comments`, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ blockId, body, parentId })
+    }).then(() => refreshComments(root));
+  });
+  rail.appendChild(form);
+  field.focus();
 }
 
 function stampBlocks(prose: Element, editor: Editor | null) {

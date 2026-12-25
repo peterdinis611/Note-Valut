@@ -246,7 +246,11 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
                 UserId = userId,
                 NoteId = MapId(comment.NoteId),
                 BlockId = comment.BlockId,
+                ParentId = MapOpt(comment.ParentId),
+                AuthorId = comment.AuthorId,
+                AuthorName = comment.AuthorName,
                 Body = comment.Body,
+                ResolvedAt = comment.ResolvedAt,
                 CreatedAt = comment.CreatedAt,
                 UpdatedAt = comment.UpdatedAt
             });
@@ -371,6 +375,7 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
                 Filter = database.Filter,
                 SortKey = database.SortKey,
                 SortDesc = database.SortDesc,
+                ActionsJson = string.IsNullOrWhiteSpace(database.ActionsJson) ? "[]" : database.ActionsJson,
                 DeletedAt = database.DeletedAt,
                 CreatedAt = database.CreatedAt,
                 UpdatedAt = database.UpdatedAt
@@ -398,9 +403,77 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
                 DatabaseId = MapId(row.DatabaseId),
                 Title = row.Title,
                 ValuesJson = row.ValuesJson,
+                Content = string.IsNullOrWhiteSpace(row.Content) ? "<p></p>" : row.Content,
                 SortOrder = row.SortOrder,
                 CreatedAt = row.CreatedAt,
                 UpdatedAt = row.UpdatedAt
+            });
+        }
+
+        foreach (var view in pack.DatabaseSavedViews)
+        {
+            db.DatabaseSavedViews.Add(new DatabaseSavedView
+            {
+                Id = MapId(view.Id),
+                UserId = userId,
+                DatabaseId = MapId(view.DatabaseId),
+                Name = view.Name,
+                View = view.View,
+                Filter = view.Filter,
+                SortKey = view.SortKey,
+                SortDesc = view.SortDesc,
+                CreatedAt = view.CreatedAt,
+                UpdatedAt = view.UpdatedAt
+            });
+        }
+
+        foreach (var template in pack.DatabaseRowTemplates)
+        {
+            db.DatabaseRowTemplates.Add(new DatabaseRowTemplate
+            {
+                Id = MapId(template.Id),
+                UserId = userId,
+                DatabaseId = MapId(template.DatabaseId),
+                Name = template.Name,
+                Title = template.Title,
+                ValuesJson = template.ValuesJson,
+                Content = template.Content,
+                CreatedAt = template.CreatedAt,
+                UpdatedAt = template.UpdatedAt
+            });
+        }
+
+        foreach (var comment in pack.DatabaseRowComments)
+        {
+            db.DatabaseRowComments.Add(new DatabaseRowComment
+            {
+                Id = MapId(comment.Id),
+                UserId = userId,
+                DatabaseId = MapId(comment.DatabaseId),
+                RowId = MapId(comment.RowId),
+                ParentId = MapOpt(comment.ParentId),
+                AuthorId = comment.AuthorId,
+                AuthorName = comment.AuthorName,
+                Body = comment.Body,
+                ResolvedAt = comment.ResolvedAt,
+                CreatedAt = comment.CreatedAt,
+                UpdatedAt = comment.UpdatedAt
+            });
+        }
+
+        foreach (var notice in pack.InboxItems)
+        {
+            db.InboxItems.Add(new InboxItem
+            {
+                Id = MapId(notice.Id),
+                UserId = userId,
+                Kind = notice.Kind,
+                Title = notice.Title,
+                Body = notice.Body,
+                Href = notice.Href,
+                ReadAt = notice.ReadAt,
+                CreatedAt = notice.CreatedAt,
+                UpdatedAt = notice.UpdatedAt
             });
         }
 
@@ -528,6 +601,10 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             Databases = databases,
             DatabaseProperties = await db.DatabaseProperties.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
             DatabaseRows = await db.DatabaseRows.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
+            DatabaseSavedViews = await db.DatabaseSavedViews.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
+            DatabaseRowTemplates = await db.DatabaseRowTemplates.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
+            DatabaseRowComments = await db.DatabaseRowComments.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
+            InboxItems = await db.InboxItems.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             VaultFiles = await db.VaultFiles.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             Diagrams = await db.Diagrams.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             Templates = await db.NoteTemplates.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
@@ -570,8 +647,11 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         db.TripStops.RemoveRange(await db.TripStops.IgnoreQueryFilters().Where(item => tripIds.Contains(item.TripId)).ToListAsync(ct));
         db.TripPackItems.RemoveRange(await db.TripPackItems.IgnoreQueryFilters().Where(item => tripIds.Contains(item.TripId)).ToListAsync(ct));
         db.Trips.RemoveRange(trips);
-        db.DatabaseRows.RemoveRange(await db.DatabaseRows.Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct));
-        db.DatabaseProperties.RemoveRange(await db.DatabaseProperties.Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct));
+        db.DatabaseRowComments.RemoveRange(await db.DatabaseRowComments.IgnoreQueryFilters().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct));
+        db.DatabaseRowTemplates.RemoveRange(await db.DatabaseRowTemplates.IgnoreQueryFilters().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct));
+        db.DatabaseSavedViews.RemoveRange(await db.DatabaseSavedViews.IgnoreQueryFilters().Where(item => databaseIds.Contains(item.DatabaseId) || item.UserId == userId).ToListAsync(ct));
+        db.DatabaseRows.RemoveRange(await db.DatabaseRows.IgnoreQueryFilters().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct));
+        db.DatabaseProperties.RemoveRange(await db.DatabaseProperties.IgnoreQueryFilters().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct));
         db.Databases.RemoveRange(databases);
         db.Notes.RemoveRange(notes);
         db.HabitChecks.RemoveRange(await db.HabitChecks.Where(item => habitIds.Contains(item.HabitId)).ToListAsync(ct));
@@ -584,6 +664,7 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         db.CustomWidgets.RemoveRange(await db.CustomWidgets.Where(item => item.UserId == userId).ToListAsync(ct));
         db.VaultFiles.RemoveRange(vaultFiles);
         db.ReminderNotices.RemoveRange(await db.ReminderNotices.Where(item => item.UserId == userId).ToListAsync(ct));
+        db.InboxItems.RemoveRange(await db.InboxItems.Where(item => item.UserId == userId).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
 
         foreach (var file in noteFiles)
@@ -676,6 +757,10 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         public List<VaultDatabase> Databases { get; set; } = [];
         public List<DatabaseProperty> DatabaseProperties { get; set; } = [];
         public List<DatabaseRow> DatabaseRows { get; set; } = [];
+        public List<DatabaseSavedView> DatabaseSavedViews { get; set; } = [];
+        public List<DatabaseRowTemplate> DatabaseRowTemplates { get; set; } = [];
+        public List<DatabaseRowComment> DatabaseRowComments { get; set; } = [];
+        public List<InboxItem> InboxItems { get; set; } = [];
         public List<VaultFile> VaultFiles { get; set; } = [];
         public List<Diagram> Diagrams { get; set; } = [];
         public List<NoteTemplate> Templates { get; set; } = [];

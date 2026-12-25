@@ -369,6 +369,7 @@ else if (note is not null)
             {
                 <p class="nv-lock-banner" role="status">@(sharedPage && !sharedCanEdit ? L["share.readOnly"] : L["editor.locked"])</p>
             }
+            <PresenceStrip Kind="note" Id="Id" Editing="@(!PageLocked)" />
             <div class="nv-comment-rail" data-comment-rail></div>
             <div data-editor-host></div>
             <p class="nv-editor-hint">@L["editor.hint"]</p>

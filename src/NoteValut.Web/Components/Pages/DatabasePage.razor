@@ -48,8 +48,25 @@
                 <button type="button" class="@(view == "board" ? "on" : null)" @onclick='() => SetView("board")'><Icon Name="layout-grid" /> @L["db.viewBoard"]</button>
                 <button type="button" class="@(view == "gallery" ? "on" : null)" @onclick='() => SetView("gallery")'><Icon Name="images" /> @L["db.viewGallery"]</button>
                 <button type="button" class="@(view == "calendar" ? "on" : null)" @onclick='() => SetView("calendar")'><Icon Name="calendar-days" /> @L["db.viewCalendar"]</button>
+                <button type="button" class="@(view == "list" ? "on" : null)" @onclick='() => SetView("list")'><Icon Name="list" /> @L["db.viewList"]</button>
+                <button type="button" class="@(view == "timeline" ? "on" : null)" @onclick='() => SetView("timeline")'><Icon Name="gantt-chart" /> @L["db.viewTimeline"]</button>
                 <a class="nv-ghost" href="/databases/schema"><Icon Name="map" /> @L["db.schema"]</a>
+                <a class="nv-ghost" href="@($"/api/databases/{Id}/csv")"><Icon Name="download" /> @L["db.exportCsv"]</a>
             </div>
+            @if (item.SavedViews is { Count: > 0 } || canEdit)
+            {
+                <div class="nv-base-saved">
+                    @foreach (var saved in item.SavedViews ?? [])
+                    {
+                        <button type="button" class="nv-ghost" @onclick="() => ApplySaved(saved)">@saved.Name</button>
+                        <button type="button" class="nv-ghost" @onclick="() => DeleteSaved(saved.Id)" aria-label="@L.T("db.deleteView", saved.Name)">×</button>
+                    }
+                    <form class="nv-base-saved-form" @onsubmit="SavePersonalView" @onsubmit:preventDefault="true">
+                        <input class="nv-input" maxlength="40" placeholder="@L["db.viewName"]" @bind="savedName" @bind:event="oninput" />
+                        <button type="submit" class="nv-ghost">@L["db.saveView"]</button>
+                    </form>
+                </div>
+            }
         </header>
 
         @if (!string.IsNullOrEmpty(error))
@@ -70,7 +87,30 @@
         <div class="nv-base-tools">
             <form class="nv-base-add" @onsubmit="AddRow" @onsubmit:preventDefault="true">
                 <input class="nv-input" maxlength="200" placeholder="@L["db.rowPlaceholder"]" @bind="rowTitle" @bind:event="oninput" />
+                @if (item.Templates is { Count: > 0 })
+                {
+                    <select class="nv-select" @bind="templateId">
+                        <option value="">@L["db.noTemplate"]</option>
+                        @foreach (var template in item.Templates)
+                        {
+                            <option value="@template.Id">@template.Name</option>
+                        }
+                    </select>
+                }
                 <button type="submit" class="nv-btn">@L["db.addRow"]</button>
+            </form>
+            <form class="nv-base-add" @onsubmit="SaveTemplate" @onsubmit:preventDefault="true">
+                <input class="nv-input" maxlength="40" placeholder="@L["db.templateName"]" @bind="templateName" @bind:event="oninput" />
+                <input class="nv-input" maxlength="200" placeholder="@L["db.templateTitle"]" @bind="templateTitle" @bind:event="oninput" />
+                <button type="submit" class="nv-ghost">@L["db.saveTemplate"]</button>
+            </form>
+            <label class="nv-ghost nv-notes-import">
+                <Icon Name="upload" /> @L["db.importCsv"]
+                <InputFile OnChange="ImportCsv" accept=".csv,text/csv" />
+            </label>
+            <form class="nv-base-add" @onsubmit="SaveAction" @onsubmit:preventDefault="true">
+                <input class="nv-input" maxlength="40" placeholder="@L["db.actionName"]" @bind="actionName" @bind:event="oninput" />
+                <button type="submit" class="nv-ghost">@L["db.addAction"]</button>
             </form>
             <form class="nv-base-prop" @onsubmit="AddProperty" @onsubmit:preventDefault="true">
                 <input class="nv-input" maxlength="40" placeholder="@L["db.propPlaceholder"]" @bind="propName" @bind:event="oninput" />
@@ -85,7 +125,16 @@
                     <option value="file">@L["db.kindFile"]</option>
                     <option value="relation">@L["db.kindRelation"]</option>
                     <option value="rollup">@L["db.kindRollup"]</option>
+                    <option value="formula">@L["db.kindFormula"]</option>
+                    <option value="status">@L["db.kindStatus"]</option>
+                    <option value="person">@L["db.kindPerson"]</option>
+                    <option value="created">@L["db.kindCreated"]</option>
+                    <option value="edited">@L["db.kindEdited"]</option>
                 </select>
+                @if (propKind == "formula")
+                {
+                    <input class="nv-input" maxlength="400" placeholder="@L["db.formulaPlaceholder"]" @bind="formulaExpr" @bind:event="oninput" />
+                }
                 @if (propKind == "relation")
                 {
                     <select class="nv-select" @bind="relationTarget">
@@ -150,12 +199,22 @@
                         @foreach (var row in VisibleRows)
                         {
                             <tr @key="row.Id">
-                                <td><input class="nv-input" value="@row.Title" disabled="@(!canEdit)" @onchange="e => RenameRow(row, e)" /></td>
+                                <td>
+                                    <a class="nv-base-open" href="@($"/databases/{Id}/rows/{row.Id}")">@L["db.openRow"]</a>
+                                    <input class="nv-input" value="@row.Title" disabled="@(!canEdit)" @onchange="e => RenameRow(row, e)" />
+                                </td>
                                 @foreach (var property in item.Properties)
                                 {
                                     <td>@Cell(row, property)</td>
                                 }
                                 <td>
+                                    @foreach (var action in item.Actions ?? [])
+                                    {
+                                        @if (canEdit)
+                                        {
+                                            <button type="button" class="nv-ghost" @onclick="() => RunAction(row.Id, action.Id)">@action.Name</button>
+                                        }
+                                    }
                                     @if (canEdit)
                                     {
                                         <button type="button" class="nv-ghost" @onclick="() => RemoveRow(row.Id)">@L["common.delete"]</button>
@@ -188,7 +247,7 @@
                         @foreach (var row in RowsIn(column))
                         {
                             <article>
-                                <strong>@row.Title</strong>
+                                <a href="@($"/databases/{Id}/rows/{row.Id}")"><strong>@row.Title</strong></a>
                                 <small>@DateValue(row)</small>
                                 @if (StatusProp is not null)
                                 {
@@ -213,8 +272,33 @@
                 {
                     <article @key="row.Id">
                         <p class="nv-kicker">@StatusLabel(StatusValue(row))</p>
-                        <strong>@row.Title</strong>
+                        <a href="@($"/databases/{Id}/rows/{row.Id}")"><strong>@row.Title</strong></a>
                         <small>@DateValue(row)</small>
+                    </article>
+                }
+            </div>
+        }
+        else if (view == "list")
+        {
+            <ol class="nv-base-list">
+                @foreach (var row in item.Rows)
+                {
+                    <li @key="row.Id">
+                        <a href="@($"/databases/{Id}/rows/{row.Id}")">@row.Title</a>
+                        <small>@StatusLabel(StatusValue(row)) · @DateValue(row)</small>
+                    </li>
+                }
+            </ol>
+        }
+        else if (view == "timeline")
+        {
+            <div class="nv-base-timeline">
+                @foreach (var row in TimelineRows)
+                {
+                    <article @key="row.Id">
+                        <time>@(string.IsNullOrWhiteSpace(DateValue(row)) ? L["db.noDate"] : DateValue(row))</time>
+                        <a href="@($"/databases/{Id}/rows/{row.Id}")">@row.Title</a>
+                        <small>@StatusLabel(StatusValue(row))</small>
                     </article>
                 }
             </div>
@@ -228,7 +312,7 @@
                         <header>@group.Key</header>
                         @foreach (var row in group)
                         {
-                            <p>@row.Title</p>
+                            <p><a href="@($"/databases/{Id}/rows/{row.Id}")">@row.Title</a></p>
                         }
                     </section>
                 }
@@ -259,6 +343,12 @@
     private string rowTitle = "";
     private string propName = "";
     private string propKind = "text";
+    private string formulaExpr = "concat(title, \" · \", prop(\"Status\"))";
+    private string savedName = "";
+    private string templateId = "";
+    private string templateName = "";
+    private string templateTitle = "";
+    private string actionName = "";
     private string? error;
     private string tableFilter = "";
     private string? tableSort;
@@ -285,7 +375,12 @@
         }
     }
 
-    private DatabasePropertyDto? StatusProp => item?.Properties.FirstOrDefault(property => property.Kind == "select");
+    private DatabasePropertyDto? StatusProp =>
+        item?.Properties.FirstOrDefault(property => property.Kind == "status")
+        ?? item?.Properties.FirstOrDefault(property => property.Kind == "select");
+
+    private IEnumerable<DatabaseRowDto> TimelineRows =>
+        (item?.Rows ?? []).OrderBy(row => string.IsNullOrWhiteSpace(DateValue(row)) ? "9999" : DateValue(row));
     private DatabasePropertyDto? DateProp => item?.Properties.FirstOrDefault(property => property.Kind == "date");
 
     private IReadOnlyList<string> BoardColumns
@@ -336,7 +431,7 @@
             canEdit = access.CanEdit;
             sharedFrom = access.OwnerName;
             var userId = pageOwnerId;
-            item = await DatabasesApi.GetAsync(userId, Id);
+            item = await DatabasesApi.GetAsync(userId, Id, viewerId);
             others = (await DatabasesApi.ListAsync(userId)).Where(database => database.Id != Id).ToList();
             linked = [];
             if (item is not null)
@@ -392,8 +487,10 @@
             values[StatusProp.Name] = StatusProp.Options[0];
         }
 
-        await Mutate(userId => DatabasesApi.AddRowAsync(userId, Id, new SaveDatabaseRowRequest(rowTitle.Trim(), values)));
+        Guid? fromTemplate = Guid.TryParse(templateId, out var parsed) ? parsed : null;
+        await Mutate(userId => DatabasesApi.AddRowAsync(userId, Id, new SaveDatabaseRowRequest(rowTitle.Trim(), values, TemplateId: fromTemplate)));
         rowTitle = "";
+        templateId = "";
     }
 
     private async Task AddProperty()
@@ -404,7 +501,11 @@
             return;
         }
 
-        IReadOnlyList<string>? options = propKind is "select" or "multi" ? ["A", "B", "C"] : null;
+        IReadOnlyList<string>? options = propKind is "select" or "multi" or "status" ? ["Todo", "Doing", "Done"] : null;
+        if (propKind == "formula")
+        {
+            options = [formulaExpr.Trim()];
+        }
         if (propKind == "relation")
         {
             if (!Guid.TryParse(relationTarget, out var target))
@@ -564,11 +665,33 @@
             return;
         }
 
-        if (property.Kind == "rollup")
+        if (property.Kind is "rollup" or "formula" or "created" or "edited")
         {
             builder.OpenElement(0, "span");
             builder.AddAttribute(1, "class", "nv-base-rollup");
             builder.AddContent(2, string.IsNullOrWhiteSpace(value) ? "—" : value);
+            builder.CloseElement();
+            return;
+        }
+
+        if (property.Kind == "person")
+        {
+            builder.OpenElement(0, "select");
+            builder.AddAttribute(1, "class", "nv-select");
+            builder.AddAttribute(2, "value", value);
+            builder.AddAttribute(3, "disabled", !canEdit);
+            builder.AddAttribute(4, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
+            builder.OpenElement(5, "option");
+            builder.AddAttribute(6, "value", "");
+            builder.CloseElement();
+            var seq = 7;
+            foreach (var person in item?.People ?? [])
+            {
+                builder.OpenElement(seq++, "option");
+                builder.AddAttribute(seq++, "value", person.Id);
+                builder.AddContent(seq++, person.Name);
+                builder.CloseElement();
+            }
             builder.CloseElement();
             return;
         }
@@ -604,7 +727,7 @@
             return;
         }
 
-        if (property.Kind == "select")
+        if (property.Kind is "select" or "status")
         {
             builder.OpenElement(0, "select");
             builder.AddAttribute(1, "class", "nv-select");
@@ -833,4 +956,83 @@
         "Date" => L["db.date"],
         _ => name
     };
+
+    private async Task SavePersonalView()
+    {
+        if (string.IsNullOrWhiteSpace(savedName) || item is null) return;
+        try
+        {
+            var viewerId = await Auth.RequireUserIdAsync();
+            var userId = string.IsNullOrWhiteSpace(pageOwnerId) ? viewerId : pageOwnerId;
+            var updated = await DatabasesApi.SaveSavedViewAsync(userId, Id, viewerId, new SaveDatabaseSavedViewRequest(savedName.Trim(), view, tableFilter, tableSort, tableDesc));
+            if (updated is not null) item = updated;
+            savedName = "";
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task ApplySaved(DatabaseSavedViewDto saved)
+    {
+        view = saved.View;
+        tableFilter = saved.Filter ?? "";
+        tableSort = saved.SortKey;
+        tableDesc = saved.SortDesc;
+        tablePage = 0;
+        await RefreshTable();
+    }
+
+    private async Task DeleteSaved(Guid viewId)
+    {
+        var viewerId = await Auth.RequireUserIdAsync();
+        var userId = string.IsNullOrWhiteSpace(pageOwnerId) ? viewerId : pageOwnerId;
+        var updated = await DatabasesApi.DeleteSavedViewAsync(userId, Id, viewerId, viewId);
+        if (updated is not null) item = updated;
+    }
+
+    private async Task SaveTemplate()
+    {
+        if (string.IsNullOrWhiteSpace(templateName) || string.IsNullOrWhiteSpace(templateTitle)) return;
+        var values = new Dictionary<string, string>();
+        if (StatusProp is not null && StatusProp.Options.Count > 0) values[StatusProp.Name] = StatusProp.Options[0];
+        await Mutate(userId => DatabasesApi.SaveTemplateAsync(userId, Id, new SaveDatabaseRowTemplateRequest(templateName.Trim(), templateTitle.Trim(), values)));
+        templateName = "";
+        templateTitle = "";
+    }
+
+    private async Task ImportCsv(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null || !canEdit) return;
+        try
+        {
+            await using var stream = file.OpenReadStream(2 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            var csv = await reader.ReadToEndAsync();
+            var userId = string.IsNullOrWhiteSpace(pageOwnerId) ? await Auth.RequireUserIdAsync() : pageOwnerId;
+            await DatabasesApi.ImportCsvAsync(userId, Id, csv);
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task SaveAction()
+    {
+        if (string.IsNullOrWhiteSpace(actionName) || StatusProp is null) return;
+        var steps = new List<DatabaseActionStepDto>
+        {
+            new("set", StatusProp.Name, "Done"),
+        };
+        if (DateProp is not null) steps.Add(new("shiftDate", DateProp.Name, Days: 7));
+        await Mutate(userId => DatabasesApi.SaveActionAsync(userId, Id, new SaveDatabaseActionRequest(actionName.Trim(), steps)));
+        actionName = "";
+    }
+
+    private Task RunAction(Guid rowId, Guid actionId) =>
+        Mutate(userId => DatabasesApi.RunActionAsync(userId, Id, rowId, actionId));
 }

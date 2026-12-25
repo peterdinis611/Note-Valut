@@ -296,9 +296,14 @@ interface NoteValutClip {
   fromUrl(url: string, fileName: string): Promise<File | null>;
 }
 
+interface NoteValutPresence {
+  beat(kind: string, id: string, editing: boolean): Promise<Array<{ userId: string; name: string; editing: boolean; seenAt: string }>>;
+}
+
 interface Window {
   nvAssets?: Record<string, string>;
   noteValut: NoteValutApi;
+  noteValutPresence?: NoteValutPresence;
   noteValutSheet?: NoteValutSheet;
   noteValutPdf?: NoteValutPdf;
   noteValutClip?: NoteValutClip;

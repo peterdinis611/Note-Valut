@@ -1,0 +1,69 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject AuthenticationStateProvider Auth
+
+@if (seats.Count > 0)
+{
+    <p class="nv-presence" role="status">
+        <span>@L["presence.here"]</span>
+        @foreach (var seat in seats)
+        {
+            <em class="@(seat.Editing ? "is-writing" : null)">@seat.Name</em>
+        }
+    </p>
+}
+
+@code {
+    [Parameter] public string Kind { get; set; } = "note";
+    [Parameter] public Guid Id { get; set; }
+    [Parameter] public bool Editing { get; set; }
+
+    private readonly List<PresenceSeatDto> seats = [];
+    private CancellationTokenSource? loop;
+    private string selfId = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loop is not null) return;
+        selfId = await Auth.RequireUserIdAsync();
+        loop = new CancellationTokenSource();
+        _ = Pulse(loop.Token);
+    }
+
+    private async Task Pulse(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var next = await JS.InvokeAsync<PresenceSeatDto[]>("noteValutPresence.beat", Kind, Id.ToString("D"), Editing);
+                seats.Clear();
+                seats.AddRange(next.Where(seat => seat.UserId != selfId));
+                await InvokeAsync(StateHasChanged);
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+            catch (JSException)
+            {
+            }
+
+            try
+            {
+                await Task.Delay(8000, ct);
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        loop?.Cancel();
+        loop?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}
