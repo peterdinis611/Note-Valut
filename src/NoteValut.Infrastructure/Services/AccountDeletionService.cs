@@ -83,6 +83,27 @@ public sealed class AccountDeletionService(
         return await WipeAccountAsync(user, ct);
     }
 
+    public async Task<IReadOnlyList<string>> DeleteFromConsoleAsync(string targetUserId, bool operatorIsSuper, CancellationToken ct = default)
+    {
+        var user = await users.FindByIdAsync(targetUserId);
+        if (user is null)
+        {
+            return ["That account is gone."];
+        }
+
+        if (string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            return ["The demo account stays in place."];
+        }
+
+        if (await users.IsInRoleAsync(user, VaultRoles.SuperAdmin) && !operatorIsSuper)
+        {
+            return ["Only a super admin can change the super admin role."];
+        }
+
+        return await WipeAccountAsync(user, ct);
+    }
+
     private async Task<IReadOnlyList<string>> WipeAccountAsync(ApplicationUser user, CancellationToken ct)
     {
         if (await users.IsInRoleAsync(user, VaultRoles.SuperAdmin))

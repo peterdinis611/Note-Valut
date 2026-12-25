@@ -14,13 +14,20 @@ public sealed class AdminCurrentUser(IHttpContextAccessor accessor) : ICurrentUs
     public bool IsAuthenticated => accessor.HttpContext?.User.Identity?.IsAuthenticated == true;
 }
 
+public sealed record AdminActor(string Id, bool Super);
+
 public static class AdminAuthState
 {
-    public static async Task<string> RequireUserIdAsync(this AuthenticationStateProvider provider)
+    public static async Task<string> RequireUserIdAsync(this AuthenticationStateProvider provider) =>
+        (await provider.RequireActorAsync()).Id;
+
+    public static async Task<AdminActor> RequireActorAsync(this AuthenticationStateProvider provider)
     {
         var state = await provider.GetAuthenticationStateAsync();
-        return state.User.FindFirstValue(ClaimTypes.NameIdentifier)
-               ?? state.User.FindFirstValue("sub")
-               ?? throw new InvalidOperationException("Not signed in.");
+        var id = state.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                 ?? state.User.FindFirstValue("sub")
+                 ?? throw new InvalidOperationException("Not signed in.");
+        var super = state.User.IsInRole(AdminRoles.SuperAdmin);
+        return new AdminActor(id, super);
     }
 }

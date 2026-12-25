@@ -8,7 +8,6 @@ using NoteValut.Admin.Components;
 using NoteValut.Admin.Desk;
 using NoteValut.Admin.Localization;
 using NoteValut.Application.Abstractions;
-using NoteValut.Application.Common;
 using NoteValut.Infrastructure;
 using NoteValut.Infrastructure.Data;
 using NoteValut.Infrastructure.Identity;
@@ -18,9 +17,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration, runWorkers: false);
 builder.Services.AddAppLogs(builder.Configuration.GetConnectionString("Logs") ?? "Data Source=notevalut-logs.db");
+builder.Services.AddDbContext<AdminDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("Admin") ?? "Data Source=notevalut-admin.db"));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AdminLocale>();
 builder.Services.AddScoped<ICurrentUser, AdminCurrentUser>();
+builder.Services.AddScoped<AdminDirectory>();
 builder.Services.AddScoped<AdminTokenService>();
 builder.Services.AddScoped<AdminDesk>();
 builder.Services.AddCascadingAuthenticationState();
@@ -29,13 +31,13 @@ builder.Services.Configure<AdminJwtOptions>(builder.Configuration.GetSection(Adm
 var jwt = builder.Configuration.GetSection(AdminJwtOptions.SectionName).Get<AdminJwtOptions>() ?? new AdminJwtOptions();
 if (string.IsNullOrWhiteSpace(jwt.Key) || jwt.Key.Length < 32)
 {
-    throw new InvalidOperationException("Jwt:Key must be configured and at least 32 characters.");
+    throw new InvalidOperationException("AdminJwt:Key must be configured and at least 32 characters.");
 }
 
 if (!builder.Environment.IsDevelopment()
     && jwt.Key.Contains("change-me", StringComparison.OrdinalIgnoreCase))
 {
-    throw new InvalidOperationException("Jwt:Key must be replaced before running outside Development.");
+    throw new InvalidOperationException("AdminJwt:Key must be replaced before running outside Development.");
 }
 
 builder.Services.AddAuthentication(options =>
@@ -73,27 +75,21 @@ builder.Services.AddAuthentication(options =>
             {
                 var id = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
                     ?? context.Principal?.FindFirst("sub")?.Value;
-                var stamp = context.Principal?.FindFirst("nv-stamp")?.Value;
+                var stamp = context.Principal?.FindFirst("nva-stamp")?.Value;
                 if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(stamp))
                 {
                     context.Fail("The session is no longer valid.");
                     return;
                 }
 
-                var users = context.HttpContext.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
-                var user = await users.FindByIdAsync(id);
+                var directory = context.HttpContext.RequestServices.GetRequiredService<AdminDirectory>();
+                var user = await directory.FindByIdAsync(id);
                 if (user is null
-                    || !user.EmailConfirmed
+                    || user.IsLocked
+                    || !AdminRoles.IsKnown(user.Role)
                     || !string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal))
                 {
                     context.Fail("The session is no longer valid.");
-                    return;
-                }
-
-                var roles = await users.GetRolesAsync(user);
-                if (!VaultRoles.CanManageAccess(roles))
-                {
-                    context.Fail("That account cannot open administration.");
                 }
             },
             OnChallenge = context =>
@@ -112,6 +108,7 @@ builder.Services.AddRazorComponents()
 var app = builder.Build();
 
 await DatabaseSeeder.SeedAsync(app.Services);
+await AdminIdentitySeeder.SeedAsync(app.Services);
 app.Services.GetRequiredService<IAppLogStore>().Write(new AppLogEntry(
     0,
     DateTimeOffset.UtcNow,
@@ -134,10 +131,11 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapGet("/health", async (NoteValutDbContext db) =>
+app.MapGet("/health", async (NoteValutDbContext db, AdminDbContext admin) =>
 {
-    var ok = await db.Database.CanConnectAsync();
-    return ok ? Results.Ok(new { status = "ok" }) : Results.Json(new { status = "down" }, statusCode: 503);
+    var vault = await db.Database.CanConnectAsync();
+    var desk = await admin.Database.CanConnectAsync();
+    return vault && desk ? Results.Ok(new { status = "ok" }) : Results.Json(new { status = "down" }, statusCode: 503);
 }).AllowAnonymous();
 
 app.MapPost("/account/login", async (HttpContext http, AdminTokenService tokens, [Microsoft.AspNetCore.Mvc.FromForm] string email, [Microsoft.AspNetCore.Mvc.FromForm] string password, [Microsoft.AspNetCore.Mvc.FromForm] string? next) =>
@@ -159,17 +157,17 @@ app.MapPost("/account/logout", (HttpContext http, AdminTokenService tokens) =>
     return Results.Redirect("/login");
 }).DisableAntiforgery();
 
-app.MapGet("/accounts/{id}/backup.zip", async (string id, UserManager<ApplicationUser> users, ICurrentUser current, IVaultBackupService backup) =>
+app.MapGet("/accounts/{id}/backup.zip", async (string id, AdminDirectory directory, ICurrentUser current, UserManager<ApplicationUser> users, IVaultBackupService backup) =>
 {
     if (!current.IsAuthenticated)
     {
         return Results.Redirect("/login?from=" + Uri.EscapeDataString("/accounts/" + id));
     }
 
-    var actor = await users.FindByIdAsync(current.UserId);
-    if (actor is null || !VaultRoles.CanManageAccess(await users.GetRolesAsync(actor)))
+    var actor = await directory.FindByIdAsync(current.UserId);
+    if (actor is null || actor.IsLocked || !AdminRoles.IsKnown(actor.Role))
     {
-        return Results.Redirect("/login?error=role");
+        return Results.Redirect("/login?error=bad");
     }
 
     var target = await users.FindByIdAsync(id);

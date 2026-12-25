@@ -38,8 +38,6 @@
     private string? ErrorText => Error switch
     {
         "locked" => L["login.locked"],
-        "confirm" => L["login.confirm"],
-        "role" => L["login.role"],
         "bad" => L["login.bad"],
         _ => null
     };

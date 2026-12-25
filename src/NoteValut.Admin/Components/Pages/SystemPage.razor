@@ -1,6 +1,7 @@
 @page "/system"
 @attribute [Authorize]
 @inject NoteValutDbContext Db
+@inject AdminDbContext AdminDb
 @inject IAppLogStore Logs
 @inject IHostEnvironment Env
 @inject IConfiguration Config
@@ -24,6 +25,10 @@
     <div>
         <dt>@L["system.logsDb"]</dt>
         <dd class="@(logsOk ? "ok" : "down")">@(logsOk ? L["system.ok"] : L["system.down"])</dd>
+    </div>
+    <div>
+        <dt>@L["system.adminDb"]</dt>
+        <dd class="@(adminOk ? "ok" : "down")">@(adminOk ? L["system.ok"] : L["system.down"])</dd>
     </div>
     <div>
         <dt>@L["system.env"]</dt>
@@ -61,12 +66,14 @@
 @code {
     private bool vaultOk;
     private bool logsOk;
+    private bool adminOk;
     private StorageReport? storage;
     private string VaultUrl => (Config["Vault:PublicBaseUrl"] ?? "http://localhost:5269").TrimEnd('/');
 
     protected override async Task OnInitializedAsync()
     {
         vaultOk = await Db.Database.CanConnectAsync();
+        adminOk = await AdminDb.Database.CanConnectAsync();
         try
         {
             Logs.Summarize(null, null, null);

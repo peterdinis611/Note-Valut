@@ -171,6 +171,57 @@ h1 {
 .na-matrix th, .na-matrix td { border-bottom: 1px solid var(--line); padding: 0.45rem; text-align: left; }
 .na-matrix button { min-width: 5.5rem; }
 
+.na-ledger-bar {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  gap: 1rem;
+  align-items: end;
+  margin-bottom: 0.8rem;
+}
+.na-columns {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--bg-panel);
+  border-left: 3px solid var(--copper);
+}
+.na-columns summary {
+  cursor: pointer;
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.na-column-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+  margin-top: 0.7rem;
+}
+.na-column-picks label { display: flex; gap: 0.35rem; align-items: center; color: var(--mute); }
+.na-column-picks input { width: auto; }
+.na-ledger { border-top: 3px solid var(--copper); background: var(--bg-panel); }
+.na-ledger th button {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--copper);
+  font: 600 0.95rem/1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.na-ledger tbody tr:hover { background: rgba(212, 120, 58, 0.08); }
+.na-ledger tr.is-locked td { color: var(--bad); }
+.na-ledger td .na-actions { justify-content: flex-start; }
+.na-ledger td button { min-width: 0; padding: 0.3rem 0.5rem; }
+.na-pager {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  margin-top: 0.9rem;
+  color: var(--mute);
+}
+.na-operator-form { flex-wrap: wrap; }
+
 .na-logs li { padding: 0.75rem 0.9rem; background: var(--bg-panel); }
 .na-logs .error, .na-logs .critical { border-left: 3px solid var(--bad); }
 .na-logs .warning { border-left: 3px solid var(--copper); }
@@ -213,4 +264,5 @@ h1 {
   .na-meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .na-split { grid-template-columns: 1fr; }
   .na-accounts li, .na-invites li { flex-direction: column; }
+  .na-ledger-bar { grid-template-columns: 1fr; }
 }

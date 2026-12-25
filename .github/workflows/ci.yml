@@ -31,10 +31,18 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: src/NoteValut.Web/package-lock.json
+          cache-dependency-path: |
+            src/NoteValut.Web/package-lock.json
+            src/NoteValut.Admin/package-lock.json
 
       - name: Build frontend
         working-directory: src/NoteValut.Web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build admin table
+        working-directory: src/NoteValut.Admin
         run: |
           npm ci
           npm run build
@@ -77,10 +85,18 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: src/NoteValut.Web/package-lock.json
+          cache-dependency-path: |
+            src/NoteValut.Web/package-lock.json
+            src/NoteValut.Admin/package-lock.json
 
       - name: Build frontend
         working-directory: src/NoteValut.Web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build admin table
+        working-directory: src/NoteValut.Admin
         run: |
           npm ci
           npm run build

@@ -167,6 +167,10 @@ export ASPNETCORE_URLS="$ADMIN_BASE"
 export Storage__FilesRoot="$WORKDIR/files"
 export Vault__PublicBaseUrl="$BASE"
 export Email__PublicBaseUrl="$BASE"
+export ConnectionStrings__Admin="Data Source=$WORKDIR/admin.db"
+export AdminJwt__Key="${AdminJwt__Key:-ci-only-note-valut-admin-jwt-signing-key}"
+export AdminAuth__SeedEmail="desk@localhost"
+export AdminAuth__SeedPassword="NoteValutAdmin1!"
 
 echo "Starting admin smoke server on $ADMIN_BASE"
 (
@@ -201,16 +205,24 @@ if [[ "$admin_code" != "302" || "$admin_location" != "/login?from="* ]]; then
   exit 1
 fi
 
-admin_login="$(curl -sS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" -D - -o /dev/null -X POST "$ADMIN_BASE/account/login" -d 'email=hannah.h@example.com&password=NoteValut1!&next=/')"
-admin_login_code="$(printf '%s' "$admin_login" | awk 'BEGIN{code=""} /^HTTP/{code=$2} END{print code}')"
-admin_login_location="$(printf '%s' "$admin_login" | awk 'BEGIN{IGNORECASE=1} /^Location:/{sub(/\r$/,""); print $2; exit}')"
-if [[ "$admin_login_code" != "302" || "$admin_login_location" != "/" ]]; then
-  echo "Admin demo login failed with $admin_login_code $admin_login_location" >&2
+vault_login="$(curl -sS -D - -o /dev/null -X POST "$ADMIN_BASE/account/login" -d 'email=hannah.h@example.com&password=NoteValut1!&next=/')"
+vault_login_location="$(printf '%s' "$vault_login" | awk 'BEGIN{IGNORECASE=1} /^Location:/{sub(/\r$/,""); print $2; exit}')"
+if [[ "$vault_login_location" != "/login?error=bad" ]]; then
+  echo "Vault demo login must not open administration, got $vault_login_location" >&2
   cat "$WORKDIR/admin.log" >&2
   exit 1
 fi
 
-for path in / /accounts /vaults /shares /access /invites /security /integrations /logs /system; do
+admin_login="$(curl -sS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" -D - -o /dev/null -X POST "$ADMIN_BASE/account/login" -d 'email=desk@localhost&password=NoteValutAdmin1!&next=/')"
+admin_login_code="$(printf '%s' "$admin_login" | awk 'BEGIN{code=""} /^HTTP/{code=$2} END{print code}')"
+admin_login_location="$(printf '%s' "$admin_login" | awk 'BEGIN{IGNORECASE=1} /^Location:/{sub(/\r$/,""); print $2; exit}')"
+if [[ "$admin_login_code" != "302" || "$admin_login_location" != "/" ]]; then
+  echo "Admin operator login failed with $admin_login_code $admin_login_location" >&2
+  cat "$WORKDIR/admin.log" >&2
+  exit 1
+fi
+
+for path in / /accounts /vaults /shares /access /invites /security /integrations /logs /system /operators; do
   code="$(curl -sS -b "$ADMIN_COOKIE" -o /dev/null -w '%{http_code}' "$ADMIN_BASE$path")"
   if [[ "$code" != "200" ]]; then
     echo "Expected signed-in admin $path to return 200, got $code" >&2

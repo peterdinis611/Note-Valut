@@ -122,9 +122,16 @@ public sealed class PageAccessService(
     public async Task<AccessBoardDto> GetBoardAsync(string actorId, string? search = null, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
-        await EnsureDefaultsAsync(ct);
-
         var actorRoles = await GetRolesAsync(actorId, ct);
+        return await BuildBoardAsync(VaultRoles.IsSuperAdmin(actorRoles), search, ct);
+    }
+
+    public Task<AccessBoardDto> GetConsoleBoardAsync(bool super, string? search = null, CancellationToken ct = default) =>
+        BuildBoardAsync(super, search, ct);
+
+    private async Task<AccessBoardDto> BuildBoardAsync(bool super, string? search, CancellationToken ct)
+    {
+        await EnsureDefaultsAsync(ct);
         var query = users.Users.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -171,20 +178,28 @@ public sealed class PageAccessService(
             }
         }
 
-        return new AccessBoardDto(rows, grants, VaultRoles.IsSuperAdmin(actorRoles), custom);
+        return new AccessBoardDto(rows, grants, super, custom);
     }
 
     public async Task SetAccountRoleAsync(string actorId, string targetId, string role, bool assigned, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
+        var actorRoles = await GetRolesAsync(actorId, ct);
+        await SetAccountRoleCoreAsync(VaultRoles.IsSuperAdmin(actorRoles), targetId, role, assigned, ct);
+    }
+
+    public Task SetConsoleAccountRoleAsync(bool super, string targetId, string role, bool assigned, CancellationToken ct = default) =>
+        SetAccountRoleCoreAsync(super, targetId, role, assigned, ct);
+
+    private async Task SetAccountRoleCoreAsync(bool super, string targetId, string role, bool assigned, CancellationToken ct)
+    {
         var custom = !VaultRoles.IsBuiltIn(role) && await roles.RoleExistsAsync(role);
         if (role is not (VaultRoles.Admin or VaultRoles.SuperAdmin) && !custom)
         {
             throw new InvalidOperationException("That role cannot be changed here.");
         }
 
-        var actorRoles = await GetRolesAsync(actorId, ct);
-        if (role == VaultRoles.SuperAdmin && !VaultRoles.IsSuperAdmin(actorRoles))
+        if (role == VaultRoles.SuperAdmin && !super)
         {
             throw new InvalidOperationException("Only a super admin can change the super admin role.");
         }
@@ -219,6 +234,15 @@ public sealed class PageAccessService(
     public async Task SetPageGrantAsync(string actorId, string pageId, string role, bool allowed, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
+        var actorRoles = await GetRolesAsync(actorId, ct);
+        await SetPageGrantCoreAsync(VaultRoles.IsSuperAdmin(actorRoles), pageId, role, allowed, ct);
+    }
+
+    public Task SetConsolePageGrantAsync(bool super, string pageId, string role, bool allowed, CancellationToken ct = default) =>
+        SetPageGrantCoreAsync(super, pageId, role, allowed, ct);
+
+    private async Task SetPageGrantCoreAsync(bool super, string pageId, string role, bool allowed, CancellationToken ct)
+    {
         var knownRole = VaultRoles.IsBuiltIn(role) || await roles.RoleExistsAsync(role);
         if (!VaultPages.IsKnown(pageId) || !knownRole || VaultRoles.IsBuiltInName(role) && !VaultRoles.IsBuiltIn(role))
         {
@@ -230,13 +254,12 @@ public sealed class PageAccessService(
             throw new InvalidOperationException("That page stays as it is for this role.");
         }
 
-        var actorRoles = await GetRolesAsync(actorId, ct);
-        if (!VaultRoles.IsSuperAdmin(actorRoles) && role == VaultRoles.Admin)
+        if (!super && role == VaultRoles.Admin)
         {
             throw new InvalidOperationException("Only a super admin can change admin page access.");
         }
 
-        if (pageId == VaultPages.Logs && !VaultRoles.IsSuperAdmin(actorRoles))
+        if (pageId == VaultPages.Logs && !super)
         {
             throw new InvalidOperationException("Only a super admin can open the logs to another role.");
         }
@@ -288,6 +311,14 @@ public sealed class PageAccessService(
     public async Task<string> CreateCustomRoleAsync(string actorId, string name, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
+        return await CreateCustomRoleCoreAsync(name, ct);
+    }
+
+    public Task<string> CreateConsoleCustomRoleAsync(string name, CancellationToken ct = default) =>
+        CreateCustomRoleCoreAsync(name, ct);
+
+    private async Task<string> CreateCustomRoleCoreAsync(string name, CancellationToken ct)
+    {
         var normalized = VaultRoles.NormalizeCustomName(name)
             ?? throw new InvalidOperationException("Use a short permission name with letters or numbers.");
 
@@ -314,6 +345,14 @@ public sealed class PageAccessService(
     public async Task<string> RenameCustomRoleAsync(string actorId, string name, string nextName, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
+        return await RenameCustomRoleCoreAsync(name, nextName, ct);
+    }
+
+    public Task<string> RenameConsoleCustomRoleAsync(string name, string nextName, CancellationToken ct = default) =>
+        RenameCustomRoleCoreAsync(name, nextName, ct);
+
+    private async Task<string> RenameCustomRoleCoreAsync(string name, string nextName, CancellationToken ct)
+    {
         if (VaultRoles.IsBuiltInName(name) || string.IsNullOrWhiteSpace(name))
         {
             throw new InvalidOperationException("That role cannot be changed here.");
@@ -367,6 +406,14 @@ public sealed class PageAccessService(
     public async Task DeleteCustomRoleAsync(string actorId, string name, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
+        await DeleteCustomRoleCoreAsync(name, ct);
+    }
+
+    public Task DeleteConsoleCustomRoleAsync(string name, CancellationToken ct = default) =>
+        DeleteCustomRoleCoreAsync(name, ct);
+
+    private async Task DeleteCustomRoleCoreAsync(string name, CancellationToken ct)
+    {
         if (VaultRoles.IsBuiltInName(name) || string.IsNullOrWhiteSpace(name))
         {
             throw new InvalidOperationException("That role cannot be changed here.");

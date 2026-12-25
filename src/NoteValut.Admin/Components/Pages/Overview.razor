@@ -78,7 +78,7 @@
     {
         var actor = await Auth.RequireUserIdAsync();
         board = await Desk.OverviewAsync(actor);
-        invites = (await Invites.ListAsync(actor)).Count;
+        invites = (await Invites.ListConsoleAsync()).Count;
         errors = Logs.Summarize(null, null, null).Error;
     }
 }

@@ -1,0 +1,119 @@
+@page "/operators"
+@attribute [Authorize]
+@inject AdminDirectory Directory
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["operators.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">11</p>
+    <h1>@L["operators.title"]</h1>
+    <p class="na-lead">@L["operators.lead"]</p>
+</header>
+
+@if (!string.IsNullOrWhiteSpace(banner))
+{
+    <p class="@(ok ? "na-ok" : "na-error")" role="alert">@banner</p>
+}
+
+@if (actor.Super)
+{
+    <form class="na-inline na-operator-form" @onsubmit="Create" @onsubmit:preventDefault>
+        <input @bind="email" type="email" placeholder="@L["login.email"]" />
+        <input @bind="name" placeholder="@L["operators.name"]" />
+        <input @bind="password" type="password" placeholder="@L["login.password"]" />
+        <select @bind="role">
+            <option value="@AdminRoles.Admin">Admin</option>
+            <option value="@AdminRoles.SuperAdmin">SuperAdmin</option>
+        </select>
+        <button type="submit" disabled="@busy">@L["operators.add"]</button>
+    </form>
+}
+
+<ul class="na-accounts">
+    @foreach (var row in rows)
+    {
+        <li>
+            <div>
+                <strong>@row.DisplayName</strong>
+                <small>@row.Email</small>
+                <em>@row.Role@(row.IsLocked ? " · " + L["overview.locked"] : "")</em>
+            </div>
+            @if (actor.Super && row.Id != actor.Id)
+            {
+                <div class="na-actions">
+                    @if (row.IsLocked)
+                    {
+                        <button type="button" disabled="@busy" @onclick="() => SetLock(row.Id, false)">@L["accounts.unlock"]</button>
+                    }
+                    else
+                    {
+                        <button type="button" disabled="@busy" @onclick="() => SetLock(row.Id, true)">@L["accounts.lock"]</button>
+                    }
+                </div>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    private List<AdminOperator> rows = [];
+    private AdminActor actor = new("", false);
+    private string email = "";
+    private string name = "";
+    private string password = "";
+    private string role = AdminRoles.Admin;
+    private string? banner;
+    private bool busy;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = await Auth.RequireActorAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => rows = await Directory.ListAsync();
+
+    private async Task Create()
+    {
+        await Run(async () =>
+        {
+            if (!actor.Super)
+            {
+                throw new InvalidOperationException(L["operators.super"]);
+            }
+
+            await Directory.CreateAsync(email, name, password, role);
+            email = "";
+            name = "";
+            password = "";
+            role = AdminRoles.Admin;
+        }, L["common.saved"]);
+    }
+
+    private Task SetLock(string id, bool locked) =>
+        Run(() => Directory.SetLockAsync(actor.Id, id, locked), L["common.saved"]);
+
+    private async Task Run(Func<Task> action, string success)
+    {
+        busy = true;
+        banner = null;
+        ok = false;
+        try
+        {
+            await action();
+            await LoadAsync();
+            banner = success;
+            ok = true;
+        }
+        catch (Exception ex)
+        {
+            banner = string.IsNullOrWhiteSpace(ex.Message) ? L["common.error"] : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

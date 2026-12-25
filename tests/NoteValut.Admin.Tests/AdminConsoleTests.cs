@@ -31,24 +31,29 @@ public sealed class AdminConsoleTests : IClassFixture<AdminAppFactory>
     }
 
     [Fact]
-    public async Task Regular_user_cannot_open_admin()
+    public async Task Vault_accounts_cannot_open_admin()
     {
         await CreateUserAsync("plain-admin-check@example.com", "NoteValut1!", VaultRoles.User);
         var client = Client();
-        var login = await LoginAsync(client, "plain-admin-check@example.com", "NoteValut1!");
-        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
-        Assert.Contains("error=role", login.Headers.Location?.OriginalString);
+
+        var plain = await LoginAsync(client, "plain-admin-check@example.com", "NoteValut1!");
+        Assert.Equal(HttpStatusCode.Redirect, plain.StatusCode);
+        Assert.Contains("error=bad", plain.Headers.Location?.OriginalString);
+
+        var demo = await LoginAsync(client, DatabaseSeeder.DemoEmail, DatabaseSeeder.DemoPassword);
+        Assert.Equal(HttpStatusCode.Redirect, demo.StatusCode);
+        Assert.Contains("error=bad", demo.Headers.Location?.OriginalString);
     }
 
     [Fact]
-    public async Task Demo_superadmin_can_open_the_console()
+    public async Task Desk_operator_can_open_the_console()
     {
         var client = Client();
-        var login = await LoginAsync(client, DatabaseSeeder.DemoEmail, DatabaseSeeder.DemoPassword);
+        var login = await LoginAsync(client, "desk@localhost", "NoteValutAdmin1!");
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
         Assert.Equal("/", login.Headers.Location?.OriginalString);
 
-        foreach (var path in new[] { "/", "/accounts", "/vaults", "/shares", "/access", "/invites", "/security", "/integrations", "/logs", "/system" })
+        foreach (var path in new[] { "/", "/accounts", "/vaults", "/shares", "/access", "/invites", "/security", "/integrations", "/logs", "/system", "/operators" })
         {
             var page = await client.GetAsync(path);
             var html = await page.Content.ReadAsStringAsync();

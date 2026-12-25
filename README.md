@@ -49,7 +49,7 @@ Administration is a separate Blazor app. Start the vault first, then:
 dotnet run --project src/NoteValut.Admin
 ```
 
-Open http://localhost:5270. Only an Admin or SuperAdmin account can sign in. Development uses the vault SQLite files under `src/NoteValut.Web`. The console covers accounts, vault sizes, shares, page access, invites, sessions, integrations, logs and storage.
+Open http://localhost:5270. Administration uses its own operator accounts, cookie and signing key. Vault users, including the demo SuperAdmin, cannot sign in there. Development seeds `desk@localhost` / `NoteValutAdmin1!`. The console covers a TanStack accounts table, vault sizes, shares, page access, invites, sessions, integrations, logs, storage and desk operators.
 
 ## Tests and CI
 

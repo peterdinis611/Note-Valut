@@ -16,4 +16,10 @@ public interface IPageAccessService
     Task<string> CreateCustomRoleAsync(string actorId, string name, CancellationToken ct = default);
     Task<string> RenameCustomRoleAsync(string actorId, string name, string nextName, CancellationToken ct = default);
     Task DeleteCustomRoleAsync(string actorId, string name, CancellationToken ct = default);
+    Task<AccessBoardDto> GetConsoleBoardAsync(bool super, string? search = null, CancellationToken ct = default);
+    Task SetConsoleAccountRoleAsync(bool super, string targetId, string role, bool assigned, CancellationToken ct = default);
+    Task SetConsolePageGrantAsync(bool super, string pageId, string role, bool allowed, CancellationToken ct = default);
+    Task<string> CreateConsoleCustomRoleAsync(string name, CancellationToken ct = default);
+    Task<string> RenameConsoleCustomRoleAsync(string name, string nextName, CancellationToken ct = default);
+    Task DeleteConsoleCustomRoleAsync(string name, CancellationToken ct = default);
 }

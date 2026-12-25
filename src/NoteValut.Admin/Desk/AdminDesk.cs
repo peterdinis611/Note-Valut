@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using NoteValut.Admin.Auth;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
 using NoteValut.Infrastructure.Data;
@@ -12,6 +13,7 @@ namespace NoteValut.Admin.Desk;
 public sealed class AdminDesk(
     NoteValutDbContext db,
     UserManager<ApplicationUser> users,
+    AdminDirectory operators,
     IAppEmailSender email,
     IConfiguration config,
     IHostEnvironment env,
@@ -19,9 +21,8 @@ public sealed class AdminDesk(
 {
     public async Task EnsureAdminAsync(string actorId)
     {
-        var actor = await users.FindByIdAsync(actorId) ?? throw new InvalidOperationException("Sign in again.");
-        var roles = await users.GetRolesAsync(actor);
-        if (!VaultRoles.CanManageAccess(roles))
+        var actor = await operators.RequireAsync(actorId);
+        if (!AdminRoles.IsKnown(actor.Role))
         {
             throw new InvalidOperationException("Only an admin can change the project.");
         }
@@ -109,6 +110,70 @@ public sealed class AdminDesk(
                 noteFiles.Count(item => item.UserId == user.Id) + vaultFiles.Count(item => item.UserId == user.Id),
                 noteFiles.Where(item => item.UserId == user.Id).Sum(item => item.Size)
                     + vaultFiles.Where(item => item.UserId == user.Id).Sum(item => item.Size)));
+        }
+
+        return rows;
+    }
+
+    public async Task<IReadOnlyList<UserTableRow>> AccountsAsync(string actorId)
+    {
+        await EnsureAdminAsync(actorId);
+        var now = DateTimeOffset.UtcNow;
+        var people = await users.Users.ToListAsync();
+        var notes = await db.Notes.IgnoreQueryFilters().Select(item => new { item.UserId, item.DeletedAt, item.ShareToken }).ToListAsync();
+        var tasks = await db.Tasks.IgnoreQueryFilters().Select(item => new { item.UserId, item.DeletedAt }).ToListAsync();
+        var databases = await db.Databases.IgnoreQueryFilters().Select(item => new { item.UserId, item.DeletedAt }).ToListAsync();
+        var noteFiles = await db.NoteFiles.IgnoreQueryFilters().Select(item => new { item.UserId, item.Size }).ToListAsync();
+        var vaultFiles = await db.VaultFiles.Select(item => new { item.UserId, item.Size }).ToListAsync();
+        var shares = await db.ContentShares.Select(item => item.OwnerId).ToListAsync();
+        var sessions = await ActiveSessions().Select(item => new { item.UserId, item.CreatedAtUtc }).ToListAsync();
+        var google = await db.GoogleCalendarConnections.Select(item => item.UserId).ToListAsync();
+        var jira = await db.JiraConnections.Select(item => item.UserId).ToListAsync();
+        var clockify = await db.ClockifyConnections.Select(item => item.UserId).ToListAsync();
+        var ai = await db.AiConnections.Select(item => item.UserId).ToListAsync();
+
+        var rows = new List<UserTableRow>(people.Count);
+        foreach (var user in people)
+        {
+            var roles = await users.GetRolesAsync(user);
+            var userNotes = notes.Where(item => item.UserId == user.Id).ToList();
+            var connected = new List<string>();
+            if (google.Contains(user.Id)) connected.Add("google");
+            if (jira.Contains(user.Id)) connected.Add("jira");
+            if (clockify.Contains(user.Id)) connected.Add("clockify");
+            if (ai.Contains(user.Id)) connected.Add("ai");
+            var last = sessions.Where(item => item.UserId == user.Id).Select(item => item.CreatedAtUtc).DefaultIfEmpty().Max();
+
+            rows.Add(new UserTableRow(
+                user.Id,
+                Name(user),
+                user.Email ?? "",
+                user.PhoneNumber ?? "",
+                roles.ToArray(),
+                user.EmailConfirmed,
+                user.LockoutEnd is { } end && end > now,
+                user.AccessFailedCount,
+                user.TwoFactorEnabled,
+                user.OnboardingCompleted,
+                user.Language,
+                user.TimeZoneId,
+                user.Theme,
+                user.JobTitle,
+                user.City,
+                user.ReminderEmail,
+                userNotes.Count(item => item.DeletedAt is null),
+                userNotes.Count(item => item.DeletedAt is not null),
+                tasks.Count(item => item.UserId == user.Id && item.DeletedAt is null),
+                databases.Count(item => item.UserId == user.Id && item.DeletedAt is null),
+                noteFiles.Count(item => item.UserId == user.Id) + vaultFiles.Count(item => item.UserId == user.Id),
+                noteFiles.Where(item => item.UserId == user.Id).Sum(item => item.Size)
+                    + vaultFiles.Where(item => item.UserId == user.Id).Sum(item => item.Size),
+                sessions.Count(item => item.UserId == user.Id),
+                shares.Count(item => item == user.Id),
+                userNotes.Count(item => !string.IsNullOrWhiteSpace(item.ShareToken)),
+                connected,
+                last == default ? null : last,
+                string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase)));
         }
 
         return rows;
@@ -518,6 +583,36 @@ public sealed record AdminOverview(
     int IntegrationErrors,
     IReadOnlyList<string> UnconfirmedNames,
     IReadOnlyList<string> LockedNames);
+
+public sealed record UserTableRow(
+    string Id,
+    string Name,
+    string Email,
+    string Phone,
+    string[] Roles,
+    bool Confirmed,
+    bool Locked,
+    int Failed,
+    bool TwoFactor,
+    bool Onboarding,
+    string Language,
+    string TimeZone,
+    string Theme,
+    string JobTitle,
+    string City,
+    bool ReminderEmail,
+    int Notes,
+    int Trash,
+    int Tasks,
+    int Databases,
+    int Files,
+    long Bytes,
+    int Sessions,
+    int Shares,
+    int PublicLinks,
+    IReadOnlyList<string> Integrations,
+    DateTime? LastSessionUtc,
+    bool Demo);
 
 public sealed record VaultRow(
     string UserId,

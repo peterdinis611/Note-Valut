@@ -22,7 +22,8 @@ then runs the Blazor server.
 
 Open $URL after the server prints that it is listening.
 Administration is a separate app: dotnet run --project src/NoteValut.Admin
-Demo login: hannah.h@example.com / NoteValut1!
+Vault demo login: hannah.h@example.com / NoteValut1!
+Admin desk login: desk@localhost / NoteValutAdmin1!
 EOF
 }
 

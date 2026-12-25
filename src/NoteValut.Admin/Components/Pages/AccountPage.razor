@@ -63,7 +63,7 @@ else
         <button type="button" disabled="@busy" @onclick="Revoke">@L["account.revoke"]</button>
         @if (!askDelete)
         {
-            <button type="button" class="danger" disabled="@(busy || detail.Demo || detail.Id == actorId)" @onclick="() => askDelete = true">@L["accounts.delete"]</button>
+            <button type="button" class="danger" disabled="@(busy || detail.Demo)" @onclick="() => askDelete = true">@L["accounts.delete"]</button>
         }
         else
         {
@@ -81,10 +81,13 @@ else
     private bool busy;
     private bool ok;
     private bool askDelete;
+    private bool super;
 
     protected override async Task OnParametersSetAsync()
     {
-        actorId = await Auth.RequireUserIdAsync();
+        var actor = await Auth.RequireActorAsync();
+        actorId = actor.Id;
+        super = actor.Super;
         detail = await Desk.AccountAsync(actorId, Id);
     }
 
@@ -123,7 +126,7 @@ else
     {
         await Run(async () =>
         {
-            var errors = await Deletion.DeleteByAdminAsync(actorId, Id);
+            var errors = await Deletion.DeleteFromConsoleAsync(Id, super);
             if (errors.Count > 0)
             {
                 throw new InvalidOperationException(errors[0]);

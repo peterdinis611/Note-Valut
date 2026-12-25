@@ -57,11 +57,14 @@ else
     private string role = VaultRoles.User;
     private string? banner;
     private bool busy;
+    private bool super;
 
     protected override async Task OnInitializedAsync()
     {
-        actorId = await Auth.RequireUserIdAsync();
-        var board = await Access.GetBoardAsync(actorId);
+        var actor = await Auth.RequireActorAsync();
+        actorId = actor.Id;
+        super = actor.Super;
+        var board = await Access.GetConsoleBoardAsync(super);
         roles = VaultRoles.All
             .Where(item => item != VaultRoles.SuperAdmin || board.CanGrantSuperAdmin)
             .Concat(board.CustomRoles)
@@ -69,19 +72,19 @@ else
         await LoadAsync();
     }
 
-    private async Task LoadAsync() => invites = (await InviteApi.ListAsync(actorId)).ToList();
+    private async Task LoadAsync() => invites = (await InviteApi.ListConsoleAsync()).ToList();
 
     private async Task Send()
     {
         await Run(async () =>
         {
             var vault = (Config["Vault:PublicBaseUrl"] ?? Config["Email:PublicBaseUrl"] ?? "http://localhost:5269").TrimEnd('/');
-            await InviteApi.CreateAsync(actorId, email, role, vault, L.Lang);
+            await InviteApi.CreateConsoleAsync(actorId, super, email, role, vault, L.Lang);
             email = "";
         });
     }
 
-    private async Task Revoke(Guid id) => await Run(() => InviteApi.RevokeAsync(actorId, id));
+    private async Task Revoke(Guid id) => await Run(() => InviteApi.RevokeConsoleAsync(id));
 
     private async Task Run(Func<Task> action)
     {

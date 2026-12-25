@@ -78,18 +78,21 @@
     private string newRole = "";
     private string? banner;
     private bool busy;
+    private bool super;
     private readonly Dictionary<string, string> rename = new(StringComparer.Ordinal);
     private IEnumerable<string> MatrixRoles => VaultRoles.All.Concat(board?.CustomRoles ?? []);
 
     protected override async Task OnInitializedAsync()
     {
-        actorId = await Auth.RequireUserIdAsync();
+        var actor = await Auth.RequireActorAsync();
+        actorId = actor.Id;
+        super = actor.Super;
         await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
-        board = await AccessApi.GetBoardAsync(actorId);
+        board = await AccessApi.GetConsoleBoardAsync(super);
     }
 
     private PageGrantDto Grant(string pageId, string role) =>
@@ -102,19 +105,19 @@
     {
         await Run(async () =>
         {
-            await AccessApi.CreateCustomRoleAsync(actorId, newRole);
+            await AccessApi.CreateConsoleCustomRoleAsync(newRole);
             newRole = "";
         });
     }
 
     private async Task Rename(string role) =>
-        await Run(() => AccessApi.RenameCustomRoleAsync(actorId, role, Draft(role)));
+        await Run(() => AccessApi.RenameConsoleCustomRoleAsync(role, Draft(role)));
 
     private async Task Remove(string role) =>
-        await Run(() => AccessApi.DeleteCustomRoleAsync(actorId, role));
+        await Run(() => AccessApi.DeleteConsoleCustomRoleAsync(role));
 
     private async Task Toggle(string pageId, string role, bool allowed) =>
-        await Run(() => AccessApi.SetPageGrantAsync(actorId, pageId, role, allowed));
+        await Run(() => AccessApi.SetConsolePageGrantAsync(super, pageId, role, allowed));
 
     private async Task Run(Func<Task> action)
     {

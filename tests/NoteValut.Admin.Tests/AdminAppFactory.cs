@@ -13,7 +13,10 @@ public sealed class AdminAppFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Default", "Data Source=" + Path.Combine(_root, "app.db"));
         builder.UseSetting("ConnectionStrings:Logs", "Data Source=" + Path.Combine(_root, "logs.db"));
-        builder.UseSetting("Jwt:Key", "test-only-note-valut-jwt-signing-key-32ch");
+        builder.UseSetting("ConnectionStrings:Admin", "Data Source=" + Path.Combine(_root, "admin.db"));
+        builder.UseSetting("AdminJwt:Key", "test-only-note-valut-admin-jwt-signing-key");
+        builder.UseSetting("AdminAuth:SeedEmail", "desk@localhost");
+        builder.UseSetting("AdminAuth:SeedPassword", "NoteValutAdmin1!");
         builder.UseSetting("Email:PickupDirectory", Path.Combine(_root, "mail"));
         builder.UseSetting("Email:PublicBaseUrl", "http://localhost:5269");
         builder.UseSetting("Vault:PublicBaseUrl", "http://localhost:5269");

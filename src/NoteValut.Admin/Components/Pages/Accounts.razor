@@ -1,9 +1,11 @@
 @page "/accounts"
 @attribute [Authorize]
+@inject AdminDesk Desk
 @inject UserManager<ApplicationUser> Users
 @inject IPageAccessService Access
 @inject IAccountDeletionService Deletion
 @inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
 
 <PageTitle>@L["accounts.title"] · @L["app.name"]</PageTitle>
 
@@ -18,123 +20,316 @@
     <p class="na-error" role="alert">@banner</p>
 }
 
-<label class="na-search">
-    <span>@L["accounts.search"]</span>
-    <input @bind="search" @bind:event="oninput" @bind:after="LoadAsync" />
-</label>
-
-<div class="na-inline">
-    <button type="button" class="@(filter is null ? "on" : null)" @onclick="() => SetFilter(null)">@L["accounts.all"]</button>
-    <button type="button" class="@(filter == "locked" ? "on" : null)" @onclick='() => SetFilter("locked")'>@L["overview.locked"]</button>
-    <button type="button" class="@(filter == "open" ? "on" : null)" @onclick='() => SetFilter("open")'>@L["overview.unconfirmed"]</button>
-    <button type="button" class="@(filter == "admin" ? "on" : null)" @onclick='() => SetFilter("admin")'>@L["overview.admins"]</button>
+<div class="na-ledger-bar">
+    <label class="na-search">
+        <span>@L["accounts.search"]</span>
+        <input @bind="search" @bind:event="oninput" @bind:after="RefreshTable" />
+    </label>
+    <div class="na-inline">
+        <button type="button" class="@(filter is null ? "on" : null)" @onclick="() => SetFilter(null)">@L["accounts.all"]</button>
+        <button type="button" class="@(filter == "locked" ? "on" : null)" @onclick='() => SetFilter("locked")'>@L["overview.locked"]</button>
+        <button type="button" class="@(filter == "open" ? "on" : null)" @onclick='() => SetFilter("open")'>@L["overview.unconfirmed"]</button>
+        <button type="button" class="@(filter == "admin" ? "on" : null)" @onclick='() => SetFilter("admin")'>@L["overview.admins"]</button>
+    </div>
 </div>
 
-@if (rows.Count == 0)
+<details class="na-columns">
+    <summary>@L["accounts.columns"]</summary>
+    <div class="na-column-picks">
+        @foreach (var column in optionalColumns)
+        {
+            <label>
+                <input type="checkbox" checked="@visible.Contains(column)" @onchange="() => ToggleColumn(column)" />
+                @L["col." + column]
+            </label>
+        }
+    </div>
+</details>
+
+@if (ready && pageIds.Count == 0)
 {
     <p class="na-lead">@L["accounts.empty"]</p>
 }
 else
 {
-    <ul class="na-accounts">
-        @foreach (var row in rows)
-        {
-            <li>
-                <div>
-                    <a href="@($"/accounts/{row.Id}")"><strong>@row.Name</strong></a>
-                    <small>@row.Email</small>
-                    <em>@string.Join(" · ", row.Roles)@(row.Locked ? " · " + L["overview.locked"] : "")@(!row.Confirmed ? " · " + L["overview.unconfirmed"] : "")</em>
-                </div>
-                <div class="na-actions">
-                    @foreach (var role in roleChoices)
+    <div class="na-matrix-wrap na-ledger">
+        <table class="na-matrix na-table">
+            <thead>
+                <tr>
+                    <th><button type="button" @onclick='() => Sort("name")'>@L["col.name"]@Mark("name")</button></th>
+                    <th><button type="button" @onclick='() => Sort("roles")'>@L["col.roles"]@Mark("roles")</button></th>
+                    <th><button type="button" @onclick='() => Sort("status")'>@L["col.status"]@Mark("status")</button></th>
+                    <th><button type="button" @onclick='() => Sort("failed")'>@L["col.failed"]@Mark("failed")</button></th>
+                    @foreach (var column in optionalColumns.Where(visible.Contains))
                     {
-                        <button type="button" class="@(row.Roles.Contains(role) ? "on" : null)" disabled="@busy" @onclick="() => ToggleRole(row, role)">@role</button>
+                        <th><button type="button" @onclick="() => Sort(column)">@L["col." + column]@Mark(column)</button></th>
                     }
-                    @if (row.Locked)
-                    {
-                        <button type="button" disabled="@busy" @onclick="() => SetLock(row, false)">@L["accounts.unlock"]</button>
-                    }
-                    else
-                    {
-                        <button type="button" disabled="@(busy || row.Demo)" @onclick="() => SetLock(row, true)">@L["accounts.lock"]</button>
-                    }
-                    @if (!row.Confirmed)
-                    {
-                        <button type="button" disabled="@busy" @onclick="() => Confirm(row)">@L["accounts.confirm"]</button>
-                    }
-                    <button type="button" class="danger" disabled="@(busy || row.Demo || row.Id == actorId)" @onclick="() => Remove(row)">@L["accounts.delete"]</button>
-                </div>
-            </li>
-        }
-    </ul>
+                    <th>@L["col.actions"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in VisibleRows)
+                {
+                    <tr class="@(row.Locked ? "is-locked" : null)">
+                        <td>
+                            <a href="@($"/accounts/{row.Id}")"><strong>@row.Name</strong></a>
+                            <small>@row.Email</small>
+                        </td>
+                        <td>@string.Join(" · ", row.Roles)</td>
+                        <td>@Status(row)</td>
+                        <td>@row.Failed</td>
+                        @foreach (var column in optionalColumns.Where(visible.Contains))
+                        {
+                            <td>@Cell(row, column)</td>
+                        }
+                        <td>
+                            <div class="na-actions">
+                                @foreach (var role in roleChoices)
+                                {
+                                    <button type="button" class="@(row.Roles.Contains(role) ? "on" : null)" disabled="@busy" @onclick="() => ToggleRole(row, role)">@role</button>
+                                }
+                                @if (row.Locked)
+                                {
+                                    <button type="button" disabled="@busy" @onclick="() => SetLock(row, false)">@L["accounts.unlock"]</button>
+                                }
+                                else
+                                {
+                                    <button type="button" disabled="@(busy || row.Demo)" @onclick="() => SetLock(row, true)">@L["accounts.lock"]</button>
+                                }
+                                @if (!row.Confirmed)
+                                {
+                                    <button type="button" disabled="@busy" @onclick="() => Confirm(row)">@L["accounts.confirm"]</button>
+                                }
+                                <button type="button" class="danger" disabled="@(busy || row.Demo)" @onclick="() => Remove(row)">@L["accounts.delete"]</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="na-pager">
+        <button type="button" disabled="@(page == 0)" @onclick="Prev">@L["table.prev"]</button>
+        <span>@L.T("table.page", page + 1, pageCount, total)</span>
+        <button type="button" disabled="@(page + 1 >= pageCount)" @onclick="Next">@L["table.next"]</button>
+    </div>
 }
 
 @code {
-    private readonly List<AccountRow> rows = [];
+    private readonly string[] optionalColumns =
+    [
+        "phone", "twoFactor", "onboarding", "language", "zone", "theme", "job", "city", "reminder",
+        "notes", "trash", "tasks", "databases", "files", "size", "sessions", "shares", "links", "integrations", "last"
+    ];
+
+    private readonly HashSet<string> visible = ["notes", "sessions", "last"];
+    private IReadOnlyList<UserTableRow> rows = [];
+    private List<string> pageIds = [];
     private string[] roleChoices = [VaultRoles.Admin, VaultRoles.SuperAdmin];
-    private string actorId = "";
     private string search = "";
     private string? filter;
+    private string? sort = "name";
     private string? banner;
+    private bool desc;
     private bool busy;
-    private bool canSuper;
+    private bool ready;
+    private bool super;
+    private int page;
+    private int pageCount = 1;
+    private int total;
+
+    private IEnumerable<UserTableRow> VisibleRows =>
+        pageIds.Select(id => rows.FirstOrDefault(row => row.Id == id)).Where(row => row is not null)!;
 
     protected override async Task OnInitializedAsync()
     {
-        actorId = await Auth.RequireUserIdAsync();
-        canSuper = VaultRoles.IsSuperAdmin(await Access.GetRolesAsync(actorId));
-        if (!canSuper)
+        var actor = await Auth.RequireActorAsync();
+        super = actor.Super;
+        if (!super)
         {
             roleChoices = [VaultRoles.Admin];
         }
 
-        var custom = (await Access.GetBoardAsync(actorId)).CustomRoles;
+        var custom = (await Access.GetConsoleBoardAsync(super)).CustomRoles;
         roleChoices = roleChoices.Concat(custom).ToArray();
         await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await RefreshTable();
+        }
     }
 
     private async Task SetFilter(string? next)
     {
         filter = next;
-        await LoadAsync();
+        page = 0;
+        await RefreshTable();
     }
 
     private async Task LoadAsync()
     {
-        rows.Clear();
-        var term = search.Trim();
-        foreach (var user in Users.Users.OrderBy(item => item.Email).ToList())
+        var actor = await Auth.RequireUserIdAsync();
+        rows = await Desk.AccountsAsync(actor);
+        await RefreshTable();
+    }
+
+    private IEnumerable<UserTableRow> Filtered()
+    {
+        foreach (var row in rows)
         {
-            if (term.Length > 0
-                && !(user.Email ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)
-                && !user.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var roles = await Users.GetRolesAsync(user);
-            var locked = user.LockoutEnd is { } end && end > DateTimeOffset.UtcNow;
-            if (filter == "locked" && !locked) continue;
-            if (filter == "open" && user.EmailConfirmed) continue;
-            if (filter == "admin" && !VaultRoles.CanManageAccess(roles)) continue;
-
-            rows.Add(new AccountRow(
-                user.Id,
-                user.Email ?? "",
-                string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "" : user.DisplayName,
-                roles.ToArray(),
-                user.EmailConfirmed,
-                locked,
-                string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase)));
+            if (filter == "locked" && !row.Locked) continue;
+            if (filter == "open" && row.Confirmed) continue;
+            if (filter == "admin" && !row.Roles.Any(role => role is VaultRoles.Admin or VaultRoles.SuperAdmin)) continue;
+            yield return row;
         }
     }
 
-    private async Task ToggleRole(AccountRow row, string role)
+    private async Task RefreshTable()
     {
-        await Run(() => Access.SetAccountRoleAsync(actorId, row.Id, role, !row.Roles.Contains(role)));
+        var payload = Filtered().Select(row => new
+        {
+            id = row.Id,
+            values = Values(row)
+        }).ToArray();
+
+        try
+        {
+            var result = await JS.InvokeAsync<TablePage>("noteValutAdminTable.order", new
+            {
+                rows = payload,
+                columns = new[] { "name", "roles", "status", "failed" }.Concat(optionalColumns).ToArray(),
+                filter = search,
+                sort,
+                desc,
+                page,
+                pageSize = 12
+            });
+            pageIds = result.Ids;
+            page = result.Page;
+            pageCount = result.PageCount;
+            total = result.Total;
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
+        {
+            pageIds = Filtered().Select(row => row.Id).ToList();
+            total = pageIds.Count;
+            pageCount = 1;
+            page = 0;
+        }
+
+        ready = true;
+        StateHasChanged();
     }
 
-    private async Task SetLock(AccountRow row, bool locked)
+    private Dictionary<string, string> Values(UserTableRow row) => new()
+    {
+        ["name"] = row.Name + " " + row.Email,
+        ["roles"] = string.Join(" ", row.Roles),
+        ["status"] = Status(row),
+        ["failed"] = row.Failed.ToString(),
+        ["phone"] = row.Phone,
+        ["twoFactor"] = row.TwoFactor ? "1" : "0",
+        ["onboarding"] = row.Onboarding ? "1" : "0",
+        ["language"] = row.Language,
+        ["zone"] = row.TimeZone,
+        ["theme"] = row.Theme,
+        ["job"] = row.JobTitle,
+        ["city"] = row.City,
+        ["reminder"] = row.ReminderEmail ? "1" : "0",
+        ["notes"] = row.Notes.ToString(),
+        ["trash"] = row.Trash.ToString(),
+        ["tasks"] = row.Tasks.ToString(),
+        ["databases"] = row.Databases.ToString(),
+        ["files"] = row.Files.ToString(),
+        ["size"] = row.Bytes.ToString(),
+        ["sessions"] = row.Sessions.ToString(),
+        ["shares"] = row.Shares.ToString(),
+        ["links"] = row.PublicLinks.ToString(),
+        ["integrations"] = string.Join(" ", row.Integrations),
+        ["last"] = row.LastSessionUtc?.ToString("u") ?? ""
+    };
+
+    private string Status(UserTableRow row)
+    {
+        var bits = new List<string>();
+        if (row.Demo) bits.Add(L["accounts.demoShort"]);
+        bits.Add(row.Confirmed ? L["account.confirmed"] : L["overview.unconfirmed"]);
+        if (row.Locked) bits.Add(L["overview.locked"]);
+        return string.Join(" · ", bits);
+    }
+
+    private string Cell(UserTableRow row, string column) => column switch
+    {
+        "phone" => string.IsNullOrWhiteSpace(row.Phone) ? "—" : row.Phone,
+        "twoFactor" => row.TwoFactor ? L["common.yes"] : L["common.no"],
+        "onboarding" => row.Onboarding ? L["common.yes"] : L["common.no"],
+        "language" => string.IsNullOrWhiteSpace(row.Language) ? "—" : row.Language,
+        "zone" => string.IsNullOrWhiteSpace(row.TimeZone) ? "—" : row.TimeZone,
+        "theme" => string.IsNullOrWhiteSpace(row.Theme) ? "—" : row.Theme,
+        "job" => string.IsNullOrWhiteSpace(row.JobTitle) ? "—" : row.JobTitle,
+        "city" => string.IsNullOrWhiteSpace(row.City) ? "—" : row.City,
+        "reminder" => row.ReminderEmail ? L["common.yes"] : L["common.no"],
+        "notes" => row.Notes.ToString(),
+        "trash" => row.Trash.ToString(),
+        "tasks" => row.Tasks.ToString(),
+        "databases" => row.Databases.ToString(),
+        "files" => row.Files.ToString(),
+        "size" => AdminFormat.Bytes(row.Bytes),
+        "sessions" => row.Sessions.ToString(),
+        "shares" => row.Shares.ToString(),
+        "links" => row.PublicLinks.ToString(),
+        "integrations" => row.Integrations.Count == 0 ? "—" : string.Join(" · ", row.Integrations),
+        "last" => row.LastSessionUtc?.ToLocalTime().ToString("g", L.Culture) ?? "—",
+        _ => "—"
+    };
+
+    private void ToggleColumn(string column)
+    {
+        if (!visible.Add(column))
+        {
+            visible.Remove(column);
+        }
+    }
+
+    private async Task Sort(string column)
+    {
+        if (sort == column)
+        {
+            desc = !desc;
+        }
+        else
+        {
+            sort = column;
+            desc = false;
+        }
+
+        page = 0;
+        await RefreshTable();
+    }
+
+    private string Mark(string column) => sort == column ? (desc ? " ↓" : " ↑") : "";
+
+    private async Task Prev()
+    {
+        page = Math.Max(0, page - 1);
+        await RefreshTable();
+    }
+
+    private async Task Next()
+    {
+        page++;
+        await RefreshTable();
+    }
+
+    private async Task ToggleRole(UserTableRow row, string role) =>
+        await Run(() => Access.SetConsoleAccountRoleAsync(super, row.Id, role, !row.Roles.Contains(role)));
+
+    private async Task SetLock(UserTableRow row, bool locked)
     {
         await Run(async () =>
         {
@@ -148,7 +343,7 @@ else
         });
     }
 
-    private async Task Confirm(AccountRow row)
+    private async Task Confirm(UserTableRow row)
     {
         await Run(async () =>
         {
@@ -162,11 +357,11 @@ else
         });
     }
 
-    private async Task Remove(AccountRow row)
+    private async Task Remove(UserTableRow row)
     {
         await Run(async () =>
         {
-            var errors = await Deletion.DeleteByAdminAsync(actorId, row.Id);
+            var errors = await Deletion.DeleteFromConsoleAsync(row.Id, super);
             if (errors.Count > 0)
             {
                 throw new InvalidOperationException(errors[0]);
@@ -193,5 +388,11 @@ else
         }
     }
 
-    private sealed record AccountRow(string Id, string Email, string Name, string[] Roles, bool Confirmed, bool Locked, bool Demo);
+    private sealed class TablePage
+    {
+        public List<string> Ids { get; set; } = [];
+        public int Page { get; set; }
+        public int PageCount { get; set; } = 1;
+        public int Total { get; set; }
+    }
 }
