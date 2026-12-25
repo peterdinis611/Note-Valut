@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
+using NoteValut.Web.Auth;
 
 namespace NoteValut.Web.Tests;
 

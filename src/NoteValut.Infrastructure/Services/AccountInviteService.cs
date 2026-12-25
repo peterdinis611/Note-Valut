@@ -21,11 +21,14 @@ public sealed class AccountInviteService(
         await RequireManagerAsync(actorId, ct);
         var now = DateTimeOffset.UtcNow;
         var rows = await db.AccountInvites.AsNoTracking()
-            .Where(invite => invite.AcceptedAt == null && invite.ExpiresAt > now)
+            .Where(invite => invite.AcceptedAt == null)
+            .ToListAsync(ct);
+        return rows
+            .Where(invite => invite.ExpiresAt > now)
             .OrderByDescending(invite => invite.CreatedAt)
             .Take(40)
-            .ToListAsync(ct);
-        return rows.Select(invite => new InviteDto(invite.Id, invite.Email, invite.Role, invite.ExpiresAt)).ToList();
+            .Select(invite => new InviteDto(invite.Id, invite.Email, invite.Role, invite.ExpiresAt))
+            .ToList();
     }
 
     public async Task<InviteDto> CreateAsync(string actorId, string emailAddress, string role, string publicBase, string language, CancellationToken ct = default)
@@ -85,15 +88,20 @@ public sealed class AccountInviteService(
         }
 
         var invite = await db.AccountInvites.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Token == token && item.AcceptedAt == null && item.ExpiresAt > DateTimeOffset.UtcNow, ct);
-        return invite is null ? null : new OpenInviteDto(invite.Email, invite.Role, invite.Token);
+            .FirstOrDefaultAsync(item => item.Token == token && item.AcceptedAt == null, ct);
+        return invite is null || invite.ExpiresAt <= DateTimeOffset.UtcNow
+            ? null
+            : new OpenInviteDto(invite.Email, invite.Role, invite.Token);
     }
 
     public async Task AcceptAsync(string token, string userId, string emailAddress, CancellationToken ct = default)
     {
         var invite = await db.AccountInvites
-            .FirstOrDefaultAsync(item => item.Token == token && item.AcceptedAt == null && item.ExpiresAt > DateTimeOffset.UtcNow, ct)
-            ?? throw new InvalidOperationException("That invite is gone.");
+            .FirstOrDefaultAsync(item => item.Token == token && item.AcceptedAt == null, ct);
+        if (invite is null || invite.ExpiresAt <= DateTimeOffset.UtcNow)
+        {
+            throw new InvalidOperationException("That invite is gone.");
+        }
 
         if (!string.Equals(invite.Email, emailAddress.Trim(), StringComparison.OrdinalIgnoreCase))
         {
