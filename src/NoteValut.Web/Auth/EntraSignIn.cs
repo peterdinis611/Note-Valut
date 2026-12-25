@@ -34,6 +34,7 @@ public sealed partial class JwtTokenService
             }
 
             await EnsureConfirmedAsync(linked);
+            await DatabaseSeeder.EnsureUserRoleAsync(users, linked);
             await users.ResetAccessFailedCountAsync(linked);
             await DatabaseSeeder.EnsureStarterWorkspaceAsync(db, linked.Id, ct);
             return new EntraSignInResult(await IssueAsync(linked, ct), null);
@@ -55,6 +56,8 @@ public sealed partial class JwtTokenService
             {
                 return new EntraSignInResult(null, "entra");
             }
+
+            await DatabaseSeeder.EnsureUserRoleAsync(users, user);
         }
         else
         {
@@ -72,6 +75,7 @@ public sealed partial class JwtTokenService
             return new EntraSignInResult(null, "entra");
         }
 
+        await DatabaseSeeder.EnsureUserRoleAsync(users, user);
         await users.ResetAccessFailedCountAsync(user);
         await DatabaseSeeder.EnsureStarterWorkspaceAsync(db, user.Id, ct);
         return new EntraSignInResult(await IssueAsync(user, ct), null);

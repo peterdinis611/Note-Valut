@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using NoteValut.Application.Validation;
 using NoteValut.Infrastructure.Data;
 using NoteValut.Infrastructure.Identity;
+using NoteValut.Application.Common;
 
 namespace NoteValut.Web.Auth;
 
@@ -96,6 +97,11 @@ public sealed partial class JwtTokenService(
             OnboardingCompleted = false
         };
         var created = await users.CreateAsync(user, password);
+        if (created.Succeeded)
+        {
+            await DatabaseSeeder.EnsureUserRoleAsync(users, user);
+        }
+
         if (!created.Succeeded)
         {
             var descriptions = created.Errors.Select(error => error.Description).ToList();

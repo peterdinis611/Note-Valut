@@ -22,14 +22,20 @@ public static class DatabaseSeeder
 
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        if (!await roles.RoleExistsAsync(VaultRoles.SuperAdmin))
+        foreach (var roleName in VaultRoles.All)
         {
-            var createdRole = await roles.CreateAsync(new IdentityRole(VaultRoles.SuperAdmin));
-            if (!createdRole.Succeeded)
+            if (!await roles.RoleExistsAsync(roleName))
             {
-                throw new InvalidOperationException(string.Join("; ", createdRole.Errors.Select(e => e.Description)));
+                var createdRole = await roles.CreateAsync(new IdentityRole(roleName));
+                if (!createdRole.Succeeded)
+                {
+                    throw new InvalidOperationException(string.Join("; ", createdRole.Errors.Select(e => e.Description)));
+                }
             }
         }
+
+        var access = scope.ServiceProvider.GetRequiredService<NoteValut.Application.Abstractions.IPageAccessService>();
+        await access.EnsureDefaultsAsync();
 
         var demo = await users.FindByEmailAsync(DemoEmail);
         if (demo is null)
@@ -83,6 +89,7 @@ public static class DatabaseSeeder
             await users.UpdateAsync(demo);
         }
 
+        await EnsureUserRoleAsync(users, demo);
         if (!await users.IsInRoleAsync(demo, VaultRoles.SuperAdmin))
         {
             var assigned = await users.AddToRoleAsync(demo, VaultRoles.SuperAdmin);
@@ -132,9 +139,25 @@ public static class DatabaseSeeder
 
         await RefreshDemoCalendarAsync(db, demo.Id);
 
-        foreach (var user in await users.Users.Where(u => u.EmailConfirmed).ToListAsync())
+        foreach (var user in await users.Users.ToListAsync())
         {
-            await EnsureStarterWorkspaceAsync(db, user.Id);
+            await EnsureUserRoleAsync(users, user);
+            if (user.EmailConfirmed)
+            {
+                await EnsureStarterWorkspaceAsync(db, user.Id);
+            }
+        }
+    }
+
+    public static async Task EnsureUserRoleAsync(UserManager<ApplicationUser> users, ApplicationUser user)
+    {
+        if (!await users.IsInRoleAsync(user, VaultRoles.User))
+        {
+            var assigned = await users.AddToRoleAsync(user, VaultRoles.User);
+            if (!assigned.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join("; ", assigned.Errors.Select(e => e.Description)));
+            }
         }
     }
 

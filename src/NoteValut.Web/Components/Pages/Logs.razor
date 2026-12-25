@@ -1,5 +1,5 @@
 @page "/logs"
-@attribute [Authorize(Roles = VaultRoles.SuperAdmin)]
+@attribute [Authorize]
 @implements IAsyncDisposable
 @inject IAppLogStore LogsStore
 @inject AuthenticationStateProvider Auth

@@ -248,5 +248,15 @@
   "A row needs a name.": "Riadok potrebuje názov.",
   "Choose a database view.": "Vyberte zobrazenie databázy.",
   "That database is gone.": "Táto databáza už nie je k dispozícii.",
-  "That version is gone.": "Táto verzia už nie je k dispozícii."
+  "That version is gone.": "Táto verzia už nie je k dispozícii.",
+  "That role cannot be changed here.": "Túto rolu tu nie je možné zmeniť.",
+  "Only a super admin can change the super admin role.": "Rolu super správcu môže meniť len super správca.",
+  "That account is gone.": "Tento účet už nie je k dispozícii.",
+  "The last super admin has to keep that role.": "Posledný super správca si musí túto rolu nechať.",
+  "That page or role is not valid.": "Táto stránka alebo rola nie je platná.",
+  "That page stays as it is for this role.": "Táto stránka ostáva pre túto rolu tak, ako je.",
+  "Only a super admin can change admin page access.": "Prístup správcu k stránkam môže meniť len super správca.",
+  "Only a super admin can open the logs to another role.": "Logy môže ďalšej role otvoriť len super správca.",
+  "Only an admin can change access.": "Prístup môže meniť len správca.",
+  "This page is closed to you.": "Táto stránka je pre vás zatvorená."
 }

@@ -43,6 +43,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<NoteComment> NoteComments => Set<NoteComment>();
     public DbSet<SyncedBlock> SyncedBlocks => Set<SyncedBlock>();
     public DbSet<VaultFile> VaultFiles => Set<VaultFile>();
+    public DbSet<RolePageGrant> RolePageGrants => Set<RolePageGrant>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -90,6 +91,13 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         builder.Entity<Tag>(e =>
         {
             e.HasIndex(x => new { x.UserId, x.Name }).IsUnique();
+        });
+
+        builder.Entity<RolePageGrant>(e =>
+        {
+            e.HasKey(x => new { x.Role, x.PageId });
+            e.Property(x => x.Role).HasMaxLength(32);
+            e.Property(x => x.PageId).HasMaxLength(32);
         });
 
         builder.Entity<PlannerTask>(e =>

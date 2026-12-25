@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ICaptureService, CaptureService>();
         services.AddScoped<IVaultService, VaultService>();
+        services.AddScoped<IPageAccessService, PageAccessService>();
         services.AddMemoryCache();
         services.AddHttpClient("LinkPreview", client =>
         {

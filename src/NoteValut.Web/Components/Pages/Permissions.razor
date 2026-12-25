@@ -1,0 +1,269 @@
+@page "/permissions"
+@attribute [Authorize]
+@inject IPageAccessService Access
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>@L["access.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-access">
+    <ConfirmDialog @ref="confirm" />
+    <header class="nv-access-head">
+        <div>
+            <p class="nv-kicker">@L["access.kicker"]</p>
+            <h1 class="nv-title">@L["access.title"]</h1>
+            <p class="nv-kicker">@L["access.lead"]</p>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrEmpty(banner))
+    {
+        <p class="nv-error nv-banner" role="alert">@banner</p>
+    }
+
+    @if (loading)
+    {
+        <PageReload Label="@L["access.loading"]" />
+    }
+    else if (board is null)
+    {
+        <EmptySheet Missing="true"
+                    Icon="lock"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["access.missingTitle"]"
+                    Lead="@L["access.missing"]">
+            <Actions>
+                <a class="nv-btn" href="/dashboard">@L["nav.dashboard"]</a>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <section class="nv-access-block">
+            <div class="nv-access-block-head">
+                <div>
+                    <h2>@L["access.people"]</h2>
+                    <p>@L["access.peopleHelp"]</p>
+                </div>
+                <label class="nv-access-search">
+                    <span class="nv-sr">@L["common.search"]</span>
+                    <input class="nv-input" maxlength="80" placeholder="@L["access.search"]" @bind="search" @bind:event="oninput" @bind:after="SearchChanged" />
+                </label>
+            </div>
+
+            @if (board.Accounts.Count == 0)
+            {
+                <p class="nv-kicker">@L["access.nobody"]</p>
+            }
+            else
+            {
+                <ul class="nv-access-people">
+                    @foreach (var account in board.Accounts)
+                    {
+                        <li>
+                            <div class="nv-access-who">
+                                <span class="nv-avatar" aria-hidden="true">@Initial(account.DisplayName)</span>
+                                <span>
+                                    <strong>@account.DisplayName</strong>
+                                    <small>@account.Email</small>
+                                </span>
+                            </div>
+                            <div class="nv-access-stamps" role="group" aria-label="@L.T("access.rolesFor", account.DisplayName)">
+                                <span class="nv-stamp">@L["access.roleUser"]</span>
+                                <button type="button"
+                                        class="nv-stamp @(Has(account, VaultRoles.Admin) ? "on" : null)"
+                                        disabled="@busy"
+                                        @onclick="() => ToggleRole(account, VaultRoles.Admin)">
+                                    @L["access.roleAdmin"]
+                                </button>
+                                @if (board.CanGrantSuperAdmin || Has(account, VaultRoles.SuperAdmin))
+                                {
+                                    <button type="button"
+                                            class="nv-stamp @(Has(account, VaultRoles.SuperAdmin) ? "on" : null)"
+                                            disabled="@(busy || !board.CanGrantSuperAdmin)"
+                                            @onclick="() => ToggleRole(account, VaultRoles.SuperAdmin)">
+                                        @L["access.roleSuper"]
+                                    </button>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="nv-access-block">
+            <div class="nv-access-block-head">
+                <div>
+                    <h2>@L["access.pages"]</h2>
+                    <p>@L["access.pagesHelp"]</p>
+                </div>
+            </div>
+            <div class="nv-access-matrix-wrap">
+                <table class="nv-access-matrix">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["access.page"]</th>
+                            <th scope="col">@L["access.roleUser"]</th>
+                            <th scope="col">@L["access.roleAdmin"]</th>
+                            <th scope="col">@L["access.roleSuper"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var page in VaultPages.All)
+                        {
+                            <tr>
+                                <th scope="row">
+                                    <a href="@page.Href">@L[page.LabelKey]</a>
+                                </th>
+                                @foreach (var role in VaultRoles.All)
+                                {
+                                    var grant = Grant(page.Id, role);
+                                    <td>
+                                        <label class="nv-access-check @(grant.Locked ? "locked" : null)">
+                                            <input type="checkbox"
+                                                   checked="@grant.Allowed"
+                                                   disabled="@(busy || grant.Locked || (!board.CanGrantSuperAdmin && role != VaultRoles.User) || (page.Id == VaultPages.Logs && !board.CanGrantSuperAdmin))"
+                                                   @onchange="e => ToggleGrant(page.Id, role, e)" />
+                                            <span>@(grant.Allowed ? L["access.open"] : L["access.closed"])</span>
+                                        </label>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private ConfirmDialog? confirm;
+    private AccessBoardDto? board;
+    private bool loading = true;
+    private bool busy;
+    private string search = "";
+    private string? banner;
+    private string actorId = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        actorId = await Auth.RequireUserIdAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        banner = null;
+        try
+        {
+            if (!await Access.CanManageAccessAsync(actorId))
+            {
+                Nav.NavigateTo("/403?from=/permissions", replace: true);
+                return;
+            }
+
+            board = await Access.GetBoardAsync(actorId, search);
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SearchChanged()
+    {
+        if (!await JS.InvokeAsync<bool>("noteValut.wait", "access-search", 180))
+        {
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task ToggleRole(VaultAccountDto account, string role)
+    {
+        var assigned = !Has(account, role);
+        if (!assigned)
+        {
+            var ok = await confirm!.Ask(
+                L["confirm.roleTitle"],
+                L.T("confirm.roleBody", RoleLabel(role), account.DisplayName),
+                L["confirm.roleDetail"],
+                L["confirm.roleOk"],
+                L["confirm.roleKeep"]);
+            if (!ok)
+            {
+                return;
+            }
+        }
+
+        busy = true;
+        try
+        {
+            await Access.SetAccountRoleAsync(actorId, account.Id, role, assigned);
+            await UiToast.Success(JS, assigned ? L.T("toast.roleAdded", RoleLabel(role)) : L.T("toast.roleRemoved", RoleLabel(role)));
+            board = await Access.GetBoardAsync(actorId, search);
+            if (account.Id == actorId && !assigned && role == VaultRoles.Admin && !await Access.CanManageAccessAsync(actorId))
+            {
+                Nav.NavigateTo("/dashboard");
+            }
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ToggleGrant(string pageId, string role, ChangeEventArgs e)
+    {
+        var allowed = e.Value is bool flag ? flag : string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        busy = true;
+        try
+        {
+            await Access.SetPageGrantAsync(actorId, pageId, role, allowed);
+            board = await Access.GetBoardAsync(actorId, search);
+            await UiToast.Success(JS, allowed ? L["toast.pageOpened"] : L["toast.pageClosed"]);
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+            board = await Access.GetBoardAsync(actorId, search);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private PageGrantDto Grant(string pageId, string role) =>
+        board?.Grants.FirstOrDefault(grant => grant.PageId == pageId && grant.Role == role)
+        ?? new PageGrantDto(pageId, role, false, true);
+
+    private static bool Has(VaultAccountDto account, string role) =>
+        account.Roles.Contains(role, StringComparer.Ordinal);
+
+    private static string Initial(string name) =>
+        string.IsNullOrWhiteSpace(name) ? "N" : name[..1].ToUpperInvariant();
+
+    private string RoleLabel(string role) => role switch
+    {
+        VaultRoles.Admin => L["access.roleAdmin"],
+        VaultRoles.SuperAdmin => L["access.roleSuper"],
+        _ => L["access.roleUser"]
+    };
+}

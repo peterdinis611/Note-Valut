@@ -31,6 +31,7 @@ public class LogsAccessTests : IClassFixture<NoteValutAppFactory>
 
         var home = await client.GetStringAsync("/dashboard");
         Assert.Contains("href=\"/logs\"", home);
+        Assert.Contains("href=\"/permissions\"", home);
     }
 
     [Fact]
@@ -47,5 +48,6 @@ public class LogsAccessTests : IClassFixture<NoteValutAppFactory>
 
         var settings = await client.GetStringAsync("/settings?area=workspace");
         Assert.DoesNotContain("href=\"/logs\"", settings);
+        Assert.DoesNotContain("href=\"/permissions\"", settings);
     }
 }

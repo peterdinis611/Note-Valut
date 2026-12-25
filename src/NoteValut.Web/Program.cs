@@ -300,10 +300,12 @@ app.Use(async (http, next) =>
 });
 app.UseAuthentication();
 app.UseAuthorization();
+app.UsePageAccess();
 app.UseAppLogs();
 app.UseAntiforgery();
 
 app.MapAuthEndpoints();
+app.MapPermissionsApi();
 app.MapPlannerApi();
 app.MapTripApi();
 app.MapDatabaseApi();

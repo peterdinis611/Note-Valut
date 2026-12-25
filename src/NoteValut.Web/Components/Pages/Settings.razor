@@ -1,6 +1,7 @@
 @page "/settings"
 @attribute [Authorize]
 @inject IVaultService Vault
+@inject IPageAccessService Access
 @inject JwtTokenService Tokens
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
@@ -488,7 +489,17 @@
                                     <small>@(vault.Diagrams == 1 ? L["settings.diagramOne"] : L.T("settings.diagramMany", vault.Diagrams))</small>
                                 </span>
                             </a>
-                            @if (superAdmin)
+                            @if (canManageAccess)
+                            {
+                                <a href="/permissions">
+                                    <Icon Name="lock" />
+                                    <span>
+                                        <strong>@L["nav.permissions"]</strong>
+                                        <small>@L["settings.permissionsSmall"]</small>
+                                    </span>
+                                </a>
+                            }
+                            @if (canSeeLogs)
                             {
                                 <a href="/logs">
                                     <Icon Name="scroll-text" />
@@ -538,7 +549,8 @@
 
     private bool loading = true;
     private bool demo;
-    private bool superAdmin;
+    private bool canManageAccess;
+    private bool canSeeLogs;
     private bool dark = true;
     private bool collapsed;
     private string area = "account";
@@ -661,11 +673,11 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var state = await Auth.GetAuthenticationStateAsync();
             user = await Tokens.GetUserAsync(userId);
             vault = await Vault.GetSummaryAsync(userId);
             demo = string.Equals(user?.Email, NoteValut.Infrastructure.Data.DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase);
-            superAdmin = state.User.IsInRole(VaultRoles.SuperAdmin);
+            canManageAccess = await Access.CanManageAccessAsync(userId);
+            canSeeLogs = await Access.CanAccessPageAsync(userId, VaultPages.Logs);
         }
         catch (Exception ex)
         {

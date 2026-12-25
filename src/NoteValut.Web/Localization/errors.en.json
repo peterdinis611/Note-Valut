@@ -190,5 +190,15 @@
     "Unlock this page before editing it.": "Unlock this page before editing it.",
     "Choose a Markdown file.": "Choose a Markdown file.",
     "Enter a valid link.": "Enter a valid link.",
-    "Choose another database for this relation.": "Choose another database for this relation."
+    "Choose another database for this relation.": "Choose another database for this relation.",
+    "That role cannot be changed here.": "That role cannot be changed here.",
+    "Only a super admin can change the super admin role.": "Only a super admin can change the super admin role.",
+    "That account is gone.": "That account is gone.",
+    "The last super admin has to keep that role.": "The last super admin has to keep that role.",
+    "That page or role is not valid.": "That page or role is not valid.",
+    "That page stays as it is for this role.": "That page stays as it is for this role.",
+    "Only a super admin can change admin page access.": "Only a super admin can change admin page access.",
+    "Only a super admin can open the logs to another role.": "Only a super admin can open the logs to another role.",
+    "Only an admin can change access.": "Only an admin can change access.",
+    "This page is closed to you.": "This page is closed to you."
   }

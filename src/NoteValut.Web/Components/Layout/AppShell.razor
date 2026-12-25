@@ -6,6 +6,7 @@
 @inject ITaskService TasksApi
 @inject VaultPulse Pulse
 @inject AuthenticationStateProvider Auth
+@inject IPageAccessService Access
 @inject NavigationManager Nav
 @implements IDisposable
 @implements IAsyncDisposable
@@ -383,11 +384,11 @@
     private HashSet<Guid> knownParents = [];
     private bool foldersPrimed;
     private List<TagDto> tags = [];
-    private bool superAdmin;
+    private HashSet<string> allowedPages = [];
     private List<string> navOrder = DefaultNav.Select(item => item.Id).ToList();
     private IEnumerable<NavEntry> OrderedNav => navOrder
         .Select(id => DefaultNav.First(item => item.Id == id))
-        .Where(item => item.Id != "logs" || superAdmin);
+        .Where(item => allowedPages.Contains(item.Id));
     private static readonly NavEntry[] DefaultNav =
     [
         new("dashboard", "/dashboard", "house", "nav.dashboard", true),
@@ -402,6 +403,7 @@
         new("diagrams", "/diagrams", "workflow", "nav.diagrams"),
         new("widgets", "/widgets", "code", "nav.widgets"),
         new("settings", "/settings", "settings", "nav.settings"),
+        new("permissions", "/permissions", "lock", "nav.permissions"),
         new("logs", "/logs", "scroll-text", "nav.logs"),
         new("trash", "/trash", "trash-2", "nav.trash")
     ];
@@ -418,7 +420,8 @@
         locationChanging = Nav.RegisterLocationChangingHandler(OnLocationChanging);
         var state = await Auth.GetAuthenticationStateAsync();
         workspaceName = state.User.Identity?.Name ?? L["nav.workspace"];
-        superAdmin = state.User.IsInRole(VaultRoles.SuperAdmin);
+        var userId = await Auth.RequireUserIdAsync();
+        allowedPages = (await Access.AllowedPagesAsync(userId)).ToHashSet(StringComparer.Ordinal);
         await ReloadSidebar();
     }
 
@@ -937,6 +940,7 @@
             "diagrams" => L["crumb.diagrams"],
             "widgets" => L["crumb.widgets"],
             "settings" => L["crumb.settings"],
+            "permissions" => L["crumb.permissions"],
             "logs" => L["crumb.logs"],
             "trash" => L["crumb.trash"],
             "not-found" => L["crumb.missing"],

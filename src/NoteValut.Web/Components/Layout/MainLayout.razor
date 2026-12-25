@@ -1,6 +1,8 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
 @inject AuthenticationStateProvider Auth
 @inject JwtTokenService Tokens
+@inject IPageAccessService Access
 @inject NavigationManager Nav
 
 <AuthorizeView>
@@ -33,6 +35,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Nav.LocationChanged += OnLocationChanged;
         var state = await Auth.GetAuthenticationStateAsync();
         if (state.User.Identity?.IsAuthenticated == true)
         {
@@ -42,8 +45,38 @@
                 Nav.NavigateTo("/onboarding", replace: true);
                 return;
             }
+
+            await GuardAsync(userId, new Uri(Nav.Uri).AbsolutePath);
         }
 
         checking = false;
     }
+
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        try
+        {
+            var state = await Auth.GetAuthenticationStateAsync();
+            if (state.User.Identity?.IsAuthenticated != true)
+            {
+                return;
+            }
+
+            var userId = await Auth.RequireUserIdAsync();
+            await GuardAsync(userId, new Uri(e.Location).AbsolutePath);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private async Task GuardAsync(string userId, string path)
+    {
+        if (!await Access.CanAccessPathAsync(userId, path))
+        {
+            Nav.NavigateTo("/403?from=" + Uri.EscapeDataString(path), replace: true);
+        }
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 }

@@ -27,6 +27,7 @@ public static class SeoEndpoints
                 .AppendLine("Disallow: /widgets")
                 .AppendLine("Disallow: /settings")
                 .AppendLine("Disallow: /logs")
+                .AppendLine("Disallow: /permissions")
                 .AppendLine("Disallow: /tags")
                 .AppendLine("Disallow: /folders")
                 .AppendLine("Disallow: /onboarding")
