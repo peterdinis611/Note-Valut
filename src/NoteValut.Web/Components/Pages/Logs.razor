@@ -1,5 +1,5 @@
 @page "/logs"
-@attribute [Authorize]
+@attribute [Authorize(Roles = VaultRoles.SuperAdmin)]
 @implements IAsyncDisposable
 @inject IAppLogStore LogsStore
 @inject AuthenticationStateProvider Auth
@@ -179,10 +179,10 @@
         loading = entries.Count == 0;
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            await Auth.RequireUserIdAsync();
             var term = string.IsNullOrWhiteSpace(search) ? null : search;
-            var query = new AppLogQuery(userId, level, term, source, PageSize, (page - 1) * PageSize);
-            summary = LogsStore.Summarize(userId, term, source);
+            var query = new AppLogQuery(null, level, term, source, PageSize, (page - 1) * PageSize);
+            summary = LogsStore.Summarize(null, term, source);
             totalCount = LogsStore.Count(query);
             totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
             if (page > totalPages)

@@ -488,13 +488,16 @@
                                     <small>@(vault.Diagrams == 1 ? L["settings.diagramOne"] : L.T("settings.diagramMany", vault.Diagrams))</small>
                                 </span>
                             </a>
-                            <a href="/logs">
-                                <Icon Name="scroll-text" />
-                                <span>
-                                    <strong>@L["nav.logs"]</strong>
-                                    <small>@L["settings.logsSmall"]</small>
-                                </span>
-                            </a>
+                            @if (superAdmin)
+                            {
+                                <a href="/logs">
+                                    <Icon Name="scroll-text" />
+                                    <span>
+                                        <strong>@L["nav.logs"]</strong>
+                                        <small>@L["settings.logsSmall"]</small>
+                                    </span>
+                                </a>
+                            }
                         </div>
                     </section>
 
@@ -535,6 +538,7 @@
 
     private bool loading = true;
     private bool demo;
+    private bool superAdmin;
     private bool dark = true;
     private bool collapsed;
     private string area = "account";
@@ -657,9 +661,11 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
+            var state = await Auth.GetAuthenticationStateAsync();
             user = await Tokens.GetUserAsync(userId);
             vault = await Vault.GetSummaryAsync(userId);
             demo = string.Equals(user?.Email, NoteValut.Infrastructure.Data.DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase);
+            superAdmin = state.User.IsInRole(VaultRoles.SuperAdmin);
         }
         catch (Exception ex)
         {

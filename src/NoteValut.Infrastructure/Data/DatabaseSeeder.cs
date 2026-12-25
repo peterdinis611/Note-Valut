@@ -21,6 +21,16 @@ public static class DatabaseSeeder
         await BackfillSearchTextAsync(db);
 
         var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        if (!await roles.RoleExistsAsync(VaultRoles.SuperAdmin))
+        {
+            var createdRole = await roles.CreateAsync(new IdentityRole(VaultRoles.SuperAdmin));
+            if (!createdRole.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join("; ", createdRole.Errors.Select(e => e.Description)));
+            }
+        }
+
         var demo = await users.FindByEmailAsync(DemoEmail);
         if (demo is null)
         {
@@ -71,6 +81,15 @@ public static class DatabaseSeeder
             }
 
             await users.UpdateAsync(demo);
+        }
+
+        if (!await users.IsInRoleAsync(demo, VaultRoles.SuperAdmin))
+        {
+            var assigned = await users.AddToRoleAsync(demo, VaultRoles.SuperAdmin);
+            if (!assigned.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join("; ", assigned.Errors.Select(e => e.Description)));
+            }
         }
 
         if (!await db.Tasks.AnyAsync(t => t.UserId == demo.Id))

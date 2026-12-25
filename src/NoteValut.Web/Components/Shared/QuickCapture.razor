@@ -208,7 +208,11 @@
             catalog.Add(new SearchCatalogItemDto("settings", Guid.Empty, L["nav.settings"], L["capture.settingsBody"], L["capture.settingsKeys"]));
             catalog.Add(new SearchCatalogItemDto("diagrams", Guid.Empty, L["nav.diagrams"], L["capture.diagramsBody"], "diagrams flow canvas xyflow"));
             catalog.Add(new SearchCatalogItemDto("templates", Guid.Empty, L["nav.templates"], L["capture.templatesBody"], L["capture.templatesKeys"]));
-            catalog.Add(new SearchCatalogItemDto("logs", Guid.Empty, L["nav.logs"], L["capture.logsBody"], "logs application errors warnings"));
+            var state = await Auth.GetAuthenticationStateAsync();
+            if (state.User.IsInRole(VaultRoles.SuperAdmin))
+            {
+                catalog.Add(new SearchCatalogItemDto("logs", Guid.Empty, L["nav.logs"], L["capture.logsBody"], "logs application errors warnings"));
+            }
             await JS.InvokeVoidAsync("noteValut.setSearchIndex", catalog);
             catalogReady = true;
             error = null;

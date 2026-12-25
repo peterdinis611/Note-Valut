@@ -383,8 +383,11 @@
     private HashSet<Guid> knownParents = [];
     private bool foldersPrimed;
     private List<TagDto> tags = [];
+    private bool superAdmin;
     private List<string> navOrder = DefaultNav.Select(item => item.Id).ToList();
-    private IEnumerable<NavEntry> OrderedNav => navOrder.Select(id => DefaultNav.First(item => item.Id == id));
+    private IEnumerable<NavEntry> OrderedNav => navOrder
+        .Select(id => DefaultNav.First(item => item.Id == id))
+        .Where(item => item.Id != "logs" || superAdmin);
     private static readonly NavEntry[] DefaultNav =
     [
         new("dashboard", "/dashboard", "house", "nav.dashboard", true),
@@ -415,6 +418,7 @@
         locationChanging = Nav.RegisterLocationChangingHandler(OnLocationChanging);
         var state = await Auth.GetAuthenticationStateAsync();
         workspaceName = state.User.Identity?.Name ?? L["nav.workspace"];
+        superAdmin = state.User.IsInRole(VaultRoles.SuperAdmin);
         await ReloadSidebar();
     }
 

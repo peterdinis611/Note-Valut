@@ -60,7 +60,7 @@ public sealed class SqliteAppLogStore : IAppLogStore
                 """
                 SELECT Id, At, Level, Category, Message, Exception, UserId, Path, Status, DurationMs, Method, Query, EventId
                 FROM Logs
-                WHERE (UserId IS NULL OR UserId = $userId)
+                WHERE ($userId IS NULL OR UserId IS NULL OR UserId = $userId)
                   AND ($level = '' OR Level = $level OR ($level = 'Error' AND Level = 'Critical'))
                   AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
                   AND ($search = '' OR Message LIKE $like ESCAPE '\' OR Category LIKE $like ESCAPE '\' OR IFNULL(Path, '') LIKE $like ESCAPE '\' OR IFNULL(Method, '') LIKE $like ESCAPE '\' OR IFNULL(Query, '') LIKE $like ESCAPE '\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\')
@@ -105,7 +105,7 @@ public sealed class SqliteAppLogStore : IAppLogStore
                 """
                 SELECT COUNT(*)
                 FROM Logs
-                WHERE (UserId IS NULL OR UserId = $userId)
+                WHERE ($userId IS NULL OR UserId IS NULL OR UserId = $userId)
                   AND ($level = '' OR Level = $level OR ($level = 'Error' AND Level = 'Critical'))
                   AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
                   AND ($search = '' OR Message LIKE $like ESCAPE '\' OR Category LIKE $like ESCAPE '\' OR IFNULL(Path, '') LIKE $like ESCAPE '\' OR IFNULL(Method, '') LIKE $like ESCAPE '\' OR IFNULL(Query, '') LIKE $like ESCAPE '\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\');
@@ -129,7 +129,7 @@ public sealed class SqliteAppLogStore : IAppLogStore
                     SUM(CASE WHEN Level = 'Warning' THEN 1 ELSE 0 END),
                     SUM(CASE WHEN Level IN ('Error', 'Critical') THEN 1 ELSE 0 END)
                 FROM Logs
-                WHERE (UserId IS NULL OR UserId = $userId)
+                WHERE ($userId IS NULL OR UserId IS NULL OR UserId = $userId)
                   AND ($source = '' OR ($source = 'request' AND Category = 'NoteValut.Request') OR ($source = 'app' AND Category <> 'NoteValut.Request'))
                   AND ($search = '' OR Message LIKE $like ESCAPE '\' OR Category LIKE $like ESCAPE '\' OR IFNULL(Path, '') LIKE $like ESCAPE '\' OR IFNULL(Method, '') LIKE $like ESCAPE '\' OR IFNULL(Query, '') LIKE $like ESCAPE '\' OR CAST(IFNULL(Status, '') AS TEXT) LIKE $like ESCAPE '\');
                 """;

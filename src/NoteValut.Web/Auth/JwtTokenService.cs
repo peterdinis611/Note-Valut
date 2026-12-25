@@ -394,7 +394,7 @@ public sealed partial class JwtTokenService(
     {
         var accessExpires = DateTimeOffset.UtcNow.AddMinutes(_jwt.AccessTokenMinutes);
         var refreshExpires = DateTimeOffset.UtcNow.AddDays(_jwt.RefreshTokenDays);
-        var access = CreateAccessToken(user, accessExpires);
+        var access = await CreateAccessTokenAsync(user, accessExpires);
         var refresh = CreateRefreshToken();
 
         db.RefreshTokens.Add(new RefreshToken
@@ -411,17 +411,21 @@ public sealed partial class JwtTokenService(
         return new AuthResponse(access, refresh, accessExpires, refreshExpires, ToDto(user, await users.HasPasswordAsync(user)));
     }
 
-    private string CreateAccessToken(ApplicationUser user, DateTimeOffset expires)
+    private async Task<string> CreateAccessTokenAsync(ApplicationUser user, DateTimeOffset expires)
     {
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Id),
-            new Claim(ClaimTypes.NameIdentifier, user.Id),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
-            new Claim(ClaimTypes.Email, user.Email ?? string.Empty),
-            new Claim(ClaimTypes.Name, user.DisplayName),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Sub, user.Id),
+            new(ClaimTypes.NameIdentifier, user.Id),
+            new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
+            new(ClaimTypes.Email, user.Email ?? string.Empty),
+            new(ClaimTypes.Name, user.DisplayName),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+        foreach (var role in await users.GetRolesAsync(user))
+        {
+            claims.Add(new Claim(ClaimTypes.Role, role));
+        }
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Key));
         var token = new JwtSecurityToken(
             _jwt.Issuer,
