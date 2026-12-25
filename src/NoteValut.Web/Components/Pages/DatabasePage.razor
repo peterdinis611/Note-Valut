@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject IDatabaseService DatabasesApi
 @inject IVaultFileService VaultFiles
+@inject IContentShareService ContentShares
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -29,7 +30,15 @@
     {
         <header class="nv-base-hero">
             <a class="nv-editor-back" href="/databases"><Icon Name="chevron-left" /> @L["nav.databases"]</a>
-            <input class="nv-doc-title" maxlength="200" value="@title" @oninput="OnTitle" @onblur="SaveMeta" />
+            <input class="nv-doc-title" maxlength="200" value="@title" disabled="@(!canEdit)" @oninput="OnTitle" @onblur="SaveMeta" />
+            @if (sharedPage)
+            {
+                <p class="nv-lock-banner" role="status">@L.T("share.openedFrom", sharedFrom)</p>
+            }
+            @if (!sharedPage)
+            {
+                <SharedRolePanel Kind="@ContentKinds.Database" ItemId="Id" />
+            }
             <div class="nv-base-views" role="tablist" aria-label="@L["db.views"]">
                 <button type="button" class="@(view == "table" ? "on" : null)" @onclick='() => SetView("table")'><Icon Name="table" /> @L["db.viewTable"]</button>
                 <button type="button" class="@(view == "board" ? "on" : null)" @onclick='() => SetView("board")'><Icon Name="layout-grid" /> @L["db.viewBoard"]</button>
@@ -217,6 +226,10 @@
     [Parameter] public Guid Id { get; set; }
 
     private DatabaseDto? item;
+    private bool sharedPage;
+    private bool canEdit = true;
+    private string sharedFrom = "";
+    private string pageOwnerId = "";
     private List<DatabaseListItemDto> others = [];
     private Dictionary<Guid, DatabaseDto> linked = [];
     private string relationTarget = "";
@@ -295,7 +308,19 @@
         loading = true;
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            var viewerId = await Auth.RequireUserIdAsync();
+            var access = await ContentShares.OpenAsync(viewerId, ContentKinds.Database, Id);
+            if (access is null)
+            {
+                item = null;
+                return;
+            }
+
+            pageOwnerId = access.OwnerId;
+            sharedPage = access.Shared;
+            canEdit = access.CanEdit;
+            sharedFrom = access.OwnerName;
+            var userId = pageOwnerId;
             item = await DatabasesApi.GetAsync(userId, Id);
             others = (await DatabasesApi.ListAsync(userId)).Where(database => database.Id != Id).ToList();
             linked = [];
@@ -420,9 +445,14 @@
 
     private async Task Mutate(Func<string, Task<DatabaseDto?>> action)
     {
+        if (!canEdit)
+        {
+            return;
+        }
+
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            var userId = string.IsNullOrWhiteSpace(pageOwnerId) ? await Auth.RequireUserIdAsync() : pageOwnerId;
             var updated = await action(userId);
             if (updated is null)
             {
@@ -693,7 +723,7 @@
         if (item is null) return;
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            var userId = string.IsNullOrWhiteSpace(pageOwnerId) ? await Auth.RequireUserIdAsync() : pageOwnerId;
             var updated = await DatabasesApi.SaveViewAsync(userId, Id, new SaveDatabaseViewRequest(tableFilter, tableSort, tableDesc));
             if (updated is not null) item = updated;
         }
@@ -752,7 +782,12 @@
         if (file is null || fileRow is null || fileProperty is null) return;
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            if (!canEdit)
+            {
+                return;
+            }
+
+            var userId = string.IsNullOrWhiteSpace(pageOwnerId) ? await Auth.RequireUserIdAsync() : pageOwnerId;
             await using var stream = file.OpenReadStream(12 * 1024 * 1024);
             var saved = await VaultFiles.AddAsync(userId, file.Name, file.ContentType, stream, file.Size);
             var row = fileRow;

@@ -14054,3 +14054,74 @@ button.nv-role-stamp { cursor: pointer; }
     border: 0;
   }
 }
+
+.nv-access-custom-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nv-access-custom li .nv-input {
+  max-width: 220px;
+}
+
+.nv-shared-shelf {
+  margin-top: 36px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.nv-shared-shelf-head h2 {
+  margin: 0;
+  font-family: var(--nv-font-display);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.nv-shared-shelf-head p {
+  margin: 6px 0 0;
+  color: var(--mute);
+  max-width: 62ch;
+}
+
+.nv-shared-shelf ul,
+.nv-share-role-list {
+  display: grid;
+  gap: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.nv-shared-shelf li,
+.nv-share-role-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.nv-shared-shelf a {
+  display: grid;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.nv-shared-shelf small,
+.nv-shared-shelf li > span {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.nv-share-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mute);
+  font-size: 13px;
+}

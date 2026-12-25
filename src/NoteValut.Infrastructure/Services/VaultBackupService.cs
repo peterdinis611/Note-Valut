@@ -71,18 +71,31 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
 
         Guid? MapOpt(Guid? id) => id is { } value ? MapId(value) : null;
 
-        foreach (var folder in pack.Folders.OrderBy(item => item.ParentId is null ? 0 : 1))
+        var pendingFolders = pack.Folders.ToList();
+        var placedFolders = new HashSet<Guid>();
+        while (pendingFolders.Count > 0)
         {
-            db.Folders.Add(new Folder
+            var ready = pendingFolders.Where(item => item.ParentId is null || placedFolders.Contains(item.ParentId.Value)).ToList();
+            if (ready.Count == 0)
             {
-                Id = MapId(folder.Id),
-                UserId = userId,
-                Name = folder.Name,
-                ParentId = MapOpt(folder.ParentId),
-                Kind = folder.Kind,
-                CreatedAt = folder.CreatedAt,
-                UpdatedAt = folder.UpdatedAt
-            });
+                ready = pendingFolders.ToList();
+            }
+
+            foreach (var folder in ready)
+            {
+                db.Folders.Add(new Folder
+                {
+                    Id = MapId(folder.Id),
+                    UserId = userId,
+                    Name = folder.Name,
+                    ParentId = folder.ParentId is { } parent && placedFolders.Contains(parent) ? MapId(parent) : null,
+                    Kind = folder.Kind,
+                    CreatedAt = folder.CreatedAt,
+                    UpdatedAt = folder.UpdatedAt
+                });
+                placedFolders.Add(folder.Id);
+                pendingFolders.Remove(folder);
+            }
         }
 
         foreach (var tag in pack.Tags)
@@ -502,7 +515,7 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             NoteFiles = await db.NoteFiles.IgnoreQueryFilters().AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             NoteLinks = await db.NoteLinks.IgnoreQueryFilters().AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             NoteRevisions = await db.NoteRevisions.IgnoreQueryFilters().AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
-            NoteComments = await db.NoteComments.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
+            NoteComments = await db.NoteComments.IgnoreQueryFilters().AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             Tasks = tasks,
             Subtasks = await db.Subtasks.IgnoreQueryFilters().AsNoTracking().Where(item => taskIds.Contains(item.TaskId)).ToListAsync(ct),
             TaskTags = await db.TaskTags.IgnoreQueryFilters().AsNoTracking().Where(item => taskIds.Contains(item.TaskId)).ToListAsync(ct),
@@ -512,8 +525,8 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             TripStops = await db.TripStops.IgnoreQueryFilters().AsNoTracking().Where(item => tripIds.Contains(item.TripId)).ToListAsync(ct),
             TripPackItems = await db.TripPackItems.IgnoreQueryFilters().AsNoTracking().Where(item => tripIds.Contains(item.TripId)).ToListAsync(ct),
             Databases = databases,
-            DatabaseProperties = await db.DatabaseProperties.AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
-            DatabaseRows = await db.DatabaseRows.AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
+            DatabaseProperties = await db.DatabaseProperties.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
+            DatabaseRows = await db.DatabaseRows.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
             VaultFiles = await db.VaultFiles.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             Diagrams = await db.Diagrams.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             Templates = await db.NoteTemplates.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),

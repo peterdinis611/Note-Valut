@@ -204,5 +204,12 @@
     "Use a short permission name with letters or numbers.": "Use a short permission name with letters or numbers.",
     "That permission already exists.": "That permission already exists.",
     "You can keep at most 16 custom permissions.": "You can keep at most 16 custom permissions.",
-    "That permission is gone.": "That permission is gone."
+    "That permission is gone.": "That permission is gone.",
+    "That invite is gone.": "That invite is gone.",
+    "Use the email from the invite.": "Use the email from the invite.",
+    "This backup is missing its vault file.": "This backup is missing its vault file.",
+    "This backup version cannot be restored.": "This backup version cannot be restored.",
+    "Choose a vault backup to restore.": "Choose a vault backup to restore.",
+    "A backup can be at most 80 MB.": "A backup can be at most 80 MB.",
+    "Send the backup as a form upload.": "Send the backup as a form upload."
   }

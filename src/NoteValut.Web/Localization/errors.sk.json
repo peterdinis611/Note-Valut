@@ -262,5 +262,12 @@
   "Use a short permission name with letters or numbers.": "Použite krátky názov oprávnenia z písmen alebo číslic.",
   "That permission already exists.": "Toto oprávnenie už existuje.",
   "You can keep at most 16 custom permissions.": "Môžete mať najviac 16 vlastných oprávnení.",
-  "That permission is gone.": "Toto oprávnenie už nie je k dispozícii."
+  "That permission is gone.": "Toto oprávnenie už nie je k dispozícii.",
+  "That invite is gone.": "Táto pozvánka už nie je k dispozícii.",
+  "Use the email from the invite.": "Použite e-mail z pozvánky.",
+  "This backup is missing its vault file.": "V zálohe chýba súbor trezora.",
+  "This backup version cannot be restored.": "Túto verziu zálohy nie je možné obnoviť.",
+  "Choose a vault backup to restore.": "Vyberte zálohu trezora na obnovenie.",
+  "A backup can be at most 80 MB.": "Záloha môže mať najviac 80 MB.",
+  "Send the backup as a form upload.": "Zálohu pošlite ako nahratie formulára."
 }

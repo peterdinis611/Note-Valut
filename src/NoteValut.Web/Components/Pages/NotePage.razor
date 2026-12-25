@@ -758,6 +758,22 @@ else if (note is not null)
         }
     }
 
+    private async Task<string> PageOwnerAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(pageOwnerId))
+        {
+            return pageOwnerId;
+        }
+
+        var viewerId = await Auth.RequireUserIdAsync();
+        var access = await ContentShares.OpenAsync(viewerId, ContentKinds.Note, Id);
+        pageOwnerId = access?.OwnerId ?? viewerId;
+        sharedPage = access?.Shared == true;
+        sharedCanEdit = access?.CanEdit ?? false;
+        sharedFrom = access?.OwnerName ?? "";
+        return pageOwnerId;
+    }
+
     private void OnTitle(ChangeEventArgs e)
     {
         title = e.Value?.ToString() ?? "";
@@ -1090,7 +1106,7 @@ else if (note is not null)
     {
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            var userId = await PageOwnerAsync();
             revisions = (await NotesApi.ListRevisionsAsync(userId, Id)).ToList();
             historyPick = null;
             historyOpen = true;
@@ -1106,7 +1122,7 @@ else if (note is not null)
     {
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            var userId = await PageOwnerAsync();
             historyPick = await NotesApi.GetRevisionAsync(userId, Id, revisionId);
         }
         catch (Exception ex)
@@ -1131,6 +1147,11 @@ else if (note is not null)
 
         try
         {
+            if (sharedPage)
+            {
+                return;
+            }
+
             var userId = await Auth.RequireUserIdAsync();
             var restored = await NotesApi.RestoreRevisionAsync(userId, Id, historyPick.Id);
             if (restored is null)
@@ -1223,6 +1244,11 @@ else if (note is not null)
                 await Save();
             }
 
+            if (sharedPage)
+            {
+                return;
+            }
+
             var userId = await Auth.RequireUserIdAsync();
             var saved = await NotesApi.SaveAsync(userId, note.Id, new SaveNoteRequest(title, folderId, [], content));
             if (saved is null)
@@ -1259,7 +1285,7 @@ else if (note is not null)
     {
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            var userId = await PageOwnerAsync();
             var files = await NotesApi.ExportMarkdownAsync(userId, Id);
             var file = files.FirstOrDefault();
             if (file is null)
@@ -1366,7 +1392,12 @@ else if (note is not null)
         attaching = true;
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            if (sharedPage && !sharedCanEdit)
+            {
+                return;
+            }
+
+            var userId = await PageOwnerAsync();
             foreach (var upload in uploads)
             {
                 await using var stream = upload.OpenReadStream(12 * 1024 * 1024);
@@ -1393,7 +1424,7 @@ else if (note is not null)
     [JSInvokable]
     public async Task OnFilesChanged()
     {
-        var userId = await Auth.RequireUserIdAsync();
+        var userId = await PageOwnerAsync();
         files = (await FilesApi.ListAsync(userId, Id)).ToList();
         await InvokeAsync(StateHasChanged);
     }
@@ -1453,7 +1484,12 @@ else if (note is not null)
         confirm.SetBusy(true, L["confirm.removing"]);
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            if (sharedPage && !sharedCanEdit)
+            {
+                return;
+            }
+
+            var userId = await PageOwnerAsync();
             await FilesApi.DeleteAsync(userId, file.Id);
             files = (await FilesApi.ListAsync(userId, Id)).ToList();
             note = await NotesApi.GetAsync(userId, Id) ?? note;

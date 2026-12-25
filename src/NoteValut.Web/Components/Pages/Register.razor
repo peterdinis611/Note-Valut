@@ -1,6 +1,7 @@
 @page "/register"
 @attribute [AllowAnonymous]
 @layout Layout.LandingLayout
+@inject IAccountInviteService Invites
 
 <PageTitle>@L["auth.registerTitle"]</PageTitle>
 
@@ -18,7 +19,11 @@
     <div class="nv-auth-card">
         <AuthArt />
         <p class="nv-kicker"><a href="/">Note-Valut</a></p>
-        <h1>@L["auth.start"]</h1>
+        <h1>@(invite is null ? L["auth.start"] : L["auth.inviteTitle"])</h1>
+        @if (invite is not null)
+        {
+            <p class="nv-kicker">@L.T("auth.inviteLead", invite.Role)</p>
+        }
         @if (!string.IsNullOrWhiteSpace(Error))
         {
             <p class="nv-error" role="alert">@RegisterMessage(Error)</p>
@@ -26,7 +31,11 @@
         <form method="post" action="/account/register">
             <AntiforgeryToken />
             <input class="nv-input" name="displayName" placeholder="@L["auth.namePh"]" value="@Name" maxlength="80" aria-invalid="@(Error is "name" ? "true" : null)" />
-            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" required maxlength="256" aria-invalid="@(Error is "missing" or "email" or "exists" ? "true" : null)" />
+            @if (invite is not null)
+            {
+                <input type="hidden" name="invite" value="@invite.Token" />
+            }
+            <input class="nv-input" name="email" type="email" placeholder="@L["auth.emailPh"]" required maxlength="256" value="@(invite?.Email)" readonly="@(invite is not null)" aria-invalid="@(Error is "missing" or "email" or "exists" ? "true" : null)" />
             <input class="nv-input" name="password" type="password" placeholder="@L["auth.passwordPh"]" required minlength="8" maxlength="128" aria-invalid="@(Error is "missing" or "password" ? "true" : null)" />
             <button class="nv-btn" type="submit">@L["auth.create"]</button>
         </form>
@@ -38,6 +47,14 @@
 @code {
     [SupplyParameterFromQuery] public string? Error { get; set; }
     [SupplyParameterFromQuery] public string? Name { get; set; }
+    [SupplyParameterFromQuery] public string? Invite { get; set; }
+
+    private OpenInviteDto? invite;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        invite = await Invites.FindOpenAsync(Invite);
+    }
 
     private string RegisterMessage(string error) => error switch
     {
@@ -46,6 +63,7 @@
         "password" => L["auth.passwordLen"],
         "exists" => L["auth.exists"],
         "name" => L["auth.nameMax"],
+        "invite" => L["auth.inviteBad"],
         _ => L["auth.createFail"]
     };
 }

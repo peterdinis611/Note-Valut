@@ -330,9 +330,13 @@
                         </ul>
                     }
                 </div>
+                @if (!editingShared)
+                {
+                    <SharedRolePanel Kind="@ContentKinds.Task" ItemId="editing.Id" />
+                }
                 <div class="nv-cal-panel-actions">
                     <span></span>
-                    <button type="button" class="nv-btn" disabled="@saving" @onclick="SaveEdit">@L["tasks.save"]</button>
+                    <button type="button" class="nv-btn" disabled="@(saving || !editingCanEdit)" @onclick="SaveEdit">@L["tasks.save"]</button>
                 </div>
             </div>
         </aside>
@@ -366,6 +370,9 @@
     private DateTime? draftReminder;
     private string draftPriority = "Medium";
     private TaskDto? editing;
+    private bool editingShared;
+    private bool editingCanEdit = true;
+    private string editingOwnerId = "";
     private string editTitle = "";
     private string editDescription = "";
     private DateOnly? editDue;
@@ -430,6 +437,9 @@
         }
 
         appliedOpen = id;
+        editingShared = false;
+        editingCanEdit = true;
+        editingOwnerId = "";
         var task = result.Items.FirstOrDefault(item => item.Id == id);
         if (task is null)
         {
@@ -437,6 +447,17 @@
             {
                 var userId = await Auth.RequireUserIdAsync();
                 task = await TaskApi.GetAsync(userId, id);
+                if (task is null)
+                {
+                    var access = await Shares.OpenAsync(userId, ContentKinds.Task, id);
+                    if (access is not null)
+                    {
+                        task = await TaskApi.GetAsync(access.OwnerId, id);
+                        editingShared = access.Shared;
+                        editingCanEdit = access.CanEdit;
+                        editingOwnerId = access.OwnerId;
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -635,6 +656,13 @@
 
     private async Task OpenEdit(TaskDto task)
     {
+        if (string.IsNullOrWhiteSpace(editingOwnerId))
+        {
+            editingShared = false;
+            editingCanEdit = true;
+            editingOwnerId = "";
+        }
+
         editing = task;
         editTitle = task.Title;
         editDescription = task.Description ?? "";
@@ -651,6 +679,9 @@
     private void CloseEdit()
     {
         editing = null;
+        editingShared = false;
+        editingCanEdit = true;
+        editingOwnerId = "";
         editLogs = [];
         editError = null;
         editTitleError = null;
@@ -675,7 +706,12 @@
         saving = true;
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            if (!editingCanEdit)
+            {
+                return;
+            }
+
+            var userId = string.IsNullOrWhiteSpace(editingOwnerId) ? await Auth.RequireUserIdAsync() : editingOwnerId;
             var updated = await TaskApi.UpdateAsync(userId, editing.Id, new UpdateTaskRequest(
                 editTitle.Trim(),
                 string.IsNullOrWhiteSpace(editDescription) ? null : editDescription.Trim(),

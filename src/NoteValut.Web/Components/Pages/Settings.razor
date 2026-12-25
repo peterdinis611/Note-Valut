@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inject IVaultService Vault
 @inject IPageAccessService Access
+@inject IVaultBackupService Backup
 @inject JwtTokenService Tokens
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
@@ -536,6 +537,18 @@
                         <p>@L["settings.layoutHelp"]</p>
                         <button type="button" class="nv-ghost" @onclick="ResetDashboard">@L["settings.resetLayout"]</button>
                     </section>
+
+                    <section>
+                        <h2>@L["settings.backupTitle"]</h2>
+                        <p>@L["settings.backupHelp"]</p>
+                        <div class="nv-settings-choices">
+                            <button type="button" class="nv-btn" disabled="@backupBusy" @onclick="DownloadBackup">@L["settings.backupDownload"]</button>
+                            <label class="nv-ghost nv-notes-import">
+                                @L["settings.backupRestore"]
+                                <InputFile OnChange="RestoreBackup" accept=".zip,application/zip" disabled="@backupBusy" />
+                            </label>
+                        </div>
+                    </section>
                 }
             </div>
         </div>
@@ -572,6 +585,7 @@
     private AuthUserDto? user;
     private VaultSummaryDto? vault;
     private ConfirmDialog? confirm;
+    private bool backupBusy;
 
     private string Initial => string.IsNullOrWhiteSpace(user?.DisplayName) ? "N" : user.DisplayName[..1].ToUpperInvariant();
 
@@ -863,5 +877,63 @@
         if (!ok) return;
         await JS.InvokeVoidAsync("noteValut.resetDashboard");
         await UiToast.Success(JS, L["toast.layoutReset"]);
+    }
+
+    private async Task DownloadBackup()
+    {
+        backupBusy = true;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.downloadUrl", "/api/vault/backup.zip", "note-valut-backup.zip");
+            await UiToast.Success(JS, L["toast.backupDownloaded"]);
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            backupBusy = false;
+        }
+    }
+
+    private async Task RestoreBackup(InputFileChangeEventArgs args)
+    {
+        var file = args.File;
+        if (file is null || confirm is null)
+        {
+            return;
+        }
+
+        var ok = await confirm.Ask(
+            L["confirm.backupTitle"],
+            L["confirm.backupBody"],
+            L["confirm.backupDetail"],
+            L["confirm.backupOk"],
+            L["confirm.roleKeep"]);
+        if (!ok)
+        {
+            return;
+        }
+
+        backupBusy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await using var stream = file.OpenReadStream(80 * 1024 * 1024);
+            await Backup.RestoreAsync(userId, stream);
+            await UiToast.Success(JS, L["toast.backupRestored"]);
+            Nav.NavigateTo("/settings?area=workspace", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            backupBusy = false;
+        }
     }
 }

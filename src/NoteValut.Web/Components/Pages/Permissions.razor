@@ -1,6 +1,7 @@
 @page "/permissions"
 @attribute [Authorize]
 @inject IPageAccessService Access
+@inject IAccountInviteService Invites
 @inject AuthenticationStateProvider Auth
 @inject IJSRuntime JS
 @inject NavigationManager Nav
@@ -130,8 +131,52 @@
                     @foreach (var role in board.CustomRoles)
                     {
                         <li>
-                            <span>@role</span>
-                            <button type="button" class="nv-ghost" disabled="@busy" @onclick="() => DeleteRole(role)">@L["access.customDelete"]</button>
+                            <input class="nv-input" maxlength="32" value="@RenameValue(role)" disabled="@busy" @onchange="e => renameDraft[role] = e.Value?.ToString() ?? role" aria-label="@L["access.customRename"]" />
+                            <div class="nv-access-custom-tools">
+                                <button type="button" class="nv-ghost" disabled="@busy" @onclick="() => RenameRole(role)">@L["access.customRename"]</button>
+                                <button type="button" class="nv-ghost" disabled="@busy" @onclick="() => DeleteRole(role)">@L["access.customDelete"]</button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="nv-access-block">
+            <div class="nv-access-block-head">
+                <div>
+                    <h2>@L["access.invite"]</h2>
+                    <p>@L["access.inviteHelp"]</p>
+                </div>
+            </div>
+            <form class="nv-access-create" @onsubmit="SendInvite" @onsubmit:preventDefault>
+                <label class="nv-access-search">
+                    <span class="nv-sr">@L["access.inviteEmail"]</span>
+                    <input class="nv-input" type="email" maxlength="256" placeholder="@L["access.inviteEmail"]" @bind="inviteEmail" @bind:event="oninput" />
+                </label>
+                <label>
+                    <span class="nv-sr">@L["access.inviteRole"]</span>
+                    <select class="nv-select" @bind="inviteRole">
+                        @foreach (var role in InviteRoles)
+                        {
+                            <option value="@role">@RoleLabel(role)</option>
+                        }
+                    </select>
+                </label>
+                <button class="nv-btn" type="submit" disabled="@(busy || string.IsNullOrWhiteSpace(inviteEmail))">@L["access.inviteSend"]</button>
+            </form>
+            @if (invites.Count == 0)
+            {
+                <p class="nv-kicker">@L["access.inviteEmpty"]</p>
+            }
+            else
+            {
+                <ul class="nv-access-custom">
+                    @foreach (var invite in invites)
+                    {
+                        <li>
+                            <span>@invite.Email · @RoleLabel(invite.Role)</span>
+                            <button type="button" class="nv-ghost" disabled="@busy" @onclick="() => RevokeInvite(invite.Id)">@L["access.inviteRevoke"]</button>
                         </li>
                     }
                 </ul>
@@ -192,9 +237,14 @@
     private bool busy;
     private string search = "";
     private string newRole = "";
+    private string inviteEmail = "";
+    private string inviteRole = VaultRoles.User;
     private string? banner;
     private string actorId = "";
+    private List<InviteDto> invites = [];
+    private readonly Dictionary<string, string> renameDraft = new(StringComparer.Ordinal);
     private IEnumerable<string> MatrixRoles => VaultRoles.All.Concat(board?.CustomRoles ?? []);
+    private IEnumerable<string> InviteRoles => VaultRoles.All.Where(role => role != VaultRoles.SuperAdmin || board?.CanGrantSuperAdmin == true).Concat(board?.CustomRoles ?? []);
 
     protected override async Task OnInitializedAsync()
     {
@@ -215,6 +265,7 @@
             }
 
             board = await Access.GetBoardAsync(actorId, search);
+            invites = (await Invites.ListAsync(actorId)).ToList();
         }
         catch (Exception ex)
         {
@@ -348,6 +399,71 @@
             await Access.DeleteCustomRoleAsync(actorId, role);
             board = await Access.GetBoardAsync(actorId, search);
             await UiToast.Success(JS, L.T("toast.permissionRemoved", role));
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string RenameValue(string role) => renameDraft.TryGetValue(role, out var draft) ? draft : role;
+
+    private async Task RenameRole(string role)
+    {
+        busy = true;
+        try
+        {
+            var renamed = await Access.RenameCustomRoleAsync(actorId, role, RenameValue(role));
+            renameDraft.Remove(role);
+            board = await Access.GetBoardAsync(actorId, search);
+            invites = (await Invites.ListAsync(actorId)).ToList();
+            await UiToast.Success(JS, L.T("toast.permissionRenamed", renamed));
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SendInvite()
+    {
+        busy = true;
+        try
+        {
+            await Invites.CreateAsync(actorId, inviteEmail, inviteRole, Nav.BaseUri, L.Lang);
+            inviteEmail = "";
+            invites = (await Invites.ListAsync(actorId)).ToList();
+            await UiToast.Success(JS, L["toast.inviteSent"]);
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RevokeInvite(Guid id)
+    {
+        busy = true;
+        try
+        {
+            await Invites.RevokeAsync(actorId, id);
+            invites = (await Invites.ListAsync(actorId)).ToList();
+            await UiToast.Success(JS, L["toast.inviteRevoked"]);
         }
         catch (Exception ex)
         {

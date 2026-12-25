@@ -110,14 +110,36 @@ public static class AuthEndpoints
             HttpContext http,
             JwtTokenService tokens,
             AccountMailer mailer,
+            IAccountInviteService invites,
+            NoteValutDbContext db,
             [FromForm] string email,
             [FromForm] string password,
-            [FromForm] string? displayName) =>
+            [FromForm] string? displayName,
+            [FromForm] string? invite) =>
         {
+            var open = await invites.FindOpenAsync(invite);
+            if (!string.IsNullOrWhiteSpace(invite) && open is null)
+            {
+                return Results.Redirect("/register?error=invite");
+            }
+
+            if (open is not null && !string.Equals(open.Email, email.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Redirect($"/register?invite={Uri.EscapeDataString(open.Token)}&error=invite");
+            }
+
             var (user, errors) = await tokens.RegisterAsync(email, password, displayName);
             if (user is null)
             {
-                return Results.Redirect($"/register?error={AuthRules.RegisterErrorCode(errors)}");
+                var back = open is null ? "/register" : $"/register?invite={Uri.EscapeDataString(open.Token)}";
+                return Results.Redirect($"{back}{(back.Contains('?') ? "&" : "?")}error={AuthRules.RegisterErrorCode(errors)}");
+            }
+
+            if (open is not null)
+            {
+                await invites.AcceptAsync(open.Token, user.Id, user.Email ?? email.Trim());
+                await DatabaseSeeder.EnsureStarterWorkspaceAsync(db, user.Id);
+                return Results.Redirect("/login?confirmed=1");
             }
 
             var sent = await TrySendConfirmationAsync(mailer, user, http);
