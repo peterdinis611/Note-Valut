@@ -276,6 +276,8 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var warnings = dump.Warnings.Distinct(StringComparer.Ordinal).ToList();
         var created = new Dictionary<string, VaultDatabase>(StringComparer.OrdinalIgnoreCase);
+        var props = new Dictionary<string, List<DatabaseProperty>>(StringComparer.OrdinalIgnoreCase);
+        var stored = new Dictionary<string, List<DatabaseRow>>(StringComparer.OrdinalIgnoreCase);
         var keys = new Dictionary<string, Dictionary<string, Guid>>(StringComparer.OrdinalIgnoreCase);
         var rowCount = 0;
         var relationCount = 0;
@@ -290,6 +292,8 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             };
             db.Databases.Add(database);
             created[table.Name] = database;
+            props[table.Name] = [];
+            stored[table.Name] = [];
             keys[table.Name] = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
 
             var columns = table.Columns.Take(PlannerRules.DatabasePropertyMax).ToList();
@@ -312,18 +316,18 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                     SortOrder = sort++
                 };
                 db.DatabaseProperties.Add(property);
-                database.Properties.Add(property);
+                props[table.Name].Add(property);
             }
 
             var titleColumn = TitleColumn(table, columns);
             var titleName = titleColumn is null
                 ? null
-                : database.Properties.First(item => item.SortOrder == columns.FindIndex(column => string.Equals(column.Name, titleColumn.Name, StringComparison.OrdinalIgnoreCase))).Name;
+                : props[table.Name].First(item => item.SortOrder == columns.FindIndex(column => string.Equals(column.Name, titleColumn.Name, StringComparison.OrdinalIgnoreCase))).Name;
             var pkColumn = columns.FirstOrDefault(column =>
                 string.Equals(column.Name, table.PrimaryKey, StringComparison.OrdinalIgnoreCase));
             var pkName = pkColumn is null
                 ? null
-                : database.Properties.First(item => item.SortOrder == columns.FindIndex(column => string.Equals(column.Name, pkColumn.Name, StringComparison.OrdinalIgnoreCase))).Name;
+                : props[table.Name].First(item => item.SortOrder == columns.FindIndex(column => string.Equals(column.Name, pkColumn.Name, StringComparison.OrdinalIgnoreCase))).Name;
             var take = table.Rows.Take(PlannerRules.DatabaseRowMax).ToList();
             if (table.Rows.Count > take.Count)
             {
@@ -337,7 +341,7 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                 for (var index = 0; index < columns.Count; index++)
                 {
                     var column = columns[index];
-                    var property = database.Properties.First(item => item.SortOrder == index);
+                    var property = props[table.Name].First(item => item.SortOrder == index);
                     var sourceIndex = table.Columns.FindIndex(item => string.Equals(item.Name, column.Name, StringComparison.OrdinalIgnoreCase));
                     var cell = sourceIndex >= 0 && sourceIndex < raw.Length ? raw[sourceIndex] : null;
                     var normalized = SqlDump.NormalizeValue(property.Kind, cell);
@@ -367,7 +371,7 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                     SortOrder = rowSort++
                 };
                 db.DatabaseRows.Add(row);
-                database.Rows.Add(row);
+                stored[table.Name].Add(row);
                 rowCount++;
 
                 if (pkColumn is not null)
@@ -403,12 +407,12 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                     continue;
                 }
 
-                var property = database.Properties.FirstOrDefault(item =>
+                var property = props[table.Name].FirstOrDefault(item =>
                     string.Equals(item.Name, foreign.Column, StringComparison.OrdinalIgnoreCase)
                     || item.Name.StartsWith(foreign.Column, StringComparison.OrdinalIgnoreCase));
                 if (property is null)
                 {
-                    if (database.Properties.Count >= PlannerRules.DatabasePropertyMax)
+                    if (props[table.Name].Count >= PlannerRules.DatabasePropertyMax)
                     {
                         continue;
                     }
@@ -416,13 +420,13 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                     property = new DatabaseProperty
                     {
                         DatabaseId = database.Id,
-                        Name = UniqueName(foreign.Column, database.Properties.Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)),
+                        Name = UniqueName(foreign.Column, props[table.Name].Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)),
                         Kind = "relation",
                         Options = target.Id.ToString("D"),
-                        SortOrder = database.Properties.Count == 0 ? 0 : database.Properties.Max(item => item.SortOrder) + 1
+                        SortOrder = props[table.Name].Count == 0 ? 0 : props[table.Name].Max(item => item.SortOrder) + 1
                     };
                     db.DatabaseProperties.Add(property);
-                    database.Properties.Add(property);
+                    props[table.Name].Add(property);
                 }
                 else
                 {
@@ -431,10 +435,15 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                 }
 
                 var targetKeys = keys.GetValueOrDefault(foreign.TargetTable) ?? [];
-                foreach (var row in database.Rows)
+                foreach (var row in stored[table.Name])
                 {
                     var values = ReadValues(row.ValuesJson);
                     if (!values.TryGetValue(property.Name, out var raw) || string.IsNullOrWhiteSpace(raw))
+                    {
+                        continue;
+                    }
+
+                    if (Guid.TryParse(raw, out _))
                     {
                         continue;
                     }
@@ -456,8 +465,12 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
         }
 
         await db.SaveChangesAsync(ct);
-        var list = created.Values
-            .Select(item => new DatabaseListItemDto(item.Id, item.Title, item.View, item.Rows.Count, item.UpdatedAt))
+        var list = dump.Tables
+            .Select(table =>
+            {
+                var item = created[table.Name];
+                return new DatabaseListItemDto(item.Id, item.Title, item.View, stored[table.Name].Count, item.UpdatedAt);
+            })
             .ToList();
         return new SqlImportResultDto(list, list.Count, rowCount, relationCount, warnings.Distinct(StringComparer.Ordinal).ToList());
     }
@@ -947,8 +960,9 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             }
         }
 
-        return columns.FirstOrDefault(column => column.Kind == "text" && !column.PrimaryKey)
-            ?? columns.FirstOrDefault(column => !column.PrimaryKey)
+        var links = table.ForeignKeys.Select(key => key.Column).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return columns.FirstOrDefault(column => column.Kind == "text" && !column.PrimaryKey && !links.Contains(column.Name))
+            ?? columns.FirstOrDefault(column => !column.PrimaryKey && !links.Contains(column.Name))
             ?? columns.FirstOrDefault();
     }
 

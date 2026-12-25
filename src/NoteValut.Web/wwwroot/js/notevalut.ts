@@ -62,6 +62,90 @@ function escapeConfirm(value: string) {
   }[char] || char));
 }
 
+const schemaStageKey = "nv-schema-stage-h";
+let schemaStageAbort: AbortController | null = null;
+
+function schemaStageBounds(stage: HTMLElement) {
+  const canvas = stage.querySelector(".nv-schema-canvas");
+  const content = canvas instanceof HTMLElement ? canvas.offsetHeight : 420;
+  const min = 280;
+  const max = Math.max(content, Math.round(window.innerHeight - 96), 420);
+  return { min, max, content };
+}
+
+function applySchemaStageHeight(stage: HTMLElement, height: number) {
+  const { min, max } = schemaStageBounds(stage);
+  const next = Math.min(max, Math.max(min, Math.round(height)));
+  stage.style.height = `${next}px`;
+  return next;
+}
+
+function unbindSchemaStage() {
+  schemaStageAbort?.abort();
+  schemaStageAbort = null;
+}
+
+function bindSchemaStage() {
+  unbindSchemaStage();
+  const stage = document.querySelector("[data-schema-stage]");
+  const handle = document.querySelector("[data-schema-resize]");
+  if (!(stage instanceof HTMLElement)) return;
+
+  const board = stage.closest(".nv-schema");
+  const expanded = board instanceof HTMLElement && board.classList.contains("is-expanded");
+  if (!expanded) {
+    let saved = Number.NaN;
+    try {
+      saved = Number(localStorage.getItem(schemaStageKey));
+    } catch {
+      saved = Number.NaN;
+    }
+    const { content, min } = schemaStageBounds(stage);
+    const cap = Math.max(min, Math.round(window.innerHeight * 0.68));
+    const fallback = Math.min(Math.max(content, 420), cap);
+    applySchemaStageHeight(stage, Number.isFinite(saved) && saved >= min ? saved : fallback);
+  } else {
+    stage.style.height = "";
+  }
+
+  schemaStageAbort = new AbortController();
+  const { signal } = schemaStageAbort;
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const root = document.querySelector(".nv-schema.is-expanded");
+    const button = root?.querySelector("[data-schema-expand]");
+    if (button instanceof HTMLElement) button.click();
+  }, { signal });
+
+  if (!(handle instanceof HTMLElement) || expanded) return;
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    const startY = event.clientY;
+    const startH = stage.getBoundingClientRect().height;
+    const move = (next: PointerEvent) => {
+      applySchemaStageHeight(stage, startH + next.clientY - startY);
+    };
+    const stop = (next: PointerEvent) => {
+      handle.releasePointerCapture(next.pointerId);
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+      try {
+        localStorage.setItem(schemaStageKey, String(Math.round(stage.getBoundingClientRect().height)));
+      } catch {
+        /* ignore quota / private mode */
+      }
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+  }, { signal });
+}
+
 const noteValut: NoteValutApi = {
   fuse: null,
   fuseReady: null,
@@ -163,6 +247,12 @@ const noteValut: NoteValutApi = {
       .filter((result) => (result.score ?? 0) <= 0.4)
       .slice(0, limit)
       .map((result) => result.item);
+  },
+  bindSchemaStage() {
+    bindSchemaStage();
+  },
+  unbindSchemaStage() {
+    unbindSchemaStage();
   },
   bindCapture(dotNet) {
     window.__nvCaptureRef = dotNet;

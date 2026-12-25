@@ -10,7 +10,8 @@ const commentState: {
   comments: NoteComment[];
   rail: HTMLElement | null;
   locked: boolean;
-} = { noteId: null, comments: [], rail: null, locked: false };
+  editor: Editor | null;
+} = { noteId: null, comments: [], rail: null, locked: false, editor: null };
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({
@@ -62,6 +63,7 @@ export const ColumnList = TiptapNode.create({
 
 export const Bookmark = TiptapNode.create({
   name: "bookmark",
+  priority: 1000,
   group: "block",
   atom: true,
   selectable: true,
@@ -85,7 +87,7 @@ export const Bookmark = TiptapNode.create({
     };
   },
   parseHTML() {
-    return [{ tag: 'a[data-type="bookmark"]' }];
+    return [{ tag: 'a[data-type="bookmark"]', priority: 1000 }];
   },
   renderHTML({ HTMLAttributes }) {
     const href = String(HTMLAttributes.href || "");
@@ -302,9 +304,10 @@ function renderDatabase(host: HTMLElement, database: DatabaseDetail) {
   });
 }
 
-export function bindComments(root: Element, noteId: string, locked: boolean) {
+export function bindComments(root: Element, noteId: string, locked: boolean, editor: Editor | null = null) {
   commentState.noteId = noteId;
   commentState.locked = locked;
+  commentState.editor = editor;
   commentState.rail = root.querySelector("[data-comment-rail]");
   void refreshComments(root);
 }
@@ -325,7 +328,7 @@ export function paintComments(root: Element) {
   if (!rail) return;
   const prose = root.querySelector(".ProseMirror");
   if (!prose) return;
-  stampBlocks(prose);
+  stampBlocks(prose, commentState.editor);
   rail.innerHTML = "";
   const sheet = root.querySelector(".nv-editor-sheet") || root;
   const sheetBox = sheet.getBoundingClientRect();
@@ -360,9 +363,10 @@ export function paintComments(root: Element) {
 
 export function commentHovered(editor: Editor, root: Element, hover: HTMLElement | null) {
   if (commentState.locked || !commentState.noteId) return;
-  const block = hover?.closest("p, h1, h2, h3, blockquote, aside, li") as HTMLElement | null
-    || editor.view.dom.querySelector(".has-focus, .ProseMirror-selectednode") as HTMLElement | null;
-  const target = block || (editor.view.dom.querySelector("p, h1, h2, h3") as HTMLElement | null);
+  const hovered = hover?.closest("p, h1, h2, h3, blockquote, aside, li") as HTMLElement | null;
+  const block = hovered && editor.view.dom.contains(hovered) ? hovered : null;
+  const focused = editor.view.dom.querySelector(".ProseMirror-selectednode, p, h1, h2, h3") as HTMLElement | null;
+  const target = block || focused;
   if (!target) return;
   const blockId = ensureBlockId(editor, target);
   const existing = commentState.comments.find((comment) => comment.blockId === blockId);
@@ -385,23 +389,18 @@ export function commentHovered(editor: Editor, root: Element, hover: HTMLElement
   }).then(() => refreshComments(root));
 }
 
-function stampBlocks(prose: Element) {
-  prose.querySelectorAll(":scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > blockquote, :scope > aside, :scope > ul > li, :scope > ol > li").forEach((block) => {
-    if (!block.getAttribute("data-block-id")) {
-      block.setAttribute("data-block-id", newId());
-    }
-  });
+function stampBlocks(prose: Element, editor: Editor | null) {
+  void prose;
+  void editor;
 }
 
 function ensureBlockId(editor: Editor, element: HTMLElement) {
-  const existing = element.getAttribute("data-block-id");
-  if (existing) return existing;
-  const id = newId();
+  const id = element.getAttribute("data-block-id") || newId();
   const pos = editor.view.posAtDOM(element, 0);
   const resolved = editor.state.doc.resolve(Math.max(0, pos));
-  const nodePos = resolved.depth > 0 ? resolved.before(1) : 0;
+  const nodePos = resolved.depth > 0 ? resolved.before(resolved.depth) : 0;
   const node = editor.state.doc.nodeAt(nodePos);
-  if (node) {
+  if (node && node.attrs.blockId !== id) {
     editor.view.dispatch(editor.state.tr.setNodeMarkup(nodePos, undefined, { ...node.attrs, blockId: id }));
   }
   element.setAttribute("data-block-id", id);

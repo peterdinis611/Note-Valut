@@ -86,7 +86,7 @@ public class DatabaseServiceTests : IAsyncLifetime
         using var scope = _host.Services.CreateScope();
         var databases = scope.ServiceProvider.GetRequiredService<IDatabaseService>();
 
-        var imported = await databases.ImportSqlAsync("user-sql", """
+        var script = """
             CREATE TABLE customers (
               id INTEGER PRIMARY KEY,
               name TEXT NOT NULL
@@ -98,7 +98,8 @@ public class DatabaseServiceTests : IAsyncLifetime
             );
             INSERT INTO customers VALUES (1, 'Ada');
             INSERT INTO orders VALUES (10, 1, 42.5);
-            """);
+            """;
+        var imported = await databases.ImportSqlAsync("user-sql", script);
 
         Assert.Equal(2, imported.TableCount);
         Assert.Equal(2, imported.RowCount);

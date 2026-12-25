@@ -1435,7 +1435,7 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
       }),
       Link.extend({
         parseHTML() {
-          return [{ tag: 'a[href]:not([data-type="wiki"])' }];
+          return [{ tag: 'a[href]:not([data-type="wiki"]):not([data-type="bookmark"])' }];
         }
       }).configure({ openOnClick: false, autolink: true, defaultProtocol: "https" }),
       WikiLink,
@@ -1488,13 +1488,13 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
         return true;
       }
     },
-    onUpdate: () => {
+    onUpdate: ({ transaction }) => {
       showSlash();
       closeWikiTyped();
       paintToc();
       queueToolbar();
       if (state.root) paintComments(state.root);
-      notify();
+      if (transaction.docChanged) notify();
     },
     onSelectionUpdate: () => {
       showSlash();
@@ -1637,7 +1637,7 @@ window.noteValutEditor = {
   },
   bindPage: (noteId: string, locked: boolean) => {
     if (!state.root) return;
-    bindComments(state.root, noteId, locked);
+    bindComments(state.root, noteId, locked, state.editor);
     state.editor?.setEditable(!locked);
     state.root.classList.toggle("is-locked", locked);
   }

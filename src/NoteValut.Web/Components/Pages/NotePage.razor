@@ -584,6 +584,11 @@ else if (note is not null)
             loading = true;
         }
 
+        if (note is not null && dirty && !note.Locked)
+        {
+            await Save();
+        }
+
         await Load();
         loading = false;
         loadedId = Id;
@@ -760,7 +765,18 @@ else if (note is not null)
     [JSInvokable]
     public async Task<string> OnEditorChanged(string html, int wordCount, int charCount)
     {
-        content = html ?? "<p></p>";
+        if (note is null || note.Id != Id || (mountedId != Guid.Empty && mountedId != Id))
+        {
+            return savedLabel;
+        }
+
+        var next = html ?? "<p></p>";
+        if (string.Equals(content, next, StringComparison.Ordinal) && !dirty)
+        {
+            return savedLabel;
+        }
+
+        content = next;
         words = wordCount;
         chars = charCount;
         dirty = true;
@@ -783,12 +799,13 @@ else if (note is not null)
             while (dirty && note is not null)
             {
                 saving = true;
+                var noteId = note.Id;
                 var titleSnapshot = title;
                 var contentSnapshot = content;
                 try
                 {
                     var userId = await Auth.RequireUserIdAsync();
-                    var saved = await NotesApi.SaveAsync(userId, Id, new SaveNoteRequest(titleSnapshot, note.FolderId, [], contentSnapshot));
+                    var saved = await NotesApi.SaveAsync(userId, noteId, new SaveNoteRequest(titleSnapshot, note.FolderId, [], contentSnapshot));
                     if (saved is null)
                     {
                         missing = true;
@@ -796,6 +813,12 @@ else if (note is not null)
                         saveError = L["editor.gone"];
                         savedLabel = L["editor.failed"];
                         await UiToast.Error(JS, saveError);
+                        return;
+                    }
+
+                    if (note is null || note.Id != noteId || Id != noteId)
+                    {
+                        dirty = false;
                         return;
                     }
 
@@ -812,9 +835,9 @@ else if (note is not null)
                             await JS.InvokeVoidAsync("noteValutEditor.setContent", content);
                         }
 
-                        backlinks = (await NotesApi.BacklinksAsync(userId, Id)).ToList();
-                        outgoing = (await NotesApi.OutgoingAsync(userId, Id)).ToList();
-                        unlinked = (await NotesApi.UnlinkedMentionsAsync(userId, Id)).ToList();
+                        backlinks = (await NotesApi.BacklinksAsync(userId, noteId)).ToList();
+                        outgoing = (await NotesApi.OutgoingAsync(userId, noteId)).ToList();
+                        unlinked = (await NotesApi.UnlinkedMentionsAsync(userId, noteId)).ToList();
                     }
                 }
                 catch (Exception ex)
@@ -1165,7 +1188,7 @@ else if (note is not null)
             }
 
             var userId = await Auth.RequireUserIdAsync();
-            var saved = await NotesApi.SaveAsync(userId, Id, new SaveNoteRequest(title, folderId, [], content));
+            var saved = await NotesApi.SaveAsync(userId, note.Id, new SaveNoteRequest(title, folderId, [], content));
             if (saved is null)
             {
                 missing = true;

@@ -167,6 +167,8 @@ interface NoteValutApi {
   orderDatabase(request: unknown): Promise<{ ids: string[]; page: number; pageCount: number; total: number }>;
   setSearchIndex(items: SearchItem[] | null | undefined): Promise<void>;
   fuzzySearch(term: string, limit?: number): Promise<SearchItem[]>;
+  bindSchemaStage(): void;
+  unbindSchemaStage(): void;
   bindCapture(dotNet: DotNetRef): void;
   bindPager(dotNet: DotNetRef): void;
   unbindPager(): void;

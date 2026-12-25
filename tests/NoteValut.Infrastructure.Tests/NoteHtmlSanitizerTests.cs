@@ -102,6 +102,8 @@ public class NoteHtmlSanitizerTests
         Assert.Contains("data-type=\"columns\"", clean);
         Assert.Contains("data-cols=\"2\"", clean);
         Assert.Contains("data-block-id=\"abc\"", clean);
+        var nested = NoteHtmlSanitizer.Clean("""<div data-type="columns" data-cols="2"><div data-type="column"><p data-block-id="nested-1">Left</p></div></div>""");
+        Assert.Contains("data-block-id=\"nested-1\"", nested);
         Assert.Contains("data-type=\"bookmark\"", clean);
         Assert.Contains($"data-database-id=\"{databaseId}\"", clean);
         Assert.Contains($"data-sync-id=\"{syncId}\"", clean);
