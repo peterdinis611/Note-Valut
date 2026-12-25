@@ -210,7 +210,7 @@ if [[ "$admin_login_code" != "302" || "$admin_login_location" != "/" ]]; then
   exit 1
 fi
 
-for path in / /accounts /access /invites /logs /system; do
+for path in / /accounts /vaults /shares /access /invites /security /integrations /logs /system; do
   code="$(curl -sS -b "$ADMIN_COOKIE" -o /dev/null -w '%{http_code}' "$ADMIN_BASE$path")"
   if [[ "$code" != "200" ]]; then
     echo "Expected signed-in admin $path to return 200, got $code" >&2

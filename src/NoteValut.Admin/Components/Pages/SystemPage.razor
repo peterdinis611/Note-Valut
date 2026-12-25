@@ -5,11 +5,13 @@
 @inject IHostEnvironment Env
 @inject IConfiguration Config
 @inject NavigationManager Nav
+@inject AdminDesk Desk
+@inject AuthenticationStateProvider Auth
 
 <PageTitle>@L["system.title"] · @L["app.name"]</PageTitle>
 
 <header class="na-head">
-    <p class="na-kicker">06</p>
+    <p class="na-kicker">10</p>
     <h1>@L["system.title"]</h1>
     <p class="na-lead">@L["system.lead"]</p>
 </header>
@@ -35,11 +37,31 @@
         <dt>@L["system.admin"]</dt>
         <dd>@Nav.BaseUri</dd>
     </div>
+    @if (storage is not null)
+    {
+        <div>
+            <dt>@L["system.vaultSize"]</dt>
+            <dd>@AdminFormat.Bytes(storage.VaultDb)</dd>
+        </div>
+        <div>
+            <dt>@L["system.logsSize"]</dt>
+            <dd>@AdminFormat.Bytes(storage.LogsDb)</dd>
+        </div>
+        <div>
+            <dt>@L["system.files"]</dt>
+            <dd>@AdminFormat.Bytes(storage.Files)</dd>
+        </div>
+        <div>
+            <dt>@L["system.mail"]</dt>
+            <dd>@storage.Mail</dd>
+        </div>
+    }
 </dl>
 
 @code {
     private bool vaultOk;
     private bool logsOk;
+    private StorageReport? storage;
     private string VaultUrl => (Config["Vault:PublicBaseUrl"] ?? "http://localhost:5269").TrimEnd('/');
 
     protected override async Task OnInitializedAsync()
@@ -54,5 +76,8 @@
         {
             logsOk = false;
         }
+
+        await Auth.RequireUserIdAsync();
+        storage = Desk.Storage();
     }
 }

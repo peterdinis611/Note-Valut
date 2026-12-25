@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
@@ -9,7 +10,7 @@ using NoteValut.Infrastructure.Data;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment env) : IVaultBackupService
+public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment env, IConfiguration config) : IVaultBackupService
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -627,7 +628,11 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
     {
         var safeUser = string.Concat(userId.Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_'));
         var name = vault ? "db-" + fileId.ToString("N") : fileId.ToString("N");
-        return Path.Combine(env.ContentRootPath, "App_Data", "files", safeUser, name);
+        var root = config["Storage:FilesRoot"];
+        var folder = string.IsNullOrWhiteSpace(root)
+            ? Path.Combine(env.ContentRootPath, "App_Data", "files")
+            : root;
+        return Path.Combine(folder, safeUser, name);
     }
 
     private static void TryDelete(string path)

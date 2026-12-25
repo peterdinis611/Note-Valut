@@ -1,7 +1,6 @@
 @page "/"
 @attribute [Authorize]
-@inject NoteValutDbContext Db
-@inject UserManager<ApplicationUser> Users
+@inject AdminDesk Desk
 @inject IAccountInviteService Invites
 @inject IAppLogStore Logs
 @inject AuthenticationStateProvider Auth
@@ -14,39 +13,71 @@
     <p class="na-lead">@L["overview.lead"]</p>
 </header>
 
-<div class="na-meters">
-    <article><strong>@accounts</strong><span>@L["overview.accounts"]</span></article>
-    <article><strong>@admins</strong><span>@L["overview.admins"]</span></article>
-    <article><strong>@locked</strong><span>@L["overview.locked"]</span></article>
-    <article><strong>@unconfirmed</strong><span>@L["overview.unconfirmed"]</span></article>
-    <article><strong>@notes</strong><span>@L["overview.notes"]</span></article>
-    <article><strong>@tasks</strong><span>@L["overview.tasks"]</span></article>
-    <article><strong>@invites</strong><span>@L["overview.invites"]</span></article>
-    <article class="hot"><strong>@errors</strong><span>@L["overview.errors"]</span></article>
-</div>
+@if (board is not null)
+{
+    <div class="na-meters">
+        <a href="/accounts"><strong>@board.Accounts</strong><span>@L["overview.accounts"]</span></a>
+        <a href="/accounts"><strong>@board.Admins</strong><span>@L["overview.admins"]</span></a>
+        <a href="/security"><strong>@board.Locked</strong><span>@L["overview.locked"]</span></a>
+        <a href="/accounts"><strong>@board.Unconfirmed</strong><span>@L["overview.unconfirmed"]</span></a>
+        <a href="/vaults"><strong>@board.Notes</strong><span>@L["overview.notes"]</span></a>
+        <a href="/vaults"><strong>@board.Tasks</strong><span>@L["overview.tasks"]</span></a>
+        <a href="/vaults"><strong>@board.Databases</strong><span>@L["overview.databases"]</span></a>
+        <a href="/vaults"><strong>@board.Files</strong><span>@L["overview.files"]</span></a>
+        <a href="/shares"><strong>@board.Shares</strong><span>@L["overview.shares"]</span></a>
+        <a href="/shares"><strong>@board.PublicLinks</strong><span>@L["overview.links"]</span></a>
+        <a href="/security"><strong>@board.Sessions</strong><span>@L["overview.sessions"]</span></a>
+        <a href="/integrations"><strong>@board.Integrations</strong><span>@L["overview.integrations"]</span></a>
+        <a href="/invites"><strong>@invites</strong><span>@L["overview.invites"]</span></a>
+        <a href="/vaults"><strong>@board.Trash</strong><span>@L["overview.trash"]</span></a>
+        <a class="hot" href="/integrations"><strong>@board.IntegrationErrors</strong><span>@L["overview.intErrors"]</span></a>
+        <a class="hot" href="/logs"><strong>@errors</strong><span>@L["overview.errors"]</span></a>
+    </div>
+
+    <div class="na-split">
+        <section>
+            <h2>@L["overview.needConfirm"]</h2>
+            @if (board.UnconfirmedNames.Count == 0)
+            {
+                <p class="na-lead">@L["overview.clear"]</p>
+            }
+            else
+            {
+                <ul class="na-queue">
+                    @foreach (var name in board.UnconfirmedNames)
+                    {
+                        <li>@name</li>
+                    }
+                </ul>
+            }
+        </section>
+        <section>
+            <h2>@L["overview.needUnlock"]</h2>
+            @if (board.LockedNames.Count == 0)
+            {
+                <p class="na-lead">@L["overview.clear"]</p>
+            }
+            else
+            {
+                <ul class="na-queue">
+                    @foreach (var name in board.LockedNames)
+                    {
+                        <li>@name</li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+}
 
 @code {
-    private int accounts, admins, locked, unconfirmed, notes, tasks, invites, errors;
+    private AdminOverview? board;
+    private int invites, errors;
 
     protected override async Task OnInitializedAsync()
     {
         var actor = await Auth.RequireUserIdAsync();
-        var now = DateTimeOffset.UtcNow;
-        var users = Users.Users.ToList();
-        accounts = users.Count;
-        unconfirmed = users.Count(user => !user.EmailConfirmed);
-        locked = users.Count(user => user.LockoutEnd is { } end && end > now);
-        foreach (var user in users)
-        {
-            var roles = await Users.GetRolesAsync(user);
-            if (VaultRoles.CanManageAccess(roles))
-            {
-                admins++;
-            }
-        }
-
-        notes = await Db.Notes.IgnoreQueryFilters().CountAsync();
-        tasks = await Db.Tasks.IgnoreQueryFilters().CountAsync();
+        board = await Desk.OverviewAsync(actor);
         invites = (await Invites.ListAsync(actor)).Count;
         errors = Logs.Summarize(null, null, null).Error;
     }

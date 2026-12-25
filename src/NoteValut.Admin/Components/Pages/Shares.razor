@@ -1,0 +1,102 @@
+@page "/shares"
+@attribute [Authorize]
+@inject AdminDesk Desk
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["shares.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">04</p>
+    <h1>@L["shares.title"]</h1>
+    <p class="na-lead">@L["shares.lead"]</p>
+</header>
+
+@if (!string.IsNullOrWhiteSpace(banner))
+{
+    <p class="na-error" role="alert">@banner</p>
+}
+
+<h2>@L["shares.roles"]</h2>
+@if (shares.Count == 0)
+{
+    <p class="na-lead">@L["shares.empty"]</p>
+}
+else
+{
+    <ul class="na-invites">
+        @foreach (var share in shares)
+        {
+            <li>
+                <div>
+                    <strong>@share.Title</strong>
+                    <small>@share.Kind · @share.Owner → @share.Role · @(share.CanEdit ? L["shares.edit"] : L["shares.view"])</small>
+                </div>
+                <button type="button" disabled="@busy" @onclick="() => Revoke(share.Id)">@L["shares.revoke"]</button>
+            </li>
+        }
+    </ul>
+}
+
+<h2>@L["shares.public"]</h2>
+@if (links.Count == 0)
+{
+    <p class="na-lead">@L["shares.noPublic"]</p>
+}
+else
+{
+    <ul class="na-invites">
+        @foreach (var link in links)
+        {
+            <li>
+                <div>
+                    <strong>@link.Title</strong>
+                    <small>@link.Owner</small>
+                </div>
+                <button type="button" disabled="@busy" @onclick="() => Close(link.NoteId)">@L["shares.close"]</button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<ShareRow> shares = [];
+    private IReadOnlyList<PublicLinkRow> links = [];
+    private string actorId = "";
+    private string? banner;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actorId = await Auth.RequireUserIdAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        shares = await Desk.SharesAsync(actorId);
+        links = await Desk.PublicLinksAsync(actorId);
+    }
+
+    private Task Revoke(Guid id) => Run(() => Desk.RevokeShareAsync(actorId, id));
+
+    private Task Close(Guid id) => Run(() => Desk.RevokePublicLinkAsync(actorId, id));
+
+    private async Task Run(Func<Task> action)
+    {
+        busy = true;
+        banner = null;
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            banner = string.IsNullOrWhiteSpace(ex.Message) ? L["common.error"] : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

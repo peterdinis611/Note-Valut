@@ -48,7 +48,7 @@ public sealed class AdminConsoleTests : IClassFixture<AdminAppFactory>
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
         Assert.Equal("/", login.Headers.Location?.OriginalString);
 
-        foreach (var path in new[] { "/", "/accounts", "/access", "/invites", "/logs", "/system" })
+        foreach (var path in new[] { "/", "/accounts", "/vaults", "/shares", "/access", "/invites", "/security", "/integrations", "/logs", "/system" })
         {
             var page = await client.GetAsync(path);
             var html = await page.Content.ReadAsStringAsync();

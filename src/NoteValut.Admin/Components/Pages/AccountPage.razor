@@ -1,0 +1,161 @@
+@page "/accounts/{id}"
+@attribute [Authorize]
+@inject AdminDesk Desk
+@inject UserManager<ApplicationUser> Users
+@inject IAccountDeletionService Deletion
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+
+<PageTitle>@(detail?.Name ?? L["accounts.title"]) · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">02</p>
+    <h1>@(detail?.Name ?? L["account.missing"])</h1>
+    <p class="na-lead">@L["account.lead"]</p>
+</header>
+
+@if (!string.IsNullOrWhiteSpace(banner))
+{
+    <p class="@(ok ? "na-ok" : "na-error")" role="alert">@banner</p>
+}
+
+@if (detail is null)
+{
+    <p class="na-lead">@L["account.missing"]</p>
+}
+else
+{
+    <dl class="na-system">
+        <div><dt>@L["login.email"]</dt><dd>@detail.Email</dd></div>
+        <div><dt>@L["account.roles"]</dt><dd>@string.Join(" · ", detail.Roles)</dd></div>
+        <div><dt>@L["account.confirmed"]</dt><dd>@(detail.Confirmed ? L["common.yes"] : L["common.no"])</dd></div>
+        <div><dt>@L["account.locked"]</dt><dd>@(detail.Locked ? L["common.yes"] : L["common.no"])</dd></div>
+        <div><dt>@L["account.failed"]</dt><dd>@detail.Failed</dd></div>
+        <div><dt>@L["account.onboarding"]</dt><dd>@(detail.Onboarding ? L["common.yes"] : L["common.no"])</dd></div>
+        <div><dt>@L["account.language"]</dt><dd>@(string.IsNullOrWhiteSpace(detail.Language) ? "—" : detail.Language)</dd></div>
+        <div><dt>@L["account.zone"]</dt><dd>@(string.IsNullOrWhiteSpace(detail.TimeZone) ? "—" : detail.TimeZone)</dd></div>
+        <div><dt>@L["overview.notes"]</dt><dd>@detail.Vault.Notes</dd></div>
+        <div><dt>@L["overview.trash"]</dt><dd>@detail.Vault.Trash</dd></div>
+        <div><dt>@L["overview.tasks"]</dt><dd>@detail.Vault.Tasks</dd></div>
+        <div><dt>@L["overview.files"]</dt><dd>@detail.Vault.Files · @AdminFormat.Bytes(detail.Vault.Bytes)</dd></div>
+        <div><dt>@L["overview.sessions"]</dt><dd>@detail.Sessions</dd></div>
+        <div><dt>@L["overview.shares"]</dt><dd>@detail.Shares</dd></div>
+        <div><dt>@L["overview.links"]</dt><dd>@detail.PublicLinks</dd></div>
+        <div><dt>@L["overview.integrations"]</dt><dd>@(detail.Integrations.Count == 0 ? "—" : string.Join(" · ", detail.Integrations))</dd></div>
+    </dl>
+
+    <div class="na-actions na-detail-actions">
+        <a class="na-button" href="@($"/accounts/{detail.Id}/backup.zip")">@L["account.backup"]</a>
+        @if (!detail.Confirmed)
+        {
+            <button type="button" disabled="@busy" @onclick="Confirm">@L["accounts.confirm"]</button>
+            <button type="button" disabled="@busy" @onclick="Resend">@L["account.resend"]</button>
+        }
+        @if (detail.Locked)
+        {
+            <button type="button" disabled="@busy" @onclick="() => SetLock(false)">@L["accounts.unlock"]</button>
+        }
+        else
+        {
+            <button type="button" disabled="@(busy || detail.Demo)" @onclick="() => SetLock(true)">@L["accounts.lock"]</button>
+        }
+        <button type="button" disabled="@(busy || detail.Demo || !detail.Confirmed)" @onclick="Reset">@L["account.reset"]</button>
+        <button type="button" disabled="@busy" @onclick="Revoke">@L["account.revoke"]</button>
+        @if (!askDelete)
+        {
+            <button type="button" class="danger" disabled="@(busy || detail.Demo || detail.Id == actorId)" @onclick="() => askDelete = true">@L["accounts.delete"]</button>
+        }
+        else
+        {
+            <button type="button" class="danger" disabled="@busy" @onclick="Remove">@L["accounts.deleteAsk"]</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+
+    private AccountDetail? detail;
+    private string actorId = "";
+    private string? banner;
+    private bool busy;
+    private bool ok;
+    private bool askDelete;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        actorId = await Auth.RequireUserIdAsync();
+        detail = await Desk.AccountAsync(actorId, Id);
+    }
+
+    private async Task Confirm() => await Run(async () =>
+    {
+        var user = await Users.FindByIdAsync(Id) ?? throw new InvalidOperationException(L["account.missing"]);
+        user.EmailConfirmed = true;
+        var updated = await Users.UpdateAsync(user);
+        if (!updated.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join(" ", updated.Errors.Select(error => error.Description)));
+        }
+    });
+
+    private Task Resend() => Run(() => Desk.SendConfirmAsync(actorId, Id, L.Lang), L["account.sent"]);
+
+    private Task Reset() => Run(() => Desk.SendResetAsync(actorId, Id, L.Lang), L["account.sent"]);
+
+    private Task Revoke() => Run(() => Desk.RevokeAllSessionsAsync(actorId, Id), L["account.revoked"]);
+
+    private async Task SetLock(bool locked)
+    {
+        await Run(async () =>
+        {
+            var user = await Users.FindByIdAsync(Id) ?? throw new InvalidOperationException(L["account.missing"]);
+            await Users.SetLockoutEnabledAsync(user, true);
+            await Users.SetLockoutEndDateAsync(user, locked ? DateTimeOffset.UtcNow.AddYears(80) : null);
+            if (!locked)
+            {
+                await Users.ResetAccessFailedCountAsync(user);
+            }
+        });
+    }
+
+    private async Task Remove()
+    {
+        await Run(async () =>
+        {
+            var errors = await Deletion.DeleteByAdminAsync(actorId, Id);
+            if (errors.Count > 0)
+            {
+                throw new InvalidOperationException(errors[0]);
+            }
+
+            Nav.NavigateTo("/accounts");
+        });
+    }
+
+    private async Task Run(Func<Task> action, string? success = null)
+    {
+        busy = true;
+        banner = null;
+        ok = false;
+        try
+        {
+            await action();
+            detail = await Desk.AccountAsync(actorId, Id);
+            if (!string.IsNullOrWhiteSpace(success))
+            {
+                banner = success;
+                ok = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            banner = string.IsNullOrWhiteSpace(ex.Message) ? L["common.error"] : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+            askDelete = false;
+        }
+    }
+}

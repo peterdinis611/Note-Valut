@@ -1,0 +1,73 @@
+@page "/integrations"
+@attribute [Authorize]
+@inject AdminDesk Desk
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["integrations.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">08</p>
+    <h1>@L["integrations.title"]</h1>
+    <p class="na-lead">@L["integrations.lead"]</p>
+</header>
+
+@if (!string.IsNullOrWhiteSpace(banner))
+{
+    <p class="na-error" role="alert">@banner</p>
+}
+
+@if (rows.Count == 0)
+{
+    <p class="na-lead">@L["integrations.empty"]</p>
+}
+else
+{
+    <ul class="na-invites">
+        @foreach (var row in rows)
+        {
+            <li>
+                <div>
+                    <strong>@row.Owner · @L["integrations." + row.Kind]</strong>
+                    <small>@row.Label</small>
+                    @if (!string.IsNullOrWhiteSpace(row.LastError))
+                    {
+                        <em class="na-error">@row.LastError</em>
+                    }
+                </div>
+                <button type="button" class="danger" disabled="@busy" @onclick="() => Cut(row)">@L["integrations.cut"]</button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<IntegrationRow> rows = [];
+    private string actorId = "";
+    private string? banner;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actorId = await Auth.RequireUserIdAsync();
+        rows = await Desk.IntegrationsAsync(actorId);
+    }
+
+    private async Task Cut(IntegrationRow row)
+    {
+        busy = true;
+        banner = null;
+        try
+        {
+            await Desk.DisconnectAsync(actorId, row.UserId, row.Kind);
+            rows = await Desk.IntegrationsAsync(actorId);
+        }
+        catch (Exception ex)
+        {
+            banner = string.IsNullOrWhiteSpace(ex.Message) ? L["common.error"] : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

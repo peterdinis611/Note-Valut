@@ -23,6 +23,13 @@
     <input @bind="search" @bind:event="oninput" @bind:after="LoadAsync" />
 </label>
 
+<div class="na-inline">
+    <button type="button" class="@(filter is null ? "on" : null)" @onclick="() => SetFilter(null)">@L["accounts.all"]</button>
+    <button type="button" class="@(filter == "locked" ? "on" : null)" @onclick='() => SetFilter("locked")'>@L["overview.locked"]</button>
+    <button type="button" class="@(filter == "open" ? "on" : null)" @onclick='() => SetFilter("open")'>@L["overview.unconfirmed"]</button>
+    <button type="button" class="@(filter == "admin" ? "on" : null)" @onclick='() => SetFilter("admin")'>@L["overview.admins"]</button>
+</div>
+
 @if (rows.Count == 0)
 {
     <p class="na-lead">@L["accounts.empty"]</p>
@@ -34,9 +41,9 @@ else
         {
             <li>
                 <div>
-                    <strong>@row.Name</strong>
+                    <a href="@($"/accounts/{row.Id}")"><strong>@row.Name</strong></a>
                     <small>@row.Email</small>
-                    <em>@string.Join(" · ", row.Roles)</em>
+                    <em>@string.Join(" · ", row.Roles)@(row.Locked ? " · " + L["overview.locked"] : "")@(!row.Confirmed ? " · " + L["overview.unconfirmed"] : "")</em>
                 </div>
                 <div class="na-actions">
                     @foreach (var role in roleChoices)
@@ -67,6 +74,7 @@ else
     private string[] roleChoices = [VaultRoles.Admin, VaultRoles.SuperAdmin];
     private string actorId = "";
     private string search = "";
+    private string? filter;
     private string? banner;
     private bool busy;
     private bool canSuper;
@@ -85,6 +93,12 @@ else
         await LoadAsync();
     }
 
+    private async Task SetFilter(string? next)
+    {
+        filter = next;
+        await LoadAsync();
+    }
+
     private async Task LoadAsync()
     {
         rows.Clear();
@@ -99,13 +113,18 @@ else
             }
 
             var roles = await Users.GetRolesAsync(user);
+            var locked = user.LockoutEnd is { } end && end > DateTimeOffset.UtcNow;
+            if (filter == "locked" && !locked) continue;
+            if (filter == "open" && user.EmailConfirmed) continue;
+            if (filter == "admin" && !VaultRoles.CanManageAccess(roles)) continue;
+
             rows.Add(new AccountRow(
                 user.Id,
                 user.Email ?? "",
                 string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "" : user.DisplayName,
                 roles.ToArray(),
                 user.EmailConfirmed,
-                user.LockoutEnd is { } end && end > DateTimeOffset.UtcNow,
+                locked,
                 string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase)));
         }
     }

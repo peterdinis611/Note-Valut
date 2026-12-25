@@ -72,6 +72,7 @@ input, select {
   text-transform: uppercase;
 }
 .na-brand em { color: var(--mute); font-style: normal; font-size: 0.85rem; }
+.na-rail { overflow: auto; }
 .na-rail nav { display: grid; gap: 0.25rem; }
 .na-rail nav a {
   color: var(--mute);
@@ -109,17 +110,45 @@ h1 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.8rem;
 }
-.na-meters article {
+.na-meters article, .na-meters a {
+  display: block;
   padding: 1rem 1.05rem 0.9rem;
   background: var(--bg-panel);
   border-top: 3px solid var(--copper);
+  color: inherit;
 }
-.na-meters article.hot { border-top-color: var(--bad); }
+.na-meters a:hover { background: #28241e; }
+.na-meters article.hot, .na-meters a.hot { border-top-color: var(--bad); }
 .na-meters strong {
   display: block;
   font: 700 2.4rem/1 var(--font-display);
 }
 .na-meters span { color: var(--mute); }
+.na-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1.4rem;
+}
+.na-split h2, .na-main h2 {
+  margin: 1.4rem 0 0.6rem;
+  font: 600 1.35rem/1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.na-queue { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.na-queue li { padding: 0.7rem 0.85rem; background: var(--bg-panel); border-left: 3px solid var(--copper); }
+.na-queue small, .na-table small { display: block; color: var(--mute); }
+.na-ok { color: var(--ok); }
+.na-button {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--copper);
+  padding: 0.45rem 0.75rem;
+  background: var(--copper-soft);
+}
+.na-detail-actions { margin-top: 1.2rem; }
+.na-table td strong { display: block; }
 
 .na-search, .na-inline { display: flex; gap: 0.6rem; margin: 0 0 1rem; align-items: end; }
 .na-search { display: grid; max-width: 28rem; }
@@ -182,5 +211,6 @@ h1 {
   .na-shell { grid-template-columns: 1fr; }
   .na-rail { border-right: 0; border-bottom: 1px solid var(--line); }
   .na-meters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .na-split { grid-template-columns: 1fr; }
   .na-accounts li, .na-invites li { flex-direction: column; }
 }

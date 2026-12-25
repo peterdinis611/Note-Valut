@@ -1,0 +1,111 @@
+@page "/security"
+@attribute [Authorize]
+@inject AdminDesk Desk
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["security.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">07</p>
+    <h1>@L["security.title"]</h1>
+    <p class="na-lead">@L["security.lead"]</p>
+</header>
+
+@if (!string.IsNullOrWhiteSpace(banner))
+{
+    <p class="na-error" role="alert">@banner</p>
+}
+
+@if (board is not null)
+{
+    <h2>@L["security.locked"]</h2>
+    @Watch(board.Locked)
+
+    <h2>@L["security.failed"]</h2>
+    @Watch(board.Failed)
+
+    <h2>@L["security.sessions"] · @board.SessionCount</h2>
+    @if (board.SessionCount > board.Sessions.Count)
+    {
+        <p class="na-lead">@L.T("security.recent", board.Sessions.Count)</p>
+    }
+    @if (board.Sessions.Count == 0)
+    {
+        <p class="na-lead">@L["security.noSessions"]</p>
+    }
+    else
+    {
+        <ul class="na-invites">
+            @foreach (var session in board.Sessions)
+            {
+                <li>
+                    <div>
+                        <strong>@session.Owner</strong>
+                        <small>@session.CreatedAtUtc.ToLocalTime().ToString("g", L.Culture) → @session.ExpiresAtUtc.ToLocalTime().ToString("g", L.Culture)</small>
+                    </div>
+                    <div class="na-actions">
+                        <button type="button" disabled="@busy" @onclick="() => Revoke(session.Id)">@L["security.revoke"]</button>
+                        <button type="button" disabled="@busy" @onclick="() => RevokeAll(session.UserId)">@L["account.revoke"]</button>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private SecurityBoard? board;
+    private string actorId = "";
+    private string? banner;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actorId = await Auth.RequireUserIdAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => board = await Desk.SecurityAsync(actorId);
+
+    private RenderFragment Watch(IReadOnlyList<WatchRow> rows) => __builder =>
+    {
+        if (rows.Count == 0)
+        {
+            <p class="na-lead">@L["overview.clear"]</p>
+            return;
+        }
+
+        <ul class="na-queue">
+            @foreach (var row in rows)
+            {
+                <li>
+                    <a href="@($"/accounts/{row.UserId}")">@row.Name</a>
+                    <small>@row.Email · @row.Failed</small>
+                </li>
+            }
+        </ul>
+    };
+
+    private Task Revoke(Guid id) => Run(() => Desk.RevokeSessionAsync(actorId, id));
+
+    private Task RevokeAll(string userId) => Run(() => Desk.RevokeAllSessionsAsync(actorId, userId));
+
+    private async Task Run(Func<Task> action)
+    {
+        busy = true;
+        banner = null;
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            banner = string.IsNullOrWhiteSpace(ex.Message) ? L["common.error"] : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

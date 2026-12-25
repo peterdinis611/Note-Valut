@@ -1,0 +1,72 @@
+@page "/vaults"
+@attribute [Authorize]
+@inject AdminDesk Desk
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["vaults.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">03</p>
+    <h1>@L["vaults.title"]</h1>
+    <p class="na-lead">@L["vaults.lead"]</p>
+</header>
+
+<label class="na-search">
+    <span>@L["vaults.search"]</span>
+    <input @bind="search" @bind:event="oninput" @bind:after="LoadAsync" />
+</label>
+
+@if (rows.Count == 0)
+{
+    <p class="na-lead">@L["vaults.empty"]</p>
+}
+else
+{
+    <div class="na-matrix-wrap">
+        <table class="na-matrix na-table">
+            <thead>
+                <tr>
+                    <th>@L["vaults.owner"]</th>
+                    <th>@L["overview.notes"]</th>
+                    <th>@L["overview.trash"]</th>
+                    <th>@L["overview.tasks"]</th>
+                    <th>@L["vaults.events"]</th>
+                    <th>@L["overview.databases"]</th>
+                    <th>@L["overview.files"]</th>
+                    <th>@L["vaults.size"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr>
+                        <td>
+                            <a href="@($"/accounts/{row.UserId}")"><strong>@row.Name</strong></a>
+                            <small>@row.Email</small>
+                        </td>
+                        <td>@row.Notes</td>
+                        <td>@row.Trash</td>
+                        <td>@row.Tasks</td>
+                        <td>@row.Events</td>
+                        <td>@row.Databases</td>
+                        <td>@row.Files</td>
+                        <td>@AdminFormat.Bytes(row.Bytes)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<VaultRow> rows = [];
+    private string search = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var actor = await Auth.RequireUserIdAsync();
+        rows = await Desk.VaultsAsync(actor, search);
+    }
+}

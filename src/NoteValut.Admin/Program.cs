@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using NoteValut.Admin.Auth;
 using NoteValut.Admin.Components;
+using NoteValut.Admin.Desk;
 using NoteValut.Admin.Localization;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
@@ -21,6 +22,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AdminLocale>();
 builder.Services.AddScoped<ICurrentUser, AdminCurrentUser>();
 builder.Services.AddScoped<AdminTokenService>();
+builder.Services.AddScoped<AdminDesk>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.Configure<AdminJwtOptions>(builder.Configuration.GetSection(AdminJwtOptions.SectionName));
 
@@ -156,6 +158,30 @@ app.MapPost("/account/logout", (HttpContext http, AdminTokenService tokens) =>
     tokens.ClearCookie(http);
     return Results.Redirect("/login");
 }).DisableAntiforgery();
+
+app.MapGet("/accounts/{id}/backup.zip", async (string id, UserManager<ApplicationUser> users, ICurrentUser current, IVaultBackupService backup) =>
+{
+    if (!current.IsAuthenticated)
+    {
+        return Results.Redirect("/login?from=" + Uri.EscapeDataString("/accounts/" + id));
+    }
+
+    var actor = await users.FindByIdAsync(current.UserId);
+    if (actor is null || !VaultRoles.CanManageAccess(await users.GetRolesAsync(actor)))
+    {
+        return Results.Redirect("/login?error=role");
+    }
+
+    var target = await users.FindByIdAsync(id);
+    if (target is null)
+    {
+        return Results.NotFound();
+    }
+
+    var bytes = await backup.ExportAsync(id);
+    var stamp = string.Concat((target.Email ?? id).Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_'));
+    return Results.File(bytes, "application/zip", stamp + "-vault.zip");
+}).RequireAuthorization();
 
 app.MapGet("/locale/{lang}", (string lang, HttpContext http, string? redirect) =>
 {
