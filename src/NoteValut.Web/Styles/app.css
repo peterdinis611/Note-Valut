@@ -13024,33 +13024,37 @@ html.dark .nv-trip {
   place-items: center;
   padding: 18px;
   background:
-    radial-gradient(circle at 20% 0%, rgba(215, 164, 74, 0.16), transparent 36%),
-    rgba(12, 10, 8, 0.78);
+    radial-gradient(circle at 18% 0%, rgba(215, 164, 74, 0.18), transparent 34%),
+    radial-gradient(circle at 90% 100%, rgba(120, 42, 28, 0.28), transparent 32%),
+    rgba(10, 8, 6, 0.82);
 }
 
 .nv-clip-bench {
   display: flex;
   flex-direction: column;
-  width: min(920px, 100%);
+  width: min(1080px, 100%);
   max-height: calc(100dvh - 36px);
   overflow: hidden;
   padding: 18px 18px 16px;
   border: 1px solid rgba(232, 214, 176, 0.22);
   border-radius: 18px;
-  background: #16130f;
+  background:
+    linear-gradient(180deg, rgba(255, 236, 196, 0.04), transparent 28%),
+    #14110d;
   color: #f4efe4;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.46);
 }
 
 .nv-clip-scroll {
+  flex: 1;
   min-height: 0;
   overflow: auto;
 }
 
 .nv-clip-head,
 .nv-clip-actions,
-.nv-clip-tools,
-.nv-clip-times {
+.nv-clip-times,
+.nv-clip-export {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -13074,7 +13078,9 @@ html.dark .nv-trip {
 }
 
 .nv-clip-close,
-.nv-clip-tools button,
+.nv-clip-transport button,
+.nv-clip-edit button,
+.nv-clip-segs button,
 .nv-clip-actions button {
   border: 0;
   cursor: pointer;
@@ -13101,9 +13107,25 @@ html.dark .nv-trip {
 .nv-clip-stage video {
   display: block;
   width: 100%;
-  max-height: min(36vh, 320px);
+  max-height: min(26vh, 240px);
   background: #090807;
 }
+
+.nv-clip-hud {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  color: #f4efe4;
+  font: 500 12px/1 "IBM Plex Mono", ui-monospace, monospace;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+
+.nv-clip-hud span { color: #d7a44a; }
 
 .nv-clip-fail {
   margin: 0;
@@ -13112,27 +13134,45 @@ html.dark .nv-trip {
   text-align: center;
 }
 
+.nv-clip-timeline {
+  position: relative;
+  margin-top: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
 .nv-clip-strip {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 3px;
-  margin-top: 12px;
-  min-height: 54px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  min-height: 44px;
 }
 
 .nv-clip-strip img {
   display: block;
   width: 100%;
-  height: 54px;
+  height: 44px;
   object-fit: cover;
-  border-radius: 4px;
-  filter: saturate(0.86);
+  filter: saturate(0.82) contrast(1.04);
+}
+
+.nv-clip-shade {
+  position: absolute;
+  inset: 0 0 28px;
+  pointer-events: none;
+}
+
+.nv-clip-shade i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(8, 6, 4, 0.58);
 }
 
 .nv-clip-track {
   position: relative;
   height: 28px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .nv-clip-track::before {
@@ -13143,13 +13183,15 @@ html.dark .nv-trip {
   background: rgba(244, 239, 228, 0.12);
 }
 
-.nv-clip-range {
+.nv-clip-ranges b {
   position: absolute;
   top: 11px;
   height: 6px;
   border-radius: 99px;
-  background: #d7a44a;
+  background: rgba(215, 164, 74, 0.55);
 }
+
+.nv-clip-ranges b.is-active { background: #d7a44a; }
 
 .nv-clip-track input {
   position: absolute;
@@ -13172,13 +13214,14 @@ html.dark .nv-trip {
   box-shadow: 0 0 0 2px #d7a44a;
 }
 
-.nv-clip-track i {
+.nv-clip-track > i {
   position: absolute;
   top: 4px;
   width: 2px;
   height: 20px;
   background: #f4efe4;
   transform: translateX(-1px);
+  pointer-events: none;
 }
 
 .nv-clip-times {
@@ -13189,9 +13232,44 @@ html.dark .nv-trip {
 
 .nv-clip-times strong { color: #f4efe4; }
 
-.nv-clip-tools { margin-top: 14px; justify-content: flex-start; flex-wrap: wrap; }
+.nv-clip-transport,
+.nv-clip-edit,
+.nv-clip-segs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
 
-.nv-clip-tools button,
+.nv-clip-transport button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(244, 239, 228, 0.08);
+  color: #f4efe4;
+}
+
+.nv-clip-transport button.is-on,
+.nv-clip-segs button.is-active {
+  background: #d7a44a;
+  color: #1a140c;
+}
+
+.nv-clip-transport svg {
+  width: 16px;
+  height: 16px;
+}
+
+.nv-clip-speed {
+  width: auto !important;
+  padding: 0 12px;
+  font: 500 12px/1 "IBM Plex Mono", ui-monospace, monospace;
+}
+
+.nv-clip-edit button,
+.nv-clip-segs button,
 .nv-clip-actions .nv-ghost {
   padding: 8px 12px;
   border-radius: 999px;
@@ -13199,10 +13277,56 @@ html.dark .nv-trip {
   color: #f4efe4;
 }
 
-.nv-clip-status {
+.nv-clip-edit button:disabled,
+.nv-clip-actions button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.nv-clip-export {
+  margin-top: 14px;
+  align-items: end;
+}
+
+.nv-clip-export label {
+  display: grid;
+  gap: 6px;
+  color: #cbbfae;
+  font-size: 12px;
+}
+
+.nv-clip-export input[type="text"] {
+  width: min(280px, 100%);
+  padding: 8px 10px;
+  border: 1px solid rgba(232, 214, 176, 0.22);
+  border-radius: 10px;
+  background: #0d0b09;
+  color: #f4efe4;
+  font: 500 13px/1.2 "IBM Plex Mono", ui-monospace, monospace;
+}
+
+.nv-clip-check {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.nv-clip-export p {
+  margin: 0;
+  color: #d7a44a;
+  font: 500 12px/1 "IBM Plex Mono", ui-monospace, monospace;
+}
+
+.nv-clip-status,
+.nv-clip-keys {
   margin: 12px 0 0;
   color: #cbbfae;
   font-size: 13px;
+}
+
+.nv-clip-keys {
+  font: 500 11px/1.45 "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.02em;
 }
 
 .nv-clip-progress {
@@ -13233,5 +13357,17 @@ html.dark .nv-trip {
   .nv-clip { padding: 0; }
   .nv-clip-bench { width: 100%; max-height: 100dvh; border-radius: 0; }
   .nv-clip-head h2 { font-size: 22px; }
-  .nv-clip-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nv-clip-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .nv-clip-export { align-items: stretch; flex-direction: column; }
+}
+
+@media (max-height: 760px) {
+  .nv-clip-stage { margin-top: 8px; }
+  .nv-clip-stage video { max-height: min(18vh, 128px); }
+  .nv-clip-strip img { height: 34px; }
+  .nv-clip-keys { display: none; }
+  .nv-clip-head h2 { font-size: 22px; }
+  .nv-clip-transport,
+  .nv-clip-edit,
+  .nv-clip-segs { margin-top: 8px; }
 }
