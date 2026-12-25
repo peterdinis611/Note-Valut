@@ -8,6 +8,8 @@ public sealed record DisplayNameInput(string? DisplayName);
 
 public sealed record PasswordChangeInput(string? Current, string? Next, string? Confirm);
 
+public sealed record PasswordResetInput(string? Next, string? Confirm);
+
 public sealed record ResendConfirmationInput(string? Email);
 
 public sealed record OnboardingInput(

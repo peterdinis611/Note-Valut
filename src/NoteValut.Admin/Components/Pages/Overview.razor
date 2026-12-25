@@ -1,0 +1,53 @@
+@page "/"
+@attribute [Authorize]
+@inject NoteValutDbContext Db
+@inject UserManager<ApplicationUser> Users
+@inject IAccountInviteService Invites
+@inject IAppLogStore Logs
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["overview.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">01</p>
+    <h1>@L["overview.title"]</h1>
+    <p class="na-lead">@L["overview.lead"]</p>
+</header>
+
+<div class="na-meters">
+    <article><strong>@accounts</strong><span>@L["overview.accounts"]</span></article>
+    <article><strong>@admins</strong><span>@L["overview.admins"]</span></article>
+    <article><strong>@locked</strong><span>@L["overview.locked"]</span></article>
+    <article><strong>@unconfirmed</strong><span>@L["overview.unconfirmed"]</span></article>
+    <article><strong>@notes</strong><span>@L["overview.notes"]</span></article>
+    <article><strong>@tasks</strong><span>@L["overview.tasks"]</span></article>
+    <article><strong>@invites</strong><span>@L["overview.invites"]</span></article>
+    <article class="hot"><strong>@errors</strong><span>@L["overview.errors"]</span></article>
+</div>
+
+@code {
+    private int accounts, admins, locked, unconfirmed, notes, tasks, invites, errors;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = await Auth.RequireUserIdAsync();
+        var now = DateTimeOffset.UtcNow;
+        var users = Users.Users.ToList();
+        accounts = users.Count;
+        unconfirmed = users.Count(user => !user.EmailConfirmed);
+        locked = users.Count(user => user.LockoutEnd is { } end && end > now);
+        foreach (var user in users)
+        {
+            var roles = await Users.GetRolesAsync(user);
+            if (VaultRoles.CanManageAccess(roles))
+            {
+                admins++;
+            }
+        }
+
+        notes = await Db.Notes.IgnoreQueryFilters().CountAsync();
+        tasks = await Db.Tasks.IgnoreQueryFilters().CountAsync();
+        invites = (await Invites.ListAsync(actor)).Count;
+        errors = Logs.Summarize(null, null, null).Error;
+    }
+}

@@ -1,0 +1,47 @@
+@inherits LayoutComponentBase
+@inject IConfiguration Config
+@inject NavigationManager Nav
+
+<div class="na-shell">
+    <aside class="na-rail">
+        <a class="na-brand" href="/">
+            <span>NV</span>
+            <strong>@L["app.name"]</strong>
+            <em>@L["app.kicker"]</em>
+        </a>
+        <nav>
+            <a href="/" class="@On("/")">01 @L["nav.overview"]</a>
+            <a href="/accounts" class="@On("/accounts")">02 @L["nav.accounts"]</a>
+            <a href="/access" class="@On("/access")">03 @L["nav.access"]</a>
+            <a href="/invites" class="@On("/invites")">04 @L["nav.invites"]</a>
+            <a href="/logs" class="@On("/logs")">05 @L["nav.logs"]</a>
+            <a href="/system" class="@On("/system")">06 @L["nav.system"]</a>
+        </nav>
+        <div class="na-rail-end">
+            <a href="@VaultUrl">@L["nav.vault"]</a>
+            <a href="/locale/@(L.Lang == "sk" ? "en" : "sk")?redirect=@Uri.EscapeDataString(Current)">@(L.Lang == "sk" ? "EN" : "SK")</a>
+            <form method="post" action="/account/logout">
+                <button type="submit">@L["nav.logout"]</button>
+            </form>
+        </div>
+    </aside>
+    <main class="na-main">
+        @Body
+    </main>
+</div>
+
+@code {
+    private string VaultUrl => (Config["Vault:PublicBaseUrl"] ?? "http://localhost:5269").TrimEnd('/') + "/dashboard";
+    private string Current => "/" + Nav.ToBaseRelativePath(Nav.Uri).Trim('/');
+
+    private string? On(string href)
+    {
+        var path = Current.Split('?', '#')[0];
+        if (href == "/")
+        {
+            return path is "/" or "" ? "on" : null;
+        }
+
+        return path.StartsWith(href, StringComparison.OrdinalIgnoreCase) ? "on" : null;
+    }
+}

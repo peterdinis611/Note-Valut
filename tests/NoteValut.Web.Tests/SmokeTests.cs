@@ -25,6 +25,10 @@ public class SmokeTests : IClassFixture<NoteValutAppFactory>
     [InlineData("/", "Note-Valut")]
     [InlineData("/login", "Note-Valut")]
     [InlineData("/register", "Note-Valut")]
+    [InlineData("/robots.txt", "Sitemap:")]
+    [InlineData("/sitemap.xml", "urlset")]
+    [InlineData("/llms.txt", "# Note-Valut")]
+    [InlineData("/llms-full.txt", "Note-Valut")]
     public async Task Public_pages_load(string path, string marker)
     {
         var client = TestAccounts.Client(_factory);

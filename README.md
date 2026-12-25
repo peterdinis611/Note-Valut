@@ -43,6 +43,14 @@ dotnet run --project src/NoteValut.Web
 
 Open the URL from `launchSettings.json` (http://localhost:5269). The public landing page is `/`. `GET /health` returns `{ "status": "ok" }` when the vault database is reachable.
 
+Administration is a separate Blazor app. Start the vault first, then:
+
+```bash
+dotnet run --project src/NoteValut.Admin
+```
+
+Open http://localhost:5270. Only an Admin or SuperAdmin account can sign in. Development uses the vault SQLite files under `src/NoteValut.Web`.
+
 ## Tests and CI
 
 ```bash
@@ -66,7 +74,12 @@ PostgreSQL: set `Database:Provider` to `Postgres` and point `ConnectionStrings:D
 | `NoteValut.Domain` | Entities and rules, no dependencies |
 | `NoteValut.Application` | DTOs, queries, service interfaces |
 | `NoteValut.Infrastructure` | EF Core, Identity, service implementations |
-| `NoteValut.Web` | Blazor UI, Tailwind, Minimal APIs |
+| `NoteValut.Logs` | Shared application log store |
+| `NoteValut.Web` | Vault Blazor UI, Tailwind, Minimal APIs |
+| `NoteValut.Admin` | Separate administration console |
 | `NoteValut.Domain.Tests` | Recurrence and task status tests |
+| `NoteValut.Infrastructure.Tests` | Infrastructure tests |
+| `NoteValut.Web.Tests` | Vault HTTP and UI smoke tests |
+| `NoteValut.Admin.Tests` | Admin console access tests |
 
 Later: Kanban, month view, nested pages, and slash commands.

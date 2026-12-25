@@ -56,7 +56,7 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             throw new ValidationException("This backup version cannot be restored.");
         }
 
-        await ClearAsync(userId, ct);
+        await WipeAsync(userId, ct);
         var map = new Dictionary<Guid, Guid>();
         Guid MapId(Guid id)
         {
@@ -534,6 +534,8 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             Shares = await db.ContentShares.AsNoTracking().Where(item => item.OwnerId == userId).ToListAsync(ct)
         };
     }
+
+    public Task WipeAsync(string userId, CancellationToken ct = default) => ClearAsync(userId, ct);
 
     private async Task ClearAsync(string userId, CancellationToken ct)
     {

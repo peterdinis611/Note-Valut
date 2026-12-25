@@ -20,6 +20,7 @@ public static class AuthRules
     private static readonly RegisterInputValidator RegisterValidator = new();
     private static readonly DisplayNameInputValidator DisplayNameValidator = new();
     private static readonly PasswordChangeInputValidator PasswordChangeValidator = new();
+    private static readonly PasswordResetInputValidator PasswordResetValidator = new();
     private static readonly ResendConfirmationInputValidator ResendValidator = new();
     private static readonly OnboardingInputValidator OnboardingValidator = new();
 
@@ -67,6 +68,16 @@ public static class AuthRules
 
     public static List<string> ValidatePasswordChange(string? current, string? next, string? confirm) =>
         ValidationMessages.From(PasswordChangeValidator.Validate(new PasswordChangeInput(current, next, confirm)));
+
+    public static List<string> ValidatePasswordReset(string? next, string? confirm) =>
+        ValidationMessages.From(PasswordResetValidator.Validate(new PasswordResetInput(next, confirm)));
+
+    public static bool IsStrongPassword(string? password) =>
+        !string.IsNullOrEmpty(password)
+        && password.Any(char.IsUpper)
+        && password.Any(char.IsLower)
+        && password.Any(char.IsDigit)
+        && password.Any(ch => !char.IsLetterOrDigit(ch));
 
     public static List<string> ValidateResend(string? email) =>
         ValidationMessages.From(ResendValidator.Validate(new ResendConfirmationInput(email)));
@@ -169,7 +180,9 @@ public sealed class RegisterInputValidator : AbstractValidator<RegisterInput>
                 .Must(password => password!.Length >= AuthRules.PasswordMin)
                 .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.")
                 .Must(password => password!.Length <= AuthRules.PasswordMax)
-                .WithMessage($"Password can be at most {AuthRules.PasswordMax} characters.");
+                .WithMessage($"Password can be at most {AuthRules.PasswordMax} characters.")
+                .Must(AuthRules.IsStrongPassword)
+                .WithMessage("Password needs an uppercase letter, a lowercase letter, a number, and a symbol.");
         });
 
         When(input => !string.IsNullOrWhiteSpace(input.DisplayName), () =>
@@ -215,13 +228,39 @@ public sealed class PasswordChangeInputValidator : AbstractValidator<PasswordCha
                 .Must(password => password!.Length >= AuthRules.PasswordMin)
                 .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.")
                 .Must(password => password!.Length <= AuthRules.PasswordMax)
-                .WithMessage($"Password can be at most {AuthRules.PasswordMax} characters.");
+                .WithMessage($"Password can be at most {AuthRules.PasswordMax} characters.")
+                .Must(AuthRules.IsStrongPassword)
+                .WithMessage("Password needs an uppercase letter, a lowercase letter, a number, and a symbol.");
             RuleFor(input => input)
                 .Must(input => string.Equals(input.Next, input.Confirm, StringComparison.Ordinal))
                 .WithMessage("The new passwords do not match.");
             RuleFor(input => input)
                 .Must(input => !string.Equals(input.Current, input.Next, StringComparison.Ordinal))
                 .WithMessage("Choose a password that is different from the current one.");
+        });
+    }
+}
+
+public sealed class PasswordResetInputValidator : AbstractValidator<PasswordResetInput>
+{
+    public PasswordResetInputValidator()
+    {
+        RuleFor(input => input)
+            .Must(input => !string.IsNullOrWhiteSpace(input.Next) && !string.IsNullOrWhiteSpace(input.Confirm))
+            .WithMessage("Enter the new password twice.");
+
+        When(input => !string.IsNullOrWhiteSpace(input.Next) && !string.IsNullOrWhiteSpace(input.Confirm), () =>
+        {
+            RuleFor(input => input.Next)
+                .Must(password => password!.Length >= AuthRules.PasswordMin)
+                .WithMessage($"Password must be at least {AuthRules.PasswordMin} characters.")
+                .Must(password => password!.Length <= AuthRules.PasswordMax)
+                .WithMessage($"Password can be at most {AuthRules.PasswordMax} characters.")
+                .Must(AuthRules.IsStrongPassword)
+                .WithMessage("Password needs an uppercase letter, a lowercase letter, a number, and a symbol.");
+            RuleFor(input => input)
+                .Must(input => string.Equals(input.Next, input.Confirm, StringComparison.Ordinal))
+                .WithMessage("The new passwords do not match.");
         });
     }
 }

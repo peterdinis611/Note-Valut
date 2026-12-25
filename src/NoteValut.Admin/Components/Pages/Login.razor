@@ -1,0 +1,46 @@
+@page "/login"
+@layout LoginLayout
+@attribute [AllowAnonymous]
+@inject NavigationManager Nav
+
+<PageTitle>@L["login.title"] · @L["app.name"]</PageTitle>
+
+<section class="na-login">
+    <p class="na-kicker">@L["app.kicker"]</p>
+    <h1>@L["login.title"]</h1>
+    <p class="na-lead">@L["login.lead"]</p>
+    @if (!string.IsNullOrWhiteSpace(ErrorText))
+    {
+        <p class="na-error" role="alert">@ErrorText</p>
+    }
+    <form method="post" action="/account/login">
+        <input type="hidden" name="next" value="@Next" />
+        <label>
+            <span>@L["login.email"]</span>
+            <input name="email" type="email" autocomplete="username" required />
+        </label>
+        <label>
+            <span>@L["login.password"]</span>
+            <input name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit">@L["login.submit"]</button>
+    </form>
+    <p class="na-hint">@L["login.demo"]</p>
+    <a href="/locale/@(L.Lang == "sk" ? "en" : "sk")?redirect=/login">@(L.Lang == "sk" ? "EN" : "SK")</a>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "error")] public string? Error { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+
+    private string Next => string.IsNullOrWhiteSpace(From) || !From.StartsWith('/') || From.StartsWith("//") ? "/" : From;
+
+    private string? ErrorText => Error switch
+    {
+        "locked" => L["login.locked"],
+        "confirm" => L["login.confirm"],
+        "role" => L["login.role"],
+        "bad" => L["login.bad"],
+        _ => null
+    };
+}

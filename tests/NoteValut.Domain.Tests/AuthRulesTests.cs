@@ -26,6 +26,13 @@ public class AuthRulesTests
     }
 
     [Fact]
+    public void Register_rejects_a_password_without_a_symbol()
+    {
+        var errors = AuthRules.ValidateRegister("ada@example.com", "NoteValut1", "Ada");
+        Assert.Contains("Password needs an uppercase letter, a lowercase letter, a number, and a symbol.", errors);
+    }
+
+    [Fact]
     public void Register_rejects_invalid_email()
     {
         var errors = AuthRules.ValidateRegister("ada.example.com", "NoteValut1!", "Ada");

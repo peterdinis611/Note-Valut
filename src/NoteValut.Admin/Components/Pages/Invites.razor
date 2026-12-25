@@ -1,0 +1,104 @@
+@page "/invites"
+@attribute [Authorize]
+@inject IAccountInviteService InviteApi
+@inject IPageAccessService Access
+@inject AuthenticationStateProvider Auth
+@inject IConfiguration Config
+
+<PageTitle>@L["invites.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">04</p>
+    <h1>@L["invites.title"]</h1>
+    <p class="na-lead">@L["invites.lead"]</p>
+</header>
+
+@if (!string.IsNullOrWhiteSpace(banner))
+{
+    <p class="na-error" role="alert">@banner</p>
+}
+
+<form class="na-inline" @onsubmit="Send" @onsubmit:preventDefault>
+    <input @bind="email" type="email" placeholder="@L["invites.email"]" />
+    <select @bind="role">
+        @foreach (var item in roles)
+        {
+            <option value="@item">@item</option>
+        }
+    </select>
+    <button type="submit" disabled="@busy">@L["invites.send"]</button>
+</form>
+
+@if (invites.Count == 0)
+{
+    <p class="na-lead">@L["invites.empty"]</p>
+}
+else
+{
+    <ul class="na-invites">
+        @foreach (var invite in invites)
+        {
+            <li>
+                <div>
+                    <strong>@invite.Email</strong>
+                    <small>@invite.Role · @L.T("invites.until", invite.ExpiresAt.ToLocalTime().ToString("g", L.Culture))</small>
+                </div>
+                <button type="button" disabled="@busy" @onclick="() => Revoke(invite.Id)">@L["invites.revoke"]</button>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private List<InviteDto> invites = [];
+    private string[] roles = [VaultRoles.User, VaultRoles.Admin];
+    private string actorId = "";
+    private string email = "";
+    private string role = VaultRoles.User;
+    private string? banner;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actorId = await Auth.RequireUserIdAsync();
+        var board = await Access.GetBoardAsync(actorId);
+        roles = VaultRoles.All
+            .Where(item => item != VaultRoles.SuperAdmin || board.CanGrantSuperAdmin)
+            .Concat(board.CustomRoles)
+            .ToArray();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => invites = (await InviteApi.ListAsync(actorId)).ToList();
+
+    private async Task Send()
+    {
+        await Run(async () =>
+        {
+            var vault = (Config["Vault:PublicBaseUrl"] ?? Config["Email:PublicBaseUrl"] ?? "http://localhost:5269").TrimEnd('/');
+            await InviteApi.CreateAsync(actorId, email, role, vault, L.Lang);
+            email = "";
+        });
+    }
+
+    private async Task Revoke(Guid id) => await Run(() => InviteApi.RevokeAsync(actorId, id));
+
+    private async Task Run(Func<Task> action)
+    {
+        busy = true;
+        banner = null;
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            banner = string.IsNullOrWhiteSpace(ex.Message) ? L["common.error"] : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

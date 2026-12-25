@@ -1,0 +1,178 @@
+@page "/accounts"
+@attribute [Authorize]
+@inject UserManager<ApplicationUser> Users
+@inject IPageAccessService Access
+@inject IAccountDeletionService Deletion
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["accounts.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">02</p>
+    <h1>@L["accounts.title"]</h1>
+    <p class="na-lead">@L["accounts.lead"]</p>
+</header>
+
+@if (!string.IsNullOrWhiteSpace(banner))
+{
+    <p class="na-error" role="alert">@banner</p>
+}
+
+<label class="na-search">
+    <span>@L["accounts.search"]</span>
+    <input @bind="search" @bind:event="oninput" @bind:after="LoadAsync" />
+</label>
+
+@if (rows.Count == 0)
+{
+    <p class="na-lead">@L["accounts.empty"]</p>
+}
+else
+{
+    <ul class="na-accounts">
+        @foreach (var row in rows)
+        {
+            <li>
+                <div>
+                    <strong>@row.Name</strong>
+                    <small>@row.Email</small>
+                    <em>@string.Join(" · ", row.Roles)</em>
+                </div>
+                <div class="na-actions">
+                    @foreach (var role in roleChoices)
+                    {
+                        <button type="button" class="@(row.Roles.Contains(role) ? "on" : null)" disabled="@busy" @onclick="() => ToggleRole(row, role)">@role</button>
+                    }
+                    @if (row.Locked)
+                    {
+                        <button type="button" disabled="@busy" @onclick="() => SetLock(row, false)">@L["accounts.unlock"]</button>
+                    }
+                    else
+                    {
+                        <button type="button" disabled="@(busy || row.Demo)" @onclick="() => SetLock(row, true)">@L["accounts.lock"]</button>
+                    }
+                    @if (!row.Confirmed)
+                    {
+                        <button type="button" disabled="@busy" @onclick="() => Confirm(row)">@L["accounts.confirm"]</button>
+                    }
+                    <button type="button" class="danger" disabled="@(busy || row.Demo || row.Id == actorId)" @onclick="() => Remove(row)">@L["accounts.delete"]</button>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private readonly List<AccountRow> rows = [];
+    private string[] roleChoices = [VaultRoles.Admin, VaultRoles.SuperAdmin];
+    private string actorId = "";
+    private string search = "";
+    private string? banner;
+    private bool busy;
+    private bool canSuper;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actorId = await Auth.RequireUserIdAsync();
+        canSuper = VaultRoles.IsSuperAdmin(await Access.GetRolesAsync(actorId));
+        if (!canSuper)
+        {
+            roleChoices = [VaultRoles.Admin];
+        }
+
+        var custom = (await Access.GetBoardAsync(actorId)).CustomRoles;
+        roleChoices = roleChoices.Concat(custom).ToArray();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        rows.Clear();
+        var term = search.Trim();
+        foreach (var user in Users.Users.OrderBy(item => item.Email).ToList())
+        {
+            if (term.Length > 0
+                && !(user.Email ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)
+                && !user.DisplayName.Contains(term, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var roles = await Users.GetRolesAsync(user);
+            rows.Add(new AccountRow(
+                user.Id,
+                user.Email ?? "",
+                string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "" : user.DisplayName,
+                roles.ToArray(),
+                user.EmailConfirmed,
+                user.LockoutEnd is { } end && end > DateTimeOffset.UtcNow,
+                string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+
+    private async Task ToggleRole(AccountRow row, string role)
+    {
+        await Run(() => Access.SetAccountRoleAsync(actorId, row.Id, role, !row.Roles.Contains(role)));
+    }
+
+    private async Task SetLock(AccountRow row, bool locked)
+    {
+        await Run(async () =>
+        {
+            var user = await Users.FindByIdAsync(row.Id) ?? throw new InvalidOperationException("That account is gone.");
+            await Users.SetLockoutEnabledAsync(user, true);
+            await Users.SetLockoutEndDateAsync(user, locked ? DateTimeOffset.UtcNow.AddYears(80) : null);
+            if (!locked)
+            {
+                await Users.ResetAccessFailedCountAsync(user);
+            }
+        });
+    }
+
+    private async Task Confirm(AccountRow row)
+    {
+        await Run(async () =>
+        {
+            var user = await Users.FindByIdAsync(row.Id) ?? throw new InvalidOperationException("That account is gone.");
+            user.EmailConfirmed = true;
+            var updated = await Users.UpdateAsync(user);
+            if (!updated.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join(" ", updated.Errors.Select(error => error.Description)));
+            }
+        });
+    }
+
+    private async Task Remove(AccountRow row)
+    {
+        await Run(async () =>
+        {
+            var errors = await Deletion.DeleteByAdminAsync(actorId, row.Id);
+            if (errors.Count > 0)
+            {
+                throw new InvalidOperationException(errors[0]);
+            }
+        });
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        busy = true;
+        banner = null;
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            banner = string.IsNullOrWhiteSpace(ex.Message) ? L["common.error"] : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed record AccountRow(string Id, string Email, string Name, string[] Roles, bool Confirmed, bool Locked, bool Demo);
+}

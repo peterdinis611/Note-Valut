@@ -224,6 +224,38 @@
                             <AntiforgeryToken />
                             <button class="nv-ghost" type="submit">@L["nav.signOut"]</button>
                         </form>
+                        <form method="post" action="/account/logout-all" class="nv-settings-form">
+                            <AntiforgeryToken />
+                            <p>@L["settings.sessionAllHelp"]</p>
+                            <button class="nv-ghost" type="submit">@L["settings.sessionAll"]</button>
+                        </form>
+                    </section>
+
+                    <section class="nv-settings-danger">
+                        <h2>@L["settings.deleteTitle"]</h2>
+                        @if (demo)
+                        {
+                            <p>@L["settings.deleteDemo"]</p>
+                        }
+                        else
+                        {
+                            <p>@L["settings.deleteHelp"]</p>
+                            <form method="post" action="/account/delete" class="nv-settings-form">
+                                <AntiforgeryToken />
+                                <label>
+                                    @L["settings.deleteEmail"]
+                                    <input class="nv-input" type="email" name="confirmEmail" autocomplete="off" maxlength="256" />
+                                </label>
+                                @if (user?.HasPassword == true)
+                                {
+                                    <label>
+                                        @L["settings.currentPassword"]
+                                        <input class="nv-input" type="password" name="password" autocomplete="current-password" maxlength="128" />
+                                    </label>
+                                }
+                                <button class="nv-btn nv-btn-danger" type="submit">@L["settings.deleteAccount"]</button>
+                            </form>
+                        }
                     </section>
                 }
                 else if (area == "appearance")
@@ -637,6 +669,9 @@
             "current" => L["settings.errCurrent"],
             "mismatch" => L["settings.errMismatch"],
             "password" => L["settings.errPassword"],
+            "demo-delete" => L["settings.deleteDemo"],
+            "last-admin" => L["settings.deleteLastAdmin"],
+            "delete-email" => L["settings.deleteEmailErr"],
             _ => null
         };
         saved = SavedFlag switch

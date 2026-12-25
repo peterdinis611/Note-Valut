@@ -380,6 +380,70 @@ public sealed partial class JwtTokenService(
             return changed.Errors.Select(error => error.Description).ToList();
         }
 
+        await users.UpdateSecurityStampAsync(user);
+        await RevokeAllAsync(user.Id, CancellationToken.None);
+        return [];
+    }
+
+    public async Task SignOutEverywhereAsync(string userId, CancellationToken ct = default)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return;
+        }
+
+        await users.UpdateSecurityStampAsync(user);
+        await RevokeAllAsync(user.Id, ct);
+    }
+
+    public async Task<ApplicationUser?> FindResettableAsync(string email)
+    {
+        if (!AuthRules.IsEmail(email))
+        {
+            return null;
+        }
+
+        var user = await FindUserAsync(email.Trim());
+        if (user is null || !user.EmailConfirmed)
+        {
+            return null;
+        }
+
+        if (string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return await users.HasPasswordAsync(user) ? user : null;
+    }
+
+    public async Task<IReadOnlyList<string>> ResetPasswordAsync(string userId, string token, string? next, string? confirm)
+    {
+        var errors = AuthRules.ValidatePasswordReset(next, confirm);
+        if (errors.Count > 0)
+        {
+            return errors;
+        }
+
+        var user = await users.FindByIdAsync(userId);
+        if (user is null || string.IsNullOrWhiteSpace(token))
+        {
+            return ["That reset link is invalid or expired."];
+        }
+
+        if (string.Equals(user.Email, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            return ["The demo password stays fixed."];
+        }
+
+        var reset = await users.ResetPasswordAsync(user, token, next!);
+        if (!reset.Succeeded)
+        {
+            return ["That reset link is invalid or expired."];
+        }
+
+        await users.UpdateSecurityStampAsync(user);
         await RevokeAllAsync(user.Id, CancellationToken.None);
         return [];
     }
@@ -426,7 +490,8 @@ public sealed partial class JwtTokenService(
             new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
             new(ClaimTypes.Email, user.Email ?? string.Empty),
             new(ClaimTypes.Name, user.DisplayName),
-            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new("nv-stamp", user.SecurityStamp ?? "")
         };
         foreach (var role in await users.GetRolesAsync(user))
         {

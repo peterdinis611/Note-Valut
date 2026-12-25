@@ -16,7 +16,7 @@ namespace NoteValut.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config, bool runWorkers = true)
     {
         var provider = config["Database:Provider"] ?? "Sqlite";
         var connection = config.GetConnectionString("Default")
@@ -39,6 +39,10 @@ public static class DependencyInjection
             {
                 options.Password.RequiredLength = 8;
                 options.Password.RequiredUniqueChars = 1;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
                 options.User.RequireUniqueEmail = true;
                 options.SignIn.RequireConfirmedEmail = true;
                 options.Lockout.AllowedForNewUsers = true;
@@ -58,7 +62,10 @@ public static class DependencyInjection
         services.AddScoped<INoteService, NoteService>();
         services.AddScoped<ITrashService, TrashService>();
         services.AddScoped<IReminderService, ReminderService>();
-        services.AddHostedService<ReminderWorker>();
+        if (runWorkers)
+        {
+            services.AddHostedService<ReminderWorker>();
+        }
         services.AddScoped<INoteTemplateService, NoteTemplateService>();
         services.AddScoped<IDiagramService, DiagramService>();
         services.AddScoped<ICustomWidgetService, CustomWidgetService>();
@@ -77,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<IPageAccessService, PageAccessService>();
         services.AddScoped<IContentShareService, ContentShareService>();
         services.AddScoped<IAccountInviteService, AccountInviteService>();
+        services.AddScoped<IAccountDeletionService, AccountDeletionService>();
         services.AddScoped<IVaultBackupService, VaultBackupService>();
         services.AddMemoryCache();
         services.AddHttpClient("LinkPreview", client =>

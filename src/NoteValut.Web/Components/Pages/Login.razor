@@ -65,6 +65,14 @@
         {
             <p class="nv-ok" role="status">@L["auth.confirmOkLead"]</p>
         }
+        else if (Reset == "1")
+        {
+            <p class="nv-ok" role="status">@L["auth.resetOk"]</p>
+        }
+        else if (Deleted == "1")
+        {
+            <p class="nv-ok" role="status">@L["auth.deletedOk"]</p>
+        }
         @if (Entra.Value.IsConfigured)
         {
             <a class="nv-btn nv-auth-entra" href="/account/entra" data-enhance-nav="false">@L["auth.entra"]</a>
@@ -89,7 +97,8 @@
                 <button class="nv-btn" type="submit">@L["auth.resend"]</button>
             </form>
         }
-        <p class="nv-kicker" style="margin-top:16px">@L["auth.new"] <a href="/register">@L["auth.create"]</a></p>
+        <p class="nv-kicker" style="margin-top:16px"><a href="/forgot-password">@L["auth.forgotLink"]</a></p>
+        <p class="nv-kicker" style="margin-top:8px">@L["auth.new"] <a href="/register">@L["auth.create"]</a></p>
     </div>
 </div>
 
@@ -98,6 +107,8 @@
     [SupplyParameterFromQuery] public string? Email { get; set; }
     [SupplyParameterFromQuery] public string? Confirmed { get; set; }
     [SupplyParameterFromQuery] public string? Next { get; set; }
+    [SupplyParameterFromQuery] public string? Reset { get; set; }
+    [SupplyParameterFromQuery] public string? Deleted { get; set; }
 
     private string? SafeNext =>
         !string.IsNullOrWhiteSpace(Next) && Next.StartsWith('/') && !Next.StartsWith("//") && !Next.Contains('\\')

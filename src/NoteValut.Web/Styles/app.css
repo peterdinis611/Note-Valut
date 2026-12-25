@@ -7086,6 +7086,21 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
 
 .nv-settings-form .nv-btn { justify-self: start; }
 
+.nv-settings-danger {
+  border-top-color: color-mix(in srgb, #c4554d 45%, var(--line));
+}
+
+.nv-btn-danger {
+  background: #c4554d;
+  border-color: #c4554d;
+  color: #fff;
+}
+
+.nv-btn-danger:hover {
+  background: #a9443d;
+  border-color: #a9443d;
+}
+
 .nv-settings-form input[readonly] {
   color: var(--mute);
   background: var(--bg-soft);
@@ -11324,7 +11339,16 @@ html.dark .nv-wire-row.nv-place-dev.is-on { box-shadow: inset 2px 0 0 #f3eee4; }
   .nv-account-panel { margin-left: 0; }
 }
 
-.nv-share-dialog { width: min(460px, calc(100vw - 32px)); }
+.nv-share-dialog {
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(88dvh, calc(100dvh - 24px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.nv-share-dialog .nv-folder-body {
+  overflow: auto;
+  min-height: 0;
+}
 .nv-share-block { display: grid; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .nv-share-block:last-of-type { border-bottom: 0; padding-bottom: 0; }
 .nv-share-block h2 { margin: 0; font-size: 15px; font-weight: 650; }
@@ -14098,6 +14122,7 @@ button.nv-role-stamp { cursor: pointer; }
 .nv-shared-shelf li,
 .nv-share-role-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;

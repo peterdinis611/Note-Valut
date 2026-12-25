@@ -6,6 +6,12 @@ public sealed record RegisterRequest(string Email, string Password, string? Disp
 
 public sealed record ResendConfirmationRequest(string Email);
 
+public sealed record ForgotPasswordRequest(string Email);
+
+public sealed record ResetPasswordRequest(string UserId, string Token, string Password, string ConfirmPassword);
+
+public sealed record DeleteAccountRequest(string? Password, string ConfirmEmail);
+
 public sealed record RegisterPendingResponse(bool PendingConfirmation, string Email, bool EmailSent);
 
 public sealed record RefreshRequest(string? RefreshToken);

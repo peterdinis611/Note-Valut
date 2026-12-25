@@ -5,10 +5,12 @@
     <Project Path="src/NoteValut.Infrastructure/NoteValut.Infrastructure.csproj" />
     <Project Path="src/NoteValut.Logs/NoteValut.Logs.csproj" />
     <Project Path="src/NoteValut.Web/NoteValut.Web.csproj" />
+    <Project Path="src/NoteValut.Admin/NoteValut.Admin.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NoteValut.Domain.Tests/NoteValut.Domain.Tests.csproj" />
     <Project Path="tests/NoteValut.Infrastructure.Tests/NoteValut.Infrastructure.Tests.csproj" />
     <Project Path="tests/NoteValut.Web.Tests/NoteValut.Web.Tests.csproj" />
+    <Project Path="tests/NoteValut.Admin.Tests/NoteValut.Admin.Tests.csproj" />
   </Folder>
 </Solution>

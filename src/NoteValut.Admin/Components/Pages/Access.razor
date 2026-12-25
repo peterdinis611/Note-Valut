@@ -1,0 +1,137 @@
+@page "/access"
+@attribute [Authorize]
+@inject IPageAccessService AccessApi
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["access.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">03</p>
+    <h1>@L["access.title"]</h1>
+    <p class="na-lead">@L["access.lead"]</p>
+</header>
+
+@if (!string.IsNullOrWhiteSpace(banner))
+{
+    <p class="na-error" role="alert">@banner</p>
+}
+
+@if (board is not null)
+{
+    <form class="na-inline" @onsubmit="AddRole" @onsubmit:preventDefault>
+        <input @bind="newRole" maxlength="32" placeholder="@L["access.custom"]" />
+        <button type="submit" disabled="@busy">@L["access.add"]</button>
+    </form>
+
+    @if (board.CustomRoles.Count > 0)
+    {
+        <ul class="na-roles">
+            @foreach (var role in board.CustomRoles)
+            {
+                <li>
+                    <input value="@Draft(role)" @onchange="e => rename[role] = e.Value?.ToString() ?? role" />
+                    <button type="button" disabled="@busy" @onclick="() => Rename(role)">@L["access.rename"]</button>
+                    <button type="button" class="danger" disabled="@busy" @onclick="() => Remove(role)">@L["access.remove"]</button>
+                </li>
+            }
+        </ul>
+    }
+
+    <div class="na-matrix-wrap">
+        <table class="na-matrix">
+            <thead>
+                <tr>
+                    <th> </th>
+                    @foreach (var role in MatrixRoles)
+                    {
+                        <th>@role</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in VaultPages.All)
+                {
+                    <tr>
+                        <th>@item.Id</th>
+                        @foreach (var role in MatrixRoles)
+                        {
+                            var grant = Grant(item.Id, role);
+                            <td>
+                                <button type="button"
+                                        class="@(grant.Allowed ? "on" : null)"
+                                        disabled="@(busy || grant.Locked)"
+                                        @onclick="() => Toggle(item.Id, role, !grant.Allowed)">
+                                    @(grant.Allowed ? L["access.open"] : L["access.closed"])
+                                </button>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private AccessBoardDto? board;
+    private string actorId = "";
+    private string newRole = "";
+    private string? banner;
+    private bool busy;
+    private readonly Dictionary<string, string> rename = new(StringComparer.Ordinal);
+    private IEnumerable<string> MatrixRoles => VaultRoles.All.Concat(board?.CustomRoles ?? []);
+
+    protected override async Task OnInitializedAsync()
+    {
+        actorId = await Auth.RequireUserIdAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        board = await AccessApi.GetBoardAsync(actorId);
+    }
+
+    private PageGrantDto Grant(string pageId, string role) =>
+        board?.Grants.FirstOrDefault(item => item.PageId == pageId && item.Role == role)
+        ?? new PageGrantDto(pageId, role, false, true);
+
+    private string Draft(string role) => rename.TryGetValue(role, out var value) ? value : role;
+
+    private async Task AddRole()
+    {
+        await Run(async () =>
+        {
+            await AccessApi.CreateCustomRoleAsync(actorId, newRole);
+            newRole = "";
+        });
+    }
+
+    private async Task Rename(string role) =>
+        await Run(() => AccessApi.RenameCustomRoleAsync(actorId, role, Draft(role)));
+
+    private async Task Remove(string role) =>
+        await Run(() => AccessApi.DeleteCustomRoleAsync(actorId, role));
+
+    private async Task Toggle(string pageId, string role, bool allowed) =>
+        await Run(() => AccessApi.SetPageGrantAsync(actorId, pageId, role, allowed));
+
+    private async Task Run(Func<Task> action)
+    {
+        busy = true;
+        banner = null;
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            banner = string.IsNullOrWhiteSpace(ex.Message) ? L["common.error"] : ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

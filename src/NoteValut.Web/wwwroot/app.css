@@ -441,6 +441,12 @@
   .text-\[var\(--text\)\] {
     color: var(--text);
   }
+  .lowercase {
+    text-transform: lowercase;
+  }
+  .uppercase {
+    text-transform: uppercase;
+  }
   .italic {
     font-style: italic;
   }
@@ -8911,6 +8917,21 @@ html.dark .nv-toast-info .nv-toast-life {
 .nv-settings-form .nv-btn {
   justify-self: start;
 }
+.nv-settings-danger {
+  border-top-color: #c4554d;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-top-color: color-mix(in srgb, #c4554d 45%, var(--line));
+  }
+}
+.nv-btn-danger {
+  background: #c4554d;
+  border-color: #c4554d;
+  color: #fff;
+}
+.nv-btn-danger:hover {
+  background: #a9443d;
+  border-color: #a9443d;
+}
 .nv-settings-form input[readonly] {
   color: var(--mute);
   background: var(--bg-soft);
@@ -13228,6 +13249,13 @@ html.dark .nv-wire-row.nv-place-dev.is-on {
 }
 .nv-share-dialog {
   width: min(460px, calc(100vw - 32px));
+  max-height: min(88dvh, calc(100dvh - 24px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.nv-share-dialog .nv-folder-body {
+  overflow: auto;
+  min-height: 0;
 }
 .nv-share-block {
   display: grid;
@@ -15977,6 +16005,7 @@ button.nv-role-stamp {
 }
 .nv-shared-shelf li, .nv-share-role-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;

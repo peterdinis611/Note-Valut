@@ -1,0 +1,62 @@
+@page "/logs"
+@attribute [Authorize]
+@inject IAppLogStore Store
+
+<PageTitle>@L["logs.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">05</p>
+    <h1>@L["logs.title"]</h1>
+    <p class="na-lead">@L["logs.lead"]</p>
+</header>
+
+<div class="na-inline">
+    <input @bind="search" @bind:event="oninput" @bind:after="Load" placeholder="@L["logs.search"]" />
+    <button type="button" class="@(level is null ? "on" : null)" @onclick="() => SetLevel(null)">@summary.Total</button>
+    <button type="button" class="@(level == "Warning" ? "on" : null)" @onclick='() => SetLevel("Warning")'>@summary.Warning</button>
+    <button type="button" class="@(level == "Error" ? "on" : null)" @onclick='() => SetLevel("Error")'>@summary.Error</button>
+</div>
+
+@if (rows.Count == 0)
+{
+    <p class="na-lead">@L["logs.empty"]</p>
+}
+else
+{
+    <ol class="na-logs">
+        @foreach (var row in rows)
+        {
+            <li class="@row.Level.ToLowerInvariant()">
+                <time>@row.At.ToLocalTime().ToString("g", L.Culture)</time>
+                <strong>@row.Level</strong>
+                <span>@row.Category</span>
+                <p>@row.Message</p>
+                @if (!string.IsNullOrWhiteSpace(row.Path))
+                {
+                    <small>@row.Method @row.Path @row.Status</small>
+                }
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    private IReadOnlyList<AppLogEntry> rows = [];
+    private AppLogSummary summary = new(0, 0, 0, 0);
+    private string search = "";
+    private string? level;
+
+    protected override void OnInitialized() => Load();
+
+    private void SetLevel(string? next)
+    {
+        level = next;
+        Load();
+    }
+
+    private void Load()
+    {
+        summary = Store.Summarize(null, search, null);
+        rows = Store.Query(new AppLogQuery(null, level, search, null, 120, 0));
+    }
+}

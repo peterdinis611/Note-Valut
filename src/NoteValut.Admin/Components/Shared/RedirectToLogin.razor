@@ -1,0 +1,9 @@
+@inject NavigationManager Nav
+
+@code {
+    protected override void OnInitialized()
+    {
+        var current = "/" + Nav.ToBaseRelativePath(Nav.Uri).Trim('/');
+        Nav.NavigateTo("/login?from=" + Uri.EscapeDataString(current == "/" ? "/" : current), forceLoad: true);
+    }
+}

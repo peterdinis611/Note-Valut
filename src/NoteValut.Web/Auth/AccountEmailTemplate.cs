@@ -98,6 +98,50 @@ public static class AccountEmailTemplate
             """;
     }
 
+    public static string Reset(string lang, string name, string link)
+    {
+        var sk = lang.StartsWith("sk", StringComparison.OrdinalIgnoreCase);
+        string T(string slovak, string english) => WebUtility.HtmlEncode(sk ? slovak : english);
+
+        var safeName = WebUtility.HtmlEncode(name?.Trim() ?? "");
+        var safeLink = WebUtility.HtmlEncode(link);
+        var greetingWord = T("Dobrý deň", "Hi");
+        var hello = safeName.Length > 0 ? $"{greetingWord}, {safeName}," : $"{greetingWord},";
+        var title = T("Nastavte nové heslo", "Set a new password");
+
+        return $$"""
+            <!DOCTYPE html>
+            <html lang="{{(sk ? "sk" : "en")}}">
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1" />
+              <title>{{title}}</title>
+            </head>
+            <body style="margin:0;padding:0;background:#ffffff;color:{{Ink}};">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td align="center">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;">
+                      <tr>
+                        <td style="padding:48px 32px;font-family:{{Font}};font-size:16px;line-height:1.6;color:{{Ink}};">
+                          <p style="margin:0 0 32px;font-size:14px;color:{{Muted}};">Note-Valut</p>
+                          <h1 style="margin:0 0 24px;font-size:32px;line-height:1.2;">{{title}}</h1>
+                          <p style="margin:0 0 8px;">{{hello}}</p>
+                          <p style="margin:0 0 24px;">{{T("otvorte odkaz a zvoľte nové heslo. Staré relácie sa potom zatvoria.", "open the link and choose a new password. Other sessions will then close.")}}</p>
+                          <p style="margin:0 0 24px;"><a href="{{safeLink}}" style="display:inline-block;padding:11px 20px;background:#2383e2;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">{{T("Obnoviť heslo", "Reset password")}}</a></p>
+                          <p style="margin:0 0 8px;font-size:13px;color:{{Muted}};">{{T("Ak tlačidlo nefunguje, otvorte tento odkaz:", "If the button does not work, open this link:")}}</p>
+                          <p style="margin:0;word-break:break-all;font-size:13px;"><a href="{{safeLink}}" style="color:{{Muted}};">{{safeLink}}</a></p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </body>
+            </html>
+            """;
+    }
+
     // Jeden riadok zoznamu úloh v štýle Notion. Text musí byť už HTML-enkódovaný.
     private static string Todo(bool done, string text)
     {

@@ -192,6 +192,81 @@ public static class AuthEndpoints
             return Results.Redirect("/");
         }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
+        app.MapPost("/account/logout-all", async (HttpContext http, JwtTokenService tokens, ICurrentUser current) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Redirect("/login");
+            }
+
+            await tokens.SignOutEverywhereAsync(current.UserId);
+            tokens.ClearCookies(http);
+            return Results.Redirect("/login");
+        }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
+
+        app.MapPost("/account/forgot", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            AccountMailer mailer,
+            [FromForm] string email) =>
+        {
+            var user = await tokens.FindResettableAsync(email ?? "");
+            if (user is not null)
+            {
+                await TrySendResetAsync(mailer, user, http);
+            }
+
+            return Results.Redirect($"/forgot-password?sent=1&email={Uri.EscapeDataString((email ?? "").Trim())}");
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
+
+        app.MapPost("/account/reset", async (
+            JwtTokenService tokens,
+            [FromForm] string userId,
+            [FromForm] string token,
+            [FromForm] string? password,
+            [FromForm] string? confirmPassword) =>
+        {
+            var errors = await tokens.ResetPasswordAsync(userId ?? "", AccountMailer.DecodeToken(token), password, confirmPassword);
+            if (errors.Count > 0)
+            {
+                var code = errors.Any(error => error.Contains("do not match", StringComparison.OrdinalIgnoreCase)) ? "mismatch"
+                    : errors.Any(error => error.Contains("invalid or expired", StringComparison.OrdinalIgnoreCase)) ? "invalid"
+                    : "password";
+                return Results.Redirect($"/reset-password?userId={Uri.EscapeDataString(userId ?? "")}&token={Uri.EscapeDataString(token ?? "")}&error={code}");
+            }
+
+            return Results.Redirect("/login?reset=1");
+        }).RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
+
+        app.MapPost("/account/delete", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            IAccountDeletionService deletion,
+            NoteValut.Logs.IAppLogStore logs,
+            ICurrentUser current,
+            [FromForm] string? password,
+            [FromForm] string? confirmEmail) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Redirect("/login");
+            }
+
+            var errors = await deletion.DeleteAsync(current.UserId, password, confirmEmail);
+            if (errors.Count > 0)
+            {
+                var code = errors.Any(error => error.Contains("demo", StringComparison.OrdinalIgnoreCase)) ? "demo-delete"
+                    : errors.Any(error => error.Contains("SuperAdmin", StringComparison.OrdinalIgnoreCase)) ? "last-admin"
+                    : errors.Any(error => error.Contains("email", StringComparison.OrdinalIgnoreCase)) ? "delete-email"
+                    : "current";
+                return Results.Redirect($"/settings?area=account&error={code}");
+            }
+
+            logs.Clear(current.UserId);
+            tokens.ClearCookies(http);
+            return Results.Redirect("/login?deleted=1");
+        }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
+
         app.MapPost("/account/profile", async (
             HttpContext http,
             JwtTokenService tokens,
@@ -487,6 +562,61 @@ public static class AuthEndpoints
             return user is null ? Results.Unauthorized() : Results.Ok(user);
         }).RequireAuthorization();
 
+        api.MapPost("/logout-all", async (HttpContext http, JwtTokenService tokens, ICurrentUser current) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            await tokens.SignOutEverywhereAsync(current.UserId);
+            tokens.ClearCookies(http);
+            return Results.NoContent();
+        }).RequireAuthorization().DisableAntiforgery();
+
+        api.MapPost("/forgot", async (HttpContext http, JwtTokenService tokens, AccountMailer mailer, ForgotPasswordRequest request) =>
+        {
+            var user = await tokens.FindResettableAsync(request.Email ?? "");
+            if (user is not null)
+            {
+                await TrySendResetAsync(mailer, user, http);
+            }
+
+            return Results.Ok(new { sent = true });
+        });
+
+        api.MapPost("/reset", async (JwtTokenService tokens, ResetPasswordRequest request) =>
+        {
+            var errors = await tokens.ResetPasswordAsync(request.UserId, AccountMailer.DecodeToken(request.Token), request.Password, request.ConfirmPassword);
+            return errors.Count == 0
+                ? Results.Ok(new { reset = true })
+                : Results.BadRequest(new { error = errors[0], errors });
+        });
+
+        api.MapPost("/delete", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            IAccountDeletionService deletion,
+            NoteValut.Logs.IAppLogStore logs,
+            ICurrentUser current,
+            DeleteAccountRequest request) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var errors = await deletion.DeleteAsync(current.UserId, request.Password, request.ConfirmEmail);
+            if (errors.Count > 0)
+            {
+                return Results.BadRequest(new { error = errors[0], errors });
+            }
+
+            logs.Clear(current.UserId);
+            tokens.ClearCookies(http);
+            return Results.NoContent();
+        }).RequireAuthorization().DisableAntiforgery();
+
         return app;
     }
 
@@ -498,6 +628,20 @@ public static class AuthEndpoints
         }
 
         return http.Request.Cookies.TryGetValue(AuthCookies.Access, out var cookie) ? cookie : null;
+    }
+
+    private static async Task TrySendResetAsync(AccountMailer mailer, ApplicationUser user, HttpContext http)
+    {
+        try
+        {
+            await mailer.SendResetAsync(user, http, http.RequestAborted);
+        }
+        catch (Exception ex)
+        {
+            http.RequestServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("NoteValut.Web.Auth")
+                .LogError(ex, "Could not send password reset email to {Email}", user.Email);
+        }
     }
 
     private static async Task<bool> TrySendConfirmationAsync(AccountMailer mailer, ApplicationUser user, HttpContext http)

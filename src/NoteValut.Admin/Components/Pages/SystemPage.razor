@@ -1,0 +1,58 @@
+@page "/system"
+@attribute [Authorize]
+@inject NoteValutDbContext Db
+@inject IAppLogStore Logs
+@inject IHostEnvironment Env
+@inject IConfiguration Config
+@inject NavigationManager Nav
+
+<PageTitle>@L["system.title"] · @L["app.name"]</PageTitle>
+
+<header class="na-head">
+    <p class="na-kicker">06</p>
+    <h1>@L["system.title"]</h1>
+    <p class="na-lead">@L["system.lead"]</p>
+</header>
+
+<dl class="na-system">
+    <div>
+        <dt>@L["system.vaultDb"]</dt>
+        <dd class="@(vaultOk ? "ok" : "down")">@(vaultOk ? L["system.ok"] : L["system.down"])</dd>
+    </div>
+    <div>
+        <dt>@L["system.logsDb"]</dt>
+        <dd class="@(logsOk ? "ok" : "down")">@(logsOk ? L["system.ok"] : L["system.down"])</dd>
+    </div>
+    <div>
+        <dt>@L["system.env"]</dt>
+        <dd>@Env.EnvironmentName</dd>
+    </div>
+    <div>
+        <dt>@L["system.vault"]</dt>
+        <dd><a href="@VaultUrl">@VaultUrl</a></dd>
+    </div>
+    <div>
+        <dt>@L["system.admin"]</dt>
+        <dd>@Nav.BaseUri</dd>
+    </div>
+</dl>
+
+@code {
+    private bool vaultOk;
+    private bool logsOk;
+    private string VaultUrl => (Config["Vault:PublicBaseUrl"] ?? "http://localhost:5269").TrimEnd('/');
+
+    protected override async Task OnInitializedAsync()
+    {
+        vaultOk = await Db.Database.CanConnectAsync();
+        try
+        {
+            Logs.Summarize(null, null, null);
+            logsOk = true;
+        }
+        catch
+        {
+            logsOk = false;
+        }
+    }
+}

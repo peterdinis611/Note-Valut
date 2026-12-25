@@ -286,21 +286,27 @@
                 {
                     <p class="nv-error" role="alert">@editError</p>
                 }
-                <label>@L["tasks.titleLabel"]<input class="nv-input" maxlength="200" aria-invalid="@(editTitleError is not null ? "true" : null)" aria-describedby="nv-task-edit-title-error" @bind="editTitle" @bind:event="oninput" @bind:after="ClearEditTitle" /></label>
+                @if (editingShared)
+                {
+                    <p class="nv-lock-banner" role="status">@(editingCanEdit ? L["share.canEdit"] : L["share.readOnly"])</p>
+                }
+                <label>@L["tasks.titleLabel"]<input class="nv-input" maxlength="200" disabled="@(!editingCanEdit)" aria-invalid="@(editTitleError is not null ? "true" : null)" aria-describedby="nv-task-edit-title-error" @bind="editTitle" @bind:event="oninput" @bind:after="ClearEditTitle" /></label>
                 @if (!string.IsNullOrEmpty(editTitleError))
                 {
                     <p id="nv-task-edit-title-error" class="nv-field-error">@editTitleError</p>
                 }
-                <label>@L["tasks.description"]<textarea class="nv-area" rows="3" maxlength="4000" @bind="editDescription"></textarea></label>
-                <label>@L["tasks.due"]<input class="nv-input" type="date" @bind="editDue" /></label>
+                <label>@L["tasks.description"]<textarea class="nv-area" rows="3" maxlength="4000" disabled="@(!editingCanEdit)" @bind="editDescription"></textarea></label>
+                <label>@L["tasks.due"]<input class="nv-input" type="date" disabled="@(!editingCanEdit)" @bind="editDue" /></label>
                 <label>@L["tasks.priority"]
-                    <select class="nv-select" @bind="editPriority">
+                    <select class="nv-select" disabled="@(!editingCanEdit)" @bind="editPriority">
                         <option value="High">@L["priority.high"]</option>
                         <option value="Medium">@L["priority.medium"]</option>
                         <option value="Low">@L["priority.low"]</option>
                     </select>
                 </label>
-                <label>@L["remind.task"]<input class="nv-input" type="datetime-local" @bind="editReminder" /></label>
+                <label>@L["remind.task"]<input class="nv-input" type="datetime-local" disabled="@(!editingCanEdit)" @bind="editReminder" /></label>
+                @if (!editingShared)
+                {
                 <div class="nv-clockify-log">
                     <div class="nv-clockify-log-head">
                         <strong>@L["clockify.title"]</strong>
@@ -330,6 +336,7 @@
                         </ul>
                     }
                 </div>
+                }
                 @if (!editingShared)
                 {
                     <SharedRolePanel Kind="@ContentKinds.Task" ItemId="editing.Id" />

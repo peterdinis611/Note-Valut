@@ -1,4 +1,3 @@
-@using System.Text.Json
 @inject IHttpContextAccessor Http
 @inject IConfiguration Config
 @inject NavigationManager Nav
@@ -11,13 +10,25 @@
     var title = TitleFor(path);
     var description = DescriptionFor(path);
     var image = origin.TrimEnd('/') + "/og.png";
-    var robots = indexable ? "index,follow,max-image-preview:large" : "noindex,nofollow";
+    var robots = indexable ? "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" : "noindex,nofollow,noarchive";
+    var llms = origin.TrimEnd('/') + "/llms.txt";
+    var sitemap = origin.TrimEnd('/') + "/sitemap.xml";
 }
 
+@if (indexable)
+{
+    <title>@title</title>
+}
 <meta name="description" content="@description" />
 <meta name="robots" content="@robots" />
+<meta name="googlebot" content="@robots" />
 <meta name="author" content="Note-Valut" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<meta name="format-detection" content="telephone=no" />
 <link rel="canonical" href="@canonical" />
+<link rel="sitemap" type="application/xml" title="Sitemap" href="@sitemap" />
+<link rel="describedby" href="@llms" />
+<link rel="alternate" type="text/plain" title="LLMs" href="@llms" />
 @if (indexable)
 {
     <link rel="alternate" hreflang="sk" href="@SeoUrls.Absolute(origin, path, "sk")" />
@@ -32,6 +43,9 @@
 <meta property="og:description" content="@description" />
 <meta property="og:url" content="@canonical" />
 <meta property="og:image" content="@image" />
+<meta property="og:image:url" content="@image" />
+<meta property="og:image:secure_url" content="@image" />
+<meta property="og:image:type" content="image/png" />
 <meta property="og:image:alt" content="@L["seo.ogAlt"]" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -40,9 +54,10 @@
 <meta name="twitter:description" content="@description" />
 <meta name="twitter:image" content="@image" />
 <meta name="twitter:image:alt" content="@L["seo.ogAlt"]" />
-@if (SeoUrls.Normalize(path) == "/")
+<meta name="twitter:url" content="@canonical" />
+@if (indexable)
 {
-    <script type="application/ld+json">@((MarkupString)JsonLd(origin, description))</script>
+    <script type="application/ld+json">@((MarkupString)SeoDocuments.JsonLd(origin, path, L.Lang, title, description, L["seo.homeDescription"]))</script>
 }
 
 @code {
@@ -61,6 +76,10 @@
     {
         "/login" => L["auth.loginTitle"],
         "/register" => L["auth.registerTitle"],
+        "/forgot-password" => L["auth.forgotTitle"] + " · Note-Valut",
+        "/reset-password" => L["auth.resetTitle"] + " · Note-Valut",
+        "/confirm-email" => L["auth.confirmTitle"],
+        "/register/check-email" => L["auth.checkTitle"],
         "/" => L["land.title"],
         _ => "Note-Valut"
     };
@@ -69,38 +88,9 @@
     {
         "/login" => L["seo.loginDescription"],
         "/register" => L["seo.registerDescription"],
+        "/forgot-password" => L["seo.forgotDescription"],
+        "/reset-password" => L["seo.resetDescription"],
         "/" => L["seo.homeDescription"],
         _ => L["seo.privateDescription"]
     };
-
-    private string JsonLd(string origin, string description)
-    {
-        var payload = new Dictionary<string, object?>
-        {
-            ["@context"] = "https://schema.org",
-            ["@graph"] = new object[]
-            {
-                new Dictionary<string, object?>
-                {
-                    ["@type"] = "WebSite",
-                    ["name"] = "Note-Valut",
-                    ["url"] = SeoUrls.Absolute(origin, "/"),
-                    ["inLanguage"] = new[] { "sk", "en" },
-                    ["description"] = description
-                },
-                new Dictionary<string, object?>
-                {
-                    ["@type"] = "SoftwareApplication",
-                    ["name"] = "Note-Valut",
-                    ["applicationCategory"] = "ProductivityApplication",
-                    ["operatingSystem"] = "Web",
-                    ["url"] = SeoUrls.Absolute(origin, "/"),
-                    ["description"] = description,
-                    ["inLanguage"] = L.HtmlLang
-                }
-            }
-        };
-
-        return JsonSerializer.Serialize(payload);
-    }
 }

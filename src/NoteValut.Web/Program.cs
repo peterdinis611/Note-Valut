@@ -80,6 +80,26 @@ builder.Services.AddAuthentication(options =>
                 }
                 return Task.CompletedTask;
             },
+            OnTokenValidated = async context =>
+            {
+                var id = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                    ?? context.Principal?.FindFirst("sub")?.Value;
+                var stamp = context.Principal?.FindFirst("nv-stamp")?.Value;
+                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(stamp))
+                {
+                    context.Fail("The session is no longer valid.");
+                    return;
+                }
+
+                var users = context.HttpContext.RequestServices.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<NoteValut.Infrastructure.Identity.ApplicationUser>>();
+                var user = await users.FindByIdAsync(id);
+                if (user is null
+                    || !user.EmailConfirmed
+                    || !string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal))
+                {
+                    context.Fail("The session is no longer valid.");
+                }
+            },
             OnChallenge = context =>
             {
                 if (context.Request.Path.StartsWithSegments("/api"))

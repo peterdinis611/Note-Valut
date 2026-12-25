@@ -3,17 +3,28 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${SMOKE_PORT:-5279}"
+ADMIN_PORT="${SMOKE_ADMIN_PORT:-5280}"
 BASE="http://127.0.0.1:${PORT}"
+ADMIN_BASE="http://127.0.0.1:${ADMIN_PORT}"
 WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/nv-smoke.XXXXXX")"
 PUBLISH="${SMOKE_PUBLISH:-$ROOT/artifacts/smoke}"
+ADMIN_PUBLISH="${SMOKE_ADMIN_PUBLISH:-$ROOT/artifacts/smoke-admin}"
 COOKIE="$WORKDIR/cookies"
+ADMIN_COOKIE="$WORKDIR/admin-cookies"
 PID=""
+ADMIN_PID=""
+
+stop_pid() {
+  local pid="$1"
+  if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  fi
+}
 
 cleanup() {
-  if [[ -n "$PID" ]] && kill -0 "$PID" 2>/dev/null; then
-    kill "$PID" 2>/dev/null || true
-    wait "$PID" 2>/dev/null || true
-  fi
+  stop_pid "$ADMIN_PID"
+  stop_pid "$PID"
   rm -rf "$WORKDIR"
 }
 trap cleanup EXIT
@@ -100,6 +111,16 @@ expect_redirect() {
 expect "/" "200"
 expect "/login" "200"
 expect "/register" "200"
+expect "/robots.txt" "200"
+expect "/sitemap.xml" "200"
+expect "/llms.txt" "200"
+expect "/llms-full.txt" "200"
+curl -fsS "$BASE/robots.txt" >"$WORKDIR/robots.txt"
+grep -q "llms.txt" "$WORKDIR/robots.txt"
+curl -fsS "$BASE/llms.txt" >"$WORKDIR/llms.txt"
+grep -q "Note-Valut" "$WORKDIR/llms.txt"
+curl -fsS "$BASE/" >"$WORKDIR/home.html"
+grep -q "SoftwareApplication" "$WORKDIR/home.html"
 expect "/app.css" "200"
 css_bytes="$(curl -sS -o "$WORKDIR/app.css" -w '%{size_download}' "$BASE/app.css")"
 if [[ "$css_bytes" -lt 100000 ]]; then
@@ -124,6 +145,75 @@ for path in /dashboard /notes /calendar /settings /permissions /logs; do
   code="$(curl -sS -b "$COOKIE" -o /dev/null -w '%{http_code}' "$BASE$path")"
   if [[ "$code" != "200" ]]; then
     echo "Expected signed-in demo $path to return 200, got $code" >&2
+    exit 1
+  fi
+done
+
+stop_pid "$PID"
+PID=""
+
+if [[ "${SMOKE_SKIP_PUBLISH:-0}" != "1" ]]; then
+  echo "Publishing Note-Valut Admin for smoke checks..."
+  rm -rf "$ADMIN_PUBLISH"
+  dotnet publish "$ROOT/src/NoteValut.Admin/NoteValut.Admin.csproj" -c Release -o "$ADMIN_PUBLISH" --nologo
+fi
+
+if [[ ! -f "$ADMIN_PUBLISH/NoteValut.Admin.dll" ]]; then
+  echo "Published admin app was not found in $ADMIN_PUBLISH" >&2
+  exit 1
+fi
+
+export ASPNETCORE_URLS="$ADMIN_BASE"
+export Storage__FilesRoot="$WORKDIR/files"
+export Vault__PublicBaseUrl="$BASE"
+export Email__PublicBaseUrl="$BASE"
+
+echo "Starting admin smoke server on $ADMIN_BASE"
+(
+  cd "$ADMIN_PUBLISH"
+  exec dotnet NoteValut.Admin.dll
+) >"$WORKDIR/admin.log" 2>&1 &
+ADMIN_PID=$!
+
+for _ in $(seq 1 60); do
+  if curl -fsS "$ADMIN_BASE/health" >/dev/null 2>&1; then
+    break
+  fi
+  if ! kill -0 "$ADMIN_PID" 2>/dev/null; then
+    echo "Admin smoke server exited before becoming healthy." >&2
+    cat "$WORKDIR/admin.log" >&2
+    exit 1
+  fi
+  sleep 0.5
+done
+
+if ! curl -fsS "$ADMIN_BASE/health" | grep -q '"status":"ok"'; then
+  echo "Admin health check failed." >&2
+  cat "$WORKDIR/admin.log" >&2
+  exit 1
+fi
+
+admin_headers="$(curl -sS -D - -o /dev/null "$ADMIN_BASE/")"
+admin_code="$(printf '%s' "$admin_headers" | awk 'BEGIN{code=""} /^HTTP/{code=$2} END{print code}')"
+admin_location="$(printf '%s' "$admin_headers" | awk 'BEGIN{IGNORECASE=1} /^Location:/{sub(/\r$/,""); print $2; exit}')"
+if [[ "$admin_code" != "302" || "$admin_location" != "/login?from="* ]]; then
+  echo "Expected signed-out admin / to redirect to /login?from=, got $admin_code $admin_location" >&2
+  exit 1
+fi
+
+admin_login="$(curl -sS -c "$ADMIN_COOKIE" -b "$ADMIN_COOKIE" -D - -o /dev/null -X POST "$ADMIN_BASE/account/login" -d 'email=hannah.h@example.com&password=NoteValut1!&next=/')"
+admin_login_code="$(printf '%s' "$admin_login" | awk 'BEGIN{code=""} /^HTTP/{code=$2} END{print code}')"
+admin_login_location="$(printf '%s' "$admin_login" | awk 'BEGIN{IGNORECASE=1} /^Location:/{sub(/\r$/,""); print $2; exit}')"
+if [[ "$admin_login_code" != "302" || "$admin_login_location" != "/" ]]; then
+  echo "Admin demo login failed with $admin_login_code $admin_login_location" >&2
+  cat "$WORKDIR/admin.log" >&2
+  exit 1
+fi
+
+for path in / /accounts /access /invites /logs /system; do
+  code="$(curl -sS -b "$ADMIN_COOKIE" -o /dev/null -w '%{http_code}' "$ADMIN_BASE$path")"
+  if [[ "$code" != "200" ]]; then
+    echo "Expected signed-in admin $path to return 200, got $code" >&2
     exit 1
   fi
 done

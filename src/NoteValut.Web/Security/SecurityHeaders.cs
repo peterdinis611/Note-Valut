@@ -29,6 +29,10 @@ public static class SecurityHeaders
             headers["Cross-Origin-Resource-Policy"] = "same-origin";
             headers["X-Permitted-Cross-Domain-Policies"] = "none";
             headers["Content-Security-Policy"] = ContentSecurityPolicy;
+            if (NoteValut.Web.Seo.SeoUrls.ShouldNoIndex(http.Request.Path.Value ?? "/"))
+            {
+                headers["X-Robots-Tag"] = "noindex, nofollow, noarchive";
+            }
             headers.Remove("X-Powered-By");
             headers.Remove("Server");
             await next();

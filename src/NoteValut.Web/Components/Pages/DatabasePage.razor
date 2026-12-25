@@ -35,6 +35,10 @@
             {
                 <p class="nv-lock-banner" role="status">@L.T("share.openedFrom", sharedFrom)</p>
             }
+            @if (sharedPage && !canEdit)
+            {
+                <p class="nv-lock-banner" role="status">@L["share.readOnly"]</p>
+            }
             @if (!sharedPage)
             {
                 <SharedRolePanel Kind="@ContentKinds.Database" ItemId="Id" />
@@ -53,7 +57,7 @@
             <p class="nv-error nv-banner" role="alert">@error</p>
         }
 
-        @if (fileRow is not null)
+        @if (canEdit && fileRow is not null)
         {
             <label class="nv-base-file-pick">
                 @L["db.filePick"]
@@ -61,6 +65,8 @@
             </label>
         }
 
+        @if (canEdit)
+        {
         <div class="nv-base-tools">
             <form class="nv-base-add" @onsubmit="AddRow" @onsubmit:preventDefault="true">
                 <input class="nv-input" maxlength="200" placeholder="@L["db.rowPlaceholder"]" @bind="rowTitle" @bind:event="oninput" />
@@ -112,6 +118,7 @@
                 <button type="submit" class="nv-ghost">@L["db.addProp"]</button>
             </form>
         </div>
+        }
 
         @if (view == "table")
         {
@@ -130,7 +137,10 @@
                             {
                                 <th>
                                     <button type="button" class="nv-base-sort" @onclick="() => SortTable(property.Name)">@PropertyLabel(property.Name)@SortMark(property.Name)</button>
-                                    <button type="button" @onclick="() => RemoveProperty(property.Id)" aria-label="@L.T("db.removeProp", PropertyLabel(property.Name))">×</button>
+                                    @if (canEdit)
+                                    {
+                                        <button type="button" @onclick="() => RemoveProperty(property.Id)" aria-label="@L.T("db.removeProp", PropertyLabel(property.Name))">×</button>
+                                    }
                                 </th>
                             }
                             <th></th>
@@ -140,12 +150,17 @@
                         @foreach (var row in VisibleRows)
                         {
                             <tr @key="row.Id">
-                                <td><input class="nv-input" value="@row.Title" @onchange="e => RenameRow(row, e)" /></td>
+                                <td><input class="nv-input" value="@row.Title" disabled="@(!canEdit)" @onchange="e => RenameRow(row, e)" /></td>
                                 @foreach (var property in item.Properties)
                                 {
                                     <td>@Cell(row, property)</td>
                                 }
-                                <td><button type="button" class="nv-ghost" @onclick="() => RemoveRow(row.Id)">@L["common.delete"]</button></td>
+                                <td>
+                                    @if (canEdit)
+                                    {
+                                        <button type="button" class="nv-ghost" @onclick="() => RemoveRow(row.Id)">@L["common.delete"]</button>
+                                    }
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -177,7 +192,7 @@
                                 <small>@DateValue(row)</small>
                                 @if (StatusProp is not null)
                                 {
-                                    <select class="nv-select" value="@StatusValue(row)" @onchange="e => SetValue(row, StatusProp.Name, e.Value?.ToString())">
+                                    <select class="nv-select" disabled="@(!canEdit)" value="@StatusValue(row)" @onchange="e => SetValue(row, StatusProp.Name, e.Value?.ToString())">
                                         <option value="">@L["db.none"]</option>
                                         @foreach (var option in StatusProp.Options)
                                         {
@@ -490,6 +505,7 @@
                 builder.OpenElement(seq++, "input");
                 builder.AddAttribute(seq++, "type", "checkbox");
                 builder.AddAttribute(seq++, "checked", picked.Contains(optionName));
+                builder.AddAttribute(seq++, "disabled", !canEdit);
                 builder.AddAttribute(seq++, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => ToggleMulti(row, property, optionName, e)));
                 builder.CloseElement();
                 builder.AddContent(seq++, optionName);
@@ -507,15 +523,16 @@
             builder.AddAttribute(3, "class", "nv-input");
             builder.AddAttribute(4, "type", "url");
             builder.AddAttribute(5, "value", value);
-            builder.AddAttribute(6, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
+            builder.AddAttribute(6, "disabled", !canEdit);
+            builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
             builder.CloseElement();
             if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
             {
-                builder.OpenElement(7, "a");
-                builder.AddAttribute(8, "href", uri.ToString());
-                builder.AddAttribute(9, "target", "_blank");
-                builder.AddAttribute(10, "rel", "noopener noreferrer");
-                builder.AddContent(11, L["db.openLink"]);
+                builder.OpenElement(8, "a");
+                builder.AddAttribute(9, "href", uri.ToString());
+                builder.AddAttribute(10, "target", "_blank");
+                builder.AddAttribute(11, "rel", "noopener noreferrer");
+                builder.AddContent(12, L["db.openLink"]);
                 builder.CloseElement();
             }
             builder.CloseElement();
@@ -534,12 +551,15 @@
                 builder.AddContent(4, parts.Length > 1 ? parts[1] : L["db.file"]);
                 builder.CloseElement();
             }
-            builder.OpenElement(5, "button");
-            builder.AddAttribute(6, "type", "button");
-            builder.AddAttribute(7, "class", "nv-ghost");
-            builder.AddAttribute(8, "onclick", EventCallback.Factory.Create(this, () => BeginFile(row, property.Name)));
-            builder.AddContent(9, L["db.filePick"]);
-            builder.CloseElement();
+            if (canEdit)
+            {
+                builder.OpenElement(5, "button");
+                builder.AddAttribute(6, "type", "button");
+                builder.AddAttribute(7, "class", "nv-ghost");
+                builder.AddAttribute(8, "onclick", EventCallback.Factory.Create(this, () => BeginFile(row, property.Name)));
+                builder.AddContent(9, L["db.filePick"]);
+                builder.CloseElement();
+            }
             builder.CloseElement();
             return;
         }
@@ -569,6 +589,7 @@
                     builder.OpenElement(seq++, "input");
                     builder.AddAttribute(seq++, "type", "checkbox");
                     builder.AddAttribute(seq++, "checked", chosen.Contains(rowId));
+                    builder.AddAttribute(seq++, "disabled", !canEdit);
                     builder.AddAttribute(seq++, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => ToggleRelation(row, property, rowId, e)));
                     builder.CloseElement();
                     builder.AddContent(seq++, candidate.Title);
@@ -588,11 +609,12 @@
             builder.OpenElement(0, "select");
             builder.AddAttribute(1, "class", "nv-select");
             builder.AddAttribute(2, "value", value);
-            builder.AddAttribute(3, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
-            builder.OpenElement(4, "option");
-            builder.AddAttribute(5, "value", "");
+            builder.AddAttribute(3, "disabled", !canEdit);
+            builder.AddAttribute(4, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
+            builder.OpenElement(5, "option");
+            builder.AddAttribute(6, "value", "");
             builder.CloseElement();
-            var seq = 6;
+            var seq = 7;
             foreach (var option in property.Options)
             {
                 builder.OpenElement(seq++, "option");
@@ -609,7 +631,8 @@
             builder.OpenElement(0, "input");
             builder.AddAttribute(1, "type", "checkbox");
             builder.AddAttribute(2, "checked", value == "true");
-            builder.AddAttribute(3, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value is bool flag && flag || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase) ? "true" : "false")));
+            builder.AddAttribute(3, "disabled", !canEdit);
+            builder.AddAttribute(4, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value is bool flag && flag || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase) ? "true" : "false")));
             builder.CloseElement();
             return;
         }
@@ -618,7 +641,8 @@
         builder.AddAttribute(1, "class", "nv-input");
         builder.AddAttribute(2, "type", property.Kind == "date" ? "date" : property.Kind == "number" ? "number" : "text");
         builder.AddAttribute(3, "value", value);
-        builder.AddAttribute(4, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
+        builder.AddAttribute(4, "disabled", !canEdit);
+        builder.AddAttribute(5, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
         builder.CloseElement();
     };
 
@@ -720,7 +744,7 @@
 
     private async Task SaveView()
     {
-        if (item is null) return;
+        if (item is null || !canEdit) return;
         try
         {
             var userId = string.IsNullOrWhiteSpace(pageOwnerId) ? await Auth.RequireUserIdAsync() : pageOwnerId;
