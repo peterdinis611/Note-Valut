@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "table": "esbuild wwwroot/js/table.js --bundle --format=iife --outfile=wwwroot/table.js --minify",
-    "build": "npm run table"
+    "typecheck": "tsc --noEmit",
+    "table": "esbuild wwwroot/js/table.ts --bundle --format=iife --outfile=wwwroot/table.js --minify",
+    "desk": "esbuild wwwroot/js/desk.ts --bundle --format=iife --outfile=wwwroot/desk.js --minify",
+    "js": "npm run table && npm run desk",
+    "build": "npm run typecheck && npm run js"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@tanstack/table-core": "^9.3.7"

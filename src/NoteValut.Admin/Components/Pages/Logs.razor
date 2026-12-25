@@ -4,14 +4,10 @@
 
 <PageTitle>@L["logs.title"] · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">09</p>
-    <h1>@L["logs.title"]</h1>
-    <p class="na-lead">@L["logs.lead"]</p>
-</header>
+<DeskHead Index="09" Title="@L["logs.title"]" Lead="@L["logs.lead"]" />
 
-<div class="na-inline">
-    <input @bind="search" @bind:event="oninput" @bind:after="Load" placeholder="@L["logs.search"]" />
+<div class="na-inline" data-na-log-search>
+    <input @bind="search" @bind:event="oninput" @bind:after="Load" placeholder="@L["logs.search"]" data-na-search />
     <button type="button" class="@(level is null ? "on" : null)" @onclick="() => SetLevel(null)">@L["logs.all"] @summary.Total</button>
     <button type="button" class="@(level == "Warning" ? "on" : null)" @onclick='() => SetLevel("Warning")'>@L["logs.warning"] @summary.Warning</button>
     <button type="button" class="@(level == "Error" ? "on" : null)" @onclick='() => SetLevel("Error")'>@L["logs.error"] @summary.Error</button>
@@ -19,7 +15,7 @@
 
 @if (rows.Count == 0)
 {
-    <p class="na-lead">@L["logs.empty"]</p>
+    <DeskEmpty Text="@L["logs.empty"]" />
 }
 else
 {

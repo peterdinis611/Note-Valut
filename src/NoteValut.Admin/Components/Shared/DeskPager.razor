@@ -1,0 +1,13 @@
+<div class="na-pager">
+    <button type="button" disabled="@(Index <= 0)" @onclick="Prev">@L["table.prev"]</button>
+    <span>@Label</span>
+    <button type="button" disabled="@(Index + 1 >= Count)" @onclick="Next">@L["table.next"]</button>
+</div>
+
+@code {
+    [Parameter] public int Index { get; set; }
+    [Parameter] public int Count { get; set; } = 1;
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public EventCallback Prev { get; set; }
+    [Parameter] public EventCallback Next { get; set; }
+}

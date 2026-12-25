@@ -1,0 +1,11 @@
+<a class="@(Hot ? "hot" : null)" href="@Href">
+    <strong>@Value</strong>
+    <span>@Label</span>
+</a>
+
+@code {
+    [Parameter] public string Href { get; set; } = "/";
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public object? Value { get; set; }
+    [Parameter] public bool Hot { get; set; }
+}

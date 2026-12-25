@@ -1,0 +1,19 @@
+<header class="na-head">
+    <p class="na-kicker">@Index</p>
+    <div class="na-head-row">
+        <h1>@Title</h1>
+        <DeskClock />
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Lead))
+    {
+        <p class="na-lead">@Lead</p>
+    }
+    @ChildContent
+</header>
+
+@code {
+    [Parameter] public string Index { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Lead { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

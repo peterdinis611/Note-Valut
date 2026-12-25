@@ -86,6 +86,8 @@ async function bundle(entry, outfile, minify) {
 async function buildJs() {
   buildIcons();
   const jobs = [
+    ["wwwroot/js/boot.ts", "wwwroot/build/boot.js", true],
+    ["wwwroot/js/boot-ready.ts", "wwwroot/build/boot-ready.js", true],
     ["wwwroot/js/math.ts", "wwwroot/build/math.js", true],
     ["wwwroot/js/editor.ts", "wwwroot/build/editor.js", true],
     ["wwwroot/js/motion.ts", "wwwroot/build/motion.js", true],

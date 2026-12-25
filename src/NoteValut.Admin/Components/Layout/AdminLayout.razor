@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject IConfiguration Config
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <div class="na-shell">
     <aside class="na-rail">
@@ -10,19 +11,20 @@
             <em>@L["app.kicker"]</em>
         </a>
         <nav>
-            <a href="/" class="@On("/")">01 @L["nav.overview"]</a>
-            <a href="/accounts" class="@On("/accounts")">02 @L["nav.accounts"]</a>
-            <a href="/vaults" class="@On("/vaults")">03 @L["nav.vaults"]</a>
-            <a href="/shares" class="@On("/shares")">04 @L["nav.shares"]</a>
-            <a href="/access" class="@On("/access")">05 @L["nav.access"]</a>
-            <a href="/invites" class="@On("/invites")">06 @L["nav.invites"]</a>
-            <a href="/security" class="@On("/security")">07 @L["nav.security"]</a>
-            <a href="/integrations" class="@On("/integrations")">08 @L["nav.integrations"]</a>
-            <a href="/logs" class="@On("/logs")">09 @L["nav.logs"]</a>
-            <a href="/system" class="@On("/system")">10 @L["nav.system"]</a>
-            <a href="/operators" class="@On("/operators")">11 @L["nav.operators"]</a>
+            <a href="/" class="@On("/")" data-na-keys="overview prehlad">01 @L["nav.overview"]</a>
+            <a href="/accounts" class="@On("/accounts")" data-na-keys="accounts ucty">02 @L["nav.accounts"]</a>
+            <a href="/vaults" class="@On("/vaults")" data-na-keys="vaults trezory">03 @L["nav.vaults"]</a>
+            <a href="/shares" class="@On("/shares")" data-na-keys="shares zdielanie">04 @L["nav.shares"]</a>
+            <a href="/access" class="@On("/access")" data-na-keys="access pristup">05 @L["nav.access"]</a>
+            <a href="/invites" class="@On("/invites")" data-na-keys="invites pozvanky">06 @L["nav.invites"]</a>
+            <a href="/security" class="@On("/security")" data-na-keys="security bezpecnost">07 @L["nav.security"]</a>
+            <a href="/integrations" class="@On("/integrations")" data-na-keys="integrations integracie">08 @L["nav.integrations"]</a>
+            <a href="/logs" class="@On("/logs")" data-na-keys="logs logy">09 @L["nav.logs"]</a>
+            <a href="/system" class="@On("/system")" data-na-keys="system">10 @L["nav.system"]</a>
+            <a href="/operators" class="@On("/operators")" data-na-keys="operators operatori">11 @L["nav.operators"]</a>
         </nav>
         <div class="na-rail-end">
+            <button type="button" class="na-palette-open" data-na-open-palette>@L["desk.palette"]</button>
             <a href="@VaultUrl">@L["nav.vault"]</a>
             <a href="/locale/@(L.Lang == "sk" ? "en" : "sk")?redirect=@Uri.EscapeDataString(Current)">@(L.Lang == "sk" ? "EN" : "SK")</a>
             <form method="post" action="/account/logout">
@@ -35,10 +37,22 @@
         @Body
     </main>
 </div>
+<DeskPalette />
 
 @code {
     private string VaultUrl => (Config["Vault:PublicBaseUrl"] ?? "http://localhost:5269").TrimEnd('/') + "/dashboard";
     private string Current => "/" + Nav.ToBaseRelativePath(Nav.Uri).Trim('/');
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutAdmin.boot");
+        }
+        catch (JSException)
+        {
+        }
+    }
 
     private string? On(string href)
     {

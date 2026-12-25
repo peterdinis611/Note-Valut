@@ -9,22 +9,11 @@
 
 <PageTitle>@L["accounts.title"] · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">02</p>
-    <h1>@L["accounts.title"]</h1>
-    <p class="na-lead">@L["accounts.lead"]</p>
-</header>
-
-@if (!string.IsNullOrWhiteSpace(banner))
-{
-    <p class="na-error" role="alert">@banner</p>
-}
+<DeskHead Index="02" Title="@L["accounts.title"]" Lead="@L["accounts.lead"]" />
+<DeskBanner Text="@banner" />
 
 <div class="na-ledger-bar">
-    <label class="na-search">
-        <span>@L["accounts.search"]</span>
-        <input @bind="search" @bind:event="oninput" @bind:after="RefreshTable" />
-    </label>
+    <DeskSearch Label="@L["accounts.search"]" Value="@search" ValueChanged="OnSearch" />
     <div class="na-inline">
         <button type="button" class="@(filter is null ? "on" : null)" @onclick="() => SetFilter(null)">@L["accounts.all"]</button>
         <button type="button" class="@(filter == "locked" ? "on" : null)" @onclick='() => SetFilter("locked")'>@L["overview.locked"]</button>
@@ -48,7 +37,7 @@
 
 @if (ready && pageIds.Count == 0)
 {
-    <p class="na-lead">@L["accounts.empty"]</p>
+    <DeskEmpty Text="@L["accounts.empty"]" />
 }
 else
 {
@@ -109,11 +98,7 @@ else
         </table>
     </div>
 
-    <div class="na-pager">
-        <button type="button" disabled="@(page == 0)" @onclick="Prev">@L["table.prev"]</button>
-        <span>@L.T("table.page", page + 1, pageCount, total)</span>
-        <button type="button" disabled="@(page + 1 >= pageCount)" @onclick="Next">@L["table.next"]</button>
-    </div>
+    <DeskPager Index="@pageIndex" Count="@pageCount" Label="@L.T("table.page", pageIndex + 1, pageCount, total)" Prev="Prev" Next="Next" />
 }
 
 @code {
@@ -135,7 +120,7 @@ else
     private bool busy;
     private bool ready;
     private bool super;
-    private int page;
+    private int pageIndex;
     private int pageCount = 1;
     private int total;
 
@@ -160,15 +145,25 @@ else
     {
         if (firstRender)
         {
+            await RestorePrefs();
             await RefreshTable();
         }
+    }
+
+    private async Task OnSearch(string value)
+    {
+        search = value;
+        pageIndex = 0;
+        await RefreshTable();
+        await SavePrefs();
     }
 
     private async Task SetFilter(string? next)
     {
         filter = next;
-        page = 0;
+        pageIndex = 0;
         await RefreshTable();
+        await SavePrefs();
     }
 
     private async Task LoadAsync()
@@ -206,11 +201,11 @@ else
                 filter = search,
                 sort,
                 desc,
-                page,
+                page = pageIndex,
                 pageSize = 12
             });
             pageIds = result.Ids;
-            page = result.Page;
+            pageIndex = result.Page;
             pageCount = result.PageCount;
             total = result.Total;
         }
@@ -219,7 +214,7 @@ else
             pageIds = Filtered().Select(row => row.Id).ToList();
             total = pageIds.Count;
             pageCount = 1;
-            page = 0;
+            pageIndex = 0;
         }
 
         ready = true;
@@ -294,6 +289,8 @@ else
         {
             visible.Remove(column);
         }
+
+        _ = SavePrefs();
     }
 
     private async Task Sort(string column)
@@ -308,21 +305,22 @@ else
             desc = false;
         }
 
-        page = 0;
+        pageIndex = 0;
         await RefreshTable();
+        await SavePrefs();
     }
 
     private string Mark(string column) => sort == column ? (desc ? " ↓" : " ↑") : "";
 
     private async Task Prev()
     {
-        page = Math.Max(0, page - 1);
+        pageIndex = Math.Max(0, pageIndex - 1);
         await RefreshTable();
     }
 
     private async Task Next()
     {
-        page++;
+        pageIndex++;
         await RefreshTable();
     }
 
@@ -357,8 +355,69 @@ else
         });
     }
 
+    private async Task RestorePrefs()
+    {
+        try
+        {
+            var raw = await JS.InvokeAsync<string?>("noteValutAdmin.prefs.read", "accounts");
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return;
+            }
+
+            var prefs = System.Text.Json.JsonSerializer.Deserialize<AccountPrefs>(raw);
+            if (prefs is null)
+            {
+                return;
+            }
+
+            search = prefs.Search ?? "";
+            filter = prefs.Filter;
+            sort = string.IsNullOrWhiteSpace(prefs.Sort) ? "name" : prefs.Sort;
+            desc = prefs.Desc;
+            visible.Clear();
+            foreach (var column in prefs.Columns ?? [])
+            {
+                if (optionalColumns.Contains(column))
+                {
+                    visible.Add(column);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+        }
+    }
+
+    private async Task SavePrefs()
+    {
+        try
+        {
+            var raw = System.Text.Json.JsonSerializer.Serialize(new AccountPrefs(search, filter, sort, desc, visible.ToArray()));
+            await JS.InvokeVoidAsync("noteValutAdmin.prefs.write", "accounts", raw);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
+        {
+        }
+    }
+
     private async Task Remove(UserTableRow row)
     {
+        var confirmed = false;
+        try
+        {
+            confirmed = await JS.InvokeAsync<bool>("noteValutAdmin.ask", L["accounts.deleteAsk"]);
+        }
+        catch (JSException)
+        {
+            confirmed = true;
+        }
+
+        if (!confirmed)
+        {
+            return;
+        }
+
         await Run(async () =>
         {
             var errors = await Deletion.DeleteFromConsoleAsync(row.Id, super);
@@ -395,4 +454,6 @@ else
         public int PageCount { get; set; } = 1;
         public int Total { get; set; }
     }
+
+    private sealed record AccountPrefs(string? Search, string? Filter, string? Sort, bool Desc, string[]? Columns);
 }

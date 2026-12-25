@@ -5,21 +5,13 @@
 
 <PageTitle>@L["shares.title"] · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">04</p>
-    <h1>@L["shares.title"]</h1>
-    <p class="na-lead">@L["shares.lead"]</p>
-</header>
-
-@if (!string.IsNullOrWhiteSpace(banner))
-{
-    <p class="na-error" role="alert">@banner</p>
-}
+<DeskHead Index="04" Title="@L["shares.title"]" Lead="@L["shares.lead"]" />
+<DeskBanner Text="@banner" />
 
 <h2>@L["shares.roles"]</h2>
 @if (shares.Count == 0)
 {
-    <p class="na-lead">@L["shares.empty"]</p>
+    <DeskEmpty Text="@L["shares.empty"]" />
 }
 else
 {
@@ -40,7 +32,7 @@ else
 <h2>@L["shares.public"]</h2>
 @if (links.Count == 0)
 {
-    <p class="na-lead">@L["shares.noPublic"]</p>
+    <DeskEmpty Text="@L["shares.noPublic"]" />
 }
 else
 {

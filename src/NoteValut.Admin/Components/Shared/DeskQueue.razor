@@ -1,0 +1,21 @@
+<section>
+    <h2>@Title</h2>
+    @if (Items.Count == 0)
+    {
+        <DeskEmpty Text="@L["overview.clear"]" />
+    }
+    else
+    {
+        <ul class="na-queue">
+            @foreach (var item in Items)
+            {
+                <li>@item</li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public IReadOnlyList<string> Items { get; set; } = [];
+}

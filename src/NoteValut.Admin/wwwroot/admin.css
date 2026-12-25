@@ -89,6 +89,55 @@ input, select {
 
 .na-main { padding: 2rem 2.2rem 3rem; }
 .na-head { margin-bottom: 1.4rem; }
+.na-head-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: end;
+}
+.na-clock {
+  color: var(--copper);
+  font: 600 1.05rem/1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.na-empty {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  color: var(--mute);
+  background: var(--bg-panel);
+  border-left: 3px solid var(--line);
+}
+.na-copy {
+  min-width: 0;
+  margin-left: 0.45rem;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.8rem;
+}
+.na-copy.is-copied { border-color: var(--ok); color: var(--ok); }
+.na-palette-open { width: 100%; }
+.na-palette {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: start center;
+  padding: 12vh 1rem 1rem;
+  background: rgba(10, 9, 8, 0.72);
+}
+.na-palette[hidden] { display: none; }
+.na-palette-card {
+  width: min(32rem, 100%);
+  padding: 1.1rem;
+  background: var(--bg-panel);
+  border-top: 4px solid var(--copper);
+  display: grid;
+  gap: 0.7rem;
+}
+.na-palette-list { display: grid; gap: 0.3rem; max-height: 18rem; overflow: auto; }
+.na-palette-list button { width: 100%; text-align: left; }
+.na-logs mark { background: var(--copper); color: #1a1008; padding: 0 0.15rem; }
 .na-kicker {
   margin: 0;
   color: var(--copper);

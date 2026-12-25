@@ -5,16 +5,8 @@
 
 <PageTitle>@L["operators.title"] · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">11</p>
-    <h1>@L["operators.title"]</h1>
-    <p class="na-lead">@L["operators.lead"]</p>
-</header>
-
-@if (!string.IsNullOrWhiteSpace(banner))
-{
-    <p class="@(ok ? "na-ok" : "na-error")" role="alert">@banner</p>
-}
+<DeskHead Index="11" Title="@L["operators.title"]" Lead="@L["operators.lead"]" />
+<DeskBanner Text="@banner" Ok="@ok" />
 
 @if (actor.Super)
 {

@@ -13,6 +13,28 @@ import {
 } from "@tanstack/table-core";
 import { storeReactivityBindings } from "@tanstack/table-core/store-reactivity-bindings";
 
+type TableRow = {
+  id: string;
+  values?: Record<string, string>;
+};
+
+type TableRequest = {
+  rows?: TableRow[];
+  columns?: string[];
+  filter?: string;
+  sort?: string | null;
+  desc?: boolean;
+  page?: number;
+  pageSize?: number;
+};
+
+type TablePage = {
+  ids: string[];
+  page: number;
+  pageCount: number;
+  total: number;
+};
+
 const features = tableFeatures({
   coreReactivityFeature: storeReactivityBindings(),
   rowSortingFeature,
@@ -26,14 +48,14 @@ const features = tableFeatures({
   paginatedRowModel: createPaginatedRowModel()
 });
 
-function haystack(row) {
+function haystack(row: TableRow) {
   return Object.values(row.values ?? {}).join(" ");
 }
 
-function order(request) {
+function order(request: TableRequest): TablePage {
   const columns = (request.columns ?? []).map((name) => ({
     id: name,
-    accessorFn: (row) => row.values?.[name] ?? "",
+    accessorFn: (row: TableRow) => row.values?.[name] ?? "",
     header: name
   }));
 
@@ -68,4 +90,8 @@ function order(request) {
   };
 }
 
-window.noteValutAdminTable = { order };
+window.noteValutAdminTable = {
+  order(request) {
+    return order((request ?? {}) as TableRequest);
+  }
+};

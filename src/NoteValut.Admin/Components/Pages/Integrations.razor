@@ -5,20 +5,12 @@
 
 <PageTitle>@L["integrations.title"] · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">08</p>
-    <h1>@L["integrations.title"]</h1>
-    <p class="na-lead">@L["integrations.lead"]</p>
-</header>
-
-@if (!string.IsNullOrWhiteSpace(banner))
-{
-    <p class="na-error" role="alert">@banner</p>
-}
+<DeskHead Index="08" Title="@L["integrations.title"]" Lead="@L["integrations.lead"]" />
+<DeskBanner Text="@banner" />
 
 @if (rows.Count == 0)
 {
-    <p class="na-lead">@L["integrations.empty"]</p>
+    <DeskEmpty Text="@L["integrations.empty"]" />
 }
 else
 {

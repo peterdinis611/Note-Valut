@@ -6,16 +6,8 @@
 
 <PageTitle>@L["security.title"] · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">07</p>
-    <h1>@L["security.title"]</h1>
-    <p class="na-lead">@L["security.lead"]</p>
-</header>
-
-@if (!string.IsNullOrWhiteSpace(banner))
-{
-    <p class="na-error" role="alert">@banner</p>
-}
+<DeskHead Index="07" Title="@L["security.title"]" Lead="@L["security.lead"]" />
+<DeskBanner Text="@banner" />
 
 <section class="na-security-desk">
     <h2>@L["security.desk"]</h2>

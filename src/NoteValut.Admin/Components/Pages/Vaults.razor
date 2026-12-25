@@ -5,20 +5,13 @@
 
 <PageTitle>@L["vaults.title"] · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">03</p>
-    <h1>@L["vaults.title"]</h1>
-    <p class="na-lead">@L["vaults.lead"]</p>
-</header>
+<DeskHead Index="03" Title="@L["vaults.title"]" Lead="@L["vaults.lead"]" />
 
-<label class="na-search">
-    <span>@L["vaults.search"]</span>
-    <input @bind="search" @bind:event="oninput" @bind:after="LoadAsync" />
-</label>
+<DeskSearch Label="@L["vaults.search"]" Value="@search" ValueChanged="OnSearch" />
 
 @if (rows.Count == 0)
 {
-    <p class="na-lead">@L["vaults.empty"]</p>
+    <DeskEmpty Text="@L["vaults.empty"]" />
 }
 else
 {
@@ -63,6 +56,12 @@ else
     private string search = "";
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task OnSearch(string value)
+    {
+        search = value;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {

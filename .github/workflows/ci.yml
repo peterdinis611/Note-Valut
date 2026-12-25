@@ -41,7 +41,7 @@ jobs:
           npm ci
           npm run build
 
-      - name: Build admin table
+      - name: Build admin frontend
         working-directory: src/NoteValut.Admin
         run: |
           npm ci
@@ -95,7 +95,7 @@ jobs:
           npm ci
           npm run build
 
-      - name: Build admin table
+      - name: Build admin frontend
         working-directory: src/NoteValut.Admin
         run: |
           npm ci

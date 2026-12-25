@@ -160,8 +160,8 @@ interface NoteValutApi {
   ensureEditor(): Promise<void>;
   ensureMath(): Promise<void>;
   ensureFeature(name: string): Promise<void>;
-  mountGraph(): boolean;
-  unmountGraph(): void;
+  mountGraph?: () => boolean;
+  unmountGraph?: () => void;
   mountPageIcons(host: HTMLElement, options: { selected?: string | null; search: string; none: string; empty: string; count: string }, dotnet: DotNetRef): Promise<void>;
   wait(key: string, ms: number): Promise<boolean>;
   orderDatabase(request: unknown): Promise<{ ids: string[]; page: number; pageCount: number; total: number }>;

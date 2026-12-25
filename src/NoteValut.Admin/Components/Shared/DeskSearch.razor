@@ -1,0 +1,17 @@
+<label class="na-search">
+    <span>@Label</span>
+    <input value="@Value"
+           data-na-search
+           placeholder="@Placeholder"
+           @oninput="OnInput" />
+</label>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private Task OnInput(ChangeEventArgs args) =>
+        ValueChanged.InvokeAsync(args.Value?.ToString() ?? "");
+}

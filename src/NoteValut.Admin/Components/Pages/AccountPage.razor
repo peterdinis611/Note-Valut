@@ -8,25 +8,17 @@
 
 <PageTitle>@(detail?.Name ?? L["accounts.title"]) · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">02</p>
-    <h1>@(detail?.Name ?? L["account.missing"])</h1>
-    <p class="na-lead">@L["account.lead"]</p>
-</header>
-
-@if (!string.IsNullOrWhiteSpace(banner))
-{
-    <p class="@(ok ? "na-ok" : "na-error")" role="alert">@banner</p>
-}
+<DeskHead Index="02" Title="@(detail?.Name ?? L["account.missing"])" Lead="@L["account.lead"]" />
+<DeskBanner Text="@banner" Ok="@ok" />
 
 @if (detail is null)
 {
-    <p class="na-lead">@L["account.missing"]</p>
+    <DeskEmpty Text="@L["account.missing"]" />
 }
 else
 {
     <dl class="na-system">
-        <div><dt>@L["login.email"]</dt><dd>@detail.Email</dd></div>
+        <div><dt>@L["login.email"]</dt><dd>@detail.Email <DeskCopy Value="@detail.Email" /></dd></div>
         <div><dt>@L["account.roles"]</dt><dd>@string.Join(" · ", detail.Roles)</dd></div>
         <div><dt>@L["account.confirmed"]</dt><dd>@(detail.Confirmed ? L["common.yes"] : L["common.no"])</dd></div>
         <div><dt>@L["account.locked"]</dt><dd>@(detail.Locked ? L["common.yes"] : L["common.no"])</dd></div>

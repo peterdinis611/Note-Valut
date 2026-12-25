@@ -1362,8 +1362,9 @@ function bindSurface(root: Element, host: Element) {
     if (wiki instanceof HTMLAnchorElement) showWikiPreview(wiki);
   }, { signal: state.chromeAbort.signal });
   host.addEventListener("mouseout", (event) => {
-    const wiki = (event.target as Element | null)?.closest?.('a[data-type="wiki"]');
-    const next = (event.relatedTarget as Element | null)?.closest?.('a[data-type="wiki"]');
+    const pointer = event as MouseEvent;
+    const wiki = (pointer.target as Element | null)?.closest?.('a[data-type="wiki"]');
+    const next = (pointer.relatedTarget as Element | null)?.closest?.('a[data-type="wiki"]');
     if (wiki && wiki !== next) hideWikiPreview();
   }, { signal: state.chromeAbort.signal });
   host.addEventListener("click", (event) => {

@@ -7,66 +7,32 @@
 
 <PageTitle>@L["overview.title"] · @L["app.name"]</PageTitle>
 
-<header class="na-head">
-    <p class="na-kicker">01</p>
-    <h1>@L["overview.title"]</h1>
-    <p class="na-lead">@L["overview.lead"]</p>
-</header>
+<DeskHead Index="01" Title="@L["overview.title"]" Lead="@L["overview.lead"]" />
 
 @if (board is not null)
 {
     <div class="na-meters">
-        <a href="/accounts"><strong>@board.Accounts</strong><span>@L["overview.accounts"]</span></a>
-        <a href="/accounts"><strong>@board.Admins</strong><span>@L["overview.admins"]</span></a>
-        <a href="/security"><strong>@board.Locked</strong><span>@L["overview.locked"]</span></a>
-        <a href="/accounts"><strong>@board.Unconfirmed</strong><span>@L["overview.unconfirmed"]</span></a>
-        <a href="/vaults"><strong>@board.Notes</strong><span>@L["overview.notes"]</span></a>
-        <a href="/vaults"><strong>@board.Tasks</strong><span>@L["overview.tasks"]</span></a>
-        <a href="/vaults"><strong>@board.Databases</strong><span>@L["overview.databases"]</span></a>
-        <a href="/vaults"><strong>@board.Files</strong><span>@L["overview.files"]</span></a>
-        <a href="/shares"><strong>@board.Shares</strong><span>@L["overview.shares"]</span></a>
-        <a href="/shares"><strong>@board.PublicLinks</strong><span>@L["overview.links"]</span></a>
-        <a href="/security"><strong>@board.Sessions</strong><span>@L["overview.sessions"]</span></a>
-        <a href="/integrations"><strong>@board.Integrations</strong><span>@L["overview.integrations"]</span></a>
-        <a href="/invites"><strong>@invites</strong><span>@L["overview.invites"]</span></a>
-        <a href="/vaults"><strong>@board.Trash</strong><span>@L["overview.trash"]</span></a>
-        <a class="hot" href="/integrations"><strong>@board.IntegrationErrors</strong><span>@L["overview.intErrors"]</span></a>
-        <a class="hot" href="/logs"><strong>@errors</strong><span>@L["overview.errors"]</span></a>
+        <DeskMeter Href="/accounts" Value="@board.Accounts" Label="@L["overview.accounts"]" />
+        <DeskMeter Href="/accounts" Value="@board.Admins" Label="@L["overview.admins"]" />
+        <DeskMeter Href="/security" Value="@board.Locked" Label="@L["overview.locked"]" />
+        <DeskMeter Href="/accounts" Value="@board.Unconfirmed" Label="@L["overview.unconfirmed"]" />
+        <DeskMeter Href="/vaults" Value="@board.Notes" Label="@L["overview.notes"]" />
+        <DeskMeter Href="/vaults" Value="@board.Tasks" Label="@L["overview.tasks"]" />
+        <DeskMeter Href="/vaults" Value="@board.Databases" Label="@L["overview.databases"]" />
+        <DeskMeter Href="/vaults" Value="@board.Files" Label="@L["overview.files"]" />
+        <DeskMeter Href="/shares" Value="@board.Shares" Label="@L["overview.shares"]" />
+        <DeskMeter Href="/shares" Value="@board.PublicLinks" Label="@L["overview.links"]" />
+        <DeskMeter Href="/security" Value="@board.Sessions" Label="@L["overview.sessions"]" />
+        <DeskMeter Href="/integrations" Value="@board.Integrations" Label="@L["overview.integrations"]" />
+        <DeskMeter Href="/invites" Value="@invites" Label="@L["overview.invites"]" />
+        <DeskMeter Href="/vaults" Value="@board.Trash" Label="@L["overview.trash"]" />
+        <DeskMeter Href="/integrations" Value="@board.IntegrationErrors" Label="@L["overview.intErrors"]" Hot="true" />
+        <DeskMeter Href="/logs" Value="@errors" Label="@L["overview.errors"]" Hot="true" />
     </div>
 
     <div class="na-split">
-        <section>
-            <h2>@L["overview.needConfirm"]</h2>
-            @if (board.UnconfirmedNames.Count == 0)
-            {
-                <p class="na-lead">@L["overview.clear"]</p>
-            }
-            else
-            {
-                <ul class="na-queue">
-                    @foreach (var name in board.UnconfirmedNames)
-                    {
-                        <li>@name</li>
-                    }
-                </ul>
-            }
-        </section>
-        <section>
-            <h2>@L["overview.needUnlock"]</h2>
-            @if (board.LockedNames.Count == 0)
-            {
-                <p class="na-lead">@L["overview.clear"]</p>
-            }
-            else
-            {
-                <ul class="na-queue">
-                    @foreach (var name in board.LockedNames)
-                    {
-                        <li>@name</li>
-                    }
-                </ul>
-            }
-        </section>
+        <DeskQueue Title="@L["overview.needConfirm"]" Items="@board.UnconfirmedNames" />
+        <DeskQueue Title="@L["overview.needUnlock"]" Items="@board.LockedNames" />
     </div>
 }
 

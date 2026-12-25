@@ -28,4 +28,15 @@
     <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
 
+  <ItemGroup>
+    <FrontendInput Include="wwwroot/js/**/*.ts;wwwroot/js/**/*.d.ts;package.json;package-lock.json;tsconfig.json" />
+  </ItemGroup>
+
+  <Target Name="BuildAdminFrontend" BeforeTargets="CoreCompile" Condition="Exists('$(MSBuildProjectDirectory)/node_modules')"
+          Inputs="@(FrontendInput)"
+          Outputs="$(MSBuildProjectDirectory)/obj/frontend-stamp">
+    <Exec Command="npm run build" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Touch Files="$(MSBuildProjectDirectory)/obj/frontend-stamp" AlwaysCreate="true" />
+  </Target>
+
 </Project>
