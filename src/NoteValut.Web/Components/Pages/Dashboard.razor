@@ -17,6 +17,10 @@
         <p class="nv-home-date">@today.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", L.Culture)</p>
         <h1>@Greeting@(string.IsNullOrWhiteSpace(displayName) ? "" : $", {displayName}")</h1>
         <p class="nv-home-find">@Finding</p>
+        <div class="nv-home-daily">
+            <a class="nv-btn" href="/daily">@L["daily.open"]</a>
+            <a class="nv-ghost" href="/graph">@L["nav.graph"]</a>
+        </div>
     </header>
     @if (!string.IsNullOrEmpty(error))
     {

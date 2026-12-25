@@ -495,6 +495,7 @@
         ${state.error ? `<p class="nv-error" role="alert">${escapeHtml(state.error)}</p>` : ""}
         <label>${window.nvT("js.title")}<input data-cal-title name="title" maxlength="200" value="${escapeAttr(state.draft.title)}" placeholder="${window.nvT("js.writeTitle")}"></label>
         <label>${window.nvT("js.date")}<input name="date" type="date" value="${escapeAttr(state.draft.date)}"></label>
+        <p><a href="/daily/${escapeAttr(state.draft.date)}">${window.nvT("js.dailyOpen")}</a></p>
         <div class="nv-cal-times">
           <label>${window.nvT("js.start")}<input name="start" type="time" value="${escapeAttr(state.draft.start)}"></label>
           <label>${window.nvT("js.end")}<input name="end" type="time" value="${escapeAttr(state.draft.end)}"></label>
@@ -592,6 +593,7 @@
           </div>
           <button type="button" data-cal-prev aria-label="${window.nvT("js.previous")}">${ico("chevron-left")}</button>
           <button type="button" data-cal-today>${window.nvT("js.today")}</button>
+          <button type="button" data-cal-daily>${window.nvT("js.daily")}</button>
           <button type="button" data-cal-next aria-label="${window.nvT("js.next")}">${ico("chevron-right")}</button>
           <button type="button" class="nv-cal-holiday-toggle${state.holidays ? " on" : ""}" data-cal-holidays aria-pressed="${state.holidays}">${window.nvT("js.holidays")}</button>
           <button type="button" class="nv-cal-new" data-cal-new>${ico("plus")} ${window.nvT("js.newEvent")}</button>
@@ -617,6 +619,10 @@
     if (target.matches("[data-cal-today]")) {
       state.cursor = startOfDay(new Date());
       return void loadEvents();
+    }
+    if (target.matches("[data-cal-daily]")) {
+      window.location.href = "/daily";
+      return;
     }
     if (target.dataset.calView) {
       state.view = target.dataset.calView === "week" ? "week" : "month";

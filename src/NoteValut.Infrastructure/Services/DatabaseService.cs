@@ -29,7 +29,7 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
     public async Task<DatabaseDto?> GetAsync(string userId, Guid id, CancellationToken ct = default)
     {
         var item = await LoadAsync(userId, id, tracking: false, ct);
-        return item is null ? null : Map(item);
+        return item is null ? null : await MapAsync(userId, item, ct);
     }
 
     public async Task<DatabaseDto> CreateAsync(string userId, CreateDatabaseRequest request, CancellationToken ct = default)
@@ -123,7 +123,7 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             DatabaseId = item.Id,
             Name = name,
             Kind = kind,
-            Options = kind == "select" ? JoinOptions(request.Options) : null,
+            Options = await OptionsForAsync(userId, item.Id, kind, request.Options, ct),
             SortOrder = item.Properties.Count == 0 ? 0 : item.Properties.Max(property => property.SortOrder) + 1
         });
         item.UpdatedAt = DateTimeOffset.UtcNow;
@@ -173,11 +173,13 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             throw new ValidationException($"A database can have at most {PlannerRules.DatabaseRowMax} rows.");
         }
 
+        var values = CleanValues(item, request.Values);
+        await EnsureLinksAsync(userId, item, values, ct);
         db.DatabaseRows.Add(new DatabaseRow
         {
             DatabaseId = item.Id,
             Title = request.Title.Trim(),
-            ValuesJson = WriteValues(CleanValues(item, request.Values)),
+            ValuesJson = WriteValues(values),
             SortOrder = item.Rows.Count == 0 ? 0 : item.Rows.Max(row => row.SortOrder) + 1
         });
         item.UpdatedAt = DateTimeOffset.UtcNow;
@@ -200,10 +202,30 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             throw new ValidationException("That row is gone.");
         }
 
+        var values = CleanValues(item, request.Values);
+        await EnsureLinksAsync(userId, item, values, ct);
         row.Title = request.Title.Trim();
-        row.ValuesJson = WriteValues(CleanValues(item, request.Values));
+        row.ValuesJson = WriteValues(values);
         row.UpdatedAt = DateTimeOffset.UtcNow;
         item.UpdatedAt = row.UpdatedAt;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(userId, id, ct);
+    }
+
+    public async Task<DatabaseDto?> SaveViewAsync(string userId, Guid id, SaveDatabaseViewRequest request, CancellationToken ct = default)
+    {
+        var item = await LoadAsync(userId, id, tracking: true, ct);
+        if (item is null)
+        {
+            return null;
+        }
+
+        var filter = request.Filter?.Trim();
+        item.Filter = string.IsNullOrWhiteSpace(filter) ? null : filter.Length <= 120 ? filter : filter[..120];
+        var sort = request.SortKey?.Trim();
+        item.SortKey = string.IsNullOrWhiteSpace(sort) ? null : sort.Length <= 40 ? sort : sort[..40];
+        item.SortDesc = request.SortDesc;
+        item.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         return await GetAsync(userId, id, ct);
     }
@@ -228,6 +250,259 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
         return await GetAsync(userId, id, ct);
     }
 
+    public async Task<SqlImportResultDto> ImportSqlAsync(string userId, string script, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(script))
+        {
+            throw new ValidationException("Choose a SQL script.");
+        }
+
+        var dump = SqlDump.Parse(script);
+        if (dump.Tables.Count == 0)
+        {
+            throw new ValidationException("The SQL script has no tables.");
+        }
+
+        var existing = await db.Databases.CountAsync(item => item.UserId == userId, ct);
+        if (existing + dump.Tables.Count > PlannerRules.DatabaseCountMax)
+        {
+            throw new ValidationException($"You can keep at most {PlannerRules.DatabaseCountMax} databases.");
+        }
+
+        var usedTitles = (await db.Databases.AsNoTracking()
+                .Where(item => item.UserId == userId)
+                .Select(item => item.Title)
+                .ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var warnings = dump.Warnings.Distinct(StringComparer.Ordinal).ToList();
+        var created = new Dictionary<string, VaultDatabase>(StringComparer.OrdinalIgnoreCase);
+        var keys = new Dictionary<string, Dictionary<string, Guid>>(StringComparer.OrdinalIgnoreCase);
+        var rowCount = 0;
+        var relationCount = 0;
+
+        foreach (var table in dump.Tables)
+        {
+            var database = new VaultDatabase
+            {
+                UserId = userId,
+                Title = UniqueTitle(table.Name, usedTitles),
+                View = "table"
+            };
+            db.Databases.Add(database);
+            created[table.Name] = database;
+            keys[table.Name] = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+
+            var columns = table.Columns.Take(PlannerRules.DatabasePropertyMax).ToList();
+            if (table.Columns.Count > columns.Count)
+            {
+                warnings.Add("Some columns were skipped because a database can have at most 24 properties.");
+            }
+
+            var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var sort = 0;
+            foreach (var column in columns)
+            {
+                var name = UniqueName(column.Name, usedNames);
+                var property = new DatabaseProperty
+                {
+                    DatabaseId = database.Id,
+                    Name = name,
+                    Kind = column.Kind == "select" && column.Options.Count == 0 ? "text" : column.Kind,
+                    Options = column.Kind == "select" && column.Options.Count > 0 ? string.Join('|', column.Options) : null,
+                    SortOrder = sort++
+                };
+                db.DatabaseProperties.Add(property);
+                database.Properties.Add(property);
+            }
+
+            var titleColumn = TitleColumn(table, columns);
+            var titleName = titleColumn is null
+                ? null
+                : database.Properties.First(item => item.SortOrder == columns.FindIndex(column => string.Equals(column.Name, titleColumn.Name, StringComparison.OrdinalIgnoreCase))).Name;
+            var pkColumn = columns.FirstOrDefault(column =>
+                string.Equals(column.Name, table.PrimaryKey, StringComparison.OrdinalIgnoreCase));
+            var pkName = pkColumn is null
+                ? null
+                : database.Properties.First(item => item.SortOrder == columns.FindIndex(column => string.Equals(column.Name, pkColumn.Name, StringComparison.OrdinalIgnoreCase))).Name;
+            var take = table.Rows.Take(PlannerRules.DatabaseRowMax).ToList();
+            if (table.Rows.Count > take.Count)
+            {
+                warnings.Add("Some rows were skipped because a table can have at most 200 rows.");
+            }
+
+            var rowSort = 0;
+            foreach (var raw in take)
+            {
+                var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                for (var index = 0; index < columns.Count; index++)
+                {
+                    var column = columns[index];
+                    var property = database.Properties.First(item => item.SortOrder == index);
+                    var sourceIndex = table.Columns.FindIndex(item => string.Equals(item.Name, column.Name, StringComparison.OrdinalIgnoreCase));
+                    var cell = sourceIndex >= 0 && sourceIndex < raw.Length ? raw[sourceIndex] : null;
+                    var normalized = SqlDump.NormalizeValue(property.Kind, cell);
+                    if (normalized is null)
+                    {
+                        continue;
+                    }
+
+                    if (property.Kind == "select")
+                    {
+                        var options = SplitOptions(property.Options);
+                        if (options.Count > 0 && !options.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+                        {
+                            normalized = options[0];
+                        }
+                    }
+
+                    values[property.Name] = normalized;
+                }
+
+                var title = RowTitle(values, titleName, pkName, rowSort + 1);
+                var row = new DatabaseRow
+                {
+                    DatabaseId = database.Id,
+                    Title = title,
+                    ValuesJson = WriteValues(values),
+                    SortOrder = rowSort++
+                };
+                db.DatabaseRows.Add(row);
+                database.Rows.Add(row);
+                rowCount++;
+
+                if (pkColumn is not null)
+                {
+                    var pkIndex = table.Columns.FindIndex(item => string.Equals(item.Name, pkColumn.Name, StringComparison.OrdinalIgnoreCase));
+                    var pkValue = pkIndex >= 0 && pkIndex < raw.Length ? raw[pkIndex] : null;
+                    if (!string.IsNullOrWhiteSpace(pkValue))
+                    {
+                        keys[table.Name][pkValue.Trim()] = row.Id;
+                    }
+                }
+            }
+
+        }
+
+        foreach (var table in dump.Tables)
+        {
+            if (!created.TryGetValue(table.Name, out var database))
+            {
+                continue;
+            }
+
+            foreach (var foreign in table.ForeignKeys)
+            {
+                if (!created.TryGetValue(foreign.TargetTable, out var target))
+                {
+                    continue;
+                }
+
+                if (target.Id == database.Id)
+                {
+                    warnings.Add("A self-link stayed as a plain value.");
+                    continue;
+                }
+
+                var property = database.Properties.FirstOrDefault(item =>
+                    string.Equals(item.Name, foreign.Column, StringComparison.OrdinalIgnoreCase)
+                    || item.Name.StartsWith(foreign.Column, StringComparison.OrdinalIgnoreCase));
+                if (property is null)
+                {
+                    if (database.Properties.Count >= PlannerRules.DatabasePropertyMax)
+                    {
+                        continue;
+                    }
+
+                    property = new DatabaseProperty
+                    {
+                        DatabaseId = database.Id,
+                        Name = UniqueName(foreign.Column, database.Properties.Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase)),
+                        Kind = "relation",
+                        Options = target.Id.ToString("D"),
+                        SortOrder = database.Properties.Count == 0 ? 0 : database.Properties.Max(item => item.SortOrder) + 1
+                    };
+                    db.DatabaseProperties.Add(property);
+                    database.Properties.Add(property);
+                }
+                else
+                {
+                    property.Kind = "relation";
+                    property.Options = target.Id.ToString("D");
+                }
+
+                var targetKeys = keys.GetValueOrDefault(foreign.TargetTable) ?? [];
+                foreach (var row in database.Rows)
+                {
+                    var values = ReadValues(row.ValuesJson);
+                    if (!values.TryGetValue(property.Name, out var raw) || string.IsNullOrWhiteSpace(raw))
+                    {
+                        continue;
+                    }
+
+                    if (targetKeys.TryGetValue(raw.Trim(), out var linked))
+                    {
+                        values[property.Name] = linked.ToString("D");
+                        row.ValuesJson = WriteValues(values);
+                    }
+                    else
+                    {
+                        values.Remove(property.Name);
+                        row.ValuesJson = WriteValues(values);
+                    }
+                }
+
+                relationCount++;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        var list = created.Values
+            .Select(item => new DatabaseListItemDto(item.Id, item.Title, item.View, item.Rows.Count, item.UpdatedAt))
+            .ToList();
+        return new SqlImportResultDto(list, list.Count, rowCount, relationCount, warnings.Distinct(StringComparer.Ordinal).ToList());
+    }
+
+    public async Task<DatabaseSchemaDto> SchemaAsync(string userId, CancellationToken ct = default)
+    {
+        var items = await db.Databases.AsNoTracking()
+            .Include(item => item.Properties)
+            .Include(item => item.Rows)
+            .Where(item => item.UserId == userId)
+            .ToListAsync(ct);
+        var titles = items.ToDictionary(item => item.Id, item => item.Title);
+        var tables = items
+            .OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase)
+            .Select(item => new DatabaseSchemaTableDto(
+                item.Id,
+                item.Title,
+                item.Rows.Count,
+                item.Properties.OrderBy(property => property.SortOrder).Select(property =>
+                {
+                    Guid? target = property.Kind == "relation" && Guid.TryParse(property.Options, out var id) ? id : null;
+                    return new DatabaseSchemaColumnDto(
+                        property.Name,
+                        property.Kind,
+                        target,
+                        target is Guid linked && titles.TryGetValue(linked, out var title) ? title : null);
+                }).ToList()))
+            .ToList();
+        var links = new List<DatabaseSchemaLinkDto>();
+        foreach (var table in tables)
+        {
+            foreach (var column in table.Columns.Where(column => column.Kind == "relation" && column.TargetDatabaseId is not null))
+            {
+                links.Add(new DatabaseSchemaLinkDto(
+                    table.Id,
+                    table.Title,
+                    column.Name,
+                    column.TargetDatabaseId!.Value,
+                    column.TargetTitle ?? ""));
+            }
+        }
+
+        return new DatabaseSchemaDto(tables, links);
+    }
+
     private async Task<VaultDatabase?> LoadAsync(string userId, Guid id, bool tracking, CancellationToken ct)
     {
         var query = tracking ? db.Databases.AsQueryable() : db.Databases.AsNoTracking();
@@ -237,22 +512,161 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             .FirstOrDefaultAsync(item => item.UserId == userId && item.Id == id, ct);
     }
 
-    private static DatabaseDto Map(VaultDatabase item) => new(
-        item.Id,
-        item.Title,
-        item.View,
-        item.UpdatedAt,
-        item.Properties.OrderBy(property => property.SortOrder).Select(property => new DatabasePropertyDto(
-            property.Id,
-            property.Name,
-            property.Kind,
-            SplitOptions(property.Options),
-            property.SortOrder)).ToList(),
-        item.Rows.OrderBy(row => row.SortOrder).Select(row => new DatabaseRowDto(
+    private async Task<DatabaseDto> MapAsync(string userId, VaultDatabase item, CancellationToken ct)
+    {
+        var properties = item.Properties.OrderBy(property => property.SortOrder).Select(MapProperty).ToList();
+        var rows = item.Rows.OrderBy(row => row.SortOrder).Select(row => new DatabaseRowDto(
             row.Id,
             row.Title,
             ReadValues(row.ValuesJson),
-            row.SortOrder)).ToList());
+            row.SortOrder)).ToList();
+        rows = await ApplyRollupsAsync(userId, item, properties, rows, ct);
+        return new DatabaseDto(item.Id, item.Title, item.View, item.UpdatedAt, properties, rows, item.Filter, item.SortKey, item.SortDesc);
+    }
+
+    private static DatabasePropertyDto MapProperty(DatabaseProperty property)
+    {
+        Guid? target = property.Kind == "relation" && Guid.TryParse(property.Options, out var id) ? id : null;
+        string? relation = null;
+        string? rollupProperty = null;
+        string? op = null;
+        if (property.Kind == "rollup")
+        {
+            var parts = (property.Options ?? "").Split('|');
+            relation = parts.ElementAtOrDefault(0);
+            rollupProperty = parts.ElementAtOrDefault(1);
+            op = parts.ElementAtOrDefault(2);
+        }
+
+        return new DatabasePropertyDto(
+            property.Id,
+            property.Name,
+            property.Kind,
+            property.Kind is "select" or "multi" ? SplitOptions(property.Options)
+                : property.Kind == "relation" && !string.IsNullOrWhiteSpace(property.Options) ? [property.Options] : [],
+            property.SortOrder,
+            target,
+            relation,
+            rollupProperty,
+            op);
+    }
+
+    private async Task<List<DatabaseRowDto>> ApplyRollupsAsync(
+        string userId,
+        VaultDatabase item,
+        IReadOnlyList<DatabasePropertyDto> properties,
+        List<DatabaseRowDto> rows,
+        CancellationToken ct)
+    {
+        var rollups = properties.Where(property => property.Kind == "rollup").ToList();
+        if (rollups.Count == 0)
+        {
+            return rows;
+        }
+
+        var relatedIds = new HashSet<Guid>();
+        foreach (var rollup in rollups)
+        {
+            var relation = item.Properties.FirstOrDefault(property =>
+                property.Kind == "relation" && string.Equals(property.Name, rollup.RollupRelation, StringComparison.OrdinalIgnoreCase));
+            if (relation is null)
+            {
+                continue;
+            }
+
+            foreach (var row in rows)
+            {
+                if (!row.Values.TryGetValue(relation.Name, out var raw))
+                {
+                    continue;
+                }
+
+                foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (Guid.TryParse(part, out var linked))
+                    {
+                        relatedIds.Add(linked);
+                    }
+                }
+            }
+        }
+
+        var related = relatedIds.Count == 0
+            ? new Dictionary<Guid, DatabaseRow>()
+            : await db.DatabaseRows.AsNoTracking()
+                .Where(row => relatedIds.Contains(row.Id) && row.Database!.UserId == userId)
+                .ToDictionaryAsync(row => row.Id, ct);
+
+        return rows.Select(row =>
+        {
+            var values = new Dictionary<string, string>(row.Values, StringComparer.OrdinalIgnoreCase);
+            foreach (var rollup in rollups)
+            {
+                values[rollup.Name] = ComputeRollup(item, rollup, row, related);
+            }
+
+            return row with { Values = values };
+        }).ToList();
+    }
+
+    private static string ComputeRollup(
+        VaultDatabase item,
+        DatabasePropertyDto rollup,
+        DatabaseRowDto row,
+        IReadOnlyDictionary<Guid, DatabaseRow> related)
+    {
+        var relation = item.Properties.FirstOrDefault(property =>
+            property.Kind == "relation" && string.Equals(property.Name, rollup.RollupRelation, StringComparison.OrdinalIgnoreCase));
+        if (relation is null || !row.Values.TryGetValue(relation.Name, out var raw) || string.IsNullOrWhiteSpace(raw))
+        {
+            return rollup.RollupOp == "count" ? "0" : "";
+        }
+
+        var linked = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(part => Guid.TryParse(part, out var id) && related.TryGetValue(id, out var found) ? found : null)
+            .Where(found => found is not null)
+            .Cast<DatabaseRow>()
+            .ToList();
+        var op = rollup.RollupOp ?? "count";
+        if (op == "count")
+        {
+            return linked.Count.ToString();
+        }
+
+        if (op == "show")
+        {
+            var labels = linked.Select(found =>
+            {
+                if (string.IsNullOrWhiteSpace(rollup.RollupProperty) || rollup.RollupProperty == "title")
+                {
+                    return found.Title;
+                }
+
+                var values = ReadValues(found.ValuesJson);
+                return values.TryGetValue(rollup.RollupProperty, out var value) ? value : found.Title;
+            });
+            return string.Join(", ", labels);
+        }
+
+        var numbers = linked.Select(found =>
+        {
+            var values = ReadValues(found.ValuesJson);
+            return values.TryGetValue(rollup.RollupProperty ?? "", out var value) && decimal.TryParse(value, out var number) ? number : (decimal?)null;
+        }).Where(number => number is not null).Select(number => number!.Value).ToList();
+        if (numbers.Count == 0)
+        {
+            return "";
+        }
+
+        return op switch
+        {
+            "sum" => numbers.Sum().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "avg" => (numbers.Average()).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+            "min" => numbers.Min().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "max" => numbers.Max().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            _ => linked.Count.ToString()
+        };
+    }
 
     private static Dictionary<string, string> CleanValues(VaultDatabase item, IReadOnlyDictionary<string, string>? values)
     {
@@ -280,6 +694,11 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                 throw new ValidationException($"A value can be at most {PlannerRules.DatabaseValueMax} characters.");
             }
 
+            if (property.Kind == "rollup")
+            {
+                continue;
+            }
+
             if (property.Kind == "select")
             {
                 var options = SplitOptions(property.Options);
@@ -287,6 +706,24 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
                 {
                     throw new ValidationException("Choose one of the listed options.");
                 }
+            }
+            else if (property.Kind == "multi")
+            {
+                var options = SplitOptions(property.Options);
+                var picked = value.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (picked.Count == 0)
+                {
+                    continue;
+                }
+
+                if (options.Count > 0 && picked.Any(option => !options.Contains(option, StringComparer.OrdinalIgnoreCase)))
+                {
+                    throw new ValidationException("Choose one of the listed options.");
+                }
+
+                value = string.Join('|', picked);
             }
             else if (property.Kind == "date" && !DateOnly.TryParse(value, out _))
             {
@@ -299,6 +736,38 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
             else if (property.Kind == "checkbox")
             {
                 value = value is "true" or "1" or "yes" or "on" ? "true" : "false";
+            }
+            else if (property.Kind == "url")
+            {
+                if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http"))
+                {
+                    throw new ValidationException("Enter a valid link.");
+                }
+
+                value = uri.ToString();
+            }
+            else if (property.Kind == "file")
+            {
+                var fileId = value.Split('|', 2)[0];
+                if (!Guid.TryParse(fileId, out _))
+                {
+                    throw new ValidationException("Choose a file for this row.");
+                }
+            }
+            else if (property.Kind == "relation")
+            {
+                var ids = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(part => Guid.TryParse(part, out var id) ? id : Guid.Empty)
+                    .Where(id => id != Guid.Empty)
+                    .Distinct()
+                    .Take(20)
+                    .ToList();
+                if (ids.Count == 0)
+                {
+                    continue;
+                }
+
+                value = string.Join(',', ids.Select(id => id.ToString("D")));
             }
 
             clean[property.Name] = value;
@@ -327,6 +796,89 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
 
     private static string WriteValues(Dictionary<string, string> values) => JsonSerializer.Serialize(values);
 
+    private async Task EnsureLinksAsync(string userId, VaultDatabase item, Dictionary<string, string> values, CancellationToken ct)
+    {
+        foreach (var property in item.Properties)
+        {
+            if (!values.TryGetValue(property.Name, out var value) || string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+
+            if (property.Kind == "file")
+            {
+                var fileId = Guid.Parse(value.Split('|', 2)[0]);
+                if (!await db.VaultFiles.AnyAsync(file => file.UserId == userId && file.Id == fileId, ct))
+                {
+                    throw new ValidationException("Choose a file for this row.");
+                }
+            }
+            else if (property.Kind == "relation" && Guid.TryParse(property.Options, out var targetId))
+            {
+                var ids = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(Guid.Parse)
+                    .ToList();
+                var found = await db.DatabaseRows.CountAsync(row => row.DatabaseId == targetId && ids.Contains(row.Id), ct);
+                if (found != ids.Count)
+                {
+                    throw new ValidationException("Choose rows from the linked database.");
+                }
+            }
+        }
+    }
+
+    private async Task<string?> OptionsForAsync(string userId, Guid databaseId, string kind, IReadOnlyList<string>? options, CancellationToken ct)
+    {
+        if (kind is "select" or "multi")
+        {
+            return JoinOptions(options);
+        }
+
+        if (kind == "rollup")
+        {
+            var relationName = options?.ElementAtOrDefault(0)?.Trim() ?? "";
+            var targetProperty = options?.ElementAtOrDefault(1)?.Trim() ?? "";
+            var op = (options?.ElementAtOrDefault(2) ?? "count").Trim().ToLowerInvariant();
+            if (!DatabaseRules.RollupOps.Contains(op))
+            {
+                throw new ValidationException("Choose a rollup calculation.");
+            }
+
+            var relation = await db.DatabaseProperties.AsNoTracking()
+                .FirstOrDefaultAsync(property => property.DatabaseId == databaseId && property.Kind == "relation" && property.Name == relationName, ct);
+            if (relation is null)
+            {
+                throw new ValidationException("Choose a relation property for this rollup.");
+            }
+
+            if (op != "count" && string.IsNullOrWhiteSpace(targetProperty))
+            {
+                throw new ValidationException("Choose a property from the linked database.");
+            }
+
+            return string.Join('|', relation.Name, targetProperty, op);
+        }
+
+        if (kind != "relation")
+        {
+            return null;
+        }
+
+        var raw = options?.FirstOrDefault()?.Trim();
+        if (!Guid.TryParse(raw, out var targetId) || targetId == databaseId)
+        {
+            throw new ValidationException("Choose another database for this relation.");
+        }
+
+        var exists = await db.Databases.AnyAsync(item => item.UserId == userId && item.Id == targetId, ct);
+        if (!exists)
+        {
+            throw new ValidationException("That database is gone.");
+        }
+
+        return targetId.ToString("D");
+    }
+
     private static string JoinOptions(IReadOnlyList<string>? options)
     {
         var clean = (options ?? [])
@@ -342,4 +894,80 @@ public sealed class DatabaseService(NoteValutDbContext db, RequestGuard validati
         string.IsNullOrWhiteSpace(options)
             ? []
             : options.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static string UniqueTitle(string name, HashSet<string> used)
+    {
+        var root = string.IsNullOrWhiteSpace(name) ? "Table" : name.Trim();
+        if (root.Length > PlannerRules.TitleMax)
+        {
+            root = root[..PlannerRules.TitleMax];
+        }
+
+        var title = root;
+        var n = 2;
+        while (!used.Add(title))
+        {
+            var suffix = " " + n++;
+            title = root.Length + suffix.Length <= PlannerRules.TitleMax
+                ? root + suffix
+                : root[..(PlannerRules.TitleMax - suffix.Length)] + suffix;
+        }
+
+        return title;
+    }
+
+    private static string UniqueName(string name, HashSet<string> used)
+    {
+        var root = string.IsNullOrWhiteSpace(name) ? "column" : name.Trim();
+        if (root.Length > 40)
+        {
+            root = root[..40];
+        }
+
+        var candidate = root;
+        var n = 2;
+        while (!used.Add(candidate))
+        {
+            var suffix = n++.ToString();
+            candidate = root.Length + suffix.Length <= 40 ? root + suffix : root[..(40 - suffix.Length)] + suffix;
+        }
+
+        return candidate;
+    }
+
+    private static SqlDumpColumn? TitleColumn(SqlDumpTable table, IReadOnlyList<SqlDumpColumn> columns)
+    {
+        string[] preferred = ["name", "title", "label", "nazov", "názov"];
+        foreach (var name in preferred)
+        {
+            var match = columns.FirstOrDefault(column => string.Equals(column.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+            {
+                return match;
+            }
+        }
+
+        return columns.FirstOrDefault(column => column.Kind == "text" && !column.PrimaryKey)
+            ?? columns.FirstOrDefault(column => !column.PrimaryKey)
+            ?? columns.FirstOrDefault();
+    }
+
+    private static string RowTitle(
+        IReadOnlyDictionary<string, string> values,
+        string? titleName,
+        string? pkName,
+        int index)
+    {
+        if (titleName is not null && values.TryGetValue(titleName, out var titled) && !string.IsNullOrWhiteSpace(titled))
+        {
+            return titled.Length <= PlannerRules.TitleMax ? titled : titled[..PlannerRules.TitleMax];
+        }
+
+        if (pkName is not null && values.TryGetValue(pkName, out var key) && !string.IsNullOrWhiteSpace(key))
+        {
+            return key.Length <= PlannerRules.TitleMax ? key : key[..PlannerRules.TitleMax];
+        }
+
+        return "Row " + index;
+    }
 }

@@ -88,6 +88,19 @@ public interface INoteService
     Task<NoteRevisionDetailDto?> GetRevisionAsync(string userId, Guid id, Guid revisionId, CancellationToken ct = default);
     Task<NoteDto?> RestoreRevisionAsync(string userId, Guid id, Guid revisionId, CancellationToken ct = default);
     Task<NoteDto?> SetAppearanceAsync(string userId, Guid id, SaveNoteAppearanceRequest request, CancellationToken ct = default);
+    Task<NoteDto?> SetLockedAsync(string userId, Guid id, bool locked, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteDto>> ImportMarkdownAsync(string userId, IReadOnlyList<(string FileName, string Markdown)> files, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteCommentDto>> ListCommentsAsync(string userId, Guid noteId, CancellationToken ct = default);
+    Task<NoteCommentDto> SaveCommentAsync(string userId, Guid noteId, SaveNoteCommentRequest request, CancellationToken ct = default);
+    Task<bool> DeleteCommentAsync(string userId, Guid noteId, Guid commentId, CancellationToken ct = default);
+    Task<SyncedBlockDto> CreateSyncedBlockAsync(string userId, string? content, CancellationToken ct = default);
+    Task<SyncedBlockDto?> GetSyncedBlockAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<NoteGraphDto> GraphAsync(string userId, Guid? aroundId = null, int depth = 2, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteBacklinkDto>> OutgoingAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteMentionDto>> UnlinkedMentionsAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<NotePreviewDto?> PreviewAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<NoteDto> OpenDailyAsync(string userId, DateOnly date, string? language = null, CancellationToken ct = default);
+    Task<IReadOnlyList<NoteMarkdownFileDto>> ExportMarkdownAsync(string userId, Guid? id = null, CancellationToken ct = default);
 }
 
 public interface IDatabaseService
@@ -102,6 +115,20 @@ public interface IDatabaseService
     Task<DatabaseDto?> AddRowAsync(string userId, Guid id, SaveDatabaseRowRequest request, CancellationToken ct = default);
     Task<DatabaseDto?> SaveRowAsync(string userId, Guid id, Guid rowId, SaveDatabaseRowRequest request, CancellationToken ct = default);
     Task<DatabaseDto?> DeleteRowAsync(string userId, Guid id, Guid rowId, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveViewAsync(string userId, Guid id, SaveDatabaseViewRequest request, CancellationToken ct = default);
+    Task<SqlImportResultDto> ImportSqlAsync(string userId, string script, CancellationToken ct = default);
+    Task<DatabaseSchemaDto> SchemaAsync(string userId, CancellationToken ct = default);
+}
+
+public interface IVaultFileService
+{
+    Task<VaultFileDto> AddAsync(string userId, string fileName, string? contentType, Stream content, long size, CancellationToken ct = default);
+    Task<VaultFileOpen?> OpenAsync(string userId, Guid id, CancellationToken ct = default);
+}
+
+public interface ILinkPreviewService
+{
+    Task<LinkPreviewDto> ReadAsync(string url, CancellationToken ct = default);
 }
 
 public interface ITrashService
@@ -169,6 +196,14 @@ public interface INoteShareService
 public sealed class NoteFileOpen : IAsyncDisposable
 {
     public required NoteFileDto File { get; init; }
+    public required Stream Content { get; init; }
+
+    public ValueTask DisposeAsync() => Content.DisposeAsync();
+}
+
+public sealed class VaultFileOpen : IAsyncDisposable
+{
+    public required VaultFileDto File { get; init; }
     public required Stream Content { get; init; }
 
     public ValueTask DisposeAsync() => Content.DisposeAsync();

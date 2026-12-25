@@ -24,6 +24,13 @@
                 <button class="nv-ghost nv-notes-delete-all" type="button" disabled="@deleting" @onclick="AskDeleteAll">@L["notes.deleteAll"]</button>
             }
             <a class="nv-ghost" href="/templates">@L["notes.fromTemplate"]</a>
+            <label class="nv-ghost nv-notes-import">
+                @L["notes.import"]
+                <InputFile OnChange="ImportMarkdown" accept=".md,.markdown,.txt,.zip,text/markdown,application/zip" multiple disabled="@importing" />
+            </label>
+            <button class="nv-ghost" type="button" disabled="@importing" @onclick="ExportMarkdown">@L["notes.export"]</button>
+            <a class="nv-ghost" href="/daily">@L["daily.open"]</a>
+            <a class="nv-ghost" href="/graph">@L["nav.graph"]</a>
             <button class="nv-btn" type="button" disabled="@deleting" @onclick="Create">@L["nav.newPage"]</button>
         </div>
     </header>
@@ -115,6 +122,7 @@
     private Guid? folderId;
     private bool loading = true;
     private bool deleting;
+    private bool importing;
     private ConfirmDialog? confirm;
     private DotNetObjectReference<Notes>? self;
     private int page = 1;
@@ -267,6 +275,82 @@
 
         await Go(page + 1);
         await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ImportMarkdown(InputFileChangeEventArgs args)
+    {
+        importing = true;
+        try
+        {
+            var files = new List<(string FileName, string Markdown)>();
+            foreach (var file in args.GetMultipleFiles(20))
+            {
+                if (file.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    await using var stream = file.OpenReadStream(4_000_000);
+                    using var buffer = new MemoryStream();
+                    await stream.CopyToAsync(buffer);
+                    buffer.Position = 0;
+                    using var zip = new System.IO.Compression.ZipArchive(buffer, System.IO.Compression.ZipArchiveMode.Read);
+                    foreach (var entry in zip.Entries)
+                    {
+                        if (!entry.FullName.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains("__MACOSX", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        using var reader = new StreamReader(entry.Open());
+                        files.Add((Path.GetFileName(entry.FullName), await reader.ReadToEndAsync()));
+                    }
+
+                    continue;
+                }
+
+                await using var textStream = file.OpenReadStream(400_000);
+                using var text = new StreamReader(textStream);
+                files.Add((file.Name, await text.ReadToEndAsync()));
+            }
+
+            var userId = await Auth.RequireUserIdAsync();
+            if (files.Count > 80)
+            {
+                files = files.Take(80).ToList();
+            }
+
+            var created = await NotesApi.ImportMarkdownAsync(userId, files);
+            await UiToast.Success(JS, created.Count == 1 ? L["toast.markdownImported"] : L.T("toast.markdownImportedMany", created.Count));
+            await Pulse.NotifyAsync();
+            if (created.Count == 1)
+            {
+                Nav.NavigateTo($"/notes/{created[0].Id}");
+                return;
+            }
+
+            await Load();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            importing = false;
+        }
+    }
+
+    private async Task ExportMarkdown()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.downloadUrl", "/api/notes/markdown.zip", "note-valut-markdown.zip");
+            await UiToast.Success(JS, L["toast.markdownExportedManyZip"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
     }
 
     private async Task Create()

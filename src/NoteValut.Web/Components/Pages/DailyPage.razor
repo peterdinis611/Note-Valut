@@ -1,0 +1,38 @@
+@page "/daily"
+@page "/daily/{Day}"
+@attribute [Authorize]
+@inject INoteService NotesApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject UserClock Clock
+
+<PageTitle>@L["daily.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main">
+    <PageReload Label="@L["daily.opening"]" />
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Day { get; set; }
+
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            var date = DateOnly.TryParse(Day, out var parsed) ? parsed : (await Clock.LoadAsync()).Today;
+            var userId = await Auth.RequireUserIdAsync();
+            var note = await NotesApi.OpenDailyAsync(userId, date, L.Lang);
+            Nav.NavigateTo($"/notes/{note.Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+}

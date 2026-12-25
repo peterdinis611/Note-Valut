@@ -1,5 +1,39 @@
 import { Debouncer } from "@tanstack/pacer";
-import { Editor, Mark, Node as TiptapNode, mergeAttributes } from "@tiptap/core";
+import { Editor, Extension, Mark, Node as TiptapNode, mergeAttributes } from "@tiptap/core";
+import {
+  BlockId,
+  Bookmark,
+  Column,
+  ColumnList,
+  DatabaseEmbed,
+  SyncedBlock,
+  askBookmark,
+  bindComments,
+  commentHovered,
+  insertColumns,
+  insertSynced,
+  paintComments,
+  pastedUrl,
+  insertBookmark,
+  pickDatabase
+} from "./editor-blocks";
+
+const BlockIds = Extension.create({
+  name: "blockIds",
+  addGlobalAttributes() {
+    return [{
+      types: ["paragraph", "heading", "blockquote", "callout", "listItem", "taskItem"],
+      attributes: {
+        blockId: {
+          default: null,
+          parseHTML: (element) => element.getAttribute("data-block-id"),
+          renderHTML: (attributes) => attributes.blockId ? { "data-block-id": attributes.blockId } : {}
+        }
+      }
+    }];
+  }
+});
+void BlockId;
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -115,7 +149,12 @@ const slashItems: SlashItem[] = [
   { id: "text", icon: "pilcrow", labelKey: "js.normal", hintKey: "js.plain", run: (editor) => editor.chain().focus().setParagraph().run() },
   { id: "date", icon: "calendar", labelKey: "js.dateToday", hintKey: "js.insertDate", run: (editor) => editor.chain().focus().insertContent(todayLabel()).run() },
   { id: "time", icon: "clock", labelKey: "js.timeNow", hintKey: "js.insertTime", run: (editor) => editor.chain().focus().insertContent(timeLabel()).run() },
-  { id: "calc", icon: "calculator", labelKey: "js.calc", hintKey: "js.calcHint", run: (editor) => editor.chain().focus().insertContent("=").run() }
+  { id: "calc", icon: "calculator", labelKey: "js.calc", hintKey: "js.calcHint", run: (editor) => editor.chain().focus().insertContent("=").run() },
+  { id: "columns2", icon: "columns-2", labelKey: "js.columns2", hintKey: "js.columns2Hint", run: (editor) => insertColumns(editor, 2) },
+  { id: "columns3", icon: "columns-3", labelKey: "js.columns3", hintKey: "js.columns3Hint", run: (editor) => insertColumns(editor, 3) },
+  { id: "database", icon: "database", labelKey: "js.databaseBlock", hintKey: "js.databaseHint", run: (editor) => { if (state.root) pickDatabase(editor, state.root); } },
+  { id: "bookmark", icon: "bookmark", labelKey: "js.bookmark", hintKey: "js.bookmarkHint", run: (editor) => askBookmark(editor) },
+  { id: "sync", icon: "refresh-cw", labelKey: "js.syncBlock", hintKey: "js.syncHint", run: (editor) => { void insertSynced(editor); } }
 ];
 
 function locale() {
@@ -295,6 +334,8 @@ const state: {
   handle: HTMLElement | null;
   hoverBlock: HTMLElement | null;
   toolbarFrame: number;
+  preview: HTMLElement | null;
+  previewTimer: number;
 } = {
   editor: null,
   host: null,
@@ -313,7 +354,9 @@ const state: {
   chromeAbort: null,
   handle: null,
   hoverBlock: null,
-  toolbarFrame: 0
+  toolbarFrame: 0,
+  preview: null,
+  previewTimer: 0
 };
 
 function wordCount(editor: Editor) {
@@ -634,6 +677,49 @@ function hideSlash() {
 function hideWiki() {
   state.wiki?.remove();
   state.wiki = null;
+}
+
+function hideWikiPreview() {
+  if (state.previewTimer) window.clearTimeout(state.previewTimer);
+  state.previewTimer = 0;
+  state.preview?.remove();
+  state.preview = null;
+}
+
+function showWikiPreview(link: HTMLAnchorElement) {
+  const id = link.getAttribute("data-note-id") || link.getAttribute("href")?.split("/notes/")[1]?.split(/[?#]/)[0];
+  if (!id) return;
+  hideWikiPreview();
+  state.previewTimer = window.setTimeout(() => {
+    void fetch(`/api/notes/${id}/preview`, { credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() as Promise<Record<string, string | null>> : null)
+      .then((page) => {
+        if (!page || !link.isConnected) return;
+        const card = document.createElement("aside");
+        card.className = "nv-wiki-preview";
+        card.setAttribute("role", "tooltip");
+        const mark = document.createElement("span");
+        mark.className = "nv-wiki-preview-mark";
+        mark.textContent = page.icon || page.Icon || "↗";
+        const copy = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = page.title || page.Title || window.nvT("js.untitled");
+        const body = document.createElement("p");
+        body.textContent = page.preview || page.Preview || window.nvT("js.wikiPreviewEmpty");
+        copy.append(title, body);
+        card.append(mark, copy);
+        document.body.appendChild(card);
+        const box = link.getBoundingClientRect();
+        const left = Math.min(window.innerWidth - 292, Math.max(12, box.left));
+        const top = box.bottom + 8 + card.offsetHeight > window.innerHeight
+          ? Math.max(12, box.top - card.offsetHeight - 8)
+          : box.bottom + 8;
+        card.style.left = `${left}px`;
+        card.style.top = `${top}px`;
+        state.preview = card;
+      })
+      .catch(() => undefined);
+  }, 280);
 }
 
 function slashQuery() {
@@ -1183,6 +1269,10 @@ function bindChrome(root: Element) {
   state.handle = root.querySelector("[data-block-handle]") as HTMLElement | null;
   state.handle?.querySelector("[data-block-add]")?.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
   state.handle?.querySelector("[data-block-add]")?.addEventListener("click", () => insertSlashBlock(), { signal });
+  state.handle?.querySelector("[data-block-comment]")?.addEventListener("mousedown", (event) => event.preventDefault(), { signal });
+  state.handle?.querySelector("[data-block-comment]")?.addEventListener("click", () => {
+    if (state.editor && state.root) commentHovered(state.editor, state.root, state.hoverBlock);
+  }, { signal });
 }
 
 let formatOpen = false;
@@ -1267,10 +1357,20 @@ function bindSurface(root: Element, host: Element) {
   root.querySelector(".nv-editor-sheet")?.addEventListener("mousedown", onSheetPointer, { signal: state.chromeAbort.signal });
   root.querySelector(".nv-editor-sheet")?.addEventListener("mousemove", onHostMove, { signal: state.chromeAbort.signal });
   root.querySelector(".nv-editor-sheet")?.addEventListener("mouseleave", hideHandle, { signal: state.chromeAbort.signal });
+  host.addEventListener("mouseover", (event) => {
+    const wiki = (event.target as Element | null)?.closest?.('a[data-type="wiki"]');
+    if (wiki instanceof HTMLAnchorElement) showWikiPreview(wiki);
+  }, { signal: state.chromeAbort.signal });
+  host.addEventListener("mouseout", (event) => {
+    const wiki = (event.target as Element | null)?.closest?.('a[data-type="wiki"]');
+    const next = (event.relatedTarget as Element | null)?.closest?.('a[data-type="wiki"]');
+    if (wiki && wiki !== next) hideWikiPreview();
+  }, { signal: state.chromeAbort.signal });
   host.addEventListener("click", (event) => {
     const wiki = (event.target as Element | null)?.closest?.('a[data-type="wiki"]');
     if (wiki instanceof HTMLAnchorElement && wiki.getAttribute("href")) {
       event.preventDefault();
+      hideWikiPreview();
       window.location.assign(wiki.href);
       return;
     }
@@ -1343,6 +1443,12 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
       ToggleTitle,
       ToggleBody,
       Toggle,
+      Column,
+      ColumnList,
+      Bookmark,
+      DatabaseEmbed,
+      SyncedBlock,
+      BlockIds,
       CodeBlockLowlight.configure({
         lowlight,
         enableTabIndentation: true,
@@ -1372,13 +1478,22 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
     ],
     content: html || "<p></p>",
     editorProps: {
-      attributes: { class: "nv-prose", spellcheck: "true" }
+      attributes: { class: "nv-prose", spellcheck: "true" },
+      handlePaste: (_view, event) => {
+        const text = event.clipboardData?.getData("text/plain") || "";
+        const href = pastedUrl(text);
+        if (!href || !state.editor) return false;
+        event.preventDefault();
+        void insertBookmark(state.editor, href);
+        return true;
+      }
     },
     onUpdate: () => {
       showSlash();
       closeWikiTyped();
       paintToc();
       queueToolbar();
+      if (state.root) paintComments(state.root);
       notify();
     },
     onSelectionUpdate: () => {
@@ -1397,6 +1512,7 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
   applyFormat();
   renderToolbar();
   paintToc();
+  if (state.root) paintComments(state.root);
 }
 
 function onSheetPointer(event: Event) {
@@ -1482,6 +1598,7 @@ function unmountEditor() {
   saveSoon.cancel();
   if (state.toolbarFrame) window.cancelAnimationFrame(state.toolbarFrame);
   hideSlash();
+  hideWikiPreview();
   hidePalette();
   hideMenus();
   hideCodeMenu();
@@ -1513,5 +1630,15 @@ window.noteValutEditor = {
   sync: syncEditor,
   paintSaved: (label: string, pending = false) => paintStatus(label || window.nvT("js.saved"), pending),
   insertImage,
-  paintCode
+  paintCode,
+  setLocked: (locked: boolean) => {
+    state.editor?.setEditable(!locked);
+    if (state.root) state.root.classList.toggle("is-locked", locked);
+  },
+  bindPage: (noteId: string, locked: boolean) => {
+    if (!state.root) return;
+    bindComments(state.root, noteId, locked);
+    state.editor?.setEditable(!locked);
+    state.root.classList.toggle("is-locked", locked);
+  }
 };

@@ -33,7 +33,13 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
             .AsNoTracking()
             .Include(n => n.Blocks)
             .FirstOrDefaultAsync(n => n.UserId == userId && n.Id == id, ct);
-        return note is null ? null : Map(note);
+        if (note is null)
+        {
+            return null;
+        }
+
+        note.Content = await ExpandSyncedAsync(userId, note.Content, ct);
+        return Map(note);
     }
 
     public async Task<NoteDto> CreateAsync(string userId, CreateNoteRequest request, CancellationToken ct = default)
@@ -85,6 +91,11 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
         }
 
         validation.Check(request);
+        if (note.LockedAt is not null)
+        {
+            throw new ValidationException("Unlock this page before editing it.");
+        }
+
         var title = PlannerRules.NoteTitle(request.Title);
         var content = PlannerRules.ValidateContent(request.Content);
         await EnsureFolderAsync(userId, request.FolderId, ct);
@@ -110,6 +121,7 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
             : NoteHtmlSanitizer.Clean(content);
         var rewritten = await RewriteWikiAsync(userId, note.Id, cleaned, ct);
         note.Content = rewritten.Html;
+        await RememberSyncedAsync(userId, note.Content, ct);
         await RememberRevisionAsync(note, previousTitle, previousContent, ct);
         await SyncLinksAsync(userId, note.Id, rewritten.Hits, ct);
 
@@ -282,6 +294,11 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
         if (revision is null)
         {
             return null;
+        }
+
+        if (note.LockedAt is not null)
+        {
+            throw new ValidationException("Unlock this page before editing it.");
         }
 
         await RememberRevisionAsync(note, note.Title, note.Content, ct, force: true);
@@ -532,7 +549,9 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
         note.ParentId,
         note.PinnedAt is not null,
         note.Icon,
-        note.Cover);
+        note.Cover,
+        note.LockedAt is not null,
+        note.DailyOn);
 
     private async Task<(string Html, IReadOnlyList<WikiHit> Hits)> RewriteWikiAsync(string userId, Guid noteId, string html, CancellationToken ct)
     {
@@ -707,6 +726,382 @@ public sealed class NoteService(NoteValutDbContext db, RequestGuard validation) 
         }
 
         return height;
+    }
+
+    public async Task<NoteDto?> SetLockedAsync(string userId, Guid id, bool locked, CancellationToken ct = default)
+    {
+        var note = await db.Notes.Include(n => n.Blocks).FirstOrDefaultAsync(n => n.UserId == userId && n.Id == id, ct);
+        if (note is null)
+        {
+            return null;
+        }
+
+        note.LockedAt = locked ? DateTimeOffset.UtcNow : null;
+        note.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        note.Content = await ExpandSyncedAsync(userId, note.Content, ct);
+        return Map(note);
+    }
+
+    public async Task<IReadOnlyList<NoteDto>> ImportMarkdownAsync(string userId, IReadOnlyList<(string FileName, string Markdown)> files, CancellationToken ct = default)
+    {
+        if (files.Count == 0)
+        {
+            throw new ValidationException("Choose a Markdown file.");
+        }
+
+        if (files.Count > 80)
+        {
+            throw new ValidationException("Import at most 80 Markdown files at once.");
+        }
+
+        var created = new List<NoteDto>();
+        foreach (var file in files)
+        {
+            var markdown = file.Markdown ?? "";
+            if (markdown.Length > PlannerRules.NoteContentMax)
+            {
+                throw new ValidationException("A Markdown file is too large.");
+            }
+
+            var note = await CreateAsync(userId, new CreateNoteRequest(
+                NoteMarkdown.TitleFrom(file.FileName, markdown),
+                null,
+                null,
+                NoteMarkdown.ToHtml(markdown)), ct);
+            var rewritten = await SaveAsync(userId, note.Id, new SaveNoteRequest(note.Title, note.FolderId, [], note.Content), ct);
+            created.Add(rewritten ?? note);
+        }
+
+        return created;
+    }
+
+    public async Task<IReadOnlyList<NoteCommentDto>> ListCommentsAsync(string userId, Guid noteId, CancellationToken ct = default)
+    {
+        if (!await db.Notes.AnyAsync(note => note.UserId == userId && note.Id == noteId, ct))
+        {
+            return [];
+        }
+
+        var comments = await db.NoteComments.AsNoTracking()
+            .Where(comment => comment.UserId == userId && comment.NoteId == noteId)
+            .ToListAsync(ct);
+        return comments
+            .OrderBy(comment => comment.CreatedAt)
+            .Select(comment => new NoteCommentDto(comment.Id, comment.BlockId, comment.Body, comment.UpdatedAt))
+            .ToList();
+    }
+
+    public async Task<NoteCommentDto> SaveCommentAsync(string userId, Guid noteId, SaveNoteCommentRequest request, CancellationToken ct = default)
+    {
+        var note = await db.Notes.FirstOrDefaultAsync(item => item.UserId == userId && item.Id == noteId, ct)
+            ?? throw new ValidationException("That page is gone.");
+        if (note.LockedAt is not null)
+        {
+            throw new ValidationException("Unlock this page before editing it.");
+        }
+
+        var blockId = (request.BlockId ?? "").Trim();
+        var body = (request.Body ?? "").Trim();
+        if (blockId.Length is 0 or > 40 || !blockId.All(ch => char.IsLetterOrDigit(ch) || ch is '-'))
+        {
+            throw new ValidationException("That block is not valid.");
+        }
+
+        if (body.Length == 0)
+        {
+            throw new ValidationException("Write a comment.");
+        }
+
+        if (body.Length > PlannerRules.NoteCommentMax)
+        {
+            throw new ValidationException($"A comment can be at most {PlannerRules.NoteCommentMax} characters.");
+        }
+
+        var comment = await db.NoteComments.FirstOrDefaultAsync(
+            item => item.UserId == userId && item.NoteId == noteId && item.BlockId == blockId, ct);
+        if (comment is null)
+        {
+            comment = new NoteComment
+            {
+                UserId = userId,
+                NoteId = noteId,
+                BlockId = blockId,
+                Body = body
+            };
+            db.NoteComments.Add(comment);
+        }
+        else
+        {
+            comment.Body = body;
+            comment.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return new NoteCommentDto(comment.Id, comment.BlockId, comment.Body, comment.UpdatedAt);
+    }
+
+    public async Task<bool> DeleteCommentAsync(string userId, Guid noteId, Guid commentId, CancellationToken ct = default)
+    {
+        var note = await db.Notes.AsNoTracking().FirstOrDefaultAsync(item => item.UserId == userId && item.Id == noteId, ct);
+        if (note?.LockedAt is not null)
+        {
+            throw new ValidationException("Unlock this page before editing it.");
+        }
+
+        var comment = await db.NoteComments.FirstOrDefaultAsync(
+            item => item.UserId == userId && item.NoteId == noteId && item.Id == commentId, ct);
+        if (comment is null)
+        {
+            return false;
+        }
+
+        db.NoteComments.Remove(comment);
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<SyncedBlockDto> CreateSyncedBlockAsync(string userId, string? content, CancellationToken ct = default)
+    {
+        var count = await db.SyncedBlocks.CountAsync(block => block.UserId == userId, ct);
+        if (count >= PlannerRules.SyncedBlockMax)
+        {
+            throw new ValidationException($"You can keep at most {PlannerRules.SyncedBlockMax} synced blocks.");
+        }
+
+        var block = new SyncedBlock
+        {
+            UserId = userId,
+            Content = NoteHtmlSanitizer.Clean(content)
+        };
+        db.SyncedBlocks.Add(block);
+        await db.SaveChangesAsync(ct);
+        return new SyncedBlockDto(block.Id, block.Content, block.UpdatedAt);
+    }
+
+    public async Task<SyncedBlockDto?> GetSyncedBlockAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var block = await db.SyncedBlocks.AsNoTracking().FirstOrDefaultAsync(item => item.UserId == userId && item.Id == id, ct);
+        return block is null ? null : new SyncedBlockDto(block.Id, block.Content, block.UpdatedAt);
+    }
+
+    public async Task<NoteGraphDto> GraphAsync(string userId, Guid? aroundId = null, int depth = 2, CancellationToken ct = default)
+    {
+        var notes = await db.Notes.AsNoTracking()
+            .Where(note => note.UserId == userId)
+            .Select(note => new { note.Id, note.Title, note.Icon })
+            .ToListAsync(ct);
+        var links = await db.NoteLinks.AsNoTracking()
+            .Where(link => link.UserId == userId)
+            .Select(link => new { link.SourceId, link.TargetId })
+            .ToListAsync(ct);
+
+        HashSet<Guid>? keep = null;
+        if (aroundId is { } focus)
+        {
+            if (notes.All(note => note.Id != focus))
+            {
+                return new NoteGraphDto([], [], focus);
+            }
+
+            keep = [focus];
+            var frontier = new HashSet<Guid> { focus };
+            var hops = Math.Clamp(depth, 1, 3);
+            for (var hop = 0; hop < hops; hop++)
+            {
+                var next = new HashSet<Guid>();
+                foreach (var link in links)
+                {
+                    if (frontier.Contains(link.SourceId) && keep.Add(link.TargetId))
+                    {
+                        next.Add(link.TargetId);
+                    }
+
+                    if (frontier.Contains(link.TargetId) && keep.Add(link.SourceId))
+                    {
+                        next.Add(link.SourceId);
+                    }
+                }
+
+                frontier = next;
+                if (frontier.Count == 0)
+                {
+                    break;
+                }
+            }
+        }
+
+        var visible = notes.Where(note => keep is null || keep.Contains(note.Id)).Take(400).ToList();
+        var ids = visible.Select(note => note.Id).ToHashSet();
+        var edges = links
+            .Where(link => ids.Contains(link.SourceId) && ids.Contains(link.TargetId))
+            .Select(link => new NoteGraphEdgeDto(link.SourceId, link.TargetId))
+            .ToList();
+        var degree = visible.ToDictionary(note => note.Id, _ => 0);
+        foreach (var edge in edges)
+        {
+            degree[edge.SourceId]++;
+            degree[edge.TargetId]++;
+        }
+
+        var nodes = visible
+            .Select(note => new NoteGraphNodeDto(note.Id, note.Title, note.Icon, degree[note.Id]))
+            .OrderByDescending(note => note.Degree)
+            .ThenBy(note => note.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        return new NoteGraphDto(nodes, edges, aroundId);
+    }
+
+    public async Task<IReadOnlyList<NoteBacklinkDto>> OutgoingAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var exists = await db.Notes.AsNoTracking().AnyAsync(note => note.UserId == userId && note.Id == id, ct);
+        if (!exists)
+        {
+            return [];
+        }
+
+        return await db.NoteLinks.AsNoTracking()
+            .Where(link => link.UserId == userId && link.SourceId == id)
+            .OrderBy(link => link.Target!.Title)
+            .Select(link => new NoteBacklinkDto(link.TargetId, link.Target!.Title, link.Target.Icon))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<NoteMentionDto>> UnlinkedMentionsAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var note = await db.Notes.AsNoTracking().FirstOrDefaultAsync(item => item.UserId == userId && item.Id == id, ct);
+        if (note is null || note.Title.Trim().Length < 3)
+        {
+            return [];
+        }
+
+        var title = note.Title.Trim();
+        var linked = await db.NoteLinks.AsNoTracking()
+            .Where(link => link.UserId == userId && link.TargetId == id)
+            .Select(link => link.SourceId)
+            .ToListAsync(ct);
+        var skip = linked.ToHashSet();
+        skip.Add(id);
+        var like = SearchIndex.LikePattern(title);
+        var candidates = await db.Notes.AsNoTracking()
+            .Where(item => item.UserId == userId && !skip.Contains(item.Id) && EF.Functions.Like(item.SearchText, like, "\\"))
+            .Select(item => new { item.Id, item.Title, item.Icon, item.SearchText })
+            .Take(24)
+            .ToListAsync(ct);
+
+        return candidates
+            .Select(item => new NoteMentionDto(item.Id, item.Title, item.Icon, Snippet(item.SearchText, title)))
+            .ToList();
+    }
+
+    public async Task<NotePreviewDto?> PreviewAsync(string userId, Guid id, CancellationToken ct = default)
+    {
+        var note = await db.Notes.AsNoTracking().FirstOrDefaultAsync(item => item.UserId == userId && item.Id == id, ct);
+        return note is null ? null : new NotePreviewDto(note.Id, note.Title, note.Icon, NoteHtml.Preview(note.Content, max: 220));
+    }
+
+    public async Task<NoteDto> OpenDailyAsync(string userId, DateOnly date, string? language = null, CancellationToken ct = default)
+    {
+        var existing = await db.Notes.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(note => note.UserId == userId && note.DailyOn == date, ct);
+        if (existing is not null)
+        {
+            if (existing.DeletedAt is not null)
+            {
+                existing.DeletedAt = null;
+                existing.UpdatedAt = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync(ct);
+            }
+
+            return (await GetAsync(userId, existing.Id, ct))!;
+        }
+
+        var culture = string.Equals(language, "sk", StringComparison.OrdinalIgnoreCase)
+            ? new System.Globalization.CultureInfo("sk-SK")
+            : new System.Globalization.CultureInfo("en-GB");
+        var title = date.ToDateTime(TimeOnly.MinValue).ToString("dddd, d MMMM yyyy", culture);
+        var note = new Note
+        {
+            UserId = userId,
+            Title = PlannerRules.NoteTitle(title),
+            DailyOn = date,
+            Content = "<p></p>"
+        };
+        note.Blocks.Add(new NoteBlock
+        {
+            Note = note,
+            Kind = NoteBlockKind.Paragraph,
+            Text = "",
+            SortOrder = 0
+        });
+        db.Notes.Add(note);
+        await db.SaveChangesAsync(ct);
+        return Map(note);
+    }
+
+    public async Task<IReadOnlyList<NoteMarkdownFileDto>> ExportMarkdownAsync(string userId, Guid? id = null, CancellationToken ct = default)
+    {
+        var query = db.Notes.AsNoTracking().Where(note => note.UserId == userId);
+        if (id is { } noteId)
+        {
+            query = query.Where(note => note.Id == noteId);
+        }
+
+        var notes = await query.OrderBy(note => note.Title).ToListAsync(ct);
+        return notes
+            .Select(note => new NoteMarkdownFileDto(
+                NoteMarkdown.SafeFileName(note.Title, note.Id),
+                NoteMarkdown.ToMarkdown(note.Title, note.Content)))
+            .ToList();
+    }
+
+    private static string Snippet(string text, string title)
+    {
+        var index = text.IndexOf(title, StringComparison.CurrentCultureIgnoreCase);
+        if (index < 0)
+        {
+            return text.Length <= 140 ? text : text[..140] + "…";
+        }
+
+        var start = Math.Max(0, index - 40);
+        var length = Math.Min(text.Length - start, title.Length + 80);
+        var slice = text.Substring(start, length).Trim();
+        return (start > 0 ? "…" : "") + slice + (start + length < text.Length ? "…" : "");
+    }
+
+    private async Task<string> ExpandSyncedAsync(string userId, string html, CancellationToken ct)
+    {
+        var ids = NotePageBlocks.ReadSynced(html).Select(item => item.Id).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return html;
+        }
+
+        var blocks = await db.SyncedBlocks.AsNoTracking()
+            .Where(block => block.UserId == userId && ids.Contains(block.Id))
+            .ToDictionaryAsync(block => block.Id, block => block.Content, ct);
+        return NotePageBlocks.ExpandSynced(html, blocks);
+    }
+
+    private async Task RememberSyncedAsync(string userId, string html, CancellationToken ct)
+    {
+        foreach (var (id, inner) in NotePageBlocks.ReadSynced(html))
+        {
+            var block = await db.SyncedBlocks.FirstOrDefaultAsync(item => item.UserId == userId && item.Id == id, ct);
+            if (block is null)
+            {
+                continue;
+            }
+
+            var clean = NoteHtmlSanitizer.Clean(inner);
+            if (clean.Length > 20_000)
+            {
+                throw new ValidationException("A synced block is too large.");
+            }
+
+            block.Content = clean;
+            block.UpdatedAt = DateTimeOffset.UtcNow;
+        }
     }
 }
 

@@ -74,7 +74,10 @@ else if (note is not null)
                                 <button type="button" @onclick="CopyLink"><Icon Name="copy" /> @L["editor.copyLink"]</button>
                                 <button type="button" @onclick="DuplicatePage"><Icon Name="copy-plus" /> @L["editor.duplicate"]</button>
                                 <button type="button" disabled="@exporting" @onclick="ExportPdf"><Icon Name="download" /> @L["editor.export"]</button>
+                                <button type="button" @onclick="ExportMarkdown"><Icon Name="file-down" /> @L["editor.exportMarkdown"]</button>
+                                <a href="@($"/graph/{Id}")"><Icon Name="share-2" /> @L["editor.localGraph"]</a>
                                 <button type="button" @onclick="TogglePin"><Icon Name="pin" /> @(note.Pinned ? L["notes.unpin"] : L["notes.pin"])</button>
+                                <button type="button" @onclick="ToggleLock"><Icon Name="@(note.Locked ? "lock-open" : "lock")" /> @(note.Locked ? L["editor.unlock"] : L["editor.lock"])</button>
                                 <button type="button" @onclick="OpenHistory"><Icon Name="history" /> @L["editor.history"]</button>
                                 <button type="button" @onclick="ToggleLook"><Icon Name="smile" /> @L["editor.look"]</button>
                                 <p>@L["ai.note"]</p>
@@ -259,7 +262,7 @@ else if (note is not null)
                         <Icon Name="smile" />
                     }
                 </button>
-                <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" value="@title" data-editor-title @oninput="OnTitle" @onblur="Save" />
+                <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" value="@title" data-editor-title disabled="@note.Locked" @oninput="OnTitle" @onblur="Save" />
             </div>
             @if (lookOpen)
             {
@@ -344,6 +347,7 @@ else if (note is not null)
             </div>
             <div class="nv-block-handle" data-block-handle hidden>
                 <button type="button" data-block-add title="@L["editor.addBlock"]" aria-label="@L["editor.addBlock"]"><Icon Name="plus" /></button>
+                <button type="button" data-block-comment title="@L["editor.comment"]" aria-label="@L["editor.comment"]"><Icon Name="message-square" /></button>
             </div>
             <div class="nv-code-lang" data-code-lang hidden>
                 <span>@L["editor.codeLanguage"]</span>
@@ -356,8 +360,62 @@ else if (note is not null)
                     <p class="nv-code-lang-empty" data-code-lang-empty hidden>@L["editor.codeNone"]</p>
                 </div>
             </div>
+            @if (note.Locked)
+            {
+                <p class="nv-lock-banner" role="status">@L["editor.locked"]</p>
+            }
+            <div class="nv-comment-rail" data-comment-rail></div>
             <div data-editor-host></div>
             <p class="nv-editor-hint">@L["editor.hint"]</p>
+            @if (outgoing.Count > 0)
+            {
+                <section class="nv-backlinks" aria-label="@L["editor.outgoing"]">
+                    <p><Icon Name="arrow-up-right" /> @L["editor.outgoing"]</p>
+                    <div>
+                        @foreach (var link in outgoing)
+                        {
+                            <a href="@($"/notes/{link.Id}")">
+                                <span>
+                                    @if (string.IsNullOrWhiteSpace(link.Icon))
+                                    {
+                                        <text>↗</text>
+                                    }
+                                    else
+                                    {
+                                        <NoteMark Value="@link.Icon" />
+                                    }
+                                </span>
+                                <strong>@link.Title</strong>
+                            </a>
+                        }
+                    </div>
+                </section>
+            }
+            @if (unlinked.Count > 0)
+            {
+                <section class="nv-backlinks nv-unlinked" aria-label="@L["editor.unlinked"]">
+                    <p><Icon Name="unlink" /> @L["editor.unlinked"]</p>
+                    <div>
+                        @foreach (var mention in unlinked)
+                        {
+                            <a href="@($"/notes/{mention.Id}")">
+                                <span>
+                                    @if (string.IsNullOrWhiteSpace(mention.Icon))
+                                    {
+                                        <text>↗</text>
+                                    }
+                                    else
+                                    {
+                                        <NoteMark Value="@mention.Icon" />
+                                    }
+                                </span>
+                                <strong>@mention.Title</strong>
+                                <em>@mention.Snippet</em>
+                            </a>
+                        }
+                    </div>
+                </section>
+            }
             @if (backlinks.Count > 0)
             {
                 <section class="nv-backlinks" aria-label="@L["editor.backlinks"]">
@@ -490,6 +548,8 @@ else if (note is not null)
     private List<NoteListItemDto> ancestors = [];
     private List<NoteFileDto> files = [];
     private List<NoteBacklinkDto> backlinks = [];
+    private List<NoteBacklinkDto> outgoing = [];
+    private List<NoteMentionDto> unlinked = [];
     private List<NoteRevisionDto> revisions = [];
     private NoteRevisionDetailDto? historyPick;
     private bool historyOpen;
@@ -548,6 +608,7 @@ else if (note is not null)
                     self?.Dispose();
                     self = DotNetObjectReference.Create(this);
                     await JS.InvokeVoidAsync("noteValutEditor.mount", "[data-note-editor]", content, self);
+                    await JS.InvokeVoidAsync("noteValutEditor.bindPage", Id.ToString(), note.Locked);
                     await JS.InvokeVoidAsync("noteValutFiles.bindPage", self);
                     await JS.InvokeVoidAsync("noteValutFiles.bindDrop", editorRoot, Id, self);
                     await JS.InvokeVoidAsync("noteValutFiles.bindUploader", Id, self);
@@ -563,6 +624,7 @@ else if (note is not null)
             if (alive)
             {
                 await JS.InvokeVoidAsync("noteValutEditor.sync");
+                await JS.InvokeVoidAsync("noteValutEditor.bindPage", Id.ToString(), note.Locked);
             }
 
             if (dropBound && self is not null)
@@ -634,6 +696,8 @@ else if (note is not null)
             children = note is null ? [] : (await NotesApi.ListAsync(userId, new NoteQuery { ParentId = Id, Limit = 80 })).OrderBy(n => n.Title).ToList();
             ancestors = note is null ? [] : await LoadAncestors(userId, note.ParentId);
             backlinks = note is null ? [] : (await NotesApi.BacklinksAsync(userId, Id)).ToList();
+            outgoing = note is null ? [] : (await NotesApi.OutgoingAsync(userId, Id)).ToList();
+            unlinked = note is null ? [] : (await NotesApi.UnlinkedMentionsAsync(userId, Id)).ToList();
             saveError = null;
         }
         catch (Exception ex)
@@ -707,8 +771,9 @@ else if (note is not null)
 
     private async Task Save()
     {
-        if (note is null)
+        if (note is null || note.Locked)
         {
+            dirty = false;
             return;
         }
 
@@ -748,6 +813,8 @@ else if (note is not null)
                         }
 
                         backlinks = (await NotesApi.BacklinksAsync(userId, Id)).ToList();
+                        outgoing = (await NotesApi.OutgoingAsync(userId, Id)).ToList();
+                        unlinked = (await NotesApi.UnlinkedMentionsAsync(userId, Id)).ToList();
                     }
                 }
                 catch (Exception ex)
@@ -784,7 +851,7 @@ else if (note is not null)
 
     private async Task RunAi(string action)
     {
-        if (aiBusy)
+        if (aiBusy || note?.Locked == true)
         {
             return;
         }
@@ -1124,6 +1191,27 @@ else if (note is not null)
         }
     }
 
+    private async Task ExportMarkdown()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var files = await NotesApi.ExportMarkdownAsync(userId, Id);
+            var file = files.FirstOrDefault();
+            if (file is null)
+            {
+                return;
+            }
+
+            await JS.InvokeVoidAsync("noteValut.downloadText", file.FileName, file.Markdown, "text/markdown");
+            await UiToast.Success(JS, L["toast.markdownExported"], file.FileName);
+        }
+        catch (Exception ex)
+        {
+            await UiToast.Error(JS, UiError.From(ex));
+        }
+    }
+
     private async Task ExportPdf()
     {
         if (exporting)
@@ -1333,6 +1421,40 @@ else if (note is not null)
         "text" => L["files.text"],
         _ => L["files.file"]
     };
+
+    private async Task ToggleLock()
+    {
+        if (note is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (dirty && !note.Locked)
+            {
+                await Save();
+            }
+
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await NotesApi.SetLockedAsync(userId, Id, !note.Locked);
+            if (updated is null)
+            {
+                missing = true;
+                note = null;
+                return;
+            }
+
+            note = updated;
+            await JS.InvokeVoidAsync("noteValutEditor.setLocked", note.Locked);
+            await UiToast.Success(JS, note.Locked ? L["toast.locked"] : L["toast.unlocked"], title);
+        }
+        catch (Exception ex)
+        {
+            saveError = UiError.From(ex);
+            await UiToast.Error(JS, saveError);
+        }
+    }
 
     private async Task TogglePin()
     {

@@ -1,0 +1,418 @@
+import { Editor, Node as TiptapNode, mergeAttributes } from "@tiptap/core";
+
+type DatabaseListItem = { id: string; title: string };
+type DatabaseRow = { id: string; title: string; values: Record<string, string> };
+type DatabaseDetail = { id: string; title: string; properties: { name: string; kind: string }[]; rows: DatabaseRow[] };
+type NoteComment = { id: string; blockId: string; body: string };
+
+const commentState: {
+  noteId: string | null;
+  comments: NoteComment[];
+  rail: HTMLElement | null;
+  locked: boolean;
+} = { noteId: null, comments: [], rail: null, locked: false };
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[char] || char));
+}
+
+function newId() {
+  return crypto.randomUUID();
+}
+
+export const Column = TiptapNode.create({
+  name: "column",
+  content: "block+",
+  isolating: true,
+  parseHTML() {
+    return [{ tag: 'div[data-type="column"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "column" }), 0];
+  }
+});
+
+export const ColumnList = TiptapNode.create({
+  name: "columnList",
+  group: "block",
+  content: "column+",
+  defining: true,
+  addAttributes() {
+    return {
+      cols: {
+        default: 2,
+        parseHTML: (element) => Number(element.getAttribute("data-cols") || 2) || 2,
+        renderHTML: (attributes) => ({ "data-cols": String(attributes.cols === 3 ? 3 : 2) })
+      }
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-type="columns"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "columns" }), 0];
+  }
+});
+
+export const Bookmark = TiptapNode.create({
+  name: "bookmark",
+  group: "block",
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      href: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("href") || "",
+        renderHTML: (attributes) => attributes.href ? { href: attributes.href } : {}
+      },
+      title: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-bookmark-title") || element.querySelector("[data-bookmark-title]")?.textContent || "",
+        renderHTML: (attributes) => ({ "data-bookmark-title": attributes.title || "" })
+      },
+      description: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-bookmark-desc") || "",
+        renderHTML: (attributes) => ({ "data-bookmark-desc": attributes.description || "" })
+      }
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'a[data-type="bookmark"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    const href = String(HTMLAttributes.href || "");
+    const title = String(HTMLAttributes["data-bookmark-title"] || HTMLAttributes.title || href);
+    const description = String(HTMLAttributes["data-bookmark-desc"] || HTMLAttributes.description || "");
+    return [
+      "a",
+      mergeAttributes(HTMLAttributes, {
+        "data-type": "bookmark",
+        href,
+        target: "_blank",
+        rel: "noopener noreferrer"
+      }),
+      ["strong", { "data-bookmark-title": "" }, title],
+      ["span", { "data-bookmark-desc": "" }, description],
+      ["em", {}, href]
+    ];
+  }
+});
+
+export const DatabaseEmbed = TiptapNode.create({
+  name: "databaseEmbed",
+  group: "block",
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      databaseId: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-database-id"),
+        renderHTML: (attributes) => attributes.databaseId ? { "data-database-id": attributes.databaseId } : {}
+      }
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-type="database"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "database" })];
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement("div");
+      dom.dataset.type = "database";
+      dom.dataset.databaseId = String(node.attrs.databaseId || "");
+      dom.contentEditable = "false";
+      void paintDatabase(dom, String(node.attrs.databaseId || ""));
+      return { dom, ignoreMutation: () => true };
+    };
+  }
+});
+
+export const SyncedBlock = TiptapNode.create({
+  name: "syncedBlock",
+  group: "block",
+  content: "block+",
+  defining: true,
+  addAttributes() {
+    return {
+      syncId: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-sync-id"),
+        renderHTML: (attributes) => attributes.syncId ? { "data-sync-id": attributes.syncId } : {}
+      }
+    };
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-type="sync"]' }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "sync" }), 0];
+  }
+});
+
+export function insertColumns(editor: Editor, cols: 2 | 3) {
+  editor.chain().focus().insertContent({
+    type: "columnList",
+    attrs: { cols },
+    content: Array.from({ length: cols }, () => ({
+      type: "column",
+      content: [{ type: "paragraph" }]
+    }))
+  }).run();
+}
+
+export async function insertBookmark(editor: Editor, href: string) {
+  let title = href;
+  let description = "";
+  try {
+    const response = await fetch(`/api/link-preview?url=${encodeURIComponent(href)}`, { credentials: "same-origin" });
+    if (response.ok) {
+      const preview = await response.json() as { title?: string; description?: string; url?: string };
+      title = preview.title || href;
+      description = preview.description || "";
+      href = preview.url || href;
+    }
+  } catch {
+    title = href;
+  }
+  editor.chain().focus().insertContent({
+    type: "bookmark",
+    attrs: { href, title, description }
+  }).run();
+}
+
+export function askBookmark(editor: Editor) {
+  const href = window.prompt(window.nvT("js.bookmarkPrompt"), "https://");
+  if (!href || !/^https:\/\//i.test(href.trim())) return;
+  void insertBookmark(editor, href.trim());
+}
+
+export async function insertSynced(editor: Editor) {
+  const response = await fetch("/api/sync-blocks", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: "<p></p>" })
+  });
+  if (!response.ok) return;
+  const block = await response.json() as { id: string };
+  editor.chain().focus().insertContent({
+    type: "syncedBlock",
+    attrs: { syncId: block.id },
+    content: [{ type: "paragraph", content: [{ type: "text", text: window.nvT("js.syncSeed") }] }]
+  }).run();
+}
+
+export function pickDatabase(editor: Editor, root: Element) {
+  void fetch("/api/databases", { credentials: "same-origin" })
+    .then((response) => response.ok ? response.json() as Promise<DatabaseListItem[]> : [])
+    .then((items) => {
+      root.querySelector("[data-db-pick]")?.remove();
+      const menu = document.createElement("div");
+      menu.className = "nv-slash nv-db-pick";
+      menu.dataset.dbPick = "true";
+      if (items.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = window.nvT("js.databaseNone");
+        menu.appendChild(empty);
+      }
+      items.forEach((item) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = item.title;
+        button.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          editor.chain().focus().insertContent({
+            type: "databaseEmbed",
+            attrs: { databaseId: item.id }
+          }).run();
+          menu.remove();
+        });
+        menu.appendChild(button);
+      });
+      root.appendChild(menu);
+      menu.style.left = "24px";
+      menu.style.top = "120px";
+    });
+}
+
+async function paintDatabase(host: HTMLElement, id: string) {
+  if (!id) {
+    host.textContent = window.nvT("js.databaseMissing");
+    return;
+  }
+  host.innerHTML = `<p class="nv-embed-wait">${escapeHtml(window.nvT("js.databaseLoading"))}</p>`;
+  try {
+    const response = await fetch(`/api/databases/${id}`, { credentials: "same-origin" });
+    if (!response.ok) {
+      host.textContent = window.nvT("js.databaseMissing");
+      return;
+    }
+    const database = await response.json() as DatabaseDetail;
+    renderDatabase(host, database);
+  } catch {
+    host.textContent = window.nvT("js.databaseMissing");
+  }
+}
+
+function renderDatabase(host: HTMLElement, database: DatabaseDetail) {
+  const props = database.properties.slice(0, 3);
+  const rows = database.rows.slice(0, 8).map((row) => {
+    const cells = props.map((property) => `<td>${escapeHtml(row.values[property.name] || "")}</td>`).join("");
+    return `<tr><th>${escapeHtml(row.title)}</th>${cells}</tr>`;
+  }).join("");
+  const heads = props.map((property) => `<th>${escapeHtml(property.name)}</th>`).join("");
+  host.innerHTML = `
+    <header>
+      <strong>${escapeHtml(database.title)}</strong>
+      <a href="/databases/${database.id}">${escapeHtml(window.nvT("js.databaseOpen"))}</a>
+    </header>
+    <table>
+      <thead><tr><th>${escapeHtml(window.nvT("js.databaseName"))}</th>${heads}</tr></thead>
+      <tbody>${rows || `<tr><td colspan="${props.length + 1}">${escapeHtml(window.nvT("js.databaseEmpty"))}</td></tr>`}</tbody>
+    </table>
+    <form data-embed-add>
+      <input maxlength="200" placeholder="${escapeHtml(window.nvT("js.databaseRow"))}" />
+      <button type="submit">${escapeHtml(window.nvT("js.databaseAdd"))}</button>
+    </form>`;
+  host.querySelector("form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = host.querySelector("input") as HTMLInputElement | null;
+    const title = input?.value.trim() || "";
+    if (!title) return;
+    void fetch(`/api/databases/${database.id}/rows`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, values: {} })
+    }).then((response) => response.ok ? response.json() as Promise<DatabaseDetail> : null)
+      .then((next) => {
+        if (next) renderDatabase(host, next);
+      });
+  });
+}
+
+export function bindComments(root: Element, noteId: string, locked: boolean) {
+  commentState.noteId = noteId;
+  commentState.locked = locked;
+  commentState.rail = root.querySelector("[data-comment-rail]");
+  void refreshComments(root);
+}
+
+export async function refreshComments(root: Element) {
+  if (!commentState.noteId) return;
+  try {
+    const response = await fetch(`/api/notes/${commentState.noteId}/comments`, { credentials: "same-origin" });
+    commentState.comments = response.ok ? await response.json() as NoteComment[] : [];
+  } catch {
+    commentState.comments = [];
+  }
+  paintComments(root);
+}
+
+export function paintComments(root: Element) {
+  const rail = commentState.rail;
+  if (!rail) return;
+  const prose = root.querySelector(".ProseMirror");
+  if (!prose) return;
+  stampBlocks(prose);
+  rail.innerHTML = "";
+  const sheet = root.querySelector(".nv-editor-sheet") || root;
+  const sheetBox = sheet.getBoundingClientRect();
+  commentState.comments.forEach((comment) => {
+    const block = prose.querySelector(`[data-block-id="${CSS.escape(comment.blockId)}"]`);
+    if (!block) return;
+    const card = document.createElement("article");
+    card.className = "nv-comment";
+    card.dataset.commentId = comment.id;
+    const box = block.getBoundingClientRect();
+    card.style.top = `${Math.max(0, box.top - sheetBox.top)}px`;
+    card.innerHTML = `<p>${escapeHtml(comment.body)}</p>`;
+    if (!commentState.locked) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = window.nvT("js.commentRemove");
+      remove.addEventListener("click", () => {
+        void fetch(`/api/notes/${commentState.noteId}/comments/${comment.id}`, {
+          method: "DELETE",
+          credentials: "same-origin"
+        }).then(() => refreshComments(root));
+      });
+      card.appendChild(remove);
+    }
+    rail.appendChild(card);
+  });
+  prose.querySelectorAll("[data-block-id]").forEach((block) => {
+    const id = block.getAttribute("data-block-id") || "";
+    block.classList.toggle("has-comment", commentState.comments.some((comment) => comment.blockId === id));
+  });
+}
+
+export function commentHovered(editor: Editor, root: Element, hover: HTMLElement | null) {
+  if (commentState.locked || !commentState.noteId) return;
+  const block = hover?.closest("p, h1, h2, h3, blockquote, aside, li") as HTMLElement | null
+    || editor.view.dom.querySelector(".has-focus, .ProseMirror-selectednode") as HTMLElement | null;
+  const target = block || (editor.view.dom.querySelector("p, h1, h2, h3") as HTMLElement | null);
+  if (!target) return;
+  const blockId = ensureBlockId(editor, target);
+  const existing = commentState.comments.find((comment) => comment.blockId === blockId);
+  const body = window.prompt(window.nvT("js.commentPrompt"), existing?.body || "");
+  if (body === null) return;
+  if (!body.trim()) {
+    if (existing) {
+      void fetch(`/api/notes/${commentState.noteId}/comments/${existing.id}`, {
+        method: "DELETE",
+        credentials: "same-origin"
+      }).then(() => refreshComments(root));
+    }
+    return;
+  }
+  void fetch(`/api/notes/${commentState.noteId}/comments`, {
+    method: "PUT",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ blockId, body: body.trim() })
+  }).then(() => refreshComments(root));
+}
+
+function stampBlocks(prose: Element) {
+  prose.querySelectorAll(":scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > blockquote, :scope > aside, :scope > ul > li, :scope > ol > li").forEach((block) => {
+    if (!block.getAttribute("data-block-id")) {
+      block.setAttribute("data-block-id", newId());
+    }
+  });
+}
+
+function ensureBlockId(editor: Editor, element: HTMLElement) {
+  const existing = element.getAttribute("data-block-id");
+  if (existing) return existing;
+  const id = newId();
+  const pos = editor.view.posAtDOM(element, 0);
+  const resolved = editor.state.doc.resolve(Math.max(0, pos));
+  const nodePos = resolved.depth > 0 ? resolved.before(1) : 0;
+  const node = editor.state.doc.nodeAt(nodePos);
+  if (node) {
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(nodePos, undefined, { ...node.attrs, blockId: id }));
+  }
+  element.setAttribute("data-block-id", id);
+  return id;
+}
+
+export const BlockId = {
+  // filled by editor via Extension - kept here as helper name
+};
+
+export function pastedUrl(text: string) {
+  const value = text.trim();
+  return /^https:\/\/\S+$/i.test(value) ? value : null;
+}

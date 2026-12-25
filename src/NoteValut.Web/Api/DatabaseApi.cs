@@ -16,6 +16,12 @@ public static class DatabaseApi
         api.MapPost("/databases", async (ICurrentUser user, IDatabaseService databases, CreateDatabaseRequest? request) =>
             Results.Ok(await databases.CreateAsync(user.UserId, Require(request))));
 
+        api.MapGet("/databases/schema", async (ICurrentUser user, IDatabaseService databases) =>
+            Results.Ok(await databases.SchemaAsync(user.UserId)));
+
+        api.MapPost("/databases/import-sql", async (ICurrentUser user, IDatabaseService databases, ImportSqlRequest? request) =>
+            Results.Ok(await databases.ImportSqlAsync(user.UserId, Require(request).Script)));
+
         api.MapGet("/databases/{id:guid}", async (Guid id, ICurrentUser user, IDatabaseService databases) =>
         {
             var item = await databases.GetAsync(user.UserId, id);
@@ -61,8 +67,70 @@ public static class DatabaseApi
             return updated is null ? Results.NotFound(new { error = "That database is gone." }) : Results.Ok(updated);
         });
 
+        api.MapPut("/databases/{id:guid}/view", async (Guid id, ICurrentUser user, IDatabaseService databases, SaveDatabaseViewRequest? request) =>
+        {
+            var updated = await databases.SaveViewAsync(user.UserId, id, Require(request));
+            return updated is null ? Results.NotFound(new { error = "That database is gone." }) : Results.Ok(updated);
+        });
+
         api.MapGet("/notes/lookup", async (ICurrentUser user, INoteService notes, string? q = null) =>
             Results.Ok(await notes.LookupAsync(user.UserId, q)));
+
+        api.MapGet("/graph", async (ICurrentUser user, INoteService notes, Guid? around = null, int depth = 2) =>
+            Results.Ok(await notes.GraphAsync(user.UserId, around, depth)));
+
+        api.MapGet("/notes/{id:guid}/outgoing", async (Guid id, ICurrentUser user, INoteService notes) =>
+            Results.Ok(await notes.OutgoingAsync(user.UserId, id)));
+
+        api.MapGet("/notes/{id:guid}/unlinked", async (Guid id, ICurrentUser user, INoteService notes) =>
+            Results.Ok(await notes.UnlinkedMentionsAsync(user.UserId, id)));
+
+        api.MapGet("/notes/{id:guid}/preview", async (Guid id, ICurrentUser user, INoteService notes) =>
+        {
+            var preview = await notes.PreviewAsync(user.UserId, id);
+            return preview is null ? Results.NotFound(new { error = "That page is gone." }) : Results.Ok(preview);
+        });
+
+        api.MapPost("/notes/daily", async (ICurrentUser user, INoteService notes, DailyNoteRequest? request) =>
+            Results.Ok(await notes.OpenDailyAsync(user.UserId, request?.Date ?? DateOnly.FromDateTime(DateTime.Today), request?.Language)));
+
+        api.MapGet("/notes/markdown", async (ICurrentUser user, INoteService notes, Guid? id = null) =>
+            Results.Ok(await notes.ExportMarkdownAsync(user.UserId, id)));
+
+        api.MapGet("/notes/markdown.zip", async (ICurrentUser user, INoteService notes) =>
+        {
+            var files = await notes.ExportMarkdownAsync(user.UserId);
+            var stream = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (var file in files)
+                {
+                    var entry = zip.CreateEntry(file.FileName);
+                    await using var writer = new StreamWriter(entry.Open());
+                    await writer.WriteAsync(file.Markdown);
+                }
+            }
+
+            stream.Position = 0;
+            return Results.File(stream, "application/zip", "note-valut-markdown.zip");
+        });
+
+        api.MapPost("/notes/markdown", async (HttpRequest request, ICurrentUser user, INoteService notes) =>
+        {
+            if (!request.HasFormContentType)
+            {
+                return Results.BadRequest(new { error = "Send Markdown files as a form upload." });
+            }
+
+            var form = await request.ReadFormAsync();
+            var files = new List<(string FileName, string Markdown)>();
+            foreach (var upload in form.Files)
+            {
+                await ReadMarkdownUploadAsync(upload, files);
+            }
+
+            return Results.Ok(await notes.ImportMarkdownAsync(user.UserId, files));
+        }).DisableAntiforgery();
 
         api.MapGet("/notes/{id:guid}/backlinks", async (Guid id, ICurrentUser user, INoteService notes) =>
             Results.Ok(await notes.BacklinksAsync(user.UserId, id)));
@@ -88,9 +156,96 @@ public static class DatabaseApi
             return updated is null ? Results.NotFound(new { error = "That page is gone." }) : Results.Ok(updated);
         });
 
+        api.MapPost("/notes/{id:guid}/lock", async (Guid id, ICurrentUser user, INoteService notes, bool locked = true) =>
+        {
+            var updated = await notes.SetLockedAsync(user.UserId, id, locked);
+            return updated is null ? Results.NotFound(new { error = "That page is gone." }) : Results.Ok(updated);
+        });
+
+        api.MapGet("/notes/{id:guid}/comments", async (Guid id, ICurrentUser user, INoteService notes) =>
+            Results.Ok(await notes.ListCommentsAsync(user.UserId, id)));
+
+        api.MapPut("/notes/{id:guid}/comments", async (Guid id, ICurrentUser user, INoteService notes, SaveNoteCommentRequest? request) =>
+            Results.Ok(await notes.SaveCommentAsync(user.UserId, id, Require(request))));
+
+        api.MapDelete("/notes/{id:guid}/comments/{commentId:guid}", async (Guid id, Guid commentId, ICurrentUser user, INoteService notes) =>
+            await notes.DeleteCommentAsync(user.UserId, id, commentId) ? Results.NoContent() : Results.NotFound(new { error = "That comment is gone." }));
+
+        api.MapPost("/sync-blocks", async (ICurrentUser user, INoteService notes, SyncBlockRequest? request) =>
+            Results.Ok(await notes.CreateSyncedBlockAsync(user.UserId, request?.Content)));
+
+        api.MapGet("/sync-blocks/{id:guid}", async (Guid id, ICurrentUser user, INoteService notes) =>
+        {
+            var block = await notes.GetSyncedBlockAsync(user.UserId, id);
+            return block is null ? Results.NotFound(new { error = "That synced block is gone." }) : Results.Ok(block);
+        });
+
+        api.MapGet("/link-preview", async (string? url, ILinkPreviewService preview) =>
+            Results.Ok(await preview.ReadAsync(url ?? "")));
+
+        api.MapPost("/vault-files", async (HttpRequest request, ICurrentUser user, IVaultFileService files) =>
+        {
+            if (!request.HasFormContentType)
+            {
+                return Results.BadRequest(new { error = "Send the file as a form upload." });
+            }
+
+            var form = await request.ReadFormAsync();
+            var upload = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+            if (upload is null)
+            {
+                return Results.BadRequest(new { error = "Choose a file to attach." });
+            }
+
+            await using var stream = upload.OpenReadStream();
+            return Results.Ok(await files.AddAsync(user.UserId, upload.FileName, upload.ContentType, stream, upload.Length));
+        }).DisableAntiforgery().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Upload);
+
+        api.MapGet("/vault-files/{id:guid}", async (Guid id, ICurrentUser user, IVaultFileService files) =>
+        {
+            var open = await files.OpenAsync(user.UserId, id);
+            return open is null
+                ? Results.NotFound(new { error = "That file is gone." })
+                : Results.File(open.Content, "application/octet-stream", open.File.FileName);
+        });
+
         return app;
     }
 
     private static T Require<T>(T? request) where T : class =>
         request ?? throw new ValidationException("The request is not valid.");
+
+    private static async Task ReadMarkdownUploadAsync(IFormFile upload, List<(string FileName, string Markdown)> files)
+    {
+        var name = Path.GetFileName(upload.FileName);
+        if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            await using var stream = upload.OpenReadStream();
+            using var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
+            foreach (var entry in zip.Entries)
+            {
+                if (!entry.FullName.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains("__MACOSX", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                using var reader = new StreamReader(entry.Open());
+                files.Add((Path.GetFileName(entry.FullName), await reader.ReadToEndAsync()));
+            }
+
+            return;
+        }
+
+        if (!name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ValidationException("Choose a Markdown file.");
+        }
+
+        using var text = new StreamReader(upload.OpenReadStream());
+        files.Add((name, await text.ReadToEndAsync()));
+    }
 }
+
+public sealed record SyncBlockRequest(string? Content);
+
+public sealed record DailyNoteRequest(DateOnly? Date, string? Language);

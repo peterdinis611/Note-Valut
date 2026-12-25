@@ -170,7 +170,34 @@ public sealed record NoteDto(
     Guid? ParentId = null,
     bool Pinned = false,
     string? Icon = null,
-    string? Cover = null);
+    string? Cover = null,
+    bool Locked = false,
+    DateOnly? DailyOn = null);
+
+public sealed record NoteGraphNodeDto(Guid Id, string Title, string? Icon, int Degree);
+
+public sealed record NoteGraphEdgeDto(Guid SourceId, Guid TargetId);
+
+public sealed record NoteGraphDto(
+    IReadOnlyList<NoteGraphNodeDto> Nodes,
+    IReadOnlyList<NoteGraphEdgeDto> Edges,
+    Guid? FocusId = null);
+
+public sealed record NoteMentionDto(Guid Id, string Title, string? Icon, string Snippet);
+
+public sealed record NotePreviewDto(Guid Id, string Title, string? Icon, string? Preview);
+
+public sealed record NoteMarkdownFileDto(string FileName, string Markdown);
+
+public sealed record NoteCommentDto(Guid Id, string BlockId, string Body, DateTimeOffset UpdatedAt);
+
+public sealed record SaveNoteCommentRequest(string BlockId, string Body);
+
+public sealed record LinkPreviewDto(string Url, string Title, string? Description);
+
+public sealed record SyncedBlockDto(Guid Id, string Content, DateTimeOffset UpdatedAt);
+
+public sealed record VaultFileDto(Guid Id, string FileName, string ContentType, long Size, DateTimeOffset CreatedAt);
 
 public sealed record NoteFileDto(
     Guid Id,

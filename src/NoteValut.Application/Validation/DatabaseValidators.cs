@@ -7,7 +7,8 @@ namespace NoteValut.Application.Validation;
 public static class DatabaseRules
 {
     public static readonly string[] Views = ["table", "board", "gallery", "calendar"];
-    public static readonly string[] Kinds = ["text", "number", "select", "date", "checkbox"];
+    public static readonly string[] Kinds = ["text", "number", "select", "date", "checkbox", "multi", "url", "file", "relation", "rollup"];
+    public static readonly string[] RollupOps = ["count", "sum", "avg", "min", "max", "show"];
     public static readonly string[] Covers = ["sand", "ink", "moss", "clay", "night"];
 
     public static string RequireTitle(string? title) => title?.Trim() ?? "";

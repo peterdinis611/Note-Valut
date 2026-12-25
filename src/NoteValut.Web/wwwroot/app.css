@@ -4060,6 +4060,12 @@ body.nv-dash-drag, body.nv-dash-drag .nv-widget-bar, body.nv-dash-drag .nv-widge
   color: var(--mute);
   font-size: 14px;
 }
+.nv-home-daily {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
 .nv-home-block {
   margin-top: 32px;
 }
@@ -14686,6 +14692,116 @@ html.dark .nv-trips, html.dark .nv-trip {
   margin: 8px 10px;
   color: var(--mute);
 }
+.nv-unlinked a {
+  align-items: flex-start;
+  max-width: 280px;
+}
+.nv-unlinked em {
+  display: block;
+  margin-top: 2px;
+  color: var(--mute);
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.nv-wiki-preview {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 10px;
+  width: min(280px, calc(100vw - 24px));
+  padding: 12px 14px;
+  background: var(--bg-elev, var(--bg));
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px rgba(20, 18, 14, 0.16);
+}
+.nv-wiki-preview-mark {
+  font-size: 18px;
+  line-height: 1.2;
+}
+.nv-wiki-preview strong {
+  display: block;
+  font-family: var(--nv-font-display, "Fraunces", Georgia, serif);
+  font-size: 15px;
+}
+.nv-wiki-preview p {
+  margin: 4px 0 0;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.nv-graph-page {
+  padding-bottom: 24px;
+}
+.nv-graph-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.nv-graph-lead {
+  margin: 6px 0 0;
+  color: var(--mute);
+  max-width: 46ch;
+}
+.nv-graph-tools {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.nv-graph {
+  position: relative;
+  min-height: min(72vh, 720px);
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--bg-soft), transparent 28%), repeating-linear-gradient(0deg, transparent, transparent 31px, var(--line) 32px), repeating-linear-gradient(90deg, transparent, transparent 31px, var(--line) 32px), var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg-soft) 70%, transparent), transparent 28%), repeating-linear-gradient(0deg, transparent, transparent 31px, color-mix(in srgb, var(--line) 55%, transparent) 32px), repeating-linear-gradient(90deg, transparent, transparent 31px, color-mix(in srgb, var(--line) 55%, transparent) 32px), var(--bg);
+  }
+}
+.nv-graph canvas {
+  display: block;
+  width: 100%;
+  height: min(72vh, 720px);
+}
+.nv-graph-search {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+  }
+  border: 1px solid var(--line);
+}
+.nv-graph-search input {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+  min-width: 160px;
+}
+.nv-graph-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--mute);
+}
+.nv-graph-empty[hidden] {
+  display: none;
+}
+.nv-base-rollup {
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
 .nv-history {
   position: fixed;
   inset: 0;
@@ -14747,6 +14863,17 @@ html.dark .nv-trips, html.dark .nv-trip {
 }
 .nv-bases-lead {
   color: var(--mute);
+}
+.nv-bases-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.nv-bases-actions .nv-ghost, .nv-bases-actions .nv-notes-import {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
 }
 .nv-base-compose, .nv-base-tools, .nv-base-add, .nv-base-prop {
   display: flex;
@@ -14888,8 +15015,172 @@ html.dark .nv-trips, html.dark .nv-trip {
 .nv-base-hero .nv-doc-title {
   margin-top: 8px;
 }
+.nv-schema-stage {
+  overflow: auto;
+  min-height: 420px;
+  margin-bottom: 28px;
+  border: 1px solid var(--line);
+  background: linear-gradient(90deg, var(--text) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(var(--text) 1px, transparent 1px) 0 0 / 24px 24px, radial-gradient(circle at 12% 0%, color-mix(in srgb, #c4a574 16%, transparent), transparent 36%), var(--bg-side);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px) 0 0 / 24px 24px, radial-gradient(circle at 12% 0%, color-mix(in srgb, #c4a574 16%, transparent), transparent 36%), var(--bg-side);
+  }
+}
+.nv-schema-canvas {
+  position: relative;
+  min-width: 100%;
+}
+.nv-schema-wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.nv-schema-wires path {
+  fill: none;
+  stroke: #9a6a32;
+  stroke-width: 1.6;
+  opacity: 0.72;
+}
+.nv-schema-wires path.is-lit {
+  stroke: #c9842a;
+  stroke-width: 2.4;
+  opacity: 1;
+}
+.nv-schema-plate {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  animation: nv-schema-in 420ms ease both;
+}
+.nv-schema-plate:nth-child(3) {
+  animation-delay: 40ms;
+}
+.nv-schema-plate:nth-child(4) {
+  animation-delay: 80ms;
+}
+.nv-schema-plate:nth-child(5) {
+  animation-delay: 120ms;
+}
+.nv-schema-plate:nth-child(6) {
+  animation-delay: 160ms;
+}
+.nv-schema-plate:nth-child(7) {
+  animation-delay: 200ms;
+}
+.nv-schema-plate:nth-child(8) {
+  animation-delay: 240ms;
+}
+.nv-schema-plate header {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, #c4a574, var(--bg));
+  @supports (color: color-mix(in lab, red, red)) {
+    background: linear-gradient(180deg, color-mix(in srgb, #c4a574 14%, var(--bg)), var(--bg));
+  }
+}
+.nv-schema-plate header span {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.nv-schema-plate header strong {
+  font-family: var(--nv-font-display);
+  font-size: 20px;
+  font-weight: 560;
+  line-height: 1.15;
+}
+.nv-schema-plate ol {
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+}
+.nv-schema-plate li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 12px;
+  font-size: 12px;
+}
+.nv-schema-plate li em {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-style: normal;
+}
+.nv-schema-plate li small {
+  color: var(--mute);
+}
+.nv-schema-plate li.is-link em {
+  color: #9a6a32;
+}
+.nv-schema-plate p {
+  margin: 0;
+  padding: 0 12px 8px;
+  color: var(--mute);
+  font-size: 11px;
+}
+.nv-schema-plate.is-on, .nv-schema-plate.is-near {
+  border-color: #9a6a32;
+  box-shadow: 0 10px 28px color-mix(in srgb, #9a6a32 18%, transparent);
+}
+.nv-schema-plate.is-on {
+  transform: translateY(-2px);
+}
+.nv-schema-links h2 {
+  margin: 0 0 10px;
+  font-family: var(--nv-font-display);
+  font-size: 22px;
+}
+.nv-schema-links p {
+  color: var(--mute);
+}
+.nv-schema-links ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nv-schema-links li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.nv-schema-links span {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: #9a6a32;
+}
+.nv-schema-links a {
+  color: inherit;
+}
+@keyframes nv-schema-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv-schema-plate {
+    animation: none;
+  }
+}
 @media (max-width: 900px) {
-  .nv-history-grid, .nv-page-identity, .nv-base-ledger a {
+  .nv-history-grid, .nv-page-identity, .nv-base-ledger a, .nv-schema-links li {
     grid-template-columns: 1fr;
   }
   .nv-bases-head {
@@ -15216,6 +15507,179 @@ html.dark .nv-trips, html.dark .nv-trip {
     font-size: 22px;
   }
   .nv-clip-transport, .nv-clip-edit, .nv-clip-segs {
+    margin-top: 8px;
+  }
+}
+.nv-prose [data-type="columns"] {
+  display: grid;
+  gap: 18px;
+  margin: 1em 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.nv-prose [data-type="columns"][data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.nv-prose [data-type="column"] {
+  min-width: 0;
+  padding: 4px 0 4px 12px;
+  border-left: 2px solid #c4a574;
+  @supports (color: color-mix(in lab, red, red)) {
+    border-left: 2px solid color-mix(in srgb, #c4a574 70%, var(--line));
+  }
+}
+.nv-prose a[data-type="bookmark"] {
+  display: grid;
+  gap: 4px;
+  margin: 0.9em 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid #2f5d50;
+  background: #2f5d50;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #2f5d50 8%, var(--bg));
+  }
+  color: inherit;
+  text-decoration: none;
+}
+.nv-prose a[data-type="bookmark"] strong {
+  font-family: var(--nv-font-display);
+  font-size: 1.05rem;
+}
+.nv-prose a[data-type="bookmark"] span {
+  color: var(--mute);
+}
+.nv-prose a[data-type="bookmark"] em {
+  color: var(--faint);
+  font-style: normal;
+  font-size: 12px;
+}
+.nv-prose [data-type="database"] {
+  margin: 1em 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+}
+.nv-prose [data-type="database"] header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.nv-prose [data-type="database"] table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.nv-prose [data-type="database"] th, .nv-prose [data-type="database"] td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 500;
+}
+.nv-prose [data-type="database"] form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.nv-prose [data-type="database"] input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  padding: 6px 8px;
+}
+.nv-prose [data-type="sync"] {
+  margin: 0.8em 0;
+  padding: 8px 12px;
+  border: 1px dashed #8a6232;
+  background: #8a6232;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #8a6232 8%, var(--bg));
+  }
+}
+.nv-editor-sheet {
+  position: relative;
+}
+.nv-comment-rail {
+  position: absolute;
+  top: 0;
+  right: -8px;
+  width: 180px;
+  pointer-events: none;
+}
+.nv-comment {
+  position: absolute;
+  right: 0;
+  width: 168px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+}
+.nv-comment p {
+  margin: 0;
+  font-size: 13px;
+}
+.nv-comment button {
+  margin-top: 6px;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  cursor: pointer;
+}
+.nv-prose .has-comment {
+  box-shadow: inset 3px 0 0 #8a6232;
+}
+.nv-lock-banner {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 4px solid #8a6232;
+  background: #8a6232;
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, #8a6232 12%, var(--bg));
+  }
+}
+.nv-notes-import {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.nv-notes-import input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.nv-base-multi, .nv-base-relation {
+  display: grid;
+  gap: 4px;
+}
+.nv-base-multi label, .nv-base-relation label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.nv-base-url, .nv-base-file {
+  display: grid;
+  gap: 4px;
+}
+.nv-base-file-pick {
+  display: inline-flex;
+  margin: 0 0 12px;
+}
+@media (max-width: 860px) {
+  .nv-prose [data-type="columns"], .nv-prose [data-type="columns"][data-cols="3"] {
+    grid-template-columns: 1fr;
+  }
+  .nv-comment-rail {
+    position: static;
+    width: auto;
+  }
+  .nv-comment {
+    position: static;
+    width: auto;
     margin-top: 8px;
   }
 }

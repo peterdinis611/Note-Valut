@@ -1,0 +1,81 @@
+@page "/graph"
+@page "/graph/{Around:guid}"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<PageTitle>@L["graph.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-graph-page">
+    <header class="nv-graph-head">
+        <div>
+            <p class="nv-kicker">@L["graph.kicker"]</p>
+            <h1 class="nv-title">@(Around is null ? L["graph.title"] : L["graph.local"])</h1>
+            <p class="nv-graph-lead">@L["graph.lead"]</p>
+        </div>
+        <div class="nv-graph-tools">
+            @if (Around is not null)
+            {
+                <a class="nv-ghost" href="/graph">@L["graph.global"]</a>
+                <a class="nv-ghost" href="@($"/notes/{Around}")">@L["graph.openPage"]</a>
+            }
+            else
+            {
+                <a class="nv-ghost" href="/notes">@L["nav.notes"]</a>
+            }
+        </div>
+    </header>
+    <div class="nv-graph" data-note-graph data-around="@(Around?.ToString("D") ?? "")">
+        <label class="nv-graph-search">
+            <Icon Name="search" />
+            <input data-graph-search type="search" maxlength="80" placeholder="@L["graph.search"]" aria-label="@L["graph.search"]" />
+        </label>
+        <canvas aria-label="@L["graph.title"]"></canvas>
+        <p class="nv-graph-empty" data-graph-empty hidden>@L["graph.empty"]</p>
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid? Around { get; set; }
+
+    private string mounted = "pending";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var key = Around?.ToString("D") ?? "";
+        if (mounted == key)
+        {
+            return;
+        }
+
+        mounted = key;
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.ensureFeature", "graph");
+            await JS.InvokeVoidAsync("noteValut.unmountGraph");
+            await JS.InvokeVoidAsync("noteValut.mountGraph");
+        }
+        catch (JSException)
+        {
+            mounted = "pending";
+        }
+        catch (JSDisconnectedException)
+        {
+            mounted = "pending";
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.unmountGraph");
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

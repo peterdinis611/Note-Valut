@@ -69,7 +69,7 @@ const noteValut: NoteValutApi = {
   async ensureEditor() {
     if (window.noteValutEditor && window.noteValutFiles) return;
     await Promise.all([
-      loadScript("/build/editor.js?v=30"),
+      loadScript("/build/editor.js?v=32"),
       loadScript("/build/files.js?v=14"),
     ]);
   },
@@ -78,7 +78,8 @@ const noteValut: NoteValutApi = {
   },
   async ensureFeature(name: string) {
     const scripts: Record<string, string> = {
-      calendar: "/build/calendar.js?v=14",
+      calendar: "/build/calendar.js?v=16",
+      graph: "/build/graph.js?v=2",
       diagrams: "/build/diagrams.js?v=6",
       widgets: "/build/widgets.js?v=4",
       tasks: "/build/tasks.js?v=4",
@@ -95,6 +96,26 @@ const noteValut: NoteValutApi = {
     if (!host) return;
     await loadScript("/build/page-icons.js?v=2");
     window.noteValutPageIcons?.mount(host, options, dotnet);
+  },
+  downloadText(fileName: string, text: string, type = "text/plain") {
+    const blob = new Blob([text], { type });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName || "note.md";
+    link.click();
+    URL.revokeObjectURL(url);
+  },
+  async downloadUrl(url: string, fileName: string) {
+    const response = await fetch(url, { credentials: "same-origin" });
+    if (!response.ok) throw new Error(url);
+    const blob = await response.blob();
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(href);
   },
   wait(key: string, ms: number) {
     return new Promise<boolean>((resolve) => {
@@ -229,7 +250,7 @@ const noteValut: NoteValutApi = {
     return localStorage.getItem("nv-side") === "collapsed";
   },
   defaultNavOrder() {
-    return ["dashboard", "calendar", "notes", "databases", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
+    return ["dashboard", "calendar", "notes", "graph", "databases", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
   },
   normalizeNavOrder(ids: unknown) {
     const known = this.defaultNavOrder();

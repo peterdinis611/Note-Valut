@@ -29,9 +29,11 @@ public static class PlannerRules
     public const int PackCountMax = 60;
     public const int NoteRevisionMax = 40;
     public const int DatabaseCountMax = 40;
-    public const int DatabasePropertyMax = 12;
+    public const int DatabasePropertyMax = 24;
     public const int DatabaseRowMax = 200;
-    public const int DatabaseValueMax = 400;
+    public const int DatabaseValueMax = 800;
+    public const int NoteCommentMax = 500;
+    public const int SyncedBlockMax = 40;
     public const int NoteIconMax = 48;
     public const int NoteCoverMax = 48;
 

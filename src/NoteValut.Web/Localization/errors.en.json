@@ -186,5 +186,9 @@
     "Diagram list can return at most 80 diagrams.": "Diagram list can return at most 80 diagrams.",
     "The vault could not save that.": "The vault could not save that.",
     "The vault could not be reached.": "The vault could not be loaded.",
-    "Snooze must be 15 minutes, 1 hour, or 1 day.": "Snooze must be 15 minutes, 1 hour, or 1 day."
+    "Snooze must be 15 minutes, 1 hour, or 1 day.": "Snooze must be 15 minutes, 1 hour, or 1 day.",
+    "Unlock this page before editing it.": "Unlock this page before editing it.",
+    "Choose a Markdown file.": "Choose a Markdown file.",
+    "Enter a valid link.": "Enter a valid link.",
+    "Choose another database for this relation.": "Choose another database for this relation."
   }

@@ -67,6 +67,12 @@ internal static class NoteHtmlSanitizer
         sanitizer.AllowedAttributes.Add("data-tone");
         sanitizer.AllowedAttributes.Add("data-open");
         sanitizer.AllowedAttributes.Add("open");
+        sanitizer.AllowedAttributes.Add("data-cols");
+        sanitizer.AllowedAttributes.Add("data-database-id");
+        sanitizer.AllowedAttributes.Add("data-sync-id");
+        sanitizer.AllowedAttributes.Add("data-block-id");
+        sanitizer.AllowedAttributes.Add("data-bookmark-title");
+        sanitizer.AllowedAttributes.Add("data-bookmark-desc");
 
         sanitizer.AllowedCssProperties.Clear();
         sanitizer.AllowedCssProperties.Add("color");

@@ -82,7 +82,17 @@ public sealed class NoteShareService(NoteValutDbContext db, IAppEmailSender emai
             return null;
         }
 
-        var html = Prepare(NoteHtmlSanitizer.Clean(NoteHtml.Resolve(note.Content, note.Blocks)), token);
+        var resolved = NoteHtml.Resolve(note.Content, note.Blocks);
+        var synced = NotePageBlocks.ReadSynced(resolved).Select(item => item.Id).Distinct().ToList();
+        if (synced.Count > 0)
+        {
+            var blocks = await db.SyncedBlocks.AsNoTracking()
+                .Where(block => block.UserId == note.UserId && synced.Contains(block.Id))
+                .ToDictionaryAsync(block => block.Id, block => block.Content, ct);
+            resolved = NotePageBlocks.ExpandSynced(resolved, blocks);
+        }
+
+        var html = Prepare(NoteHtmlSanitizer.Clean(resolved), token);
         var files = note.Files
             .OrderBy(file => file.CreatedAt)
             .Select(file => new SharedFileDto(file.Id, file.FileName, file.Kind, file.Size))

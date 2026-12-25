@@ -40,6 +40,9 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<VaultDatabase> Databases => Set<VaultDatabase>();
     public DbSet<DatabaseProperty> DatabaseProperties => Set<DatabaseProperty>();
     public DbSet<DatabaseRow> DatabaseRows => Set<DatabaseRow>();
+    public DbSet<NoteComment> NoteComments => Set<NoteComment>();
+    public DbSet<SyncedBlock> SyncedBlocks => Set<SyncedBlock>();
+    public DbSet<VaultFile> VaultFiles => Set<VaultFile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -76,6 +79,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         builder.Entity<VaultDatabase>().HasQueryFilter(item => item.DeletedAt == null);
         builder.Entity<DatabaseProperty>().HasQueryFilter(item => item.Database!.DeletedAt == null);
         builder.Entity<DatabaseRow>().HasQueryFilter(item => item.Database!.DeletedAt == null);
+        builder.Entity<NoteComment>().HasQueryFilter(comment => comment.Note!.DeletedAt == null);
 
         builder.Entity<Folder>(e =>
         {
@@ -139,6 +143,8 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasIndex(x => new { x.UserId, x.FolderId });
             e.HasIndex(x => new { x.UserId, x.DeletedAt });
             e.HasIndex(x => new { x.UserId, x.PinnedAt });
+            e.HasIndex(x => new { x.UserId, x.LockedAt });
+            e.HasIndex(x => new { x.UserId, x.DailyOn }).IsUnique();
             e.Property(x => x.SearchText).HasMaxLength(120_000);
             e.Property(x => x.ShareToken).HasMaxLength(64);
             e.HasIndex(x => x.ShareToken).IsUnique();
@@ -168,8 +174,31 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasIndex(x => new { x.UserId, x.DeletedAt });
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.View).HasMaxLength(16);
+            e.Property(x => x.Filter).HasMaxLength(120);
+            e.Property(x => x.SortKey).HasMaxLength(40);
             e.HasMany(x => x.Properties).WithOne(x => x.Database).HasForeignKey(x => x.DatabaseId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Rows).WithOne(x => x.Database).HasForeignKey(x => x.DatabaseId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<NoteComment>(e =>
+        {
+            e.HasIndex(x => new { x.NoteId, x.BlockId });
+            e.Property(x => x.BlockId).HasMaxLength(40);
+            e.Property(x => x.Body).HasMaxLength(500);
+            e.HasOne(x => x.Note).WithMany(x => x.Comments).HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SyncedBlock>(e =>
+        {
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Content).HasMaxLength(20_000);
+        });
+
+        builder.Entity<VaultFile>(e =>
+        {
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.FileName).HasMaxLength(180);
+            e.Property(x => x.ContentType).HasMaxLength(120);
         });
 
         builder.Entity<DatabaseProperty>(e =>
@@ -184,7 +213,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         {
             e.HasIndex(x => new { x.DatabaseId, x.SortOrder });
             e.Property(x => x.Title).HasMaxLength(200);
-            e.Property(x => x.ValuesJson).HasMaxLength(8000);
+            e.Property(x => x.ValuesJson).HasMaxLength(16000);
         });
 
         builder.Entity<NoteBlock>(e =>

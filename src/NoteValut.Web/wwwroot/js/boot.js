@@ -95,7 +95,7 @@
     document.documentElement.style.setProperty("--nv-font-display", '"' + fontDisplay + '", "Fraunces", Georgia, serif');
   }
   document.documentElement.classList.toggle("nv-side-pre", localStorage.getItem("nv-side") === "collapsed");
-  var navDefaults = ["dashboard", "calendar", "notes", "databases", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
+  var navDefaults = ["dashboard", "calendar", "notes", "graph", "databases", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
   var navOrder = [];
   try {
     var storedNav = JSON.parse(localStorage.getItem("nv-nav-order") || "null");

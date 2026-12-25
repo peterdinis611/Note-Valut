@@ -87,4 +87,24 @@ public class NoteHtmlSanitizerTests
         Assert.Contains("Hidden", clean);
         Assert.DoesNotContain("javascript:", clean, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void Columns_bookmarks_embeds_and_synced_blocks_are_kept()
+    {
+        var databaseId = Guid.NewGuid();
+        var syncId = Guid.NewGuid();
+        var clean = NoteHtmlSanitizer.Clean($"""
+            <div data-type="columns" data-cols="2"><div data-type="column"><p data-block-id="abc">Left</p></div><div data-type="column"><p>Right</p></div></div>
+            <a data-type="bookmark" href="https://example.com" data-bookmark-title="Example" data-bookmark-desc="A page"><strong>Example</strong></a>
+            <div data-type="database" data-database-id="{databaseId}"></div>
+            <div data-type="sync" data-sync-id="{syncId}"><p>Shared</p></div>
+            """);
+        Assert.Contains("data-type=\"columns\"", clean);
+        Assert.Contains("data-cols=\"2\"", clean);
+        Assert.Contains("data-block-id=\"abc\"", clean);
+        Assert.Contains("data-type=\"bookmark\"", clean);
+        Assert.Contains($"data-database-id=\"{databaseId}\"", clean);
+        Assert.Contains($"data-sync-id=\"{syncId}\"", clean);
+        Assert.Contains("Shared", clean);
+    }
 }

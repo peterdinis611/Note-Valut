@@ -69,10 +69,21 @@ public static class DependencyInjection
         services.AddScoped<IHabitService, HabitService>();
         services.AddScoped<ITripService, TripService>();
         services.AddScoped<IDatabaseService, DatabaseService>();
+        services.AddScoped<IVaultFileService, VaultFileService>();
+        services.AddScoped<ILinkPreviewService, LinkPreviewService>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<ICaptureService, CaptureService>();
         services.AddScoped<IVaultService, VaultService>();
         services.AddMemoryCache();
+        services.AddHttpClient("LinkPreview", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(6);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Note-Valut/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            AutomaticDecompression = System.Net.DecompressionMethods.All
+        });
         services.AddHttpClient("HackerNews", client =>
         {
             client.BaseAddress = new Uri("https://hacker-news.firebaseio.com/v0/");

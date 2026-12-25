@@ -105,6 +105,7 @@ async function buildJs() {
     ["wwwroot/js/nav.ts", "wwwroot/build/nav.js", true],
     ["wwwroot/js/template-builder.ts", "wwwroot/build/template-builder.js", true],
     ["wwwroot/js/calendar.ts", "wwwroot/build/calendar.js", true],
+    ["wwwroot/js/graph.ts", "wwwroot/build/graph.js", true],
     ["wwwroot/js/icons.ts", "wwwroot/build/icons.js", true],
     ["Components/Layout/ReconnectModal.razor.ts", "Components/Layout/ReconnectModal.razor.js", true],
   ];

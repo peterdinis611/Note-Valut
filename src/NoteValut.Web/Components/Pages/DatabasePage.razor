@@ -1,6 +1,7 @@
 @page "/databases/{Id:guid}"
 @attribute [Authorize]
 @inject IDatabaseService DatabasesApi
+@inject IVaultFileService VaultFiles
 @inject AuthenticationStateProvider Auth
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -34,12 +35,21 @@
                 <button type="button" class="@(view == "board" ? "on" : null)" @onclick='() => SetView("board")'><Icon Name="layout-grid" /> @L["db.viewBoard"]</button>
                 <button type="button" class="@(view == "gallery" ? "on" : null)" @onclick='() => SetView("gallery")'><Icon Name="images" /> @L["db.viewGallery"]</button>
                 <button type="button" class="@(view == "calendar" ? "on" : null)" @onclick='() => SetView("calendar")'><Icon Name="calendar-days" /> @L["db.viewCalendar"]</button>
+                <a class="nv-ghost" href="/databases/schema"><Icon Name="map" /> @L["db.schema"]</a>
             </div>
         </header>
 
         @if (!string.IsNullOrEmpty(error))
         {
             <p class="nv-error nv-banner" role="alert">@error</p>
+        }
+
+        @if (fileRow is not null)
+        {
+            <label class="nv-base-file-pick">
+                @L["db.filePick"]
+                <InputFile OnChange="UploadDatabaseFile" />
+            </label>
         }
 
         <div class="nv-base-tools">
@@ -53,9 +63,43 @@
                     <option value="text">@L["db.kindText"]</option>
                     <option value="number">@L["db.kindNumber"]</option>
                     <option value="select">@L["db.kindSelect"]</option>
+                    <option value="multi">@L["db.kindMulti"]</option>
                     <option value="date">@L["db.kindDate"]</option>
                     <option value="checkbox">@L["db.kindCheck"]</option>
+                    <option value="url">@L["db.kindUrl"]</option>
+                    <option value="file">@L["db.kindFile"]</option>
+                    <option value="relation">@L["db.kindRelation"]</option>
+                    <option value="rollup">@L["db.kindRollup"]</option>
                 </select>
+                @if (propKind == "relation")
+                {
+                    <select class="nv-select" @bind="relationTarget">
+                        <option value="">@L["db.relationPick"]</option>
+                        @foreach (var database in others)
+                        {
+                            <option value="@database.Id">@database.Title</option>
+                        }
+                    </select>
+                }
+                @if (propKind == "rollup")
+                {
+                    <select class="nv-select" @bind="rollupRelation">
+                        <option value="">@L["db.rollupRelation"]</option>
+                        @foreach (var property in item.Properties.Where(candidate => candidate.Kind == "relation"))
+                        {
+                            <option value="@property.Name">@property.Name</option>
+                        }
+                    </select>
+                    <input class="nv-input" maxlength="40" placeholder="@L["db.rollupProperty"]" @bind="rollupProperty" />
+                    <select class="nv-select" @bind="rollupOp">
+                        <option value="count">@L["db.rollupCount"]</option>
+                        <option value="sum">@L["db.rollupSum"]</option>
+                        <option value="avg">@L["db.rollupAvg"]</option>
+                        <option value="min">@L["db.rollupMin"]</option>
+                        <option value="max">@L["db.rollupMax"]</option>
+                        <option value="show">@L["db.rollupShow"]</option>
+                    </select>
+                }
                 <button type="submit" class="nv-ghost">@L["db.addProp"]</button>
             </form>
         </div>
@@ -173,6 +217,14 @@
     [Parameter] public Guid Id { get; set; }
 
     private DatabaseDto? item;
+    private List<DatabaseListItemDto> others = [];
+    private Dictionary<Guid, DatabaseDto> linked = [];
+    private string relationTarget = "";
+    private string rollupRelation = "";
+    private string rollupProperty = "";
+    private string rollupOp = "count";
+    private DatabaseRowDto? fileRow;
+    private string? fileProperty;
     private bool loading = true;
     private string title = "";
     private string view = "table";
@@ -245,13 +297,19 @@
         {
             var userId = await Auth.RequireUserIdAsync();
             item = await DatabasesApi.GetAsync(userId, Id);
+            others = (await DatabasesApi.ListAsync(userId)).Where(database => database.Id != Id).ToList();
+            linked = [];
             if (item is not null)
             {
                 title = item.Title;
                 view = item.View;
+                tableFilter = item.Filter ?? "";
+                tableSort = item.SortKey;
+                tableDesc = item.SortDesc;
                 tableShown = item.Rows.Count;
                 tableOrder = item.Rows.Select(row => row.Id).ToList();
                 tableSynced = false;
+                await LoadLinked(userId);
             }
             error = null;
         }
@@ -306,7 +364,34 @@
             return;
         }
 
-        IReadOnlyList<string>? options = propKind == "select" ? ["A", "B", "C"] : null;
+        IReadOnlyList<string>? options = propKind is "select" or "multi" ? ["A", "B", "C"] : null;
+        if (propKind == "relation")
+        {
+            if (!Guid.TryParse(relationTarget, out var target))
+            {
+                error = L["db.relationNeed"];
+                return;
+            }
+
+            options = [target.ToString("D")];
+        }
+        else if (propKind == "rollup")
+        {
+            if (string.IsNullOrWhiteSpace(rollupRelation))
+            {
+                error = L["db.rollupNeed"];
+                return;
+            }
+
+            if (rollupOp != "count" && string.IsNullOrWhiteSpace(rollupProperty))
+            {
+                error = L["db.rollupNeedProperty"];
+                return;
+            }
+
+            options = [rollupRelation.Trim(), rollupProperty.Trim(), rollupOp];
+        }
+
         await Mutate(userId => DatabasesApi.AddPropertyAsync(userId, Id, new SaveDatabasePropertyRequest(propName.Trim(), propKind, options)));
         propName = "";
     }
@@ -349,6 +434,7 @@
             title = updated.Title;
             view = updated.View;
             error = null;
+            await LoadLinked(userId);
             await RefreshTable();
         }
         catch (Exception ex)
@@ -361,6 +447,112 @@
     private RenderFragment Cell(DatabaseRowDto row, DatabasePropertyDto property) => builder =>
     {
         var value = row.Values.TryGetValue(property.Name, out var stored) ? stored : "";
+        if (property.Kind == "multi")
+        {
+            var picked = value.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", "nv-base-multi");
+            var seq = 2;
+            foreach (var option in property.Options)
+            {
+                var optionName = option;
+                builder.OpenElement(seq++, "label");
+                builder.OpenElement(seq++, "input");
+                builder.AddAttribute(seq++, "type", "checkbox");
+                builder.AddAttribute(seq++, "checked", picked.Contains(optionName));
+                builder.AddAttribute(seq++, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => ToggleMulti(row, property, optionName, e)));
+                builder.CloseElement();
+                builder.AddContent(seq++, optionName);
+                builder.CloseElement();
+            }
+            builder.CloseElement();
+            return;
+        }
+
+        if (property.Kind == "url")
+        {
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", "nv-base-url");
+            builder.OpenElement(2, "input");
+            builder.AddAttribute(3, "class", "nv-input");
+            builder.AddAttribute(4, "type", "url");
+            builder.AddAttribute(5, "value", value);
+            builder.AddAttribute(6, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetValue(row, property.Name, e.Value?.ToString())));
+            builder.CloseElement();
+            if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
+            {
+                builder.OpenElement(7, "a");
+                builder.AddAttribute(8, "href", uri.ToString());
+                builder.AddAttribute(9, "target", "_blank");
+                builder.AddAttribute(10, "rel", "noopener noreferrer");
+                builder.AddContent(11, L["db.openLink"]);
+                builder.CloseElement();
+            }
+            builder.CloseElement();
+            return;
+        }
+
+        if (property.Kind == "file")
+        {
+            var parts = value.Split('|', 2);
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", "nv-base-file");
+            if (parts.Length > 0 && Guid.TryParse(parts[0], out var fileId))
+            {
+                builder.OpenElement(2, "a");
+                builder.AddAttribute(3, "href", $"/api/vault-files/{fileId}");
+                builder.AddContent(4, parts.Length > 1 ? parts[1] : L["db.file"]);
+                builder.CloseElement();
+            }
+            builder.OpenElement(5, "button");
+            builder.AddAttribute(6, "type", "button");
+            builder.AddAttribute(7, "class", "nv-ghost");
+            builder.AddAttribute(8, "onclick", EventCallback.Factory.Create(this, () => BeginFile(row, property.Name)));
+            builder.AddContent(9, L["db.filePick"]);
+            builder.CloseElement();
+            builder.CloseElement();
+            return;
+        }
+
+        if (property.Kind == "rollup")
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "nv-base-rollup");
+            builder.AddContent(2, string.IsNullOrWhiteSpace(value) ? "—" : value);
+            builder.CloseElement();
+            return;
+        }
+
+        if (property.Kind == "relation")
+        {
+            var targetId = property.TargetDatabaseId?.ToString("D") ?? property.Options.FirstOrDefault();
+            var chosen = value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", "nv-base-relation");
+            if (targetId is not null && Guid.TryParse(targetId, out var linkedId) && linked.TryGetValue(linkedId, out var target))
+            {
+                var seq = 2;
+                foreach (var candidate in target.Rows)
+                {
+                    var rowId = candidate.Id.ToString("D");
+                    builder.OpenElement(seq++, "label");
+                    builder.OpenElement(seq++, "input");
+                    builder.AddAttribute(seq++, "type", "checkbox");
+                    builder.AddAttribute(seq++, "checked", chosen.Contains(rowId));
+                    builder.AddAttribute(seq++, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => ToggleRelation(row, property, rowId, e)));
+                    builder.CloseElement();
+                    builder.AddContent(seq++, candidate.Title);
+                    builder.CloseElement();
+                }
+            }
+            else
+            {
+                builder.AddContent(2, L["db.relationMissing"]);
+            }
+            builder.CloseElement();
+            return;
+        }
+
         if (property.Kind == "select")
         {
             builder.OpenElement(0, "select");
@@ -422,6 +614,7 @@
     {
         tableFilter = args.Value?.ToString() ?? "";
         tablePage = 0;
+        await SaveView();
         if (!await JS.InvokeAsync<bool>("noteValut.wait", "database-filter", 180))
         {
             return;
@@ -440,6 +633,7 @@
         }
 
         tablePage = 0;
+        await SaveView();
         await RefreshTable();
     }
 
@@ -492,6 +686,86 @@
         public int Page { get; set; }
         public int PageCount { get; set; }
         public int Total { get; set; }
+    }
+
+    private async Task SaveView()
+    {
+        if (item is null) return;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var updated = await DatabasesApi.SaveViewAsync(userId, Id, new SaveDatabaseViewRequest(tableFilter, tableSort, tableDesc));
+            if (updated is not null) item = updated;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+    }
+
+    private async Task LoadLinked(string userId)
+    {
+        if (item is null) return;
+        foreach (var property in item.Properties.Where(property => property.Kind == "relation"))
+        {
+            if (!Guid.TryParse(property.TargetDatabaseId?.ToString("D") ?? property.Options.FirstOrDefault(), out var targetId) || linked.ContainsKey(targetId))
+            {
+                continue;
+            }
+
+            var target = await DatabasesApi.GetAsync(userId, targetId);
+            if (target is not null) linked[targetId] = target;
+        }
+    }
+
+    private Task ToggleMulti(DatabaseRowDto row, DatabasePropertyDto property, string option, ChangeEventArgs e)
+    {
+        var picked = (row.Values.TryGetValue(property.Name, out var stored) ? stored : "")
+            .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var on = e.Value is bool flag && flag || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        if (on) picked.Add(option);
+        else picked.Remove(option);
+        return SetValue(row, property.Name, string.Join('|', property.Options.Where(picked.Contains)));
+    }
+
+    private Task ToggleRelation(DatabaseRowDto row, DatabasePropertyDto property, string rowId, ChangeEventArgs e)
+    {
+        var picked = (row.Values.TryGetValue(property.Name, out var stored) ? stored : "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var on = e.Value is bool flag && flag || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        if (on) picked.Add(rowId);
+        else picked.Remove(rowId);
+        return SetValue(row, property.Name, string.Join(',', picked));
+    }
+
+    private void BeginFile(DatabaseRowDto row, string name)
+    {
+        fileRow = row;
+        fileProperty = name;
+    }
+
+    private async Task UploadDatabaseFile(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null || fileRow is null || fileProperty is null) return;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await using var stream = file.OpenReadStream(12 * 1024 * 1024);
+            var saved = await VaultFiles.AddAsync(userId, file.Name, file.ContentType, stream, file.Size);
+            var row = fileRow;
+            var name = fileProperty;
+            fileRow = null;
+            fileProperty = null;
+            await SetValue(row, name, $"{saved.Id:D}|{saved.FileName}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
     }
 
     private string PropertyLabel(string name) => name switch

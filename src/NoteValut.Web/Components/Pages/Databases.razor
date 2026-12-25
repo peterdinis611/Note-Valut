@@ -14,7 +14,14 @@
             <h1 class="nv-title">@L["db.title"]</h1>
             <p class="nv-bases-lead">@L.T("db.lead", items.Count)</p>
         </div>
-        <button type="button" class="nv-btn" @onclick="ToggleCreate">@L["db.new"]</button>
+        <div class="nv-bases-actions">
+            <a class="nv-ghost" href="/databases/schema"><Icon Name="map" /> @L["db.schema"]</a>
+            <label class="nv-ghost nv-notes-import">
+                <Icon Name="upload" /> @L["db.importSql"]
+                <InputFile OnChange="ImportSql" accept=".sql,.txt,text/plain,application/sql" disabled="@importing" />
+            </label>
+            <button type="button" class="nv-btn" @onclick="ToggleCreate">@L["db.new"]</button>
+        </div>
     </header>
 
     @if (!string.IsNullOrEmpty(error))
@@ -52,6 +59,10 @@
                     Lead="@L["db.empty"]">
             <Actions>
                 <button type="button" class="nv-btn" @onclick="OpenCreate">@L["db.new"]</button>
+                <label class="nv-ghost nv-notes-import">
+                    @L["db.importSql"]
+                    <InputFile OnChange="ImportSql" accept=".sql,.txt,text/plain,application/sql" disabled="@importing" />
+                </label>
             </Actions>
         </EmptySheet>
     }
@@ -82,6 +93,7 @@
     private bool loading = true;
     private bool creating;
     private bool saving;
+    private bool importing;
     private string draftTitle = "";
     private string? error;
     private string? formError;
@@ -169,6 +181,36 @@
         {
             error = UiError.From(ex);
             await UiToast.Error(JS, error);
+        }
+    }
+
+    private async Task ImportSql(InputFileChangeEventArgs args)
+    {
+        var file = args.File;
+        if (file is null)
+        {
+            return;
+        }
+
+        importing = true;
+        try
+        {
+            await using var stream = file.OpenReadStream(SqlDump.ScriptMax);
+            using var reader = new StreamReader(stream);
+            var script = await reader.ReadToEndAsync();
+            var userId = await Auth.RequireUserIdAsync();
+            var imported = await DatabasesApi.ImportSqlAsync(userId, script);
+            await UiToast.Success(JS, L.T("toast.sqlImported", imported.TableCount, imported.RelationCount));
+            Nav.NavigateTo(imported.RelationCount > 0 || imported.TableCount > 1 ? "/databases/schema" : $"/databases/{imported.Databases[0].Id}");
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            importing = false;
         }
     }
 

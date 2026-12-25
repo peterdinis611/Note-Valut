@@ -1,0 +1,269 @@
+@page "/databases/schema"
+@attribute [Authorize]
+@inject IDatabaseService DatabasesApi
+@inject AuthenticationStateProvider Auth
+
+<PageTitle>@L["db.schema"] · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-schema">
+    <header class="nv-bases-head">
+        <div>
+            <a class="nv-editor-back" href="/databases"><Icon Name="chevron-left" /> @L["nav.databases"]</a>
+            <p class="nv-kicker">@L["db.schemaKicker"]</p>
+            <h1 class="nv-title">@L["db.schema"]</h1>
+            <p class="nv-bases-lead">@L["db.schemaLead"]</p>
+        </div>
+        <a class="nv-btn" href="/databases">@L["db.back"]</a>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    @if (loading)
+    {
+        <PageReload Label="@L["db.schemaLoading"]" />
+    }
+    else if (schema is null || schema.Tables.Count == 0)
+    {
+        <EmptySheet Icon="database"
+                    Kicker="@L["empty.kicker"]"
+                    Title="@L["db.emptyTitle"]"
+                    Lead="@L["db.schemaEmpty"]">
+            <Actions>
+                <a class="nv-btn" href="/databases">@L["db.back"]</a>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <div class="nv-schema-stage">
+            <div class="nv-schema-canvas" style="@($"width:{canvasW}px;height:{canvasH}px")">
+                <svg class="nv-schema-wires" viewBox="@($"0 0 {canvasW} {canvasH}")" aria-hidden="true">
+                    @foreach (var wire in wires)
+                    {
+                        <path d="@wire.Path"
+                              class="@(IsLit(wire) ? "is-lit" : null)"
+                              data-from="@wire.FromId"
+                              data-to="@wire.ToId" />
+                    }
+                </svg>
+                @foreach (var plate in plates)
+                {
+                    <a class="nv-schema-plate @(hover == plate.Table.Id ? "is-on" : null) @(Related(plate.Table.Id) ? "is-near" : null)"
+                       href="@($"/databases/{plate.Table.Id}")"
+                       style="@($"left:{plate.X}px;top:{plate.Y}px;width:{CardW}px;height:{plate.H}px")"
+                       @onmouseenter="() => hover = plate.Table.Id"
+                       @onmouseleave="() => hover = null"
+                       @onfocus="() => hover = plate.Table.Id"
+                       @onblur="() => hover = null">
+                        <header>
+                            <span>@L.T("db.rows", plate.Table.RowCount)</span>
+                            <strong>@plate.Table.Title</strong>
+                        </header>
+                        <ol>
+                            @foreach (var column in plate.Table.Columns.Take(8))
+                            {
+                                <li class="@(column.Kind == "relation" ? "is-link" : null)">
+                                    <em>@column.Name</em>
+                                    <small>@(column.Kind == "relation" ? column.TargetTitle ?? L["db.kindRelation"] : KindLabel(column.Kind))</small>
+                                </li>
+                            }
+                        </ol>
+                        @if (plate.Table.Columns.Count > 8)
+                        {
+                            <p>@L.T("db.schemaMore", plate.Table.Columns.Count - 8)</p>
+                        }
+                    </a>
+                }
+            </div>
+        </div>
+
+        <section class="nv-schema-links">
+            <h2>@L["db.schemaLinks"]</h2>
+            @if (schema.Links.Count == 0)
+            {
+                <p>@L["db.schemaNoLinks"]</p>
+            }
+            else
+            {
+                <ol>
+                    @foreach (var link in schema.Links)
+                    {
+                        <li>
+                            <a href="@($"/databases/{link.FromId}")">@link.FromTitle</a>
+                            <span>@link.Property</span>
+                            <a href="@($"/databases/{link.ToId}")">@link.ToTitle</a>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private const int CardW = 236;
+    private DatabaseSchemaDto? schema;
+    private bool loading = true;
+    private string? error;
+    private Guid? hover;
+    private int canvasW = 960;
+    private int canvasH = 520;
+    private List<Plate> plates = [];
+    private List<Wire> wires = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            schema = await DatabasesApi.SchemaAsync(userId);
+            Layout();
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Layout()
+    {
+        plates = [];
+        wires = [];
+        if (schema is null || schema.Tables.Count == 0)
+        {
+            return;
+        }
+
+        var ranks = Rank(schema);
+        var grouped = schema.Tables
+            .GroupBy(table => ranks[table.Id])
+            .OrderBy(group => group.Key)
+            .ToList();
+        var placed = new Dictionary<Guid, Plate>();
+        var maxH = 0;
+        foreach (var group in grouped)
+        {
+            var y = 36;
+            foreach (var table in group.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase))
+            {
+                var height = CardHeight(table);
+                var plate = new Plate(table, 36 + group.Key * (CardW + 108), y, height);
+                plates.Add(plate);
+                placed[table.Id] = plate;
+                y += height + 28;
+                maxH = Math.Max(maxH, y);
+            }
+        }
+
+        canvasW = 72 + grouped.Count * (CardW + 108);
+        canvasH = Math.Max(420, maxH + 24);
+
+        foreach (var link in schema.Links)
+        {
+            if (!placed.TryGetValue(link.FromId, out var from) || !placed.TryGetValue(link.ToId, out var to))
+            {
+                continue;
+            }
+
+            wires.Add(new Wire(link.FromId, link.ToId, Curve(from, to)));
+        }
+    }
+
+    private static Dictionary<Guid, int> Rank(DatabaseSchemaDto schema)
+    {
+        var ranks = schema.Tables.ToDictionary(table => table.Id, _ => 0);
+        for (var pass = 0; pass < schema.Tables.Count; pass++)
+        {
+            var changed = false;
+            foreach (var link in schema.Links)
+            {
+                if (!ranks.ContainsKey(link.FromId) || !ranks.ContainsKey(link.ToId) || link.FromId == link.ToId)
+                {
+                    continue;
+                }
+
+                var next = ranks[link.ToId] + 1;
+                if (next > ranks[link.FromId] && next < schema.Tables.Count)
+                {
+                    ranks[link.FromId] = next;
+                    changed = true;
+                }
+            }
+
+            if (!changed)
+            {
+                break;
+            }
+        }
+
+        return ranks;
+    }
+
+    private static int CardHeight(DatabaseSchemaTableDto table)
+    {
+        var shown = Math.Min(8, table.Columns.Count);
+        return 58 + shown * 22 + (table.Columns.Count > 8 ? 22 : 10);
+    }
+
+    private static string Curve(Plate from, Plate to)
+    {
+        var y1 = from.Y + from.H / 2.0;
+        var y2 = to.Y + to.H / 2.0;
+        double x1, x2, c1, c2;
+        if (to.X >= from.X)
+        {
+            x1 = from.X + CardW;
+            x2 = to.X;
+            var mid = (x2 - x1) * 0.5;
+            c1 = x1 + mid;
+            c2 = x2 - mid;
+        }
+        else
+        {
+            x1 = from.X;
+            x2 = to.X + CardW;
+            c1 = x1 - 56;
+            c2 = x2 + 56;
+        }
+
+        return FormattableString.Invariant($"M {x1:0.##} {y1:0.##} C {c1:0.##} {y1:0.##}, {c2:0.##} {y2:0.##}, {x2:0.##} {y2:0.##}");
+    }
+
+    private bool IsLit(Wire wire) => hover is Guid id && (wire.FromId == id || wire.ToId == id);
+
+    private bool Related(Guid id)
+    {
+        if (hover is not Guid current || schema is null || current == id)
+        {
+            return false;
+        }
+
+        return schema.Links.Any(link =>
+            (link.FromId == current && link.ToId == id) || (link.ToId == current && link.FromId == id));
+    }
+
+    private string KindLabel(string kind) => kind switch
+    {
+        "number" => L["db.kindNumber"],
+        "select" => L["db.kindSelect"],
+        "multi" => L["db.kindMulti"],
+        "date" => L["db.kindDate"],
+        "checkbox" => L["db.kindCheck"],
+        "url" => L["db.kindUrl"],
+        "file" => L["db.kindFile"],
+        "relation" => L["db.kindRelation"],
+        "rollup" => L["db.kindRollup"],
+        _ => L["db.kindText"]
+    };
+
+    private sealed record Plate(DatabaseSchemaTableDto Table, int X, int Y, int H);
+    private sealed record Wire(Guid FromId, Guid ToId, string Path);
+}
