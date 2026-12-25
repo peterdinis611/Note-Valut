@@ -475,7 +475,8 @@
 
     private async Task AddRow()
     {
-        if (string.IsNullOrWhiteSpace(rowTitle))
+        var fromTemplate = Guid.TryParse(templateId, out var parsed) ? parsed : (Guid?)null;
+        if (string.IsNullOrWhiteSpace(rowTitle) && fromTemplate is null)
         {
             error = L["db.needRow"];
             return;
@@ -487,7 +488,6 @@
             values[StatusProp.Name] = StatusProp.Options[0];
         }
 
-        Guid? fromTemplate = Guid.TryParse(templateId, out var parsed) ? parsed : null;
         await Mutate(userId => DatabasesApi.AddRowAsync(userId, Id, new SaveDatabaseRowRequest(rowTitle.Trim(), values, TemplateId: fromTemplate)));
         rowTitle = "";
         templateId = "";

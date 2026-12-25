@@ -268,7 +268,7 @@ public sealed partial class DatabaseService
                 (step.Property ?? "").Trim(),
                 step.Value,
                 step.Days))
-            .Where(step => step.Kind is "set" or "shiftDate")
+            .Where(step => step.Kind is "set" or "shiftdate")
             .Take(6)
             .ToList();
         if (steps.Count == 0)
@@ -330,7 +330,7 @@ public sealed partial class DatabaseService
             {
                 values[property.Name] = step.Value ?? "";
             }
-            else if (step.Kind == "shiftDate")
+            else if (step.Kind == "shiftdate")
             {
                 var current = values.TryGetValue(property.Name, out var stored) ? stored : "";
                 if (!DateOnly.TryParse(current, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
