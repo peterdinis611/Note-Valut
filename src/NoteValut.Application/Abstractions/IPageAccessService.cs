@@ -13,4 +13,6 @@ public interface IPageAccessService
     Task<AccessBoardDto> GetBoardAsync(string actorId, string? search = null, CancellationToken ct = default);
     Task SetAccountRoleAsync(string actorId, string targetId, string role, bool assigned, CancellationToken ct = default);
     Task SetPageGrantAsync(string actorId, string pageId, string role, bool allowed, CancellationToken ct = default);
+    Task<string> CreateCustomRoleAsync(string actorId, string name, CancellationToken ct = default);
+    Task DeleteCustomRoleAsync(string actorId, string name, CancellationToken ct = default);
 }

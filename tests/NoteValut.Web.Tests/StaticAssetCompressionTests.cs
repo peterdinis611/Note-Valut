@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace NoteValut.Web.Tests;
 
@@ -11,7 +12,11 @@ public class StaticAssetCompressionTests : IClassFixture<NoteValutAppFactory>
     [Fact]
     public async Task Stylesheet_is_compressed_when_the_browser_asks()
     {
-        var client = _factory.CreateClient();
+        var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+        client.DefaultRequestHeaders.AcceptEncoding.Clear();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/app.css");
         request.Headers.TryAddWithoutValidation("Accept-Encoding", "gzip");
 

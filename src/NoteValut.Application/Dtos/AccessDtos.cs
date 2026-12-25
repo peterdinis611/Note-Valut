@@ -15,7 +15,10 @@ public sealed record PageGrantDto(
 public sealed record AccessBoardDto(
     IReadOnlyList<VaultAccountDto> Accounts,
     IReadOnlyList<PageGrantDto> Grants,
-    bool CanGrantSuperAdmin);
+    bool CanGrantSuperAdmin,
+    IReadOnlyList<string> CustomRoles);
+
+public sealed record CreateCustomRoleRequest(string Name);
 
 public sealed record SetPageGrantRequest(string PageId, string Role, bool Allowed);
 

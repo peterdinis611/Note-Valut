@@ -11,7 +11,8 @@ namespace NoteValut.Infrastructure.Services;
 
 public sealed class PageAccessService(
     NoteValutDbContext db,
-    UserManager<ApplicationUser> users) : IPageAccessService
+    UserManager<ApplicationUser> users,
+    RoleManager<IdentityRole> roles) : IPageAccessService
 {
     public async Task EnsureDefaultsAsync(CancellationToken ct = default)
     {
@@ -53,12 +54,8 @@ public sealed class PageAccessService(
             return [];
         }
 
-        var roles = await users.GetRolesAsync(user);
-        return roles
-            .Where(VaultRoles.IsKnown)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(role => Array.IndexOf(VaultRoles.All, role))
-            .ToList();
+        var assigned = await users.GetRolesAsync(user);
+        return OrderRoles(assigned);
     }
 
     public async Task<bool> CanManageAccessAsync(string userId, CancellationToken ct = default) =>
@@ -146,19 +143,20 @@ public sealed class PageAccessService(
         var rows = new List<VaultAccountDto>(accounts.Count);
         foreach (var account in accounts)
         {
-            var roles = await users.GetRolesAsync(account);
+            var assigned = await users.GetRolesAsync(account);
             rows.Add(new VaultAccountDto(
                 account.Id,
                 account.Email ?? "",
                 account.DisplayName,
-                roles.Where(VaultRoles.IsKnown).OrderBy(role => Array.IndexOf(VaultRoles.All, role)).ToList()));
+                OrderRoles(assigned)));
         }
 
+        var custom = await CustomRolesAsync(ct);
         var stored = await db.RolePageGrants.AsNoTracking().ToListAsync(ct);
         var grants = new List<PageGrantDto>();
         foreach (var page in VaultPages.All)
         {
-            foreach (var role in VaultRoles.All)
+            foreach (var role in VaultRoles.All.Concat(custom))
             {
                 var locked = VaultPages.IsLocked(page.Id, role);
                 var allowed = locked
@@ -173,13 +171,14 @@ public sealed class PageAccessService(
             }
         }
 
-        return new AccessBoardDto(rows, grants, VaultRoles.IsSuperAdmin(actorRoles));
+        return new AccessBoardDto(rows, grants, VaultRoles.IsSuperAdmin(actorRoles), custom);
     }
 
     public async Task SetAccountRoleAsync(string actorId, string targetId, string role, bool assigned, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
-        if (role is not (VaultRoles.Admin or VaultRoles.SuperAdmin))
+        var custom = !VaultRoles.IsBuiltIn(role) && await roles.RoleExistsAsync(role);
+        if (role is not (VaultRoles.Admin or VaultRoles.SuperAdmin) && !custom)
         {
             throw new InvalidOperationException("That role cannot be changed here.");
         }
@@ -220,7 +219,8 @@ public sealed class PageAccessService(
     public async Task SetPageGrantAsync(string actorId, string pageId, string role, bool allowed, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
-        if (!VaultPages.IsKnown(pageId) || !VaultRoles.IsKnown(role))
+        var knownRole = VaultRoles.IsBuiltIn(role) || await roles.RoleExistsAsync(role);
+        if (!VaultPages.IsKnown(pageId) || !knownRole || VaultRoles.IsBuiltInName(role) && !VaultRoles.IsBuiltIn(role))
         {
             throw new InvalidOperationException("That page or role is not valid.");
         }
@@ -231,7 +231,7 @@ public sealed class PageAccessService(
         }
 
         var actorRoles = await GetRolesAsync(actorId, ct);
-        if (!VaultRoles.IsSuperAdmin(actorRoles) && role != VaultRoles.User)
+        if (!VaultRoles.IsSuperAdmin(actorRoles) && role == VaultRoles.Admin)
         {
             throw new InvalidOperationException("Only a super admin can change admin page access.");
         }
@@ -277,11 +277,94 @@ public sealed class PageAccessService(
             return role is VaultRoles.Admin or VaultRoles.SuperAdmin;
         }
 
-        if (page.Id == VaultPages.Logs)
+        if (page.Id == VaultPages.Logs || !VaultRoles.IsBuiltIn(role))
         {
             return false;
         }
 
         return true;
     }
+
+    public async Task<string> CreateCustomRoleAsync(string actorId, string name, CancellationToken ct = default)
+    {
+        await RequireManagerAsync(actorId, ct);
+        var normalized = VaultRoles.NormalizeCustomName(name)
+            ?? throw new InvalidOperationException("Use a short permission name with letters or numbers.");
+
+        if (await roles.RoleExistsAsync(normalized) || VaultRoles.IsBuiltInName(normalized))
+        {
+            throw new InvalidOperationException("That permission already exists.");
+        }
+
+        var custom = await CustomRolesAsync(ct);
+        if (custom.Count >= VaultRoles.CustomRoleLimit)
+        {
+            throw new InvalidOperationException("You can keep at most 16 custom permissions.");
+        }
+
+        var created = await roles.CreateAsync(new IdentityRole(normalized));
+        if (!created.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join(" ", created.Errors.Select(error => error.Description)));
+        }
+
+        return normalized;
+    }
+
+    public async Task DeleteCustomRoleAsync(string actorId, string name, CancellationToken ct = default)
+    {
+        await RequireManagerAsync(actorId, ct);
+        if (VaultRoles.IsBuiltInName(name) || string.IsNullOrWhiteSpace(name))
+        {
+            throw new InvalidOperationException("That role cannot be changed here.");
+        }
+
+        var role = await roles.FindByNameAsync(name.Trim())
+            ?? throw new InvalidOperationException("That permission is gone.");
+
+        var members = await users.GetUsersInRoleAsync(role.Name!);
+        foreach (var member in members)
+        {
+            var removed = await users.RemoveFromRoleAsync(member, role.Name!);
+            if (!removed.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join(" ", removed.Errors.Select(error => error.Description)));
+            }
+        }
+
+        var grants = await db.RolePageGrants.Where(grant => grant.Role == role.Name).ToListAsync(ct);
+        db.RolePageGrants.RemoveRange(grants);
+        await db.SaveChangesAsync(ct);
+
+        var deleted = await roles.DeleteAsync(role);
+        if (!deleted.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join(" ", deleted.Errors.Select(error => error.Description)));
+        }
+    }
+
+    private async Task<IReadOnlyList<string>> CustomRolesAsync(CancellationToken ct)
+    {
+        var names = await roles.Roles
+            .AsNoTracking()
+            .Select(role => role.Name)
+            .ToListAsync(ct);
+        return names
+            .Where(name => !string.IsNullOrWhiteSpace(name) && !VaultRoles.IsBuiltInName(name))
+            .Select(name => name!)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    private static IReadOnlyList<string> OrderRoles(IEnumerable<string> assigned) =>
+        assigned
+            .Where(role => !string.IsNullOrWhiteSpace(role))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(role =>
+            {
+                var index = Array.IndexOf(VaultRoles.All, role);
+                return index < 0 ? VaultRoles.All.Length : index;
+            })
+            .ThenBy(role => role, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
 }

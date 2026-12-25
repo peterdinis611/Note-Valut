@@ -1980,6 +1980,13 @@
   "access.roleUser": "User",
   "access.roleAdmin": "Admin",
   "access.roleSuper": "Super admin",
+  "access.custom": "Custom permissions",
+  "access.customHelp": "Add a named permission, choose its pages, then give it to a person. It adds access on top of the user role.",
+  "access.customName": "Permission name",
+  "access.customPlaceholder": "Editor",
+  "access.customAdd": "Add permission",
+  "access.customEmpty": "No custom permission yet.",
+  "access.customDelete": "Delete",
   "access.pages": "Pages",
   "access.pagesHelp": "Dashboard and settings stay open. Super admin always sees every page. Logs stay closed to a regular user.",
   "access.page": "Page",
@@ -1993,5 +2000,11 @@
   "toast.roleAdded": "{0} added",
   "toast.roleRemoved": "{0} removed",
   "toast.pageOpened": "Page opened for that role",
-  "toast.pageClosed": "Page closed for that role"
+  "toast.pageClosed": "Page closed for that role",
+  "confirm.permissionTitle": "Delete this permission?",
+  "confirm.permissionBody": "{0} will be removed from everyone who has it.",
+  "confirm.permissionDetail": "Pages opened only by this permission close again.",
+  "confirm.permissionOk": "Delete permission",
+  "toast.permissionAdded": "{0} added",
+  "toast.permissionRemoved": "{0} deleted"
 }

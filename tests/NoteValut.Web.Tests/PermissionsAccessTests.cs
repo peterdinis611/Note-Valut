@@ -106,4 +106,49 @@ public class PermissionsAccessTests : IClassFixture<NoteValutAppFactory>
         var response = await demo.PutAsJsonAsync($"/api/permissions/accounts/{demoId}/roles", new SetAccountRoleRequest(VaultRoles.SuperAdmin, false));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Admin_can_add_a_custom_permission_and_open_a_closed_page()
+    {
+        var demo = await TestAccounts.DemoAsync(_factory);
+        var page = await demo.GetAsync("/permissions");
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.Contains("nv-access-create", html);
+
+        var created = await demo.PostAsJsonAsync("/api/permissions/roles", new CreateCustomRoleRequest("Editor"));
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+
+        var (member, _, userId) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var closed = await demo.PutAsJsonAsync("/api/permissions/pages", new SetPageGrantRequest(VaultPages.Notes, VaultRoles.User, false));
+        Assert.Equal(HttpStatusCode.NoContent, closed.StatusCode);
+
+        try
+        {
+            var blocked = await member.GetAsync("/notes");
+            Assert.Equal(HttpStatusCode.Redirect, blocked.StatusCode);
+
+            var opened = await demo.PutAsJsonAsync("/api/permissions/pages", new SetPageGrantRequest(VaultPages.Notes, "Editor", true));
+            Assert.Equal(HttpStatusCode.NoContent, opened.StatusCode);
+
+            var assigned = await demo.PutAsJsonAsync($"/api/permissions/accounts/{userId}/roles", new SetAccountRoleRequest("Editor", true));
+            Assert.Equal(HttpStatusCode.NoContent, assigned.StatusCode);
+
+            var notes = await member.GetAsync("/notes");
+            Assert.Equal(HttpStatusCode.OK, notes.StatusCode);
+        }
+        finally
+        {
+            await demo.DeleteAsync("/api/permissions/roles/Editor");
+            var restored = await demo.PutAsJsonAsync("/api/permissions/pages", new SetPageGrantRequest(VaultPages.Notes, VaultRoles.User, true));
+            restored.EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
+    public async Task Regular_user_cannot_create_a_custom_permission()
+    {
+        var (member, _, _) = await TestAccounts.RegisterConfirmedAsync(_factory);
+        var created = await member.PostAsJsonAsync("/api/permissions/roles", new CreateCustomRoleRequest("Editor"));
+        Assert.Equal(HttpStatusCode.Forbidden, created.StatusCode);
+    }
 }

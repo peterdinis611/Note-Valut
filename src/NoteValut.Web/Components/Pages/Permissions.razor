@@ -86,7 +86,52 @@
                                         @L["access.roleSuper"]
                                     </button>
                                 }
+                                @foreach (var role in board.CustomRoles)
+                                {
+                                    <button type="button"
+                                            class="nv-role-stamp @(Has(account, role) ? "on" : null)"
+                                            disabled="@busy"
+                                            @onclick="() => ToggleRole(account, role)">
+                                        @role
+                                    </button>
+                                }
                             </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="nv-access-block">
+            <div class="nv-access-block-head">
+                <div>
+                    <h2>@L["access.custom"]</h2>
+                    <p>@L["access.customHelp"]</p>
+                </div>
+            </div>
+            <form class="nv-access-create" @onsubmit="CreateRole" @onsubmit:preventDefault>
+                <label class="nv-access-search">
+                    <span class="nv-sr">@L["access.customName"]</span>
+                    <input class="nv-input"
+                           maxlength="32"
+                           placeholder="@L["access.customPlaceholder"]"
+                           @bind="newRole"
+                           @bind:event="oninput" />
+                </label>
+                <button class="nv-btn" type="submit" disabled="@(busy || string.IsNullOrWhiteSpace(newRole))">@L["access.customAdd"]</button>
+            </form>
+            @if (board.CustomRoles.Count == 0)
+            {
+                <p class="nv-kicker">@L["access.customEmpty"]</p>
+            }
+            else
+            {
+                <ul class="nv-access-custom">
+                    @foreach (var role in board.CustomRoles)
+                    {
+                        <li>
+                            <span>@role</span>
+                            <button type="button" class="nv-ghost" disabled="@busy" @onclick="() => DeleteRole(role)">@L["access.customDelete"]</button>
                         </li>
                     }
                 </ul>
@@ -105,9 +150,10 @@
                     <thead>
                         <tr>
                             <th scope="col">@L["access.page"]</th>
-                            <th scope="col">@L["access.roleUser"]</th>
-                            <th scope="col">@L["access.roleAdmin"]</th>
-                            <th scope="col">@L["access.roleSuper"]</th>
+                            @foreach (var role in MatrixRoles)
+                            {
+                                <th scope="col">@RoleLabel(role)</th>
+                            }
                         </tr>
                     </thead>
                     <tbody>
@@ -117,14 +163,14 @@
                                 <th scope="row">
                                     <a href="@item.Href">@L[item.LabelKey]</a>
                                 </th>
-                                @foreach (var role in VaultRoles.All)
+                                @foreach (var role in MatrixRoles)
                                 {
                                     var grant = Grant(item.Id, role);
                                     <td>
                                         <label class="nv-access-check @(grant.Locked ? "locked" : null)">
                                             <input type="checkbox"
                                                    checked="@grant.Allowed"
-                                                   disabled="@(busy || grant.Locked || (!board.CanGrantSuperAdmin && role != VaultRoles.User) || (item.Id == VaultPages.Logs && !board.CanGrantSuperAdmin))"
+                                                   disabled="@(busy || grant.Locked || (!board.CanGrantSuperAdmin && role == VaultRoles.Admin) || (item.Id == VaultPages.Logs && !board.CanGrantSuperAdmin))"
                                                    @onchange="e => ToggleGrant(item.Id, role, e)" />
                                             <span>@(grant.Allowed ? L["access.open"] : L["access.closed"])</span>
                                         </label>
@@ -145,8 +191,10 @@
     private bool loading = true;
     private bool busy;
     private string search = "";
+    private string newRole = "";
     private string? banner;
     private string actorId = "";
+    private IEnumerable<string> MatrixRoles => VaultRoles.All.Concat(board?.CustomRoles ?? []);
 
     protected override async Task OnInitializedAsync()
     {
@@ -260,10 +308,63 @@
     private static string Initial(string name) =>
         string.IsNullOrWhiteSpace(name) ? "N" : name[..1].ToUpperInvariant();
 
+    private async Task CreateRole()
+    {
+        busy = true;
+        try
+        {
+            var created = await Access.CreateCustomRoleAsync(actorId, newRole);
+            newRole = "";
+            board = await Access.GetBoardAsync(actorId, search);
+            await UiToast.Success(JS, L.T("toast.permissionAdded", created));
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DeleteRole(string role)
+    {
+        var ok = await confirm!.Ask(
+            L["confirm.permissionTitle"],
+            L.T("confirm.permissionBody", role),
+            L["confirm.permissionDetail"],
+            L["confirm.permissionOk"],
+            L["confirm.roleKeep"]);
+        if (!ok)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            await Access.DeleteCustomRoleAsync(actorId, role);
+            board = await Access.GetBoardAsync(actorId, search);
+            await UiToast.Success(JS, L.T("toast.permissionRemoved", role));
+        }
+        catch (Exception ex)
+        {
+            banner = UiError.From(ex);
+            await UiToast.Error(JS, banner);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
     private string RoleLabel(string role) => role switch
     {
+        VaultRoles.User => L["access.roleUser"],
         VaultRoles.Admin => L["access.roleAdmin"],
         VaultRoles.SuperAdmin => L["access.roleSuper"],
-        _ => L["access.roleUser"]
+        _ => role
     };
 }

@@ -48,7 +48,10 @@ export Email__PickupDirectory="$WORKDIR/mail"
 export Email__PublicBaseUrl="$BASE"
 
 echo "Starting smoke server on $BASE"
-dotnet "$PUBLISH/NoteValut.Web.dll" >"$WORKDIR/server.log" 2>&1 &
+(
+  cd "$PUBLISH"
+  exec dotnet NoteValut.Web.dll
+) >"$WORKDIR/server.log" 2>&1 &
 PID=$!
 
 for _ in $(seq 1 60); do
@@ -98,6 +101,16 @@ expect "/" "200"
 expect "/login" "200"
 expect "/register" "200"
 expect "/app.css" "200"
+css_bytes="$(curl -sS -o "$WORKDIR/app.css" -w '%{size_download}' "$BASE/app.css")"
+if [[ "$css_bytes" -lt 100000 ]]; then
+  echo "Expected /app.css to return the stylesheet, got ${css_bytes} bytes" >&2
+  exit 1
+fi
+gzip_bytes="$(curl -sS -H 'Accept-Encoding: gzip' -o "$WORKDIR/app.css.gz" -w '%{size_download}' "$BASE/app.css")"
+if [[ "$gzip_bytes" -ge 120000 ]]; then
+  echo "Expected gzip /app.css to stay under 120000 bytes, got ${gzip_bytes}" >&2
+  exit 1
+fi
 expect_redirect "/dashboard" "/401?from="
 
 login_code="$(curl -sS -c "$COOKIE" -b "$COOKIE" -o "$WORKDIR/demo.json" -w '%{http_code}' -X POST "$BASE/api/auth/demo")"

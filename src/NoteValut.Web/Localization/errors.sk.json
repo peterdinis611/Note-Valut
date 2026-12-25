@@ -258,5 +258,9 @@
   "Only a super admin can change admin page access.": "Prístup správcu k stránkam môže meniť len super správca.",
   "Only a super admin can open the logs to another role.": "Logy môže ďalšej role otvoriť len super správca.",
   "Only an admin can change access.": "Prístup môže meniť len správca.",
-  "This page is closed to you.": "Táto stránka je pre vás zatvorená."
+  "This page is closed to you.": "Táto stránka je pre vás zatvorená.",
+  "Use a short permission name with letters or numbers.": "Použite krátky názov oprávnenia z písmen alebo číslic.",
+  "That permission already exists.": "Toto oprávnenie už existuje.",
+  "You can keep at most 16 custom permissions.": "Môžete mať najviac 16 vlastných oprávnení.",
+  "That permission is gone.": "Toto oprávnenie už nie je k dispozícii."
 }

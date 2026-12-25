@@ -53,7 +53,12 @@
             </div>
             <div class="nv-schema-stage" data-schema-stage>
                 <div class="nv-schema-canvas" style="@($"width:{canvasW}px;height:{canvasH}px")">
-                <svg class="nv-schema-wires" viewBox="@($"0 0 {canvasW} {canvasH}")" aria-hidden="true">
+                <svg class="nv-schema-wires"
+                     width="@canvasW"
+                     height="@canvasH"
+                     viewBox="@($"0 0 {canvasW} {canvasH}")"
+                     preserveAspectRatio="xMinYMin meet"
+                     aria-hidden="true">
                     @foreach (var wire in wires)
                     {
                         <path d="@wire.Path"
@@ -236,7 +241,7 @@
                 continue;
             }
 
-            wires.Add(new Wire(link.FromId, link.ToId, Curve(from, to)));
+            wires.Add(new Wire(link.FromId, link.ToId, Curve(from, to, link.Property)));
         }
     }
 
@@ -276,12 +281,12 @@
         return 58 + shown * 22 + (table.Columns.Count > 8 ? 22 : 10);
     }
 
-    private static string Curve(Plate from, Plate to)
+    private static string Curve(Plate from, Plate to, string property)
     {
-        var y1 = from.Y + from.H / 2.0;
-        var y2 = to.Y + to.H / 2.0;
+        var y1 = AnchorY(from, property);
+        var y2 = AnchorY(to, "id");
         double x1, x2, c1, c2;
-        if (to.X >= from.X)
+        if (to.X > from.X)
         {
             x1 = from.X + CardW;
             x2 = to.X;
@@ -289,15 +294,37 @@
             c1 = x1 + mid;
             c2 = x2 - mid;
         }
-        else
+        else if (to.X < from.X)
         {
             x1 = from.X;
             x2 = to.X + CardW;
-            c1 = x1 - 56;
+            var mid = (x1 - x2) * 0.5;
+            c1 = x1 - mid;
+            c2 = x2 + mid;
+        }
+        else
+        {
+            x1 = from.X + CardW;
+            x2 = to.X + CardW;
+            c1 = x1 + 56;
             c2 = x2 + 56;
         }
 
         return FormattableString.Invariant($"M {x1:0.##} {y1:0.##} C {c1:0.##} {y1:0.##}, {c2:0.##} {y2:0.##}, {x2:0.##} {y2:0.##}");
+    }
+
+    private static double AnchorY(Plate plate, string columnName)
+    {
+        var shown = Math.Min(8, plate.Table.Columns.Count);
+        for (var i = 0; i < shown; i++)
+        {
+            if (string.Equals(plate.Table.Columns[i].Name, columnName, StringComparison.OrdinalIgnoreCase))
+            {
+                return plate.Y + 58 + i * 22 + 11;
+            }
+        }
+
+        return plate.Y + plate.H / 2.0;
     }
 
     private bool IsLit(Wire wire) => hover is Guid id && (wire.FromId == id || wire.ToId == id);

@@ -41,8 +41,11 @@ public class SmokeTests : IClassFixture<NoteValutAppFactory>
         var client = TestAccounts.Client(_factory);
         var response = await client.GetAsync("/app.css");
 
+        var css = await response.Content.ReadAsStringAsync();
+
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("text/css", response.Content.Headers.ContentType?.MediaType ?? "");
+        Assert.True(css.Length > 100_000, $"Stylesheet was only {css.Length} characters.");
     }
 
     [Fact]

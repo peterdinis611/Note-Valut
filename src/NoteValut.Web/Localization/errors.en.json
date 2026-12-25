@@ -200,5 +200,9 @@
     "Only a super admin can change admin page access.": "Only a super admin can change admin page access.",
     "Only a super admin can open the logs to another role.": "Only a super admin can open the logs to another role.",
     "Only an admin can change access.": "Only an admin can change access.",
-    "This page is closed to you.": "This page is closed to you."
+    "This page is closed to you.": "This page is closed to you.",
+    "Use a short permission name with letters or numbers.": "Use a short permission name with letters or numbers.",
+    "That permission already exists.": "That permission already exists.",
+    "You can keep at most 16 custom permissions.": "You can keep at most 16 custom permissions.",
+    "That permission is gone.": "That permission is gone."
   }

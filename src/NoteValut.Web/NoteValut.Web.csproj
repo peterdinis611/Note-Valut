@@ -34,8 +34,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <UserSecretsId>bcf2b6a0-82aa-46be-b0a3-89b47ebee505</UserSecretsId>
-    <!-- Development runtime recompresses changed wwwroot files with gzip level 0. -->
-    <CompressionEnabled Condition="'$(Configuration)' == 'Debug'">false</CompressionEnabled>
+    <!-- Static-asset gzip is applied at runtime. Development would otherwise recompress changed files at gzip level 0, which also breaks Release tests that host the app as Development. -->
+    <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
 
   <ItemGroup>

@@ -40,6 +40,33 @@ public static class PermissionsApi
             return Results.NoContent();
         });
 
+        api.MapPost("/roles", async (ICurrentUser user, IPageAccessService access, CreateCustomRoleRequest? request) =>
+        {
+            if (!user.IsAuthenticated || string.IsNullOrWhiteSpace(user.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            if (request is null || string.IsNullOrWhiteSpace(request.Name))
+            {
+                return Results.BadRequest(new { error = "Use a short permission name with letters or numbers." });
+            }
+
+            var name = await access.CreateCustomRoleAsync(user.UserId, request.Name);
+            return Results.Ok(new { name });
+        });
+
+        api.MapDelete("/roles/{name}", async (string name, ICurrentUser user, IPageAccessService access) =>
+        {
+            if (!user.IsAuthenticated || string.IsNullOrWhiteSpace(user.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            await access.DeleteCustomRoleAsync(user.UserId, Uri.UnescapeDataString(name));
+            return Results.NoContent();
+        });
+
         api.MapPut("/pages", async (ICurrentUser user, IPageAccessService access, SetPageGrantRequest? request) =>
         {
             if (!user.IsAuthenticated || string.IsNullOrWhiteSpace(user.UserId))

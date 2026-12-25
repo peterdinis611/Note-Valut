@@ -1980,6 +1980,13 @@
   "access.roleUser": "Používateľ",
   "access.roleAdmin": "Správca",
   "access.roleSuper": "Super správca",
+  "access.custom": "Vlastné oprávnenia",
+  "access.customHelp": "Pridajte pomenované oprávnenie, vyberte jeho stránky a potom ho dajte človeku. Pridáva prístup navyše k role používateľa.",
+  "access.customName": "Názov oprávnenia",
+  "access.customPlaceholder": "Editor",
+  "access.customAdd": "Pridať oprávnenie",
+  "access.customEmpty": "Zatiaľ tu nie je vlastné oprávnenie.",
+  "access.customDelete": "Zmazať",
   "access.pages": "Stránky",
   "access.pagesHelp": "Prehľad a nastavenia ostanú otvorené. Super správca vidí každú stránku. Logy ostanú bežnému používateľovi zatvorené.",
   "access.page": "Stránka",
@@ -1993,5 +2000,11 @@
   "toast.roleAdded": "{0} pridané",
   "toast.roleRemoved": "{0} odobraté",
   "toast.pageOpened": "Stránka je pre túto rolu otvorená",
-  "toast.pageClosed": "Stránka je pre túto rolu zatvorená"
+  "toast.pageClosed": "Stránka je pre túto rolu zatvorená",
+  "confirm.permissionTitle": "Zmazať toto oprávnenie?",
+  "confirm.permissionBody": "{0} sa odoberie každému, kto ho má.",
+  "confirm.permissionDetail": "Stránky otvorené len týmto oprávnením sa znova zatvoria.",
+  "confirm.permissionOk": "Zmazať oprávnenie",
+  "toast.permissionAdded": "{0} pridané",
+  "toast.permissionRemoved": "{0} zmazané"
 }

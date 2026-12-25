@@ -83,6 +83,11 @@ public static class VaultPages
             return true;
         }
 
+        if (!VaultRoles.IsBuiltIn(role))
+        {
+            return page.AlwaysOpen || page.Id is Permissions or Logs;
+        }
+
         if (page.AlwaysOpen)
         {
             return true;
