@@ -8,7 +8,7 @@ using NoteValut.Infrastructure.Data;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env) : INoteFileService
+public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env, IContentShareService shares) : INoteFileService
 {
     public const long MaxBytes = 12 * 1024 * 1024;
     public const int MaxFiles = 40;
@@ -88,7 +88,12 @@ public sealed class NoteFileService(NoteValutDbContext db, IHostEnvironment env)
 
     public async Task<NoteFileOpen?> OpenAsync(string userId, Guid fileId, CancellationToken ct = default)
     {
-        var file = await db.NoteFiles.AsNoTracking().FirstOrDefaultAsync(f => f.UserId == userId && f.Id == fileId, ct);
+        var file = await db.NoteFiles.AsNoTracking().FirstOrDefaultAsync(f => f.Id == fileId, ct);
+        if (file is null || (file.UserId != userId && !await shares.CanOpenNoteFileAsync(userId, fileId, ct)))
+        {
+            return null;
+        }
+
         return Open(file);
     }
 

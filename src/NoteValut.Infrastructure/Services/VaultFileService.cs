@@ -8,7 +8,7 @@ using NoteValut.Infrastructure.Data;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class VaultFileService(NoteValutDbContext db, IHostEnvironment env) : IVaultFileService
+public sealed class VaultFileService(NoteValutDbContext db, IHostEnvironment env, IContentShareService shares) : IVaultFileService
 {
     public const long MaxBytes = 12 * 1024 * 1024;
 
@@ -73,13 +73,13 @@ public sealed class VaultFileService(NoteValutDbContext db, IHostEnvironment env
 
     public async Task<VaultFileOpen?> OpenAsync(string userId, Guid id, CancellationToken ct = default)
     {
-        var file = await db.VaultFiles.AsNoTracking().FirstOrDefaultAsync(item => item.UserId == userId && item.Id == id, ct);
-        if (file is null)
+        var file = await db.VaultFiles.AsNoTracking().FirstOrDefaultAsync(item => item.Id == id, ct);
+        if (file is null || (file.UserId != userId && !await shares.CanOpenVaultFileAsync(userId, id, ct)))
         {
             return null;
         }
 
-        var path = PathFor(userId, file.Id);
+        var path = PathFor(file.UserId, file.Id);
         if (!File.Exists(path))
         {
             return null;

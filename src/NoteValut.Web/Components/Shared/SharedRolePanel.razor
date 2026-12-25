@@ -1,0 +1,114 @@
+@inject IContentShareService Shares
+@inject AuthenticationStateProvider Auth
+@inject IJSRuntime JS
+
+<section class="nv-share-block nv-share-roles">
+    <h2>@L["share.roles"]</h2>
+    <p>@L["share.rolesLead"]</p>
+    @if (roles.Count == 0)
+    {
+        <p class="nv-kicker">@L["share.rolesEmpty"]</p>
+    }
+    else
+    {
+        <ul class="nv-share-role-list">
+            @foreach (var role in roles)
+            {
+                var grant = grants.FirstOrDefault(item => item.Role == role);
+                <li>
+                    <span>@RoleLabel(role)</span>
+                    <label class="nv-share-edit">
+                        <input type="checkbox" checked="@(grant?.CanEdit == true)" disabled="@(busy || grant is null)" @onchange="e => SetEdit(role, e)" />
+                        @L["share.allowEdit"]
+                    </label>
+                    <button type="button" class="@(grant is null ? "nv-btn" : "nv-ghost")" disabled="@busy" @onclick="() => Toggle(role, grant)">
+                        @(grant is null ? L["share.giveRole"] : L["share.takeRole"])
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error" role="alert">@error</p>
+    }
+</section>
+
+@code {
+    [Parameter] public string Kind { get; set; } = ContentKinds.Note;
+    [Parameter] public Guid ItemId { get; set; }
+
+    private List<string> roles = [];
+    private List<ContentShareGrantDto> grants = [];
+    private bool busy;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            roles = (await Shares.ShareRolesAsync()).ToList();
+            grants = (await Shares.ListGrantsAsync(userId, Kind, ItemId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            roles = [];
+            grants = [];
+        }
+    }
+
+    private async Task Toggle(string role, ContentShareGrantDto? grant)
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await Shares.SetGrantAsync(userId, Kind, ItemId, role, grant?.CanEdit ?? false, grant is null);
+            await LoadAsync();
+            await UiToast.Success(JS, grant is null ? L["toast.shareGiven"] : L["toast.shareTaken"]);
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SetEdit(string role, ChangeEventArgs e)
+    {
+        var canEdit = e.Value is bool flag ? flag : string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            await Shares.SetGrantAsync(userId, Kind, ItemId, role, canEdit, true);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            await UiToast.Error(JS, error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string RoleLabel(string role) => role switch
+    {
+        VaultRoles.User => L["access.roleUser"],
+        VaultRoles.Admin => L["access.roleAdmin"],
+        VaultRoles.SuperAdmin => L["access.roleSuper"],
+        _ => role
+    };
+}

@@ -311,6 +311,59 @@ public sealed class PageAccessService(
         return normalized;
     }
 
+    public async Task<string> RenameCustomRoleAsync(string actorId, string name, string nextName, CancellationToken ct = default)
+    {
+        await RequireManagerAsync(actorId, ct);
+        if (VaultRoles.IsBuiltInName(name) || string.IsNullOrWhiteSpace(name))
+        {
+            throw new InvalidOperationException("That role cannot be changed here.");
+        }
+
+        var normalized = VaultRoles.NormalizeCustomName(nextName)
+            ?? throw new InvalidOperationException("Use a short permission name with letters or numbers.");
+        var role = await roles.FindByNameAsync(name.Trim())
+            ?? throw new InvalidOperationException("That permission is gone.");
+
+        if (string.Equals(role.Name, normalized, StringComparison.Ordinal))
+        {
+            return normalized;
+        }
+
+        if (await roles.RoleExistsAsync(normalized) || VaultRoles.IsBuiltInName(normalized))
+        {
+            throw new InvalidOperationException("That permission already exists.");
+        }
+
+        var previous = role.Name!;
+        role.Name = normalized;
+        role.NormalizedName = normalized.ToUpperInvariant();
+        var updated = await roles.UpdateAsync(role);
+        if (!updated.Succeeded)
+        {
+            throw new InvalidOperationException(string.Join(" ", updated.Errors.Select(error => error.Description)));
+        }
+
+        var grants = await db.RolePageGrants.Where(grant => grant.Role == previous).ToListAsync(ct);
+        foreach (var grant in grants)
+        {
+            db.RolePageGrants.Remove(grant);
+            db.RolePageGrants.Add(new RolePageGrant { Role = normalized, PageId = grant.PageId });
+        }
+
+        foreach (var share in await db.ContentShares.Where(item => item.Role == previous).ToListAsync(ct))
+        {
+            share.Role = normalized;
+        }
+
+        foreach (var invite in await db.AccountInvites.Where(item => item.Role == previous && item.AcceptedAt == null).ToListAsync(ct))
+        {
+            invite.Role = normalized;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return normalized;
+    }
+
     public async Task DeleteCustomRoleAsync(string actorId, string name, CancellationToken ct = default)
     {
         await RequireManagerAsync(actorId, ct);
@@ -334,6 +387,8 @@ public sealed class PageAccessService(
 
         var grants = await db.RolePageGrants.Where(grant => grant.Role == role.Name).ToListAsync(ct);
         db.RolePageGrants.RemoveRange(grants);
+        db.ContentShares.RemoveRange(await db.ContentShares.Where(share => share.Role == role.Name).ToListAsync(ct));
+        db.AccountInvites.RemoveRange(await db.AccountInvites.Where(invite => invite.Role == role.Name && invite.AcceptedAt == null).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
 
         var deleted = await roles.DeleteAsync(role);

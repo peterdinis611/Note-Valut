@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @inject INoteService NotesApi
 @inject INoteShareService Shares
+@inject IContentShareService ContentShares
 @inject INoteFileService FilesApi
 @inject IAiService Ai
 @inject ITaskService TaskApi
@@ -262,7 +263,7 @@ else if (note is not null)
                         <Icon Name="smile" />
                     }
                 </button>
-                <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" value="@title" data-editor-title disabled="@note.Locked" @oninput="OnTitle" @onblur="Save" />
+                <input class="nv-doc-title" maxlength="200" placeholder="@L["common.untitled"]" aria-label="@L["editor.title"]" value="@title" data-editor-title disabled="@PageLocked" @oninput="OnTitle" @onblur="Save" />
             </div>
             @if (lookOpen)
             {
@@ -360,9 +361,13 @@ else if (note is not null)
                     <p class="nv-code-lang-empty" data-code-lang-empty hidden>@L["editor.codeNone"]</p>
                 </div>
             </div>
-            @if (note.Locked)
+            @if (sharedPage)
             {
-                <p class="nv-lock-banner" role="status">@L["editor.locked"]</p>
+                <p class="nv-lock-banner" role="status">@L.T("share.openedFrom", sharedFrom)</p>
+            }
+            @if (PageLocked)
+            {
+                <p class="nv-lock-banner" role="status">@(sharedPage && !sharedCanEdit ? L["share.readOnly"] : L["editor.locked"])</p>
             }
             <div class="nv-comment-rail" data-comment-rail></div>
             <div data-editor-host></div>
@@ -526,6 +531,11 @@ else if (note is not null)
 
     private NoteDto? note;
     private bool missing;
+    private bool sharedPage;
+    private bool sharedCanEdit = true;
+    private string sharedFrom = "";
+    private string pageOwnerId = "";
+    private bool PageLocked => note?.Locked == true || (sharedPage && !sharedCanEdit);
     private bool loading = true;
     private string title = "";
     private string content = "<p></p>";
@@ -584,11 +594,12 @@ else if (note is not null)
             loading = true;
         }
 
-        if (note is not null && dirty && !note.Locked)
+        if (note is not null && dirty && !PageLocked)
         {
             await Save();
         }
 
+        pageOwnerId = "";
         await Load();
         loading = false;
         loadedId = Id;
@@ -613,7 +624,7 @@ else if (note is not null)
                     self?.Dispose();
                     self = DotNetObjectReference.Create(this);
                     await JS.InvokeVoidAsync("noteValutEditor.mount", "[data-note-editor]", content, self);
-                    await JS.InvokeVoidAsync("noteValutEditor.bindPage", Id.ToString(), note.Locked);
+                    await JS.InvokeVoidAsync("noteValutEditor.bindPage", Id.ToString(), PageLocked);
                     await JS.InvokeVoidAsync("noteValutFiles.bindPage", self);
                     await JS.InvokeVoidAsync("noteValutFiles.bindDrop", editorRoot, Id, self);
                     await JS.InvokeVoidAsync("noteValutFiles.bindUploader", Id, self);
@@ -629,7 +640,7 @@ else if (note is not null)
             if (alive)
             {
                 await JS.InvokeVoidAsync("noteValutEditor.sync");
-                await JS.InvokeVoidAsync("noteValutEditor.bindPage", Id.ToString(), note.Locked);
+                await JS.InvokeVoidAsync("noteValutEditor.bindPage", Id.ToString(), PageLocked);
             }
 
             if (dropBound && self is not null)
@@ -692,7 +703,22 @@ else if (note is not null)
     {
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            var viewerId = await Auth.RequireUserIdAsync();
+            var access = await ContentShares.OpenAsync(viewerId, ContentKinds.Note, Id);
+            if (access is null)
+            {
+                note = null;
+                missing = true;
+                sharedPage = false;
+                sharedCanEdit = false;
+                return;
+            }
+
+            pageOwnerId = access.OwnerId;
+            sharedPage = access.Shared;
+            sharedCanEdit = access.CanEdit;
+            sharedFrom = access.OwnerName;
+            var userId = pageOwnerId;
             note = await NotesApi.GetAsync(userId, Id);
             missing = note is null;
             files = note is null ? [] : (await FilesApi.ListAsync(userId, Id)).ToList();
@@ -787,7 +813,7 @@ else if (note is not null)
 
     private async Task Save()
     {
-        if (note is null || note.Locked)
+        if (note is null || PageLocked)
         {
             dirty = false;
             return;
@@ -804,7 +830,7 @@ else if (note is not null)
                 var contentSnapshot = content;
                 try
                 {
-                    var userId = await Auth.RequireUserIdAsync();
+                    var userId = await PageOwnerAsync();
                     var saved = await NotesApi.SaveAsync(userId, noteId, new SaveNoteRequest(titleSnapshot, note.FolderId, [], contentSnapshot));
                     if (saved is null)
                     {
@@ -997,7 +1023,12 @@ else if (note is not null)
 
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            if (sharedPage && !sharedCanEdit)
+            {
+                return;
+            }
+
+            var userId = await PageOwnerAsync();
             var updated = await NotesApi.SetAppearanceAsync(userId, Id, new SaveNoteAppearanceRequest(icon, cover));
             if (updated is null)
             {
@@ -1027,7 +1058,12 @@ else if (note is not null)
         coverBusy = true;
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
+            if (sharedPage && !sharedCanEdit)
+            {
+                return;
+            }
+
+            var userId = await PageOwnerAsync();
             await using var stream = upload.OpenReadStream(12 * 1024 * 1024);
             var saved = await FilesApi.AddAsync(userId, Id, upload.Name, upload.ContentType, stream, upload.Size);
             if (saved.Kind != "image")
@@ -1208,6 +1244,11 @@ else if (note is not null)
 
     private async Task OpenShare()
     {
+        if (sharedPage)
+        {
+            return;
+        }
+
         if (shareDialog is not null)
         {
             await shareDialog.Open();
@@ -1447,7 +1488,7 @@ else if (note is not null)
 
     private async Task ToggleLock()
     {
-        if (note is null)
+        if (note is null || sharedPage)
         {
             return;
         }
@@ -1481,7 +1522,7 @@ else if (note is not null)
 
     private async Task TogglePin()
     {
-        if (note is null)
+        if (note is null || sharedPage)
         {
             return;
         }
@@ -1529,6 +1570,11 @@ else if (note is not null)
         confirm.SetBusy(true);
         try
         {
+            if (sharedPage)
+            {
+                return;
+            }
+
             var userId = await Auth.RequireUserIdAsync();
             await NotesApi.DeleteAsync(userId, Id);
             await UiToast.Success(JS, L["toast.pageDeleted"]);
@@ -1610,6 +1656,11 @@ else if (note is not null)
 
     private async Task NewSubpage()
     {
+        if (sharedPage)
+        {
+            return;
+        }
+
         try
         {
             if (dirty)
@@ -1631,6 +1682,11 @@ else if (note is not null)
 
     private async Task NestUnder(ChangeEventArgs e)
     {
+        if (sharedPage)
+        {
+            return;
+        }
+
         var raw = e.Value?.ToString();
         Guid? parentId = Guid.TryParse(raw, out var parsed) ? parsed : null;
         if (note is null || parentId == note.ParentId)

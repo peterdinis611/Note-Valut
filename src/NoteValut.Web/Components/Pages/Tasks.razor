@@ -4,6 +4,7 @@
 @inject ITaskService TaskApi
 @inject ITagService TagsApi
 @inject IClockifyService ClockifyApi
+@inject IContentShareService Shares
 @inject AuthenticationStateProvider Auth
 @inject UserClock Clock
 @inject IJSRuntime JS
@@ -267,6 +268,8 @@
             <p class="nv-kicker nv-tasks-more">@L.T("tasks.more", result.Items.Count, result.TotalCount)</p>
         }
     }
+
+    <SharedShelf Kind="@ContentKinds.Task" Path="/tasks" />
 
     @if (editing is not null)
     {

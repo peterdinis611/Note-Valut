@@ -1,0 +1,47 @@
+@inject IContentShareService Shares
+@inject AuthenticationStateProvider Auth
+
+@if (items.Count > 0)
+{
+    <section class="nv-shared-shelf" aria-label="@L["share.sharedWithYou"]">
+        <div class="nv-shared-shelf-head">
+            <h2>@L["share.sharedWithYou"]</h2>
+            <p>@L["share.sharedLead"]</p>
+        </div>
+        <ul>
+            @foreach (var item in items)
+            {
+                <li>
+                    <a href="@Href(item)">
+                        <strong>@item.Title</strong>
+                        <small>@L.T("share.from", item.OwnerName)</small>
+                    </a>
+                    <span>@(item.CanEdit ? L["share.canEdit"] : L["share.canView"])</span>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter] public string Kind { get; set; } = ContentKinds.Note;
+    [Parameter] public string Path { get; set; } = "/notes";
+
+    private List<SharedItemDto> items = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            items = (await Shares.ListIncomingAsync(userId, Kind)).ToList();
+        }
+        catch
+        {
+            items = [];
+        }
+    }
+
+    private string Href(SharedItemDto item) =>
+        Kind == ContentKinds.Task ? $"/tasks?open={item.Id}" : $"{Path}/{item.Id}";
+}

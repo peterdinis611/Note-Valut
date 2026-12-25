@@ -56,6 +56,59 @@ public static class PermissionsApi
             return Results.Ok(new { name });
         });
 
+        api.MapPut("/roles/{name}", async (string name, ICurrentUser user, IPageAccessService access, RenameCustomRoleRequest? request) =>
+        {
+            if (!user.IsAuthenticated || string.IsNullOrWhiteSpace(user.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            if (request is null || string.IsNullOrWhiteSpace(request.Name))
+            {
+                return Results.BadRequest(new { error = "Use a short permission name with letters or numbers." });
+            }
+
+            var renamed = await access.RenameCustomRoleAsync(user.UserId, Uri.UnescapeDataString(name), request.Name);
+            return Results.Ok(new { name = renamed });
+        });
+
+        api.MapGet("/invites", async (ICurrentUser user, IAccountInviteService invites) =>
+        {
+            if (!user.IsAuthenticated || string.IsNullOrWhiteSpace(user.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await invites.ListAsync(user.UserId));
+        });
+
+        api.MapPost("/invites", async (HttpContext http, ICurrentUser user, IAccountInviteService invites, InviteAccountRequest? request) =>
+        {
+            if (!user.IsAuthenticated || string.IsNullOrWhiteSpace(user.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            if (request is null)
+            {
+                return Results.BadRequest(new { error = "Enter a valid email." });
+            }
+
+            var created = await invites.CreateAsync(user.UserId, request.Email, request.Role, $"{http.Request.Scheme}://{http.Request.Host}", "en");
+            return Results.Ok(created);
+        });
+
+        api.MapDelete("/invites/{id:guid}", async (Guid id, ICurrentUser user, IAccountInviteService invites) =>
+        {
+            if (!user.IsAuthenticated || string.IsNullOrWhiteSpace(user.UserId))
+            {
+                return Results.Unauthorized();
+            }
+
+            await invites.RevokeAsync(user.UserId, id);
+            return Results.NoContent();
+        });
+
         api.MapDelete("/roles/{name}", async (string name, ICurrentUser user, IPageAccessService access) =>
         {
             if (!user.IsAuthenticated || string.IsNullOrWhiteSpace(user.UserId))

@@ -44,6 +44,8 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<SyncedBlock> SyncedBlocks => Set<SyncedBlock>();
     public DbSet<VaultFile> VaultFiles => Set<VaultFile>();
     public DbSet<RolePageGrant> RolePageGrants => Set<RolePageGrant>();
+    public DbSet<ContentShare> ContentShares => Set<ContentShare>();
+    public DbSet<AccountInvite> AccountInvites => Set<AccountInvite>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -98,6 +100,25 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasKey(x => new { x.Role, x.PageId });
             e.Property(x => x.Role).HasMaxLength(32);
             e.Property(x => x.PageId).HasMaxLength(32);
+        });
+
+        builder.Entity<ContentShare>(e =>
+        {
+            e.HasIndex(x => new { x.Kind, x.ItemId, x.Role }).IsUnique();
+            e.HasIndex(x => new { x.OwnerId, x.Kind });
+            e.Property(x => x.OwnerId).HasMaxLength(64);
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.Property(x => x.Role).HasMaxLength(32);
+        });
+
+        builder.Entity<AccountInvite>(e =>
+        {
+            e.HasIndex(x => x.Token).IsUnique();
+            e.HasIndex(x => x.Email);
+            e.Property(x => x.Email).HasMaxLength(256);
+            e.Property(x => x.Token).HasMaxLength(64);
+            e.Property(x => x.Role).HasMaxLength(32);
+            e.Property(x => x.InvitedBy).HasMaxLength(64);
         });
 
         builder.Entity<PlannerTask>(e =>

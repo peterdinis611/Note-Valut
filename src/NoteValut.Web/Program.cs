@@ -307,6 +307,7 @@ app.UseAntiforgery();
 
 app.MapAuthEndpoints();
 app.MapPermissionsApi();
+app.MapVaultShareApi();
 app.MapPlannerApi();
 app.MapTripApi();
 app.MapDatabaseApi();
