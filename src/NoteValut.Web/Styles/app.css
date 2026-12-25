@@ -13930,7 +13930,9 @@ html.dark .nv-trip {
   gap: 6px;
 }
 
-.nv-stamp {
+.nv-role-stamp {
+  display: inline-flex;
+  align-items: center;
   min-height: 28px;
   padding: 0 10px;
   border: 1px solid var(--line);
@@ -13943,9 +13945,9 @@ html.dark .nv-trip {
   text-transform: uppercase;
 }
 
-button.nv-stamp { cursor: pointer; }
+button.nv-role-stamp { cursor: pointer; }
 
-.nv-stamp.on {
+.nv-role-stamp.on {
   border-color: var(--text);
   background: var(--bg-hover);
   color: var(--text);
@@ -14005,4 +14007,24 @@ button.nv-stamp { cursor: pointer; }
   }
 
   .nv-access-stamps { justify-content: flex-start; }
+
+  .nv-access-matrix th,
+  .nv-access-matrix td { padding: 10px 4px; }
+
+  .nv-access-check {
+    position: relative;
+    gap: 0;
+  }
+
+  .nv-access-check span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
 }

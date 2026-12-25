@@ -1176,6 +1176,21 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.ToTable("ReminderNotices");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.RolePageGrant", b =>
+                {
+                    b.Property<string>("Role")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PageId")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Role", "PageId");
+
+                    b.ToTable("RolePageGrants");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.Subtask", b =>
                 {
                     b.Property<Guid>("Id")

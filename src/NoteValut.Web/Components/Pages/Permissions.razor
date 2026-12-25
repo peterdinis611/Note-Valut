@@ -70,9 +70,9 @@
                                 </span>
                             </div>
                             <div class="nv-access-stamps" role="group" aria-label="@L.T("access.rolesFor", account.DisplayName)">
-                                <span class="nv-stamp">@L["access.roleUser"]</span>
+                                <span class="nv-role-stamp on">@L["access.roleUser"]</span>
                                 <button type="button"
-                                        class="nv-stamp @(Has(account, VaultRoles.Admin) ? "on" : null)"
+                                        class="nv-role-stamp @(Has(account, VaultRoles.Admin) ? "on" : null)"
                                         disabled="@busy"
                                         @onclick="() => ToggleRole(account, VaultRoles.Admin)">
                                     @L["access.roleAdmin"]
@@ -80,7 +80,7 @@
                                 @if (board.CanGrantSuperAdmin || Has(account, VaultRoles.SuperAdmin))
                                 {
                                     <button type="button"
-                                            class="nv-stamp @(Has(account, VaultRoles.SuperAdmin) ? "on" : null)"
+                                            class="nv-role-stamp @(Has(account, VaultRoles.SuperAdmin) ? "on" : null)"
                                             disabled="@(busy || !board.CanGrantSuperAdmin)"
                                             @onclick="() => ToggleRole(account, VaultRoles.SuperAdmin)">
                                         @L["access.roleSuper"]
@@ -111,21 +111,21 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var page in VaultPages.All)
+                        @foreach (var item in VaultPages.All)
                         {
                             <tr>
                                 <th scope="row">
-                                    <a href="@page.Href">@L[page.LabelKey]</a>
+                                    <a href="@item.Href">@L[item.LabelKey]</a>
                                 </th>
                                 @foreach (var role in VaultRoles.All)
                                 {
-                                    var grant = Grant(page.Id, role);
+                                    var grant = Grant(item.Id, role);
                                     <td>
                                         <label class="nv-access-check @(grant.Locked ? "locked" : null)">
                                             <input type="checkbox"
                                                    checked="@grant.Allowed"
-                                                   disabled="@(busy || grant.Locked || (!board.CanGrantSuperAdmin && role != VaultRoles.User) || (page.Id == VaultPages.Logs && !board.CanGrantSuperAdmin))"
-                                                   @onchange="e => ToggleGrant(page.Id, role, e)" />
+                                                   disabled="@(busy || grant.Locked || (!board.CanGrantSuperAdmin && role != VaultRoles.User) || (item.Id == VaultPages.Logs && !board.CanGrantSuperAdmin))"
+                                                   @onchange="e => ToggleGrant(item.Id, role, e)" />
                                             <span>@(grant.Allowed ? L["access.open"] : L["access.closed"])</span>
                                         </label>
                                     </td>
