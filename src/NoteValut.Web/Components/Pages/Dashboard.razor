@@ -335,9 +335,9 @@
             }
             else
             {
-                @foreach (var item in upcoming)
+                @foreach (var (item, index) in upcoming.Select((item, index) => (item, index)))
                 {
-                    <a @key="item.Title" class="nv-home-line" href="@item.Href">
+                    <a @key="index" class="nv-home-line" href="@item.Href">
                         <span class="nv-dot"></span>
                         <span>@item.Title</span>
                         <small>@item.When</small>

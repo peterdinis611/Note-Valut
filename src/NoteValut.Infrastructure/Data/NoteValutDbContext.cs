@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using NoteValut.Application.Common;
 using NoteValut.Domain.Entities;
 using NoteValut.Infrastructure.Identity;
@@ -53,6 +54,16 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<AccountInvite> AccountInvites => Set<AccountInvite>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportTicketReply> SupportTicketReplies => Set<SupportTicketReply>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        if (Database.IsNpgsql())
+        {
+            configurationBuilder.Properties<DateTimeOffset>()
+                .HaveConversion<DateTimeOffsetUtcConverter>();
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -473,6 +484,14 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     {
         StampSearchText();
         return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private sealed class DateTimeOffsetUtcConverter : ValueConverter<DateTimeOffset, DateTimeOffset>
+    {
+        public DateTimeOffsetUtcConverter()
+            : base(value => value.ToUniversalTime(), value => value)
+        {
+        }
     }
 
     private void StampSearchText()

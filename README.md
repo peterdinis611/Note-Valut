@@ -61,6 +61,15 @@ The script checks for .NET and Node, installs frontend packages when needed, and
 ./run.sh --help
 ```
 
+The test environment is a separate Staging run. It keeps its own SQLite files under `artifacts/test-env` and listens on ports 5289 and 5290:
+
+```bash
+./scripts/test.sh
+./scripts/test.sh --check     # start, verify, then stop
+./scripts/test.sh --suite     # also run dotnet test and ./scripts/smoke.sh
+./scripts/test.sh --restart
+```
+
 `NOTEVALUT_URL` and `NOTEVALUT_PORT` override the default `http://localhost:5269`.
 
 On startup the vault applies EF Core migrations and seeds development data. You do not need to create the initial migration by hand.
@@ -155,9 +164,9 @@ Vault settings live in `src/NoteValut.Web/appsettings.json`. Development overrid
 | Setting | Default | Notes |
 | --- | --- | --- |
 | `Database:Provider` | `Sqlite` | Set to `Postgres` to use PostgreSQL |
-| `ConnectionStrings:Default` | `Data Source=notevalut.db` | Vault database |
-| `ConnectionStrings:Logs` | `Data Source=notevalut-logs.db` | Application log database |
-| `ConnectionStrings:Postgres` | local placeholder | Used when the provider is PostgreSQL |
+| `ConnectionStrings:Default` | `Data Source=notevalut.db` | Vault database. For PostgreSQL this should be a `Host=` string |
+| `ConnectionStrings:Logs` | `Data Source=notevalut-logs.db` | Application log database. Logs stay in SQLite |
+| `ConnectionStrings:Postgres` | local placeholder | Used when the provider is PostgreSQL and `Default` is still a SQLite path |
 | `Jwt:Key` | development key only | Required, at least 32 characters. The development placeholder is rejected outside Development. |
 | `Jwt:Issuer` / `Jwt:Audience` | `NoteValut` | Token issuer and audience |
 | `Email:SmtpHost` | empty | Empty host writes messages to the pickup directory |
@@ -167,13 +176,20 @@ Vault settings live in `src/NoteValut.Web/appsettings.json`. Development overrid
 
 Uploaded files are stored under the vault content root. Keep `notevalut.db`, `notevalut-logs.db`, and the files directory when you move a vault.
 
-PostgreSQL example:
+Production uses PostgreSQL. The vault still applies the same EF Core migration history on startup. SQLite store types in those migrations are mapped to PostgreSQL `uuid`, `boolean`, `integer`, `text`, and `timestamp with time zone`.
 
 ```bash
+export ASPNETCORE_ENVIRONMENT=Production
 export Database__Provider=Postgres
 export ConnectionStrings__Default="Host=localhost;Database=notevalut;Username=postgres;Password=postgres"
 export Jwt__Key="replace-with-a-long-random-secret"
+./scripts/migrate.sh --postgres
+dotnet run --project src/NoteValut.Web
 ```
+
+The administration app must use the same `Database__Provider` and vault connection string. Operator accounts stay in the admin SQLite database.
+
+`./scripts/migrate.sh` runs `dotnet ef database update` when that tool is installed. Otherwise it starts the vault until `/health` succeeds, which applies pending migrations.
 
 ## Data and backup
 
@@ -225,6 +241,7 @@ Public form endpoints are `/api/public/forms/{token}`. Unknown `/api/*` paths re
 dotnet test
 dotnet test --filter Category=Smoke
 ./scripts/smoke.sh
+./scripts/test.sh --check
 ```
 
 `./scripts/smoke.sh` publishes the vault and the admin app, starts them on ports 5279 and 5280, and checks health, public pages, demo login, and a few signed-in routes. `SMOKE_PORT`, `SMOKE_ADMIN_PORT`, and `SMOKE_SKIP_PUBLISH=1` change that run.
@@ -234,6 +251,7 @@ GitHub Actions runs the same checks on every push and pull request:
 - Node 24 builds the vault and admin frontends
 - `dotnet test` runs the full suite, including smoke tests
 - `./scripts/smoke.sh` starts the published apps and checks them live
+- PostgreSQL migration is applied against a Postgres 16 service during `dotnet test`
 
 On `main` and version tags, CD publishes a tarball, pushes `ghcr.io/<owner>/note-valut`, and deploys over SSH when `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, and `JWT_KEY` are set. `DEPLOY_PATH` defaults to `/opt/note-valut`. A `v*` tag also creates a GitHub Release with the tarball. The deployed container listens on host port 8080 and stores data in `$DEPLOY_PATH/data`.
 

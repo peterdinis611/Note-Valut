@@ -234,33 +234,48 @@ public static class DatabaseSeeder
         };
         recap.TaskTags.Add(new TaskTag { Tag = tagWork, Task = recap });
 
-        db.Tasks.AddRange(review, reply, recap);
+        db.Tasks.AddRange(review, reply);
+        var existingTasks = await db.Tasks.Where(task => task.UserId == userId).Select(task => task.Title).ToListAsync();
+        if (!existingTasks.Contains("Draft Friday recap"))
+        {
+            db.Tasks.Add(recap);
+        }
 
         var kickoff = Span(today.AddDays(1), 9, 30, 1);
-        db.Events.AddRange(
-            new CalendarEvent
+        var existingEvents = await db.Events.Where(item => item.UserId == userId).Select(item => item.Title).ToListAsync();
+        if (!existingEvents.Contains("Dinner with Pete"))
+        {
+            db.Events.Add(new CalendarEvent
             {
                 UserId = userId,
                 Title = "Dinner with Pete",
                 Start = new DateTimeOffset(today.ToDateTime(new TimeOnly(19, 0)), DateTimeOffset.Now.Offset),
                 End = new DateTimeOffset(today.ToDateTime(new TimeOnly(21, 0)), DateTimeOffset.Now.Offset)
-            },
-            new CalendarEvent
+            });
+        }
+
+        if (!existingEvents.Contains("Design review · Anna"))
+        {
+            db.Events.Add(new CalendarEvent
             {
                 UserId = userId,
                 Title = "Design review · Anna",
                 Start = new DateTimeOffset(today.ToDateTime(new TimeOnly(10, 0)), DateTimeOffset.Now.Offset),
                 End = new DateTimeOffset(today.ToDateTime(new TimeOnly(11, 0)), DateTimeOffset.Now.Offset)
-            },
-            new CalendarEvent
+            });
+        }
+
+        if (!existingEvents.Contains("Week kickoff"))
+        {
+            db.Events.Add(new CalendarEvent
             {
                 UserId = userId,
                 Title = "Week kickoff",
                 Start = kickoff.Start,
                 End = kickoff.End,
                 Description = "Plan the week"
-            }
-        );
+            });
+        }
 
         db.Notes.AddRange(
             Page(userId, work.Id, "Product launch plan",

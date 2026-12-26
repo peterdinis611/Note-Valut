@@ -2,6 +2,9 @@ using FluentValidation;
 using System.Net.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NoteValut.Application.Abstractions;
@@ -18,21 +21,24 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config, bool runWorkers = true)
     {
-        var provider = config["Database:Provider"] ?? "Sqlite";
-        var connection = config.GetConnectionString("Default")
-                         ?? "Data Source=notevalut.db";
+        var connection = DatabaseProvider.VaultConnection(config);
 
         services.AddDbContext<NoteValutDbContext>(options =>
         {
-            if (string.Equals(provider, "Postgres", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(provider, "PostgreSQL", StringComparison.OrdinalIgnoreCase))
+            if (DatabaseProvider.IsPostgres(config["Database:Provider"]))
             {
                 options.UseNpgsql(connection);
+                options.ReplaceService<IMigrationsSqlGenerator, SqliteToNpgsqlMigrationsSqlGenerator>();
+                // The migration snapshot was scaffolded with SQLite store types.
+                options.ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));
             }
             else
             {
                 options.UseSqlite(connection);
             }
+
+            options.ReplaceService<IConcurrencyDetector, OpenConcurrencyDetector>();
+            options.AddInterceptors(new VaultCommandGate(), new VaultConnectionHold());
         });
 
         services.AddIdentity<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole>(options =>
