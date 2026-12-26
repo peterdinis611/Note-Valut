@@ -49,7 +49,7 @@ function group(items) {
   return {
     ty: "gr",
     it: [
-      ...items.slice().reverse(),
+      ...items,
       { ty: "tr", p: still([0, 0]), a: still([0, 0]), s: still([100, 100]), r: still(0), o: still(100) }
     ]
   };
@@ -67,8 +67,8 @@ function ellipse(w, h) {
   return {
     ty: "sh",
     ks: still({
-      i: [[0, -ky], [kx, 0], [0, ky], [-kx, 0]],
-      o: [[0, ky], [-kx, 0], [0, -ky], [kx, 0]],
+      i: [[-kx, 0], [0, -ky], [kx, 0], [0, ky]],
+      o: [[kx, 0], [0, ky], [-kx, 0], [0, -ky]],
       v: [[0, -ry], [rx, 0], [0, ry], [-rx, 0]],
       c: true
     })
@@ -121,9 +121,9 @@ const animations = {
       group([rect(168, 168, 28), fill(forest)])
     ], transform({ p: [120, 120, 0] }), 90),
     shapeLayer(2, "door", [
-      group([rect(118, 102, 14), fill(paper)]),
+      group([rect(22, 22, 4), fill(gold)]),
       group([rect(52, 52, 8), fill(forest)]),
-      group([rect(22, 22, 4), fill(gold)])
+      group([rect(118, 102, 14), fill(paper)])
     ], transform({
       p: [120, 132, 0],
       rr: [
@@ -195,12 +195,12 @@ const animations = {
   ]),
   "inbox-rest": file("inbox-rest", 240, 240, 80, [
     shapeLayer(1, "tray", [
-      group([rect(140, 78, 16), fill(forest)]),
-      group([rect(108, 18, 8), fill(paper)])
+      group([rect(108, 18, 8), fill(paper)]),
+      group([rect(140, 78, 16), fill(forest)])
     ], transform({ p: [120, 148, 0] }), 80),
     shapeLayer(2, "letter", [
-      group([rect(92, 64, 8), fill(paper), stroke(ink, 4)]),
-      group([rect(54, 5, 2), fill(gold)])
+      group([rect(54, 5, 2), fill(gold)]),
+      group([rect(92, 64, 8), fill(paper), stroke(paper, 4)])
     ], transform({
       p: [120, 92, 0],
       rp: [
@@ -313,6 +313,7 @@ const animations = {
 };
 
 for (const [name, data] of Object.entries(animations)) {
+  data.layers.reverse();
   writeFileSync(join(out, `${name}.json`), JSON.stringify(data));
 }
 

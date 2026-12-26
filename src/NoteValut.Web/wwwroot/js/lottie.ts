@@ -55,7 +55,7 @@ function mount(host: HTMLElement) {
     renderer: "svg",
     loop: host.dataset.loop !== "false",
     autoplay: true,
-    path: `/lottie/${name}.json?v=5`
+    path: `/lottie/${name}.json?v=8`
   });
   players.set(host, player);
   player.addEventListener("DOMLoaded", () => {

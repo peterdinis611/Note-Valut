@@ -707,7 +707,7 @@ function showWikiPreview(link: HTMLAnchorElement) {
         card.setAttribute("role", "tooltip");
         const mark = document.createElement("span");
         mark.className = "nv-wiki-preview-mark";
-        mark.textContent = page.icon || page.Icon || "↗";
+        mark.innerHTML = pageMarkHtml(page.icon || page.Icon);
         const copy = document.createElement("div");
         const title = document.createElement("strong");
         title.textContent = page.title || page.Title || window.nvT("js.untitled");
@@ -776,7 +776,7 @@ async function showWiki() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = index === 0 ? "on" : "";
-    button.innerHTML = `<span class="nv-wiki-mark">${page.icon || "↗"}</span><span class="nv-slash-copy"><strong>${escapeHtml(page.title)}</strong><span>${window.nvT("js.wikiHint")}</span></span>`;
+    button.innerHTML = `<span class="nv-wiki-mark">${pageMarkHtml(page.icon)}</span><span class="nv-slash-copy"><strong>${escapeHtml(page.title)}</strong><span>${window.nvT("js.wikiHint")}</span></span>`;
     button.addEventListener("mousedown", (event) => {
       event.preventDefault();
       applyWiki(page, found);
@@ -1060,6 +1060,12 @@ function languageLabel(id: string) {
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch] ?? ch);
+}
+
+function pageMarkHtml(icon?: string | null) {
+  const value = (icon || "").trim();
+  if (value && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) return escapeHtml(value);
+  return window.noteValutIcons?.svg(value || "file-text") || "";
 }
 
 type HastNode = {

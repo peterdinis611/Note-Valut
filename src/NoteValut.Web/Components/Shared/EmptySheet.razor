@@ -49,7 +49,7 @@
         _ => "page"
     };
 
-    private string LottieName => ArtName switch
+    private string LottieName => Missing ? "page-write" : ArtName switch
     {
         "search" => "search-sweep",
         "inbox" => "inbox-rest",

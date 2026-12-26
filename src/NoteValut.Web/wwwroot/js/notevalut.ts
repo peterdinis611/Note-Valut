@@ -1693,14 +1693,27 @@ const noteValut: NoteValutApi = {
     window.setInterval(() => { void tick(); }, 20000);
   },
   watchOffline() {
-    const banner = document.querySelector("[data-offline-banner]") as HTMLElement | null;
-    const paint = () => {
+    const paint = (reachable: boolean) => {
+      const banner = document.querySelector("[data-offline-banner]") as HTMLElement | null;
       if (!banner) return;
-      banner.hidden = navigator.onLine;
+      banner.hidden = reachable;
     };
-    window.addEventListener("online", paint);
-    window.addEventListener("offline", paint);
-    paint();
+    const probe = async () => {
+      try {
+        const response = await fetch("/health", { cache: "no-store", credentials: "same-origin" });
+        paint(response.ok);
+      } catch {
+        paint(false);
+      }
+    };
+    const root = window as Window & { nvOfflineWatch?: boolean };
+    if (!root.nvOfflineWatch) {
+      root.nvOfflineWatch = true;
+      window.addEventListener("online", () => { void probe(); });
+      window.addEventListener("offline", () => { void probe(); });
+      window.setInterval(() => { void probe(); }, 15000);
+    }
+    void probe();
     if ("serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/sw.js");
     }

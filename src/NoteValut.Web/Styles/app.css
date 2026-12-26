@@ -276,6 +276,7 @@ a { color: inherit; text-decoration: none; }
   --nv-top-h: 44px;
   display: grid;
   grid-template-columns: var(--side) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
   min-height: 0;
@@ -289,6 +290,8 @@ a { color: inherit; text-decoration: none; }
   gap: 4px;
   position: sticky;
   top: 0;
+  grid-column: 1;
+  grid-row: 1 / -1;
   height: 100vh;
   height: 100dvh;
   min-height: 0;
@@ -1082,6 +1085,8 @@ html.dark .nv-tip { background: #2a2a2a; }
 }
 
 .nv-stage {
+  grid-column: 2;
+  grid-row: 2;
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -6013,6 +6018,9 @@ html.dark .nv-toast-info .nv-toast-life { background: #7db4f0; }
 
 @media (max-width: 900px) {
   .nv-app { --nv-top-h: 50px; grid-template-columns: 1fr; }
+  .nv-side { grid-column: 1; }
+  .nv-stage { grid-column: 1; }
+  .nv-offline-banner { grid-column: 1; }
   .nv-side {
     position: fixed;
     inset: 0 auto 0 0;
@@ -12846,13 +12854,22 @@ html.dark .nv-trip {
 }
 
 .nv-prose [data-type="toggle-title"]::before {
-  content: "▾";
+  content: "";
   position: absolute;
   left: 12px;
-  color: var(--mute);
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  background: var(--mute);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: translateY(-50%);
 }
 
-.nv-prose [data-type="toggle"][data-open="false"] [data-type="toggle-title"]::before { content: "▸"; }
+.nv-prose [data-type="toggle"][data-open="false"] [data-type="toggle-title"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+}
 .nv-prose [data-type="toggle"][data-open="false"] [data-type="toggle-body"] { display: none; }
 .nv-prose [data-type="toggle-body"] { padding: 0 12px 8px 32px; }
 
@@ -12881,7 +12898,29 @@ html.dark .nv-trip {
   text-decoration: none;
 }
 
-.nv-wiki-menu .nv-wiki-mark { width: 22px; text-align: center; }
+.nv-backlinks a > span {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.nv-backlinks a svg,
+.nv-wiki-mark svg,
+.nv-wiki-preview-mark svg {
+  width: 15px;
+  height: 15px;
+  color: var(--mute);
+}
+
+.nv-unlinked a svg {
+  margin-top: 2px;
+}
+
+.nv-wiki-menu .nv-wiki-mark {
+  width: 22px;
+  display: inline-grid;
+  place-items: center;
+}
 .nv-wiki-empty { margin: 8px 10px; color: var(--mute); }
 
 .nv-unlinked a {
@@ -12909,7 +12948,12 @@ html.dark .nv-trip {
   border: 1px solid var(--line);
   box-shadow: 0 16px 40px rgba(20, 18, 14, 0.16);
 }
-.nv-wiki-preview-mark { font-size: 18px; line-height: 1.2; }
+.nv-wiki-preview-mark {
+  display: inline-grid;
+  place-items: center;
+  font-size: 18px;
+  line-height: 1.2;
+}
 .nv-wiki-preview strong {
   display: block;
   font-family: var(--nv-font-display, "Fraunces", Georgia, serif);
@@ -14248,8 +14292,19 @@ button.nv-role-stamp { cursor: pointer; }
 .nv-search-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .nv-task-files { display: grid; gap: 8px; }
 .nv-task-files ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.nv-offline-banner { margin: 0; padding: 8px 16px; background: #8a6232; color: #fff8ea; font-size: 13px; }
+.nv-offline-banner {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  padding: 8px 16px;
+  background: #8a6232;
+  color: #fff8ea;
+  font-size: 13px;
+}
 .nv-offline-banner[hidden] { display: none; }
+@media (max-width: 900px) {
+  .nv-offline-banner { grid-column: 1; padding-left: 52px; }
+}
 .nv-offline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .nv-offline-grid ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .ProseMirror [data-type="media"] { margin: 16px 0; }
