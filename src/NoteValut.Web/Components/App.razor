@@ -28,9 +28,11 @@
         html.nv-booting body { overflow: hidden; }
         .nv-reload { display: grid; justify-items: center; gap: 14px; width: min(280px, 100%); padding: 28px 16px; text-align: center; font: 14px/1.4 "Figtree", "Avenir Next", sans-serif; }
         .nv-reload p { margin: 0; color: var(--mute); }
-        .nv-reload-mark { position: relative; width: 42px; height: 42px; }
-        .nv-reload-mark span { position: absolute; inset: 0; border: 1.5px solid var(--line); border-radius: 12px; animation: nv-reload-pulse 1.4s ease-in-out infinite; }
-        .nv-reload-mark span:last-child { inset: 8px; border-color: var(--accent); border-radius: 8px; animation-delay: 0.18s; }
+        .nv-reload-mark { position: relative; width: 72px; height: 72px; }
+        .nv-reload-mark .nv-lottie { position: absolute; inset: 0; }
+        .nv-reload-mark span:not(.nv-lottie) { position: absolute; inset: 0; border: 1.5px solid var(--line); border-radius: 12px; animation: nv-reload-pulse 1.4s ease-in-out infinite; }
+        .nv-reload-mark span:not(.nv-lottie):last-child { inset: 14px; border-color: var(--accent); border-radius: 8px; animation-delay: 0.18s; }
+        .nv-reload-mark.is-live span:not(.nv-lottie) { display: none; }
         .nv-reload-lines { display: grid; gap: 7px; width: 100%; }
         .nv-reload-lines i { display: block; height: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--bg-soft), var(--bg-hover), var(--bg-soft)); background-size: 200% 100%; animation: nv-reload-sheen 1.3s linear infinite; }
         .nv-reload-lines i:nth-child(2) { width: 82%; justify-self: center; animation-delay: 0.12s; }
@@ -80,7 +82,11 @@
 <body>
     <div id="nv-boot" class="nv-boot" role="status" aria-live="polite">
         <div class="nv-reload">
-            <div class="nv-reload-mark" aria-hidden="true"><span></span><span></span></div>
+            <div class="nv-reload-mark nv-motion-art" aria-hidden="true">
+                <span class="nv-lottie" data-lottie="vault-open" data-loop="true"></span>
+                <span></span>
+                <span></span>
+            </div>
             <p>@L["boot.open"]</p>
             <div class="nv-reload-lines" aria-hidden="true"><i></i><i></i><i></i></div>
         </div>
@@ -91,6 +97,7 @@
     <script src="@Assets["build/icons.js"]" defer></script>
     <script src="@Assets["build/toast.js"]" defer></script>
     <script src="@Assets["build/motion.js"]" defer></script>
+    <script src="@Assets["build/lottie.js"]" defer></script>
     <script src="@Assets["build/notevalut.js"]" defer></script>
     <script src="@Assets["_framework/blazor.web.js"]" defer></script>
     <script src="@Assets["build/boot-ready.js"]" defer></script>

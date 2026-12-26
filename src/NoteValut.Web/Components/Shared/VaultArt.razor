@@ -1,0 +1,89 @@
+<svg class="nv-art" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @if (Name is "search")
+    {
+        <circle cx="52" cy="52" r="22" />
+        <path d="M68 68l18 18" stroke="#efc31a" stroke-width="5" />
+        <path d="M42 52h20M52 42v20" opacity=".45" />
+    }
+    else if (Name is "inbox")
+    {
+        <path d="M22 58h76v34H22z" fill="currentColor" opacity=".08" />
+        <path d="M22 58l14-22h48l14 22" />
+        <path d="M22 58h22l6 10h20l6-10h22" />
+        <path d="M48 40h24" stroke="#efc31a" stroke-width="5" />
+    }
+    else if (Name is "database")
+    {
+        <rect x="28" y="24" width="64" height="22" rx="6" />
+        <rect x="28" y="50" width="64" height="22" rx="6" fill="currentColor" opacity=".08" />
+        <rect x="28" y="76" width="64" height="22" rx="6" />
+        <path d="M40 35h18M40 61h28M40 87h14" stroke="#efc31a" stroke-width="4" />
+    }
+    else if (Name is "trash")
+    {
+        <path d="M40 42h40l-4 50H44z" />
+        <path d="M34 42h52" />
+        <path d="M50 42v-8h20v8" />
+        <path d="M54 56v24M66 56v24" stroke="#efc31a" />
+    }
+    else if (Name is "form")
+    {
+        <rect x="30" y="22" width="60" height="76" rx="8" />
+        <path d="M42 42h36M42 56h28M42 70h32" />
+        <path d="M42 84h16" stroke="#efc31a" stroke-width="5" />
+    }
+    else if (Name is "offline")
+    {
+        <circle cx="60" cy="60" r="28" />
+        <path d="M42 42l36 36" stroke="#efc31a" stroke-width="5" />
+        <path d="M46 70c8-10 20-10 28 0" opacity=".4" />
+    }
+    else if (Name is "check")
+    {
+        <circle cx="60" cy="60" r="28" fill="currentColor" opacity=".08" />
+        <path d="M44 62l12 12 22-26" stroke="#efc31a" stroke-width="5" />
+    }
+    else if (Name is "tag")
+    {
+        <path d="M28 52V28h28l36 36-28 28-36-36z" />
+        <circle cx="46" cy="42" r="5" stroke="#efc31a" />
+        <path d="M58 62h18" stroke="#efc31a" stroke-width="5" />
+    }
+    else if (Name is "plane")
+    {
+        <path d="M24 66l72-28-18 52-16-18-20 10 8-18z" fill="currentColor" opacity=".08" />
+        <path d="M24 66l72-28-18 52-16-18-20 10 8-18z" />
+        <path d="M54 72l8-18" stroke="#efc31a" stroke-width="5" />
+    }
+    else if (Name is "pin")
+    {
+        <path d="M60 96s24-22 24-40a24 24 0 1 0-48 0c0 18 24 40 24 40z" fill="currentColor" opacity=".08" />
+        <path d="M60 96s24-22 24-40a24 24 0 1 0-48 0c0 18 24 40 24 40z" />
+        <circle cx="60" cy="54" r="8" stroke="#efc31a" />
+    }
+    else if (Name is "diagram")
+    {
+        <rect x="22" y="28" width="32" height="22" rx="6" />
+        <rect x="66" y="28" width="32" height="22" rx="6" fill="currentColor" opacity=".08" />
+        <rect x="44" y="72" width="32" height="22" rx="6" />
+        <path d="M38 50v12h22M82 50v12H60" />
+        <path d="M60 62v10" stroke="#efc31a" stroke-width="5" />
+    }
+    else if (Name is "folder")
+    {
+        <path d="M24 40h28l8 10h36v40H24z" fill="currentColor" opacity=".08" />
+        <path d="M24 40h28l8 10h36v40H24z" />
+        <path d="M36 68h28" stroke="#efc31a" stroke-width="5" />
+    }
+    else
+    {
+        <path d="M34 22h38l14 14v62H34z" />
+        <path d="M72 22v14h14" />
+        <path d="M46 52h28M46 64h22M46 76h16" />
+        <path d="M46 88h12" stroke="#efc31a" stroke-width="5" />
+    }
+</svg>
+
+@code {
+    [Parameter] public string Name { get; set; } = "page";
+}

@@ -1,6 +1,7 @@
 <section class="nv-blank @(Compact ? "is-compact" : null) @(Missing ? "is-missing" : null)" role="status">
-    <div class="nv-blank-mark" aria-hidden="true">
-        <Icon Name="@Icon" />
+    <div class="nv-blank-mark nv-motion-art" aria-hidden="true">
+        <span class="nv-lottie" data-lottie="@LottieName" data-loop="true"></span>
+        <VaultArt Name="@ArtName" />
     </div>
     <div class="nv-blank-copy">
         @if (!string.IsNullOrWhiteSpace(Kicker))
@@ -32,4 +33,29 @@
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public bool Compact { get; set; }
     [Parameter] public bool Missing { get; set; }
+
+    private string ArtName => Icon switch
+    {
+        "search" => "search",
+        "inbox" => "inbox",
+        "database" => "database",
+        "trash-2" => "trash",
+        "clipboard-list" => "form",
+        "tag" => "tag",
+        "plane" => "plane",
+        "pin" => "pin",
+        "workflow" => "diagram",
+        "folder" => "folder",
+        _ => "page"
+    };
+
+    private string LottieName => ArtName switch
+    {
+        "search" => "search-sweep",
+        "inbox" => "inbox-rest",
+        "database" => "database-stack",
+        "form" => "check-stamp",
+        "offline" => "offline-pulse",
+        _ => "page-write"
+    };
 }

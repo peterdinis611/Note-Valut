@@ -19,6 +19,7 @@
     "boot": "esbuild wwwroot/js/boot.ts --bundle --format=iife --outfile=wwwroot/build/boot.js --minify && esbuild wwwroot/js/boot-ready.ts --bundle --format=iife --outfile=wwwroot/build/boot-ready.js --minify",
     "reconnect": "esbuild Components/Layout/ReconnectModal.razor.ts --format=esm --outfile=Components/Layout/ReconnectModal.razor.js",
     "icons": "node Scripts/build-icons.ts",
+    "lottie": "node Scripts/build-lottie.mjs",
     "page-icons": "esbuild wwwroot/js/page-icon-picker.ts --bundle --format=iife --outfile=wwwroot/build/page-icons.js --minify",
     "table": "esbuild wwwroot/js/table.ts --bundle --format=iife --outfile=wwwroot/build/table.js --minify",
     "js": "node Scripts/build-frontend.mjs --js"

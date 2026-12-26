@@ -167,45 +167,53 @@ function land(root: Element | null = document.querySelector(".nv-land")) {
   root.querySelectorAll("[data-reveal]").forEach((el) => io.observe(el));
 }
 
-function revealDashboard(home: Element) {
-  const nodes = [home.querySelector(".nv-home-date"), home.querySelector(".nv-home-hero h1"), home.querySelector(".nv-home-find"), ...home.querySelectorAll(".nv-widget, .nv-home-card, .nv-home-task, .nv-home-line")];
-  release(nodes);
+function reveal(nodes: MotionTargets, delay = 0) {
+  const items = list(nodes);
+  if (!items.length) return;
+  if (reduced()) {
+    release(items);
+    return;
+  }
+  set(items, { opacity: 0, y: 12 });
+  play(items, {
+    opacity: [0, 1],
+    y: [12, 0],
+    duration: 420,
+    delay: items.length > 1 ? stagger(36, { start: delay }) : delay
+  });
 }
 
 function dashboard(home: Element | null = document.querySelector(".nv-home")) {
-  if (!home) return;
-  once(home);
+  if (!home || !once(home)) return;
   (home as HTMLElement).dataset.nvPlayed = "1";
-  revealDashboard(home);
+  reveal([home.querySelector(".nv-home-date"), home.querySelector(".nv-home-hero h1"), home.querySelector(".nv-home-find")]);
+  reveal([...home.querySelectorAll(".nv-widget, .nv-home-card, .nv-home-task, .nv-home-line")], 80);
 }
 
 function notes(page: Element | null = document.querySelector(".nv-notes")) {
-  if (!page) return;
-  once(page);
+  if (!page || !once(page)) return;
   (page as HTMLElement).dataset.nvPlayed = "1";
   (page as HTMLElement).dataset.nvRows = "1";
-  release([page.querySelector(".nv-notes-head"), ...page.querySelectorAll(".nv-note-item, .nv-stencil")]);
+  reveal(page.querySelector(".nv-notes-head"));
+  reveal([...page.querySelectorAll(".nv-note-item, .nv-stencil")], 60);
 }
 
 function editor(page: Element | null = document.querySelector(".nv-editor")) {
-  if (!page) return;
-  once(page);
+  if (!page || !once(page)) return;
   (page as HTMLElement).dataset.nvPlayed = "1";
-  release([page.querySelector(".nv-editor-chrome"), page.querySelector(".nv-editor-sheet")]);
+  reveal([page.querySelector(".nv-editor-chrome"), page.querySelector(".nv-editor-sheet")]);
 }
 
 function calendar(page: Element | null = document.querySelector(".nv-cal-page")) {
-  if (!page || !page.querySelector(".nv-cal-bar")) return;
-  once(page);
+  if (!page || !page.querySelector(".nv-cal-bar") || !once(page)) return;
   (page as HTMLElement).dataset.nvPlayed = "1";
-  release(page);
+  reveal([page.querySelector(".nv-cal-bar"), ...page.querySelectorAll(".nv-cal-day, .nv-cal-col")]);
 }
 
 function page(main: Element) {
-  if (!main || main.classList.contains("nv-home") || main.classList.contains("nv-notes")) return;
-  once(main);
+  if (!main || main.classList.contains("nv-home") || main.classList.contains("nv-notes") || !once(main)) return;
   (main as HTMLElement).dataset.nvPlayed = "1";
-  release(main);
+  reveal([main.querySelector(".nv-bases-head, .nv-page-head, h1"), ...main.querySelectorAll(".nv-blank, .nv-inbox-list li, .nv-base-card, .nv-kanban-card")]);
 }
 
 function palette(node: Element | null = document.querySelector(".nv-palette")) {
@@ -241,6 +249,7 @@ function scan() {
   document.querySelectorAll(".nv-main").forEach(page);
   palette();
   auth();
+  window.noteValutLottie?.scan();
 }
 
 function schedule() {

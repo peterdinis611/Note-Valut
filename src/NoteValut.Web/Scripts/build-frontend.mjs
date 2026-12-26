@@ -91,6 +91,7 @@ async function buildJs() {
     ["wwwroot/js/math.ts", "wwwroot/build/math.js", true],
     ["wwwroot/js/editor.ts", "wwwroot/build/editor.js", true],
     ["wwwroot/js/motion.ts", "wwwroot/build/motion.js", true],
+    ["wwwroot/js/lottie.ts", "wwwroot/build/lottie.js", true],
     ["wwwroot/js/files.ts", "wwwroot/build/files.js", true],
     ["wwwroot/js/sheet.ts", "wwwroot/build/sheet.js", true],
     ["wwwroot/js/pdf-export.ts", "wwwroot/build/pdf-export.js", true],

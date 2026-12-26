@@ -74,6 +74,10 @@ interface NoteValutFiles {
   attachPicked(noteId: string, dotNet: DotNetRef): Promise<void>;
 }
 
+interface NoteValutLottie {
+  scan(): void;
+}
+
 interface NoteValutMotion {
   ready: boolean;
   bootOut(done?: () => void): void;
@@ -315,7 +319,8 @@ interface Window {
   noteValutEditor?: NoteValutEditor;
   noteValutMath?: NoteValutMath;
   noteValutFiles?: NoteValutFiles;
-  noteValutMotion?: NoteValutMotion;
+    noteValutMotion?: NoteValutMotion;
+    noteValutLottie?: NoteValutLottie;
   noteValutToast?: NoteValutToast;
   noteValutIcons?: NoteValutIcons;
   noteValutPageIcons?: NoteValutPageIcons;
