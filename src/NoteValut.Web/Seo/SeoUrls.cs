@@ -2,14 +2,12 @@ namespace NoteValut.Web.Seo;
 
 public static class SeoUrls
 {
-    public static readonly string[] PublicPaths = ["/", "/login", "/register"];
+    public static readonly string[] PublicPaths = ["/", "/login", "/register", "/terms"];
 
     public static readonly string[] DiscoveryPaths =
     [
         "/robots.txt",
         "/sitemap.xml",
-        "/llms.txt",
-        "/llms-full.txt",
         "/health",
         "/og.png"
     ];

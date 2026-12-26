@@ -1,0 +1,34 @@
+@page "/terms"
+@layout Layout.LandingLayout
+@attribute [AllowAnonymous]
+
+<PageTitle>@L["terms.title"]</PageTitle>
+
+<div class="nv-land">
+    <header class="nv-land-nav">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <div class="nv-land-end">
+            <LanguageSwitch />
+            <ThemeToggle Class="nv-land-theme" />
+            <a class="nv-land-text" href="/">@L["terms.back"]</a>
+        </div>
+    </header>
+
+    <article class="nv-land-terms">
+        <p class="nv-land-kicker">@L["terms.kicker"]</p>
+        <h1>@L["terms.heading"]</h1>
+        <p>@L["terms.lead"]</p>
+        <h2>@L["terms.ownTitle"]</h2>
+        <p>@L["terms.ownBody"]</p>
+        <h2>@L["terms.copyTitle"]</h2>
+        <p>@L["terms.copyBody"]</p>
+        <h2>@L["terms.machineTitle"]</h2>
+        <p>@L["terms.machineBody"]</p>
+        <h2>@L["terms.demoTitle"]</h2>
+        <p>@L["terms.demoBody"]</p>
+        <p class="nv-land-terms-note">@L["terms.reserve"]</p>
+    </article>
+</div>

@@ -29,9 +29,11 @@ public static class SecurityHeaders
             headers["Cross-Origin-Resource-Policy"] = "same-origin";
             headers["X-Permitted-Cross-Domain-Policies"] = "none";
             headers["Content-Security-Policy"] = ContentSecurityPolicy;
+            headers["TDM-Reservation"] = "1";
+            headers["Content-Signal"] = "search=yes, ai-input=no, ai-train=no";
             if (NoteValut.Web.Seo.SeoUrls.ShouldNoIndex(http.Request.Path.Value ?? "/"))
             {
-                headers["X-Robots-Tag"] = "noindex, nofollow, noarchive";
+                headers["X-Robots-Tag"] = "noindex, nofollow, noarchive, noai, noimageai";
             }
             headers.Remove("X-Powered-By");
             headers.Remove("Server");

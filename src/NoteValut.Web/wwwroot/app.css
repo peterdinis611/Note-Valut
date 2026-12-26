@@ -461,6 +461,10 @@
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
   }
+  .blur {
+    --tw-blur: blur(8px);
+    filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
+  }
   .grayscale {
     --tw-grayscale: grayscale(100%);
     filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
@@ -1418,6 +1422,37 @@ html.dark .nv-theme-moon {
 }
 .nv-land-foot p {
   margin-left: auto;
+}
+.nv-land-terms {
+  width: min(720px, calc(100% - 2 * var(--pad)));
+  margin: 48px auto 72px;
+  padding: 36px 32px 40px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 8px 10px 0 var(--mark);
+}
+.nv-land-terms h1 {
+  margin: 8px 0 16px;
+  font-family: Fraunces, "Iowan Old Style", Georgia, serif;
+  font-size: clamp(36px, 6vw, 56px);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+.nv-land-terms h2 {
+  margin: 28px 0 8px;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nv-land-terms p {
+  margin: 0;
+  color: var(--mute);
+  line-height: 1.55;
+}
+.nv-land-terms-note {
+  margin-top: 28px !important;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 .nv-land-feature, .nv-land-check, .nv-land-cta {
   scroll-margin-top: 84px;

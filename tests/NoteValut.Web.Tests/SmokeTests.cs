@@ -27,8 +27,9 @@ public class SmokeTests : IClassFixture<NoteValutAppFactory>
     [InlineData("/register", "Note-Valut")]
     [InlineData("/robots.txt", "Sitemap:")]
     [InlineData("/sitemap.xml", "urlset")]
-    [InlineData("/llms.txt", "# Note-Valut")]
-    [InlineData("/llms-full.txt", "Note-Valut")]
+    [InlineData("/terms", "Note-Valut")]
+    [InlineData("/llms.txt", "Automated copying is not permitted")]
+    [InlineData("/llms-full.txt", "TDM-Reservation: 1")]
     public async Task Public_pages_load(string path, string marker)
     {
         var client = TestAccounts.Client(_factory);

@@ -284,6 +284,19 @@ if (HasHttpsEndpoint(app))
     app.UseHttpsRedirection();
 }
 app.UseNoteValutSecurityHeaders();
+app.Use(async (http, next) =>
+{
+    var path = http.Request.Path.Value ?? "";
+    if (path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".map", StringComparison.OrdinalIgnoreCase))
+    {
+        http.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    await next();
+});
 app.UseRateLimiter();
 app.Use(async (http, next) =>
 {

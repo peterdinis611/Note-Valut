@@ -23,9 +23,12 @@ public class SeoTests : IClassFixture<NoteValutAppFactory>
         Assert.Contains("property=\"og:image:type\"", html);
         Assert.Contains("application/ld", html);
         Assert.Contains("SoftwareApplication", html);
-        Assert.Contains("rel=\"describedby\"", html);
-        Assert.Contains("/llms.txt", html);
+        Assert.Contains("noai", html);
+        Assert.Contains("tdm-reservation", html);
+        Assert.Contains("/terms", html);
+        Assert.DoesNotContain("/llms.txt", html);
         Assert.False(response.Headers.Contains("X-Robots-Tag"));
+        Assert.Equal("1", response.Headers.GetValues("TDM-Reservation").Single());
     }
 
     [Fact]
@@ -37,7 +40,7 @@ public class SeoTests : IClassFixture<NoteValutAppFactory>
 
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         Assert.Contains("noindex,nofollow", html);
-        Assert.Contains("noindex, nofollow, noarchive", string.Join(",", login.Headers.GetValues("X-Robots-Tag")));
+        Assert.Contains("noindex, nofollow, noarchive, noai, noimageai", string.Join(",", login.Headers.GetValues("X-Robots-Tag")));
     }
 
     [Fact]
@@ -48,26 +51,33 @@ public class SeoTests : IClassFixture<NoteValutAppFactory>
         var robots = await client.GetStringAsync("/robots.txt");
         Assert.Contains("Sitemap: http://localhost/sitemap.xml", robots);
         Assert.Contains("Disallow: /dashboard", robots);
-        Assert.Contains("Allow: /llms.txt", robots);
+        Assert.Contains("ai-input=no", robots);
         Assert.Contains("ai-train=no", robots);
-        Assert.Contains("GPTBot", robots);
+        Assert.Contains("User-agent: GPTBot", robots);
+        Assert.Contains("Disallow: /", robots);
+        Assert.Contains("Disallow: /llms.txt", robots);
+        Assert.DoesNotContain("Allow: /llms.txt", robots);
 
         var sitemap = await client.GetStringAsync("/sitemap.xml");
         Assert.Contains("http://localhost/?lang=sk", sitemap);
         Assert.Contains("http://localhost/login?lang=en", sitemap);
+        Assert.Contains("http://localhost/terms?lang=en", sitemap);
         Assert.Contains("hreflang=\"x-default\"", sitemap);
 
         var llms = await client.GetStringAsync("/llms.txt");
         Assert.StartsWith("# Note-Valut", llms.TrimStart());
-        Assert.Contains("http://localhost/llms-full.txt", llms);
-        Assert.Contains("/register", llms);
+        Assert.Contains("Automated copying is not permitted", llms);
+        Assert.Contains("/terms", llms);
+        Assert.DoesNotContain("Create a workspace", llms);
 
         var full = await client.GetAsync("/llms-full.txt");
         var body = await full.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, full.StatusCode);
         Assert.Contains("text/plain", full.Content.Headers.ContentType?.MediaType ?? "");
-        Assert.Contains("Slovenčina", body);
-        Assert.Contains("Do not invent vault contents", body);
-        Assert.False(full.Headers.Contains("X-Robots-Tag"));
+        Assert.Contains("TDM-Reservation: 1", body);
+        Assert.DoesNotContain("Command-K", body);
+
+        var source = await client.GetAsync("/js/editor.ts");
+        Assert.Equal(HttpStatusCode.NotFound, source.StatusCode);
     }
 }

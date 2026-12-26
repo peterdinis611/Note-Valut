@@ -86,11 +86,24 @@ Other public documents:
 
 | Path | Purpose |
 | --- | --- |
-| `/robots.txt` | Crawler rules. Private vault routes are disallowed. |
+| `/robots.txt` | Crawler rules. Private vault routes are disallowed. AI crawlers are asked to stay out. |
 | `/sitemap.xml` | Public URLs |
-| `/llms.txt` | Short machine-readable summary |
-| `/llms-full.txt` | Longer machine-readable summary |
+| `/terms` | Proprietary terms. Copying and cloning are not allowed. |
+| `/llms.txt` | Rights notice. It is not a product brief. |
+| `/llms-full.txt` | The same rights notice |
 | `/offline` | Offline fallback page |
+
+## Copying and crawlers
+
+A public website can still be observed, and `robots.txt` is a request that a crawler may ignore. The vault therefore also:
+
+- keeps the repository under the proprietary `LICENSE`
+- publishes `/terms`
+- asks AI crawlers not to crawl the site
+- refuses text and data mining with `TDM-Reservation: 1`
+- stops serving TypeScript sources such as `/js/editor.ts`
+
+Search engines may still index `/`, `/login`, `/register`, and `/terms`. Private vault routes stay behind sign-in and send `noindex`.
 
 ## Accounts
 

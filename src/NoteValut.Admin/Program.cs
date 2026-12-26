@@ -134,6 +134,19 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseAdminSecurityHeaders();
+app.Use(async (http, next) =>
+{
+    var path = http.Request.Path.Value ?? "";
+    if (path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".map", StringComparison.OrdinalIgnoreCase))
+    {
+        http.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    await next();
+});
 app.UseStaticFiles();
 app.UseRateLimiter();
 app.UseAuthentication();
