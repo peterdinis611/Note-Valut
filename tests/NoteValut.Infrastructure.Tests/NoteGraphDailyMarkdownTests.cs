@@ -43,6 +43,15 @@ public class NoteGraphDailyMarkdownTests : IAsyncLifetime
 
         var preview = await notes.PreviewAsync("user-graph", target.Id);
         Assert.Equal("Lisabon", preview?.Title);
+
+        var extra = await notes.CreateAsync("user-graph", new CreateNoteRequest("Porto", null, null));
+        var added = await notes.AddGraphLinkAsync("user-graph", mention.Id, extra.Id);
+        Assert.NotNull(added);
+        Assert.Contains(added.Edges, edge => edge.SourceId == mention.Id && edge.TargetId == extra.Id);
+
+        var removed = await notes.RemoveGraphLinkAsync("user-graph", mention.Id, extra.Id);
+        Assert.NotNull(removed);
+        Assert.DoesNotContain(removed.Edges, edge => edge.SourceId == mention.Id && edge.TargetId == extra.Id);
     }
 
     [Fact]

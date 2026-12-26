@@ -163,7 +163,7 @@ const noteValut: NoteValutApi = {
   async ensureFeature(name: string) {
     const scripts: Record<string, string> = {
       calendar: "/build/calendar.js?v=16",
-      graph: "/build/graph.js?v=2",
+      graph: "/build/graph.js?v=8",
       diagrams: "/build/diagrams.js?v=6",
       widgets: "/build/widgets.js?v=4",
       tasks: "/build/tasks.js?v=4",

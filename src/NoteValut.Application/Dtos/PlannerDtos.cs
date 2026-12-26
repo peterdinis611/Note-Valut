@@ -187,6 +187,8 @@ public sealed record NoteGraphDto(
     IReadOnlyList<NoteGraphEdgeDto> Edges,
     Guid? FocusId = null);
 
+public sealed record GraphLinkRequest(Guid SourceId, Guid TargetId);
+
 public sealed record NoteMentionDto(Guid Id, string Title, string? Icon, string Snippet);
 
 public sealed record NotePreviewDto(Guid Id, string Title, string? Icon, string? Preview);

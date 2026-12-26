@@ -991,6 +991,63 @@ public sealed class NoteService(
         return new NoteGraphDto(nodes, edges, aroundId);
     }
 
+    public async Task<NoteGraphDto?> AddGraphLinkAsync(string userId, Guid sourceId, Guid targetId, Guid? aroundId = null, int depth = 2, CancellationToken ct = default)
+    {
+        if (sourceId == targetId)
+        {
+            throw new ValidationException("A page cannot link to itself.");
+        }
+
+        var source = await db.Notes.AsNoTracking().FirstOrDefaultAsync(note => note.UserId == userId && note.Id == sourceId, ct);
+        var target = await db.Notes.AsNoTracking().FirstOrDefaultAsync(note => note.UserId == userId && note.Id == targetId, ct);
+        if (source is null || target is null)
+        {
+            return null;
+        }
+
+        var linked = await db.NoteLinks.AsNoTracking().AnyAsync(link => link.SourceId == sourceId && link.TargetId == targetId, ct);
+        if (!linked)
+        {
+            var saved = await SaveAsync(userId, sourceId, new SaveNoteRequest(source.Title, source.FolderId, [], NoteWiki.AppendLink(source.Content, target.Id, target.Title)), ct);
+            if (saved is null)
+            {
+                return null;
+            }
+        }
+
+        return await GraphAsync(userId, aroundId, depth, ct);
+    }
+
+    public async Task<NoteGraphDto?> RemoveGraphLinkAsync(string userId, Guid sourceId, Guid targetId, Guid? aroundId = null, int depth = 2, CancellationToken ct = default)
+    {
+        var source = await db.Notes.AsNoTracking().FirstOrDefaultAsync(note => note.UserId == userId && note.Id == sourceId, ct);
+        var target = await db.Notes.AsNoTracking().FirstOrDefaultAsync(note => note.UserId == userId && note.Id == targetId, ct);
+        if (source is null || target is null)
+        {
+            return null;
+        }
+
+        var titleOwner = (await db.Notes.AsNoTracking()
+            .Where(note => note.UserId == userId)
+            .Select(note => new { note.Id, note.Title, note.UpdatedAt })
+            .ToListAsync(ct))
+            .Where(note => string.Equals(note.Title, target.Title, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(note => note.UpdatedAt)
+            .Select(note => note.Id)
+            .FirstOrDefault();
+        var next = NoteWiki.RemoveLink(source.Content, target.Id, target.Title, titleOwner == target.Id);
+        if (!string.Equals(next, source.Content, StringComparison.Ordinal))
+        {
+            var saved = await SaveAsync(userId, sourceId, new SaveNoteRequest(source.Title, source.FolderId, [], next), ct);
+            if (saved is null)
+            {
+                return null;
+            }
+        }
+
+        return await GraphAsync(userId, aroundId, depth, ct);
+    }
+
     public async Task<IReadOnlyList<NoteBacklinkDto>> OutgoingAsync(string userId, Guid id, CancellationToken ct = default)
     {
         var exists = await db.Notes.AsNoTracking().AnyAsync(note => note.UserId == userId && note.Id == id, ct);

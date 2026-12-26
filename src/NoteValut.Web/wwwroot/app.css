@@ -14733,13 +14733,20 @@ html.dark .nv-trips, html.dark .nv-trip {
   position: relative;
 }
 .nv-prose [data-type="toggle-title"]::before {
-  content: "▾";
+  content: "";
   position: absolute;
   left: 12px;
-  color: var(--mute);
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  background: var(--mute);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transform: translateY(-50%);
 }
 .nv-prose [data-type="toggle"][data-open="false"] [data-type="toggle-title"]::before {
-  content: "▸";
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E");
 }
 .nv-prose [data-type="toggle"][data-open="false"] [data-type="toggle-body"] {
   display: none;
@@ -14769,9 +14776,23 @@ html.dark .nv-trips, html.dark .nv-trip {
   color: var(--text);
   text-decoration: none;
 }
+.nv-backlinks a > span {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.nv-backlinks a svg, .nv-wiki-mark svg, .nv-wiki-preview-mark svg {
+  width: 15px;
+  height: 15px;
+  color: var(--mute);
+}
+.nv-unlinked a svg {
+  margin-top: 2px;
+}
 .nv-wiki-menu .nv-wiki-mark {
   width: 22px;
-  text-align: center;
+  display: inline-grid;
+  place-items: center;
 }
 .nv-wiki-empty {
   margin: 8px 10px;
@@ -14802,6 +14823,8 @@ html.dark .nv-trips, html.dark .nv-trip {
   box-shadow: 0 16px 40px rgba(20, 18, 14, 0.16);
 }
 .nv-wiki-preview-mark {
+  display: inline-grid;
+  place-items: center;
   font-size: 18px;
   line-height: 1.2;
 }
@@ -14829,12 +14852,18 @@ html.dark .nv-trips, html.dark .nv-trip {
 .nv-graph-lead {
   margin: 6px 0 0;
   color: var(--mute);
-  max-width: 46ch;
+  max-width: 52ch;
 }
 .nv-graph-tools {
   display: flex;
   gap: 8px;
   align-items: flex-start;
+}
+.nv-graph-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 12px;
+  align-items: stretch;
 }
 .nv-graph {
   position: relative;
@@ -14848,29 +14877,127 @@ html.dark .nv-trips, html.dark .nv-trip {
 .nv-graph canvas {
   display: block;
   width: 100%;
-  height: min(72vh, 720px);
+  height: min(62vh, 640px);
+  cursor: grab;
+  touch-action: none;
+}
+.nv-graph-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+  }
+}
+.nv-graph-search, .nv-graph-actions, .nv-graph-actions button, .nv-graph-depth {
+  pointer-events: auto;
+}
+.nv-graph-find {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: min(100%, 220px);
 }
 .nv-graph-search {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  left: 12px;
   display: flex;
   gap: 8px;
   align-items: center;
   padding: 6px 10px;
   background: var(--bg);
-  @supports (color: color-mix(in lab, red, red)) {
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-  }
   border: 1px solid var(--line);
+}
+.nv-graph-hits {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  box-shadow: 0 12px 28px var(--text);
+  @supports (color: color-mix(in lab, red, red)) {
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--text) 12%, transparent);
+  }
+}
+.nv-graph-hits[hidden] {
+  display: none;
+}
+.nv-graph-hits button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+.nv-graph-hits button:hover, .nv-graph-hits button:focus-visible {
+  background: var(--bg-soft, var(--text));
+  @supports (color: color-mix(in lab, red, red)) {
+    background: var(--bg-soft, color-mix(in srgb, var(--text) 6%, transparent));
+  }
+}
+.nv-graph-hits .nv-graph-pick {
+  padding: 7px 8px;
 }
 .nv-graph-search input {
   border: 0;
   background: transparent;
   color: var(--text);
   outline: none;
-  min-width: 160px;
+  min-width: 140px;
+}
+.nv-graph-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 4px;
+  background: var(--bg);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+  }
+  border: 1px solid var(--line);
+}
+.nv-graph-actions .nv-ghost {
+  min-height: 32px;
+}
+.nv-graph-actions .nv-iconbtn {
+  width: 32px;
+  height: 32px;
+  margin-top: 0;
+  opacity: 1;
+}
+.nv-graph-actions .nv-iconbtn svg {
+  width: 16px;
+  height: 16px;
+}
+.nv-graph-depth {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--mute);
+  font-size: 12px;
+}
+.nv-graph-depth select {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+}
+.nv-graph-hint {
+  margin: 0;
+  padding: 8px 12px 10px;
+  color: var(--mute);
+  font-size: 12px;
+  border-top: 1px solid var(--line);
 }
 .nv-graph-empty {
   position: absolute;
@@ -14882,6 +15009,90 @@ html.dark .nv-trips, html.dark .nv-trip {
 }
 .nv-graph-empty[hidden] {
   display: none;
+}
+.nv-graph-panel {
+  min-height: min(72vh, 720px);
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.nv-graph-panel h2 {
+  margin: 4px 0 12px;
+  font-family: var(--nv-font-display, "Fraunces", Georgia, serif);
+  font-size: 22px;
+  line-height: 1.15;
+}
+.nv-graph-panel h3 {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.nv-graph-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.nv-graph-panel li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.nv-graph-panel li button:first-child {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+.nv-graph-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.nv-graph-connect {
+  display: grid;
+  gap: 6px;
+}
+.nv-graph-connect input {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+}
+.nv-graph-suggest {
+  margin-top: 8px;
+}
+.nv-graph-suggest button {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: var(--bg-soft, var(--bg));
+  color: inherit;
+  padding: 7px 8px;
+  cursor: pointer;
+}
+.nv-graph-pick, .nv-graph-status {
+  margin: 0;
+  color: var(--mute);
+}
+.nv-graph-status {
+  margin-top: 8px;
+}
+@media (max-width: 900px) {
+  .nv-graph-shell {
+    grid-template-columns: 1fr;
+  }
+  .nv-graph-panel {
+    min-height: 0;
+  }
 }
 .nv-base-rollup {
   color: var(--mute);

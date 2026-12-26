@@ -275,5 +275,6 @@
   "This backup version cannot be restored.": "Túto verziu zálohy nie je možné obnoviť.",
   "Choose a vault backup to restore.": "Vyberte zálohu trezora na obnovenie.",
   "A backup can be at most 80 MB.": "Záloha môže mať najviac 80 MB.",
-  "Send the backup as a form upload.": "Zálohu pošlite ako nahratie formulára."
+  "Send the backup as a form upload.": "Zálohu pošlite ako nahratie formulára.",
+  "A page cannot link to itself.": "Stránka nemôže odkazovať sama na seba."
 }

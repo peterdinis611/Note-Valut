@@ -289,6 +289,19 @@ public static class DatabaseApi
         api.MapGet("/graph", async (ICurrentUser user, INoteService notes, Guid? around = null, int depth = 2) =>
             Results.Ok(await notes.GraphAsync(user.UserId, around, depth)));
 
+        api.MapPost("/graph/links", async (ICurrentUser user, INoteService notes, GraphLinkRequest? request, Guid? around = null, int depth = 2) =>
+        {
+            var body = Require(request);
+            var graph = await notes.AddGraphLinkAsync(user.UserId, body.SourceId, body.TargetId, around, depth);
+            return graph is null ? Results.NotFound(new { error = "That page is gone." }) : Results.Ok(graph);
+        });
+
+        api.MapDelete("/graph/links", async (ICurrentUser user, INoteService notes, Guid sourceId, Guid targetId, Guid? around = null, int depth = 2) =>
+        {
+            var graph = await notes.RemoveGraphLinkAsync(user.UserId, sourceId, targetId, around, depth);
+            return graph is null ? Results.NotFound(new { error = "That page is gone." }) : Results.Ok(graph);
+        });
+
         api.MapGet("/notes/{id:guid}/outgoing", async (Guid id, ICurrentUser user, INoteService notes) =>
             Results.Ok(await notes.OutgoingAsync(user.UserId, id)));
 

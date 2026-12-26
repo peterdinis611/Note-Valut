@@ -101,6 +101,8 @@ public interface INoteService
     Task<SyncedBlockDto> CreateSyncedBlockAsync(string userId, string? content, CancellationToken ct = default);
     Task<SyncedBlockDto?> GetSyncedBlockAsync(string userId, Guid id, CancellationToken ct = default);
     Task<NoteGraphDto> GraphAsync(string userId, Guid? aroundId = null, int depth = 2, CancellationToken ct = default);
+    Task<NoteGraphDto?> AddGraphLinkAsync(string userId, Guid sourceId, Guid targetId, Guid? aroundId = null, int depth = 2, CancellationToken ct = default);
+    Task<NoteGraphDto?> RemoveGraphLinkAsync(string userId, Guid sourceId, Guid targetId, Guid? aroundId = null, int depth = 2, CancellationToken ct = default);
     Task<IReadOnlyList<NoteBacklinkDto>> OutgoingAsync(string userId, Guid id, CancellationToken ct = default);
     Task<IReadOnlyList<NoteMentionDto>> UnlinkedMentionsAsync(string userId, Guid id, CancellationToken ct = default);
     Task<NotePreviewDto?> PreviewAsync(string userId, Guid id, CancellationToken ct = default);

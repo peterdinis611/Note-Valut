@@ -25,13 +25,59 @@
             }
         </div>
     </header>
-    <div class="nv-graph" data-note-graph data-around="@(Around?.ToString("D") ?? "")">
-        <label class="nv-graph-search">
-            <Icon Name="search" />
-            <input data-graph-search type="search" maxlength="80" placeholder="@L["graph.search"]" aria-label="@L["graph.search"]" />
-        </label>
-        <canvas aria-label="@L["graph.title"]"></canvas>
-        <p class="nv-graph-empty" data-graph-empty hidden>@L["graph.empty"]</p>
+    <div class="nv-graph-shell">
+        <div class="nv-graph" data-note-graph data-around="@(Around?.ToString("D") ?? "")"
+             data-label-panel="@L["graph.panel"]"
+             data-label-pick="@L["graph.pick"]"
+             data-label-links="@L["graph.links"]"
+             data-label-outgoing="@L["graph.outgoing"]"
+             data-label-incoming="@L["graph.incoming"]"
+             data-label-connect="@L["graph.connect"]"
+             data-label-connect-to="@L["graph.connectTo"]"
+             data-label-remove="@L["graph.remove"]"
+             data-label-open="@L["graph.openPage"]"
+             data-label-local="@L["graph.localAround"]"
+             data-label-none="@L["graph.none"]"
+             data-label-saved="@L["graph.saved"]"
+             data-label-removed="@L["graph.removed"]"
+             data-label-failed="@L["graph.failed"]"
+             data-label-hide="@L["graph.hideOrphans"]"
+             data-label-show="@L["graph.showOrphans"]"
+             data-label-nomatch="@L["graph.noMatch"]">
+            <div class="nv-graph-bar">
+                <div class="nv-graph-find">
+                    <label class="nv-graph-search">
+                        <Icon Name="search" />
+                        <input data-graph-search type="search" maxlength="80" placeholder="@L["graph.search"]" aria-label="@L["graph.search"]" autocomplete="off" />
+                    </label>
+                    <ul class="nv-graph-hits" data-graph-hits hidden></ul>
+                </div>
+                <div class="nv-graph-actions">
+                    <button type="button" class="nv-iconbtn" data-graph-zoom-out aria-label="@L["graph.zoomOut"]"><Icon Name="zoom-out" /></button>
+                    <button type="button" class="nv-iconbtn" data-graph-zoom-in aria-label="@L["graph.zoomIn"]"><Icon Name="zoom-in" /></button>
+                    <button type="button" class="nv-iconbtn" data-graph-fit aria-label="@L["graph.fit"]"><Icon Name="maximize" /></button>
+                    <button type="button" class="nv-iconbtn" data-graph-relayout aria-label="@L["graph.relayout"]"><Icon Name="rotate-ccw" /></button>
+                    <button type="button" class="nv-ghost" data-graph-orphans aria-pressed="false">@L["graph.hideOrphans"]</button>
+                    @if (Around is not null)
+                    {
+                        <label class="nv-graph-depth">
+                            <span>@L["graph.depth"]</span>
+                            <select data-graph-depth aria-label="@L["graph.depth"]">
+                                <option value="1">1</option>
+                                <option value="2" selected>2</option>
+                                <option value="3">3</option>
+                            </select>
+                        </label>
+                    }
+                </div>
+            </div>
+            <canvas aria-label="@L["graph.title"]"></canvas>
+            <p class="nv-graph-hint">@L["graph.hint"]</p>
+            <p class="nv-graph-empty" data-graph-empty hidden>@L["graph.empty"]</p>
+        </div>
+        <aside class="nv-graph-panel" data-graph-panel aria-label="@L["graph.panel"]">
+            <p class="nv-graph-pick">@L["graph.pick"]</p>
+        </aside>
     </div>
 </div>
 
@@ -63,6 +109,10 @@
         {
             mounted = "pending";
         }
+        catch (InvalidOperationException)
+        {
+            mounted = "pending";
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -75,6 +125,9 @@
         {
         }
         catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
         {
         }
     }
