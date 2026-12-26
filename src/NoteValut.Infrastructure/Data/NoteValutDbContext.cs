@@ -317,7 +317,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         {
             e.HasIndex(x => x.UserId);
             e.Property(x => x.Title).HasMaxLength(200);
-            e.Property(x => x.Graph).HasMaxLength(200_000);
+            e.Property(x => x.Graph).HasMaxLength(800_000);
         });
 
         builder.Entity<NoteTemplate>(e =>

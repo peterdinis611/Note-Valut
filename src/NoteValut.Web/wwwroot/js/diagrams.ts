@@ -28,9 +28,20 @@ import {
     label?: string;
   };
 
+  type InkColor = "ink" | "work" | "health" | "warn";
+  type DrawTool = "select" | "pen" | "eraser";
+
+  type FlowStroke = {
+    id: string;
+    color: InkColor;
+    width: number;
+    points: [number, number][];
+  };
+
   type FlowGraph = {
     nodes: FlowNode[];
     edges: FlowEdge[];
+    strokes: FlowStroke[];
     viewport: Viewport;
   };
 
@@ -56,7 +67,11 @@ import {
 
   const nodeKinds: NodeKind[] = ["start", "step", "decision", "data", "note", "end"];
   const tones: NodeTone[] = ["plain", "work", "health", "warn"];
+  const inks: InkColor[] = ["ink", "work", "health", "warn"];
+  const inkWidths = [2.5, 4.5, 8];
   const grid = 22;
+  const strokeMax = 240;
+  const pointMax = 800;
 
   const kinds: Record<NodeKind, { width: number; height: number }> = {
     start: { width: 148, height: 48 },
@@ -109,15 +124,46 @@ import {
     viewport: { x: 24, y: 24, zoom: 1 } as Viewport,
     snap: true,
     history: [] as string[],
-    future: [] as string[]
+    future: [] as string[],
+    tool: "pen" as DrawTool,
+    ink: "ink" as InkColor,
+    inkWidth: 4.5,
+    stroke: null as FlowStroke | null,
+    erasing: false,
+    erased: false,
+    space: false
   };
 
   function emptyGraph(): FlowGraph {
     return {
-      nodes: [{ id: "start", type: "start", position: { x: 96, y: 148 }, data: { label: window.nvT?.("js.startNode") || "Start", tone: "work" } }],
+      nodes: [],
       edges: [],
+      strokes: [],
       viewport: { x: 24, y: 24, zoom: 1 }
     };
+  }
+
+  function asInk(value: unknown): InkColor {
+    return inks.includes(value as InkColor) ? value as InkColor : "ink";
+  }
+
+  function roundCoord(value: number) {
+    return Math.round(value * 10) / 10;
+  }
+
+  function readPoint(value: unknown): [number, number] | null {
+    if (Array.isArray(value) && value.length >= 2) {
+      const x = Number(value[0]);
+      const y = Number(value[1]);
+      return Number.isFinite(x) && Number.isFinite(y) ? [roundCoord(x), roundCoord(y)] : null;
+    }
+    if (value && typeof value === "object" && "x" in value && "y" in value) {
+      const point = value as { x: unknown; y: unknown };
+      const x = Number(point.x);
+      const y = Number(point.y);
+      return Number.isFinite(x) && Number.isFinite(y) ? [roundCoord(x), roundCoord(y)] : null;
+    }
+    return null;
   }
 
   function uid() {
@@ -174,10 +220,28 @@ import {
         const label = typeof edge.label === "string" ? edge.label.slice(0, 40) : "";
         return [{ id: typeof edge.id === "string" ? edge.id : uid(), source: edge.source, target: edge.target, label }];
       }) : [];
+      const strokes = Array.isArray((parsed as { strokes?: unknown }).strokes)
+        ? ((parsed as { strokes: unknown[] }).strokes).flatMap((stroke) => {
+          if (!stroke || typeof stroke !== "object") return [];
+          const item = stroke as { id?: unknown; color?: unknown; width?: unknown; points?: unknown };
+          const points = Array.isArray(item.points) ? item.points.flatMap((point) => {
+            const parsedPoint = readPoint(point);
+            return parsedPoint ? [parsedPoint] : [];
+          }).slice(0, pointMax) : [];
+          if (points.length === 0) return [];
+          const width = Number(item.width);
+          return [{
+            id: typeof item.id === "string" ? item.id : uid(),
+            color: asInk(item.color),
+            width: Number.isFinite(width) ? Math.min(16, Math.max(1, width)) : 4.5,
+            points
+          }];
+        }).slice(0, strokeMax)
+        : [];
       const viewport = parsed.viewport && typeof parsed.viewport.zoom === "number"
         ? { x: Number(parsed.viewport.x) || 0, y: Number(parsed.viewport.y) || 0, zoom: parsed.viewport.zoom }
         : { x: 24, y: 24, zoom: 1 };
-      return { nodes, edges, viewport };
+      return { nodes, edges, strokes, viewport };
     } catch {
       return emptyGraph();
     }
@@ -198,6 +262,12 @@ import {
         target: edge.target,
         label: edge.label || ""
       })),
+      strokes: state.graph.strokes.map((stroke) => ({
+        id: stroke.id,
+        color: stroke.color,
+        width: stroke.width,
+        points: stroke.points
+      })),
       viewport: state.graph.viewport
     });
   }
@@ -211,15 +281,22 @@ import {
         position: { ...node.position },
         data: { ...node.data }
       })),
-      edges: state.graph.edges.map((edge) => ({ ...edge }))
+      edges: state.graph.edges.map((edge) => ({ ...edge })),
+      strokes: state.graph.strokes.map((stroke) => ({
+        id: stroke.id,
+        color: stroke.color,
+        width: stroke.width,
+        points: stroke.points.map((point) => [point[0], point[1]] as [number, number])
+      }))
     });
   }
 
   function restore(raw: string) {
-    const parsed = JSON.parse(raw) as { title?: string; nodes?: FlowNode[]; edges?: FlowEdge[] };
+    const parsed = JSON.parse(raw) as { title?: string; nodes?: FlowNode[]; edges?: FlowEdge[]; strokes?: FlowStroke[] };
     if (typeof parsed.title === "string") state.title = parsed.title;
     state.graph.nodes = Array.isArray(parsed.nodes) ? parsed.nodes : [];
     state.graph.edges = Array.isArray(parsed.edges) ? parsed.edges : [];
+    state.graph.strokes = Array.isArray(parsed.strokes) ? parsed.strokes : [];
     state.selected = null;
     state.selectedEdge = null;
     state.editing = null;
@@ -298,9 +375,13 @@ import {
     const status = state.host?.querySelector("[data-flow-status]");
     if (status) status.textContent = state.status;
     try {
+      const graph = serialize();
+      if (graph.length > 800000) {
+        throw new Error(window.nvT("js.inkFull"));
+      }
       const saved = await api<DiagramDto>(`/api/diagrams/${state.id}`, {
         method: "PUT",
-        body: JSON.stringify({ title: state.title, graph: serialize() })
+        body: JSON.stringify({ title: state.title, graph })
       });
       state.title = saved.title;
       state.dirty = false;
@@ -374,6 +455,61 @@ import {
     }).join("");
     const preview = state.link ? `<path class="nv-flow-preview" d="${previewPath()}"></path>` : "";
     svg.innerHTML = `<defs><marker id="nv-flow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z"></path></marker></defs>${links}${preview}`;
+  }
+
+  function strokePath(points: [number, number][]) {
+    if (points.length === 0) return "";
+    if (points.length === 1) return `M ${points[0][0]} ${points[0][1]} l 0.1 0`;
+    return points.map((point, index) => `${index === 0 ? "M" : "L"} ${point[0]} ${point[1]}`).join(" ");
+  }
+
+  function strokeMarkup(stroke: FlowStroke) {
+    return `<path class="ink-${stroke.color}" d="${strokePath(stroke.points)}" stroke-width="${stroke.width}"></path>`;
+  }
+
+  function drawInk() {
+    const svg = state.host?.querySelector(".nv-flow-ink");
+    if (!svg) return;
+    const live = state.stroke ? strokeMarkup(state.stroke) : "";
+    svg.innerHTML = state.graph.strokes.map(strokeMarkup).join("") + live;
+  }
+
+  function syncEmptyHint() {
+    const paneEl = pane();
+    if (!paneEl) return;
+    const empty = state.graph.nodes.length === 0 && state.graph.strokes.length === 0 && !state.stroke;
+    let hint = paneEl.querySelector(".nv-flow-empty");
+    if (empty && !hint) {
+      hint = document.createElement("p");
+      hint.className = "nv-flow-empty";
+      hint.textContent = window.nvT("js.diagramEmpty");
+      paneEl.append(hint);
+    } else if (!empty) {
+      hint?.remove();
+    }
+  }
+
+  function syncToolButtons() {
+    state.host?.querySelectorAll<HTMLElement>("[data-tool]").forEach((button) => {
+      button.classList.toggle("on", button.dataset.tool === state.tool);
+    });
+    state.host?.querySelectorAll<HTMLElement>("[data-ink]").forEach((button) => {
+      button.classList.toggle("on", button.dataset.ink === state.ink);
+    });
+    state.host?.querySelectorAll<HTMLElement>("[data-ink-width]").forEach((button) => {
+      button.classList.toggle("on", Number(button.dataset.inkWidth) === state.inkWidth);
+    });
+    const surface = pane();
+    surface?.classList.toggle("draw", state.tool === "pen" && !state.space);
+    surface?.classList.toggle("erase", state.tool === "eraser" && !state.space);
+  }
+
+  function setTool(tool: DrawTool) {
+    state.tool = tool;
+    state.stroke = null;
+    state.erasing = false;
+    syncToolButtons();
+    bindPanZoom();
   }
 
   function renderNodes() {
@@ -467,6 +603,15 @@ import {
         </div>
         <div class="nv-flow-tools">
           <div class="nv-flow-tools-group">
+            <button type="button" data-tool="select" class="${state.tool === "select" ? "on" : ""}">${icon("mouse-pointer-2")} ${window.nvT("js.selectTool")}</button>
+            <button type="button" data-tool="pen" class="${state.tool === "pen" ? "on" : ""}">${icon("pencil")} ${window.nvT("js.drawTool")}</button>
+            <button type="button" data-tool="eraser" class="${state.tool === "eraser" ? "on" : ""}">${icon("eraser")} ${window.nvT("js.eraseTool")}</button>
+          </div>
+          <div class="nv-flow-tools-group nv-flow-inks" role="group" aria-label="${window.nvT("js.ink")}">
+            ${inks.map((color) => `<button type="button" class="ink-${color}${state.ink === color ? " on" : ""}" data-ink="${color}" aria-label="${window.nvT("js.ink")} ${color}"></button>`).join("")}
+            ${inkWidths.map((width, index) => `<button type="button" class="${state.inkWidth === width ? "on" : ""}" data-ink-width="${width}" aria-label="${window.nvT(index === 0 ? "js.inkThin" : index === 1 ? "js.inkMid" : "js.inkBold")}"><span style="width:${width + 4}px;height:${width + 4}px"></span></button>`).join("")}
+          </div>
+          <div class="nv-flow-tools-group">
             <button type="button" data-add="start">${window.nvT("js.startKind")}</button>
             <button type="button" data-add="step">${icon("plus")} ${window.nvT("js.step")}</button>
             <button type="button" data-add="decision">${window.nvT("js.decision")}</button>
@@ -495,9 +640,10 @@ import {
         <div class="nv-flow-pane">
           <div class="nv-flow-viewport">
             <svg class="nv-flow-edges" aria-hidden="true"></svg>
+            <svg class="nv-flow-ink" aria-hidden="true"></svg>
             <div class="nv-flow-nodes"></div>
           </div>
-          ${state.graph.nodes.length === 0 ? `<p class="nv-flow-empty">${window.nvT("js.diagramEmpty")}</p>` : ""}
+          ${state.graph.nodes.length === 0 && state.graph.strokes.length === 0 ? `<p class="nv-flow-empty">${window.nvT("js.diagramEmpty")}</p>` : ""}
         </div>
         <aside class="nv-flow-side nv-flow-nowheel nv-flow-nopan"></aside>
       </div>`;
@@ -505,8 +651,10 @@ import {
     renderNodes();
     measureNodes();
     drawEdges();
+    drawInk();
     refreshInspector(true);
     applyViewport();
+    syncToolButtons();
     bindPanZoom();
   }
 
@@ -527,7 +675,7 @@ import {
       noPanClassName: "nv-flow-nopan",
       preventScrolling: true,
       panOnScroll: false,
-      panOnDrag: true,
+      panOnDrag: state.tool === "select" || state.space,
       panOnScrollMode: PanOnScrollMode.Free,
       panOnScrollSpeed: 0.5,
       userSelectionActive: false,
@@ -550,6 +698,8 @@ import {
     renderNodes();
     measureNodes();
     drawEdges();
+    drawInk();
+    syncEmptyHint();
     refreshInspector();
     const del = state.host?.querySelector<HTMLButtonElement>("[data-delete-selection]");
     const dup = state.host?.querySelector<HTMLButtonElement>("[data-duplicate]");
@@ -580,11 +730,14 @@ import {
       data: { label: kindLabel(type), tone: type === "start" ? "work" : type === "end" ? "health" : type === "decision" ? "warn" : "plain" }
     };
     state.graph.nodes.push(node);
+    state.tool = "select";
     state.selected = node.id;
     state.selectedEdge = null;
     state.editing = node.id;
     markDirty();
     refreshCanvas();
+    syncToolButtons();
+    bindPanZoom();
   }
 
   function duplicateSelection() {
@@ -650,14 +803,23 @@ import {
 
   async function fit() {
     const surface = pane();
-    if (!surface || !state.panZoom || state.graph.nodes.length === 0) return;
+    if (!surface || !state.panZoom) return;
     const measured = state.graph.nodes.map((node) => ({
       ...node,
       measured: nodeSize(node),
       width: nodeSize(node).width,
       height: nodeSize(node).height
     }));
-    const bounds = getNodesBounds(measured);
+    const strokePoints = state.graph.strokes.flatMap((stroke) => stroke.points);
+    if (measured.length === 0 && strokePoints.length === 0) return;
+    const bounds = measured.length
+      ? getNodesBounds(measured)
+      : {
+          x: Math.min(...strokePoints.map((point) => point[0])),
+          y: Math.min(...strokePoints.map((point) => point[1])),
+          width: Math.max(40, Math.max(...strokePoints.map((point) => point[0])) - Math.min(...strokePoints.map((point) => point[0]))),
+          height: Math.max(40, Math.max(...strokePoints.map((point) => point[1])) - Math.min(...strokePoints.map((point) => point[1])))
+        };
     const viewport = getViewportForBounds(bounds, surface.clientWidth, surface.clientHeight, 0.35, 2.2, 0.18);
     await state.panZoom.setViewport(viewport, { duration: 180 });
     state.viewport = viewport;
@@ -704,9 +866,107 @@ import {
     }
   }
 
+  function drawingSurface(target: Element | null) {
+    return Boolean(target?.closest(".nv-flow-pane") && !target.closest(".nv-flow-bar, .nv-flow-side, input, textarea, select, button"));
+  }
+
+  function beginStroke(event: PointerEvent) {
+    if (state.graph.strokes.length >= strokeMax) {
+      window.noteValutToast?.warning(window.nvT("js.strokesMax"));
+      return;
+    }
+    const point = toFlow(event.clientX, event.clientY);
+    pushHistory();
+    state.stroke = {
+      id: uid(),
+      color: state.ink,
+      width: state.inkWidth,
+      points: [[roundCoord(point.x), roundCoord(point.y)]]
+    };
+    pane()?.setPointerCapture(event.pointerId);
+    drawInk();
+    syncEmptyHint();
+  }
+
+  function extendStroke(event: PointerEvent) {
+    if (!state.stroke) return;
+    const point = toFlow(event.clientX, event.clientY);
+    const next: [number, number] = [roundCoord(point.x), roundCoord(point.y)];
+    const last = state.stroke.points[state.stroke.points.length - 1];
+    const gap = Math.hypot(next[0] - last[0], next[1] - last[1]);
+    if (gap < 1.2 / Math.max(state.viewport.zoom, 0.35)) return;
+    if (state.stroke.points.length >= pointMax) {
+      finishStroke();
+      beginStroke(event);
+      return;
+    }
+    state.stroke.points.push(next);
+    drawInk();
+  }
+
+  function finishStroke() {
+    if (!state.stroke) return;
+    if (state.stroke.points.length === 1) {
+      const [x, y] = state.stroke.points[0];
+      state.stroke.points.push([roundCoord(x + 0.2), y]);
+    }
+    state.graph.strokes.push(state.stroke);
+    state.stroke = null;
+    markDirty();
+    drawInk();
+    syncEmptyHint();
+    syncHistoryButtons();
+  }
+
+  function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const length = dx * dx + dy * dy;
+    const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function strokeHit(stroke: FlowStroke, x: number, y: number, radius: number) {
+    if (stroke.points.length === 1) {
+      return Math.hypot(x - stroke.points[0][0], y - stroke.points[0][1]) <= radius + stroke.width;
+    }
+    for (let index = 1; index < stroke.points.length; index += 1) {
+      const [ax, ay] = stroke.points[index - 1];
+      const [bx, by] = stroke.points[index];
+      if (distanceToSegment(x, y, ax, ay, bx, by) <= radius + stroke.width) return true;
+    }
+    return false;
+  }
+
+  function eraseAt(event: PointerEvent) {
+    const point = toFlow(event.clientX, event.clientY);
+    const radius = 14 / Math.max(state.viewport.zoom, 0.35);
+    const kept = state.graph.strokes.filter((stroke) => !strokeHit(stroke, point.x, point.y, radius));
+    if (kept.length === state.graph.strokes.length) return;
+    if (!state.erased) {
+      pushHistory();
+      state.erased = true;
+    }
+    state.graph.strokes = kept;
+    drawInk();
+    syncEmptyHint();
+  }
+
   function onPointerDown(event: PointerEvent) {
     const target = event.target as Element | null;
     if (!target || !state.host?.contains(target)) return;
+    if (!state.space && (state.tool === "pen" || state.tool === "eraser") && drawingSurface(target)) {
+      event.preventDefault();
+      if (state.tool === "pen") beginStroke(event);
+      else {
+        state.erasing = true;
+        state.erased = false;
+        pane()?.setPointerCapture(event.pointerId);
+        eraseAt(event);
+      }
+      return;
+    }
+    if (state.tool !== "select") return;
     const handle = target.closest<HTMLElement>("[data-handle]");
     if (handle?.dataset.handle === "source" && handle.dataset.node) {
       event.preventDefault();
@@ -730,6 +990,14 @@ import {
   }
 
   function onPointerMove(event: PointerEvent) {
+    if (state.stroke) {
+      extendStroke(event);
+      return;
+    }
+    if (state.erasing) {
+      eraseAt(event);
+      return;
+    }
     if (state.link) {
       const point = toFlow(event.clientX, event.clientY);
       state.link.x = point.x;
@@ -750,6 +1018,19 @@ import {
   }
 
   function onPointerUp(event: PointerEvent) {
+    if (state.stroke) {
+      finishStroke();
+      return;
+    }
+    if (state.erasing) {
+      state.erasing = false;
+      if (state.erased) {
+        markDirty();
+        syncHistoryButtons();
+      }
+      state.erased = false;
+      return;
+    }
     if (state.link) {
       const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-handle='target'], .nv-flow-node");
       const targetId = hit?.dataset.node;
@@ -767,6 +1048,25 @@ import {
   function onClick(event: MouseEvent) {
     const target = event.target as Element | null;
     if (!target || !state.host?.contains(target)) return;
+    const tool = target.closest<HTMLElement>("[data-tool]");
+    if (tool?.dataset.tool === "select" || tool?.dataset.tool === "pen" || tool?.dataset.tool === "eraser") {
+      setTool(tool.dataset.tool);
+      return;
+    }
+    const ink = target.closest<HTMLElement>("[data-ink]");
+    if (ink?.dataset.ink) {
+      state.ink = asInk(ink.dataset.ink);
+      if (state.tool !== "pen") setTool("pen");
+      else syncToolButtons();
+      return;
+    }
+    const width = target.closest<HTMLElement>("[data-ink-width]");
+    if (width?.dataset.inkWidth) {
+      state.inkWidth = Number(width.dataset.inkWidth) || 4.5;
+      if (state.tool !== "pen") setTool("pen");
+      else syncToolButtons();
+      return;
+    }
     const add = target.closest<HTMLElement>("[data-add]");
     if (add?.dataset.add && nodeKinds.includes(add.dataset.add as NodeKind)) {
       addNode(add.dataset.add as NodeKind);
@@ -848,7 +1148,7 @@ import {
       refreshInspector(true);
       return;
     }
-    if (target.closest(".nv-flow-pane") && !target.closest(".nv-flow-node") && !target.closest("[data-edge]")) {
+    if (state.tool === "select" && target.closest(".nv-flow-pane") && !target.closest(".nv-flow-node") && !target.closest("[data-edge]")) {
       state.selected = null;
       state.selectedEdge = null;
       state.editing = null;
@@ -928,8 +1228,19 @@ import {
       state.selected = null;
       state.selectedEdge = null;
       state.link = null;
+      state.stroke = null;
+      state.erasing = false;
       refreshCanvas();
       refreshInspector(true);
+      return;
+    }
+    if (event.key === " " && !typing) {
+      event.preventDefault();
+      if (!state.space) {
+        state.space = true;
+        syncToolButtons();
+        bindPanZoom();
+      }
       return;
     }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
@@ -947,6 +1258,21 @@ import {
     if (event.key === "Backspace" || event.key === "Delete") {
       event.preventDefault();
       removeSelection();
+      return;
+    }
+    if (event.key.toLowerCase() === "v") {
+      event.preventDefault();
+      setTool("select");
+      return;
+    }
+    if (event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      setTool("pen");
+      return;
+    }
+    if (event.key.toLowerCase() === "e") {
+      event.preventDefault();
+      setTool("eraser");
       return;
     }
     if (event.key.toLowerCase() === "n") {
@@ -982,6 +1308,7 @@ import {
       state.title = diagram.title;
       state.graph = parseGraph(diagram.graph);
       state.viewport = { ...state.graph.viewport };
+      state.tool = state.graph.nodes.length === 0 ? "pen" : "select";
       state.status = window.nvT("js.saved");
       state.dirty = false;
       state.history = [];
@@ -1005,12 +1332,14 @@ import {
     host.addEventListener("pointerdown", onPointerDown);
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
+    host.addEventListener("pointercancel", onPointerUp);
     host.addEventListener("click", onClick);
     host.addEventListener("dblclick", onDblClick);
     host.addEventListener("input", onInput);
     host.addEventListener("change", onChange);
     host.addEventListener("focusout", onFocusOut);
     window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
     void load();
     return true;
   }
@@ -1022,12 +1351,14 @@ import {
     state.host.removeEventListener("pointerdown", onPointerDown);
     state.host.removeEventListener("pointermove", onPointerMove);
     state.host.removeEventListener("pointerup", onPointerUp);
+    state.host.removeEventListener("pointercancel", onPointerUp);
     state.host.removeEventListener("click", onClick);
     state.host.removeEventListener("dblclick", onDblClick);
     state.host.removeEventListener("input", onInput);
     state.host.removeEventListener("change", onChange);
     state.host.removeEventListener("focusout", onFocusOut);
     window.removeEventListener("keydown", onKey);
+    window.removeEventListener("keyup", onKeyUp);
     state.panZoom?.destroy();
     state.panZoom = null;
     state.host = null;
@@ -1035,8 +1366,18 @@ import {
     state.drag = null;
     state.link = null;
     state.editing = null;
+    state.stroke = null;
+    state.erasing = false;
+    state.space = false;
     state.history = [];
     state.future = [];
+  }
+
+  function onKeyUp(event: KeyboardEvent) {
+    if (event.key !== " " || !state.space) return;
+    state.space = false;
+    syncToolButtons();
+    bindPanZoom();
   }
 
   window.noteValut = window.noteValut || ({} as NoteValutApi);

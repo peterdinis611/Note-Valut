@@ -718,7 +718,7 @@ namespace NoteValut.Infrastructure.Data.Migrations
 
                     b.Property<string>("Graph")
                         .IsRequired()
-                        .HasMaxLength(200000)
+                        .HasMaxLength(800000)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Title")

@@ -8948,6 +8948,45 @@ body.nv-bench-drag .nv-bench-grip {
 }
 
 .nv-flow-pane.dragging { cursor: grabbing; }
+.nv-flow-pane.draw { cursor: crosshair; }
+.nv-flow-pane.erase { cursor: cell; }
+
+.nv-flow-ink {
+  position: absolute;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.nv-flow-ink path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nv-flow-ink .ink-ink { stroke: var(--text); }
+.nv-flow-ink .ink-work { stroke: var(--work); }
+.nv-flow-ink .ink-health { stroke: var(--health); }
+.nv-flow-ink .ink-warn { stroke: #c4841d; }
+
+.nv-flow-inks button[data-ink] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.nv-flow-inks .ink-ink { background: var(--text); }
+.nv-flow-inks .ink-work { background: var(--work); }
+.nv-flow-inks .ink-health { background: var(--health); }
+.nv-flow-inks .ink-warn { background: #c4841d; }
+
+.nv-flow-inks button[data-ink-width] span {
+  display: block;
+  border-radius: 999px;
+  background: var(--text);
+}
 
 .nv-flow-viewport {
   position: absolute;
@@ -9122,9 +9161,11 @@ input.nv-flow-label:focus { outline: none; }
   position: absolute;
   right: 18px;
   bottom: 16px;
+  max-width: 280px;
   margin: 0;
   color: var(--mute);
   font-size: 13px;
+  pointer-events: none;
 }
 
 @media (max-width: 900px) {

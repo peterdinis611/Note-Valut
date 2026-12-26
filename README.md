@@ -13,7 +13,7 @@ Personal workspace in a Notion-like shell. Pages, databases, calendar, tasks, an
 - **Tasks** (`/tasks`) use a Kanban board with status, priority, due dates, recurrence, and a running timer.
 - **Calendar** (`/calendar`) switches between month and week. **Events** (`/events`) list the same schedule. Google Calendar can be connected from the calendar page.
 - **Daily notes** (`/daily` and `/daily/{day}`) open or create the page for a given day.
-- **Trips** (`/trips`), **diagrams** (`/diagrams`), and **widgets** (`/widgets`) keep travel plans, diagrams, and custom dashboard widgets.
+- **Trips** (`/trips`), **diagrams** (`/diagrams`), and **widgets** (`/widgets`) keep travel plans, diagrams, and custom dashboard widgets. A blank diagram opens an empty sheet. Draw with the pen, erase strokes, and keep the ink with the flowchart.
 - **Search** finds pages, tasks, and events. `⌘K` or the search control opens it from anywhere. `/` inside a page opens editor commands.
 - **Sharing** can give another vault account access to a page or database, or publish a read-only link at `/read/{token}`.
 - **Permissions** (`/permissions`) assign built-in roles `User`, `Admin`, and `SuperAdmin`, custom roles, page grants, and account invites.

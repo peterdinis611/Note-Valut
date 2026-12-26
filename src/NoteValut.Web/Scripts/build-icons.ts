@@ -102,6 +102,7 @@ const names = [
   "message-circle",
   "sparkles",
   "pencil",
+  "mouse-pointer-2",
   "calculator",
   "layout-template",
   "copy-plus",
