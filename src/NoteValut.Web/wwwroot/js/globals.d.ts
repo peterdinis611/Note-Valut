@@ -260,6 +260,8 @@ interface NoteValutApi {
   watchTheme(): void;
   autosize(el: HTMLTextAreaElement | HTMLElement | null): void;
   landInit(): void;
+  watchInbox(enabled: boolean): void;
+  watchOffline(): void;
   browserTimeZone(): string;
   completeOnboarding(payload: Record<string, unknown>): Promise<{ ok: boolean; error?: string }>;
   copyText(text: string): Promise<void>;

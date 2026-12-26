@@ -10,6 +10,10 @@ public class VaultDatabase : Entity
     public string? SortKey { get; set; }
     public bool SortDesc { get; set; }
     public string ActionsJson { get; set; } = "[]";
+    public string AutomationsJson { get; set; } = "[]";
+    public string? ChartGroup { get; set; }
+    public string? FormToken { get; set; }
+    public bool FormEnabled { get; set; }
     public DateTimeOffset? DeletedAt { get; set; }
     public ICollection<DatabaseProperty> Properties { get; set; } = new List<DatabaseProperty>();
     public ICollection<DatabaseRow> Rows { get; set; } = new List<DatabaseRow>();

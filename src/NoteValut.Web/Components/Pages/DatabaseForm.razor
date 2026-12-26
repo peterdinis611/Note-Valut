@@ -1,0 +1,156 @@
+@page "/form/{Token}"
+@attribute [AllowAnonymous]
+@layout ShareLayout
+@inject IDatabaseService DatabasesApi
+
+<PageTitle>@(form?.Title ?? L["form.missing"]) · Note-Valut</PageTitle>
+
+<div class="nv-share">
+    <header class="nv-share-bar">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <div class="nv-share-tools">
+            <span class="nv-share-stamp">@L["form.public"]</span>
+            <LanguageSwitch />
+            <ThemeToggle />
+        </div>
+    </header>
+
+    @if (loading)
+    {
+        <p class="nv-share-status">@L["form.opening"]</p>
+    }
+    else if (form is null)
+    {
+        <EmptySheet Missing="true"
+                    Icon="clipboard-list"
+                    Kicker="@L["empty.missing"]"
+                    Title="@L["form.missingTitle"]"
+                    Lead="@L["form.missingLead"]">
+            <Actions>
+                <a class="nv-btn" href="/">Note-Valut</a>
+            </Actions>
+        </EmptySheet>
+    }
+    else if (sent)
+    {
+        <article class="nv-share-sheet nv-form-sheet">
+            <p class="nv-kicker">@L["form.kicker"]</p>
+            <h1>@L["form.thanks"]</h1>
+            <p>@L["form.thanksLead"]</p>
+        </article>
+    }
+    else
+    {
+        <article class="nv-share-sheet nv-form-sheet">
+            <p class="nv-kicker">@L["form.kicker"]</p>
+            <h1>@form.Title</h1>
+            <p>@L["form.lead"]</p>
+            @if (!string.IsNullOrEmpty(error))
+            {
+                <p class="nv-error" role="alert">@error</p>
+            }
+            <form class="nv-form-grid" @onsubmit="Send" @onsubmit:preventDefault="true">
+                <label>
+                    @L["db.name"]
+                    <input class="nv-input" maxlength="200" @bind="title" @bind:event="oninput" />
+                </label>
+                @foreach (var property in form.Properties)
+                {
+                    <label>
+                        @property.Name
+                        @if (property.Kind is "select" or "status")
+                        {
+                            <select class="nv-select" value="@Value(property.Name)" @onchange="e => Set(property.Name, e.Value?.ToString())">
+                                <option value="">@L["db.none"]</option>
+                                @foreach (var option in property.Options)
+                                {
+                                    <option value="@option">@option</option>
+                                }
+                            </select>
+                        }
+                        else if (property.Kind == "checkbox")
+                        {
+                            <input type="checkbox" checked="@(Value(property.Name) == "true")" @onchange="e => Toggle(property.Name, e)" />
+                        }
+                        else if (property.Kind == "date")
+                        {
+                            <input class="nv-input" type="date" value="@Value(property.Name)" @onchange="e => Set(property.Name, e.Value?.ToString())" />
+                        }
+                        else
+                        {
+                            <input class="nv-input" value="@Value(property.Name)" @onchange="e => Set(property.Name, e.Value?.ToString())" />
+                        }
+                    </label>
+                }
+                <button type="submit" class="nv-btn" disabled="@saving">@L["form.send"]</button>
+            </form>
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter] public string Token { get; set; } = "";
+
+    private PublicFormDto? form;
+    private bool loading = true;
+    private bool saving;
+    private bool sent;
+    private string title = "";
+    private string? error;
+    private readonly Dictionary<string, string> values = new(StringComparer.OrdinalIgnoreCase);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        sent = false;
+        error = null;
+        try
+        {
+            form = await DatabasesApi.ReadFormAsync(Token);
+        }
+        catch (Exception ex)
+        {
+            form = null;
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private string Value(string name) => values.TryGetValue(name, out var value) ? value : "";
+
+    private void Set(string name, string? value) => values[name] = value ?? "";
+
+    private void Toggle(string name, ChangeEventArgs e) =>
+        values[name] = e.Value is bool on && on || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase) ? "true" : "";
+
+    private async Task Send()
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            error = L["db.needRow"];
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            await DatabasesApi.SubmitFormAsync(Token, new PublicFormSubmitRequest(title.Trim(), values));
+            sent = true;
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

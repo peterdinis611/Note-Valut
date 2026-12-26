@@ -39,6 +39,11 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             {
                 await CopyFileAsync(zip, $"files/vault/{file.Id:N}", PathFor(userId, file.Id, vault: true), ct);
             }
+
+            foreach (var file in pack.TaskFiles)
+            {
+                await CopyFileAsync(zip, $"files/tasks/{file.Id:N}", TaskPath(userId, file.Id), ct);
+            }
         }
 
         return buffer.ToArray();
@@ -273,9 +278,27 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
                 FolderId = MapOpt(task.FolderId),
                 NoteId = MapOpt(task.NoteId),
                 HabitId = MapOpt(task.HabitId),
+                Recurrence = task.Recurrence,
                 CreatedAt = task.CreatedAt,
                 UpdatedAt = task.UpdatedAt
             });
+        }
+
+        foreach (var file in pack.TaskFiles)
+        {
+            var id = MapId(file.Id);
+            db.TaskFiles.Add(new TaskFile
+            {
+                Id = id,
+                UserId = userId,
+                TaskId = MapId(file.TaskId),
+                FileName = file.FileName,
+                ContentType = file.ContentType,
+                Size = file.Size,
+                CreatedAt = file.CreatedAt,
+                UpdatedAt = file.UpdatedAt
+            });
+            await RestoreFileAsync(archive, $"files/tasks/{file.Id:N}", TaskPath(userId, id), ct);
         }
 
         foreach (var sub in pack.Subtasks)
@@ -593,6 +616,7 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             Tasks = tasks,
             Subtasks = await db.Subtasks.IgnoreQueryFilters().AsNoTracking().Where(item => taskIds.Contains(item.TaskId)).ToListAsync(ct),
             TaskTags = await db.TaskTags.IgnoreQueryFilters().AsNoTracking().Where(item => taskIds.Contains(item.TaskId)).ToListAsync(ct),
+            TaskFiles = await db.TaskFiles.IgnoreQueryFilters().AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             Events = events,
             EventTags = await db.EventTags.IgnoreQueryFilters().AsNoTracking().Where(item => eventIds.Contains(item.EventId)).ToListAsync(ct),
             Trips = trips,
@@ -643,6 +667,8 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         db.Events.RemoveRange(events);
         db.TaskTags.RemoveRange(await db.TaskTags.IgnoreQueryFilters().Where(item => taskIds.Contains(item.TaskId)).ToListAsync(ct));
         db.Subtasks.RemoveRange(await db.Subtasks.IgnoreQueryFilters().Where(item => taskIds.Contains(item.TaskId)).ToListAsync(ct));
+        var taskFiles = await db.TaskFiles.IgnoreQueryFilters().Where(item => item.UserId == userId).ToListAsync(ct);
+        db.TaskFiles.RemoveRange(taskFiles);
         db.Tasks.RemoveRange(tasks);
         db.TripStops.RemoveRange(await db.TripStops.IgnoreQueryFilters().Where(item => tripIds.Contains(item.TripId)).ToListAsync(ct));
         db.TripPackItems.RemoveRange(await db.TripPackItems.IgnoreQueryFilters().Where(item => tripIds.Contains(item.TripId)).ToListAsync(ct));
@@ -675,6 +701,11 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         foreach (var file in vaultFiles)
         {
             TryDelete(PathFor(userId, file.Id, vault: true));
+        }
+
+        foreach (var file in taskFiles)
+        {
+            TryDelete(TaskPath(userId, file.Id));
         }
     }
 
@@ -716,6 +747,16 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         return Path.Combine(folder, safeUser, name);
     }
 
+    private string TaskPath(string userId, Guid fileId)
+    {
+        var safeUser = string.Concat(userId.Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_'));
+        var root = config["Storage:FilesRoot"];
+        var folder = string.IsNullOrWhiteSpace(root)
+            ? Path.Combine(env.ContentRootPath, "App_Data", "files")
+            : root;
+        return Path.Combine(folder, safeUser, "task-" + fileId.ToString("N"));
+    }
+
     private static void TryDelete(string path)
     {
         try
@@ -749,6 +790,7 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         public List<PlannerTask> Tasks { get; set; } = [];
         public List<Subtask> Subtasks { get; set; } = [];
         public List<TaskTag> TaskTags { get; set; } = [];
+        public List<TaskFile> TaskFiles { get; set; } = [];
         public List<CalendarEvent> Events { get; set; } = [];
         public List<EventTag> EventTags { get; set; } = [];
         public List<Trip> Trips { get; set; } = [];

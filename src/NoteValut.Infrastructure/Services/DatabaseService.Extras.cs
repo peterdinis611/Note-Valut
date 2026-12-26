@@ -316,37 +316,136 @@ public sealed partial class DatabaseService
             ?? throw new ValidationException("That button is gone.");
         var row = item.Rows.FirstOrDefault(candidate => candidate.Id == rowId)
             ?? throw new ValidationException("That row is gone.");
+        var before = ReadValues(row.ValuesJson);
         var values = ReadValues(row.ValuesJson);
-        foreach (var step in action.Steps)
-        {
-            var property = item.Properties.FirstOrDefault(candidate =>
-                string.Equals(candidate.Name, step.Property, StringComparison.OrdinalIgnoreCase));
-            if (property is null || DatabaseRules.ComputedKinds.Contains(property.Kind))
-            {
-                continue;
-            }
-
-            if (step.Kind == "set")
-            {
-                values[property.Name] = step.Value ?? "";
-            }
-            else if (step.Kind == "shiftdate")
-            {
-                var current = values.TryGetValue(property.Name, out var stored) ? stored : "";
-                if (!DateOnly.TryParse(current, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-                {
-                    date = DateOnly.FromDateTime(DateTime.UtcNow);
-                }
-
-                values[property.Name] = date.AddDays(step.Days == 0 ? 1 : step.Days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            }
-        }
-
+        await ApplyStepsAsync(userId, item, row, values, action.Steps, ct);
         row.ValuesJson = WriteValues(CleanValues(item, values));
         row.UpdatedAt = DateTimeOffset.UtcNow;
         item.UpdatedAt = row.UpdatedAt;
         await db.SaveChangesAsync(ct);
+        await ApplyAutomationsAsync(userId, item, row, before, values, ct);
         return await GetAsync(userId, id, ct);
+    }
+
+    public async Task<DatabaseDto?> SaveAutomationAsync(string userId, Guid id, SaveDatabaseAutomationRequest request, CancellationToken ct = default)
+    {
+        var item = await LoadAsync(userId, id, tracking: true, ct);
+        if (item is null)
+        {
+            return null;
+        }
+
+        var name = (request.Name ?? "").Trim();
+        var trigger = (request.Trigger ?? "").Trim().ToLowerInvariant();
+        var property = (request.Property ?? "").Trim();
+        if (name.Length is 0 or > 40)
+        {
+            throw new ValidationException("Name this automation.");
+        }
+
+        if (trigger is not ("status" or "date"))
+        {
+            throw new ValidationException("Choose a status or date trigger.");
+        }
+
+        if (item.Properties.All(candidate => !string.Equals(candidate.Name, property, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ValidationException("Choose a property for this trigger.");
+        }
+
+        var steps = NormalizeSteps(request.Steps, allowNotify: true);
+        if (steps.Count == 0)
+        {
+            throw new ValidationException("Add at least one step to this automation.");
+        }
+
+        var automations = ReadAutomations(item.AutomationsJson).ToList();
+        if (automations.Count >= 8)
+        {
+            throw new ValidationException("A database can have at most 8 automations.");
+        }
+
+        automations.Add(new DatabaseAutomationDto(Guid.NewGuid(), name, trigger, property, Clip(request.Match, 40), steps));
+        item.AutomationsJson = JsonSerializer.Serialize(automations);
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(userId, id, ct);
+    }
+
+    public async Task<DatabaseDto?> DeleteAutomationAsync(string userId, Guid id, Guid automationId, CancellationToken ct = default)
+    {
+        var item = await LoadAsync(userId, id, tracking: true, ct);
+        if (item is null)
+        {
+            return null;
+        }
+
+        var automations = ReadAutomations(item.AutomationsJson).Where(candidate => candidate.Id != automationId).ToList();
+        item.AutomationsJson = JsonSerializer.Serialize(automations);
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(userId, id, ct);
+    }
+
+    public async Task<DatabaseDto?> SaveFormAsync(string userId, Guid id, SaveDatabaseFormRequest request, CancellationToken ct = default)
+    {
+        var item = await LoadAsync(userId, id, tracking: true, ct);
+        if (item is null)
+        {
+            return null;
+        }
+
+        item.FormEnabled = request.Enabled;
+        if (request.Enabled && string.IsNullOrWhiteSpace(item.FormToken))
+        {
+            item.FormToken = Convert.ToHexString(Guid.NewGuid().ToByteArray()).ToLowerInvariant();
+        }
+
+        if (!request.Enabled)
+        {
+            item.FormToken = null;
+        }
+
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(userId, id, ct);
+    }
+
+    public async Task<DatabaseDto?> SaveChartAsync(string userId, Guid id, SaveDatabaseChartRequest request, CancellationToken ct = default)
+    {
+        var item = await LoadAsync(userId, id, tracking: true, ct);
+        if (item is null)
+        {
+            return null;
+        }
+
+        item.ChartGroup = Clip(request.Group, 40);
+        item.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(userId, id, ct);
+    }
+
+    public async Task<PublicFormDto?> ReadFormAsync(string token, CancellationToken ct = default)
+    {
+        var item = await FindFormAsync(token, ct);
+        if (item is null)
+        {
+            return null;
+        }
+
+        var properties = item.Properties
+            .OrderBy(property => property.SortOrder)
+            .Where(property => !DatabaseRules.ComputedKinds.Contains(property.Kind) && property.Kind is not "file" and not "relation")
+            .Select(MapProperty)
+            .ToList();
+        return new PublicFormDto(item.Title, properties);
+    }
+
+    public async Task SubmitFormAsync(string token, PublicFormSubmitRequest request, CancellationToken ct = default)
+    {
+        var item = await FindFormAsync(token, ct)
+            ?? throw new ValidationException("That form is closed.");
+        await AddRowAsync(item.UserId, item.Id, new SaveDatabaseRowRequest(request.Title, request.Values), ct);
     }
 
     public async Task<IReadOnlyList<DatabaseRowCommentDto>> ListRowCommentsAsync(string userId, Guid id, Guid rowId, CancellationToken ct = default)
@@ -509,6 +608,163 @@ public sealed partial class DatabaseService
 
             return row with { Values = values };
         }).ToList();
+    }
+
+    private async Task ApplyAutomationsAsync(
+        string userId,
+        VaultDatabase item,
+        DatabaseRow row,
+        IReadOnlyDictionary<string, string> before,
+        Dictionary<string, string> after,
+        CancellationToken ct)
+    {
+        var automations = ReadAutomations(item.AutomationsJson);
+        if (automations.Count == 0)
+        {
+            return;
+        }
+
+        var changed = false;
+        foreach (var automation in automations)
+        {
+            var property = item.Properties.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, automation.Property, StringComparison.OrdinalIgnoreCase));
+            if (property is null)
+            {
+                continue;
+            }
+
+            if (automation.Trigger == "status" && property.Kind is not ("status" or "select"))
+            {
+                continue;
+            }
+
+            if (automation.Trigger == "date" && property.Kind is not ("date" or "created" or "edited"))
+            {
+                continue;
+            }
+
+            before.TryGetValue(property.Name, out var previous);
+            after.TryGetValue(property.Name, out var next);
+            if (string.Equals(previous ?? "", next ?? "", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(automation.Match)
+                && !string.Equals(next, automation.Match, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            await ApplyStepsAsync(userId, item, row, after, automation.Steps, ct);
+            changed = true;
+        }
+
+        if (changed)
+        {
+            row.ValuesJson = WriteValues(CleanValues(item, after));
+            row.UpdatedAt = DateTimeOffset.UtcNow;
+            item.UpdatedAt = row.UpdatedAt;
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    private async Task ApplyStepsAsync(
+        string userId,
+        VaultDatabase item,
+        DatabaseRow row,
+        Dictionary<string, string> values,
+        IReadOnlyList<DatabaseActionStepDto> steps,
+        CancellationToken ct)
+    {
+        foreach (var step in steps)
+        {
+            if (step.Kind == "task")
+            {
+                db.Tasks.Add(new PlannerTask
+                {
+                    UserId = userId,
+                    Title = string.IsNullOrWhiteSpace(step.Value) ? row.Title : step.Value.Trim(),
+                    Status = Domain.Enums.WorkStatus.Todo
+                });
+                continue;
+            }
+
+            if (step.Kind == "inbox")
+            {
+                await inbox.NotifyCommentAsync("automation", userId, row.Title, $"/databases/{item.Id}/rows/{row.Id}", step.Value ?? row.Title, ct);
+                continue;
+            }
+
+            var property = item.Properties.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, step.Property, StringComparison.OrdinalIgnoreCase));
+            if (property is null || DatabaseRules.ComputedKinds.Contains(property.Kind))
+            {
+                continue;
+            }
+
+            if (step.Kind == "set")
+            {
+                values[property.Name] = step.Value ?? "";
+            }
+            else if (step.Kind == "shiftdate")
+            {
+                var current = values.TryGetValue(property.Name, out var stored) ? stored : "";
+                if (!DateOnly.TryParse(current, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+                {
+                    date = DateOnly.FromDateTime(DateTime.UtcNow);
+                }
+
+                values[property.Name] = date.AddDays(step.Days == 0 ? 1 : step.Days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            }
+        }
+    }
+
+    private static List<DatabaseActionStepDto> NormalizeSteps(IReadOnlyList<DatabaseActionStepDto>? steps, bool allowNotify)
+    {
+        var allowed = allowNotify
+            ? new HashSet<string>(StringComparer.Ordinal) { "set", "shiftdate", "task", "inbox" }
+            : new HashSet<string>(StringComparer.Ordinal) { "set", "shiftdate" };
+        return (steps ?? [])
+            .Select(step => new DatabaseActionStepDto(
+                (step.Kind ?? "").Trim().ToLowerInvariant(),
+                (step.Property ?? "").Trim(),
+                step.Value,
+                step.Days))
+            .Where(step => allowed.Contains(step.Kind))
+            .Take(6)
+            .ToList();
+    }
+
+    private async Task<VaultDatabase?> FindFormAsync(string token, CancellationToken ct)
+    {
+        var clean = (token ?? "").Trim();
+        if (clean.Length is < 16 or > 64)
+        {
+            return null;
+        }
+
+        return await db.Databases
+            .Include(item => item.Properties)
+            .FirstOrDefaultAsync(item => item.FormEnabled && item.FormToken == clean, ct);
+    }
+
+    private static IReadOnlyList<DatabaseAutomationDto> ReadAutomations(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<DatabaseAutomationDto>>(json, Json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
     }
 
     private static IReadOnlyList<DatabaseActionDto> ReadActions(string? json)

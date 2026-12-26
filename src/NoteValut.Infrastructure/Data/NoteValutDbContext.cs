@@ -45,6 +45,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<DatabaseRowTemplate> DatabaseRowTemplates => Set<DatabaseRowTemplate>();
     public DbSet<DatabaseRowComment> DatabaseRowComments => Set<DatabaseRowComment>();
     public DbSet<InboxItem> InboxItems => Set<InboxItem>();
+    public DbSet<TaskFile> TaskFiles => Set<TaskFile>();
     public DbSet<SyncedBlock> SyncedBlocks => Set<SyncedBlock>();
     public DbSet<VaultFile> VaultFiles => Set<VaultFile>();
     public DbSet<RolePageGrant> RolePageGrants => Set<RolePageGrant>();
@@ -77,6 +78,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
         builder.Entity<NoteTag>().HasQueryFilter(link => link.Note!.DeletedAt == null);
         builder.Entity<Subtask>().HasQueryFilter(item => item.Task!.DeletedAt == null);
         builder.Entity<TaskTag>().HasQueryFilter(link => link.Task!.DeletedAt == null);
+        builder.Entity<TaskFile>().HasQueryFilter(file => file.Task!.DeletedAt == null);
         builder.Entity<EventTag>().HasQueryFilter(link => link.Event!.DeletedAt == null);
         builder.Entity<Trip>().HasQueryFilter(trip => trip.DeletedAt == null);
         builder.Entity<TripStop>().HasQueryFilter(stop => stop.Trip!.DeletedAt == null);
@@ -134,6 +136,7 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.HasIndex(x => new { x.UserId, x.Status, x.DueDate });
             e.HasIndex(x => new { x.UserId, x.DeletedAt });
             e.HasMany(x => x.Subtasks).WithOne(x => x.Task).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Files).WithOne(x => x.Task).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Note).WithMany().HasForeignKey(x => x.NoteId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Habit).WithMany().HasForeignKey(x => x.HabitId).OnDelete(DeleteBehavior.SetNull);
         });
@@ -213,6 +216,10 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.Filter).HasMaxLength(120);
             e.Property(x => x.SortKey).HasMaxLength(40);
             e.Property(x => x.ActionsJson).HasMaxLength(4000);
+            e.Property(x => x.AutomationsJson).HasMaxLength(8000);
+            e.Property(x => x.ChartGroup).HasMaxLength(40);
+            e.Property(x => x.FormToken).HasMaxLength(64);
+            e.HasIndex(x => x.FormToken).IsUnique();
             e.HasMany(x => x.Properties).WithOne(x => x.Database).HasForeignKey(x => x.DatabaseId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Rows).WithOne(x => x.Database).HasForeignKey(x => x.DatabaseId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.SavedViews).WithOne(x => x.Database).HasForeignKey(x => x.DatabaseId).OnDelete(DeleteBehavior.Cascade);
@@ -254,6 +261,13 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.AuthorName).HasMaxLength(80);
             e.Property(x => x.Body).HasMaxLength(500);
             e.HasOne(x => x.Row).WithMany(x => x.Comments).HasForeignKey(x => x.RowId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TaskFile>(e =>
+        {
+            e.HasIndex(x => new { x.UserId, x.TaskId });
+            e.Property(x => x.FileName).HasMaxLength(180);
+            e.Property(x => x.ContentType).HasMaxLength(120);
         });
 
         builder.Entity<InboxItem>(e =>

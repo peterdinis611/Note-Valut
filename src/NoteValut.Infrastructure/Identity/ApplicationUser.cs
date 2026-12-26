@@ -18,4 +18,6 @@ public class ApplicationUser : IdentityUser
     public string City { get; set; } = string.Empty;
     public string ClockFormat { get; set; } = "24h";
     public bool ReminderEmail { get; set; }
+    public bool InboxEmail { get; set; } = true;
+    public bool InboxBrowser { get; set; } = true;
 }

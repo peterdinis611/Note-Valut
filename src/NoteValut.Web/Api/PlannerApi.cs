@@ -36,6 +36,39 @@ public static class PlannerApi
         api.MapDelete("/tasks/{id:guid}", async (Guid id, ICurrentUser user, ITaskService tasks) =>
             await tasks.DeleteAsync(user.UserId, id) ? Results.NoContent() : Results.NotFound(new { error = "That task is gone." }));
 
+        api.MapPost("/tasks/{id:guid}/files", async (Guid id, HttpRequest request, ICurrentUser user, ITaskService tasks) =>
+        {
+            if (!request.HasFormContentType)
+            {
+                return Results.BadRequest(new { error = "Send the file as a form upload." });
+            }
+
+            var form = await request.ReadFormAsync();
+            var upload = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+            if (upload is null)
+            {
+                return Results.BadRequest(new { error = "Choose a file to attach." });
+            }
+
+            await using var stream = upload.OpenReadStream();
+            return Results.Ok(await tasks.AddFileAsync(user.UserId, id, upload.FileName, upload.ContentType, stream, upload.Length));
+        }).DisableAntiforgery().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Upload);
+
+        api.MapGet("/task-files/{id:guid}", async (Guid id, ICurrentUser user, ITaskService tasks, HttpContext http) =>
+        {
+            var open = await tasks.OpenFileAsync(user.UserId, id);
+            if (open is null)
+            {
+                return Results.NotFound(new { error = "That file is gone." });
+            }
+
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            return Results.File(open.Value.Content, open.Value.File.ContentType, open.Value.File.FileName);
+        });
+
+        api.MapDelete("/task-files/{id:guid}", async (Guid id, ICurrentUser user, ITaskService tasks) =>
+            await tasks.DeleteFileAsync(user.UserId, id) ? Results.NoContent() : Results.NotFound(new { error = "That file is gone." }));
+
         api.MapGet("/events", async (ICurrentUser user, IEventService events, DateTimeOffset from, DateTimeOffset to, Guid? tagId = null, bool untagged = false, string? search = null) =>
             Results.Ok(await events.ListRangeAsync(user.UserId, new EventRangeQuery
             {
@@ -64,8 +97,18 @@ public static class PlannerApi
         api.MapDelete("/events/{id:guid}", async (Guid id, ICurrentUser user, IEventService events) =>
             await events.DeleteAsync(user.UserId, id) ? Results.NoContent() : Results.NotFound(new { error = "That event is gone." }));
 
-        api.MapGet("/search", async (ICurrentUser user, ISearchService search, string q, int limit = 12, string? lang = null) =>
-            Results.Ok(await search.SearchAsync(user.UserId, new SearchQuery { Term = q, Limit = limit, Language = lang })))
+        api.MapGet("/search", async (ICurrentUser user, ISearchService search, string? q = null, int limit = 12, string? lang = null, string? kind = null, Guid? tagId = null, Guid? folderId = null, DateOnly? from = null, DateOnly? to = null) =>
+            Results.Ok(await search.SearchAsync(user.UserId, new SearchQuery
+            {
+                Term = q ?? "",
+                Limit = limit,
+                Language = lang,
+                Kind = kind,
+                TagId = tagId,
+                FolderId = folderId,
+                From = from,
+                To = to
+            })))
             .RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Search);
 
         api.MapPost("/capture", async (ICurrentUser user, ICaptureService capture, CaptureRequest? request) =>

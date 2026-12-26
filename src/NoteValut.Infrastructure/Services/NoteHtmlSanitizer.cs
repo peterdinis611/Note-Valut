@@ -23,6 +23,7 @@ internal static class NoteHtmlSanitizer
         var clean = Sanitizer.Sanitize(html).Trim();
         clean = RestrictClasses(clean);
         clean = RestrictImages(clean);
+        clean = RestrictMedia(clean);
         clean = RestoreWikiLinks(clean);
         return string.IsNullOrWhiteSpace(clean) ? "<p></p>" : clean;
     }
@@ -36,7 +37,7 @@ internal static class NoteHtmlSanitizer
                      "p", "br", "h1", "h2", "h3", "ul", "ol", "li", "blockquote", "pre", "code",
                      "strong", "em", "u", "s", "a", "hr", "mark", "label", "input", "div", "span",
                      "table", "thead", "tbody", "tr", "th", "td", "colgroup", "col", "img", "sub", "sup",
-                     "aside", "details", "summary"
+                     "aside", "details", "summary", "video", "audio", "source", "iframe"
                  })
         {
             sanitizer.AllowedTags.Add(tag);
@@ -69,10 +70,17 @@ internal static class NoteHtmlSanitizer
         sanitizer.AllowedAttributes.Add("open");
         sanitizer.AllowedAttributes.Add("data-cols");
         sanitizer.AllowedAttributes.Add("data-database-id");
+        sanitizer.AllowedAttributes.Add("data-filter");
+        sanitizer.AllowedAttributes.Add("data-view");
         sanitizer.AllowedAttributes.Add("data-sync-id");
         sanitizer.AllowedAttributes.Add("data-block-id");
         sanitizer.AllowedAttributes.Add("data-bookmark-title");
         sanitizer.AllowedAttributes.Add("data-bookmark-desc");
+        sanitizer.AllowedAttributes.Add("data-kind");
+        sanitizer.AllowedAttributes.Add("data-file-id");
+        sanitizer.AllowedAttributes.Add("controls");
+        sanitizer.AllowedAttributes.Add("preload");
+        sanitizer.AllowedAttributes.Add("playsinline");
 
         sanitizer.AllowedCssProperties.Clear();
         sanitizer.AllowedCssProperties.Add("color");
@@ -132,6 +140,20 @@ internal static class NoteHtmlSanitizer
                 var src = match.Groups[2].Value.Trim();
                 var ok = src.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                          || Regex.IsMatch(src, "^/api/files/[0-9a-fA-F-]{36}$");
+                return ok ? match.Value : match.Groups[1].Value + match.Groups[3].Value;
+            },
+            RegexOptions.IgnoreCase);
+    }
+
+    private static string RestrictMedia(string html)
+    {
+        return Regex.Replace(
+            html,
+            "(<(?:video|audio|source|iframe)\\b[^>]*?\\bsrc\\s*=\\s*[\"'])([^\"']+)([\"'])",
+            match =>
+            {
+                var src = match.Groups[2].Value.Trim();
+                var ok = Regex.IsMatch(src, "^/api/(?:files|vault-files|task-files)/[0-9a-fA-F-]{36}$");
                 return ok ? match.Value : match.Groups[1].Value + match.Groups[3].Value;
             },
             RegexOptions.IgnoreCase);

@@ -109,4 +109,17 @@ public class NoteHtmlSanitizerTests
         Assert.Contains($"data-sync-id=\"{syncId}\"", clean);
         Assert.Contains("Shared", clean);
     }
+
+    [Fact]
+    public void Media_blocks_keep_vault_file_sources()
+    {
+        var id = Guid.NewGuid();
+        var clean = NoteHtmlSanitizer.Clean($"""
+            <div data-type="media" data-kind="video" data-file-id="{id}"><video src="/api/files/{id}" controls></video></div>
+            <div data-type="media" data-kind="pdf"><iframe src="/api/files/{id}"></iframe></div>
+            <video src="https://evil.example/a.mp4"></video>
+            """);
+        Assert.Contains($"/api/files/{id}", clean);
+        Assert.DoesNotContain("evil.example", clean);
+    }
 }

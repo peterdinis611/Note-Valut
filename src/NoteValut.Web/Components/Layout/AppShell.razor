@@ -7,11 +7,14 @@
 @inject VaultPulse Pulse
 @inject AuthenticationStateProvider Auth
 @inject IPageAccessService Access
+@inject IInboxService InboxApi
+@inject JwtTokenService Tokens
 @inject NavigationManager Nav
 @implements IDisposable
 @implements IAsyncDisposable
 
 <div class="nv-app @(navOpen ? "nav-open" : null) @(collapsed ? "side-collapsed" : null) @(sideReady ? "side-ready" : null) @(sideMotion ? "side-motion" : null)">
+    <p class="nv-offline-banner" data-offline-banner hidden>@L["offline.banner"]</p>
     <button class="nv-menu" type="button" @onclick="() => navOpen = !navOpen" aria-label="@L["nav.openSidebar"]">
         <Icon Name="menu" />
     </button>
@@ -447,6 +450,10 @@
             await LoadNavOrder();
             self = DotNetObjectReference.Create(this);
             await JS.InvokeVoidAsync("noteValut.bindPrefs", self);
+            var accountId = await Auth.RequireUserIdAsync();
+            var account = await Tokens.GetUserAsync(accountId);
+            await JS.InvokeVoidAsync("noteValut.watchInbox", account?.InboxBrowser != false);
+            await JS.InvokeVoidAsync("noteValut.watchOffline");
             await BindFolderDrag();
             await BindNavDrag();
             sideReady = true;

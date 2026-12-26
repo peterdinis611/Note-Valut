@@ -15,7 +15,9 @@ import {
   paintComments,
   pastedUrl,
   insertBookmark,
-  pickDatabase
+  pickDatabase,
+  MediaBlock,
+  pickMedia
 } from "./editor-blocks";
 
 const BlockIds = Extension.create({
@@ -154,7 +156,10 @@ const slashItems: SlashItem[] = [
   { id: "columns3", icon: "columns-3", labelKey: "js.columns3", hintKey: "js.columns3Hint", run: (editor) => insertColumns(editor, 3) },
   { id: "database", icon: "database", labelKey: "js.databaseBlock", hintKey: "js.databaseHint", run: (editor) => { if (state.root) pickDatabase(editor, state.root); } },
   { id: "bookmark", icon: "bookmark", labelKey: "js.bookmark", hintKey: "js.bookmarkHint", run: (editor) => askBookmark(editor) },
-  { id: "sync", icon: "refresh-cw", labelKey: "js.syncBlock", hintKey: "js.syncHint", run: (editor) => { void insertSynced(editor); } }
+  { id: "sync", icon: "refresh-cw", labelKey: "js.syncBlock", hintKey: "js.syncHint", run: (editor) => { void insertSynced(editor); } },
+  { id: "video", icon: "video", labelKey: "js.videoBlock", hintKey: "js.videoHint", run: () => pickMedia("video") },
+  { id: "audio", icon: "file-audio", labelKey: "js.audioBlock", hintKey: "js.audioHint", run: () => pickMedia("audio") },
+  { id: "pdf", icon: "file-text", labelKey: "js.pdfBlock", hintKey: "js.pdfHint", run: () => pickMedia("pdf") }
 ];
 
 function locale() {
@@ -319,6 +324,7 @@ const state: {
   editor: Editor | null;
   host: Element | null;
   root: Element | null;
+  noteId: string | null;
   dotNet: DotNetRef | null;
   timer: number;
   saveSeq: number;
@@ -340,6 +346,7 @@ const state: {
   editor: null,
   host: null,
   root: null,
+  noteId: null,
   dotNet: null,
   timer: 0,
   saveSeq: 0,
@@ -1448,6 +1455,7 @@ function mountEditor(selector: string | Element, html: string, dotNet: DotNetRef
       ColumnList,
       Bookmark,
       DatabaseEmbed,
+      MediaBlock,
       SyncedBlock,
       BlockIds,
       CodeBlockLowlight.configure({
@@ -1638,6 +1646,7 @@ window.noteValutEditor = {
   },
   bindPage: (noteId: string, locked: boolean) => {
     if (!state.root) return;
+    state.noteId = noteId;
     bindComments(state.root, noteId, locked, state.editor);
     state.editor?.setEditable(!locked);
     state.root.classList.toggle("is-locked", locked);

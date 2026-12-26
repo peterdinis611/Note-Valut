@@ -64,6 +64,14 @@
                         @L["remind.task"]
                         <input class="nv-input w-full" type="datetime-local" @bind="draftReminder" />
                     </label>
+                    <label class="grid w-[9.5rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
+                        @L["tasks.repeat"]
+                        <select class="nv-select w-full" @bind="draftRepeat">
+                            <option value="">@L["tasks.repeatNone"]</option>
+                            <option value="Daily">@L["tasks.repeatDaily"]</option>
+                            <option value="Weekly">@L["tasks.repeatWeekly"]</option>
+                        </select>
+                    </label>
                     <label class="grid w-[8.5rem] gap-1 text-[12px] font-semibold text-[var(--mute)]">
                         @L["tasks.status"]
                         <select class="nv-select w-full" @bind="draftStatus">
@@ -220,6 +228,14 @@
                                     {
                                         <span class="nv-kanban-prio">@reminder.ToLocalTime().ToString("d. M. HH:mm", L.Culture)</span>
                                     }
+                                    @if (task.Recurrence is { } repeat)
+                                    {
+                                        <span class="nv-kanban-prio">@(repeat == RecurrenceKind.Weekly ? L["tasks.repeatWeekly"] : L["tasks.repeatDaily"])</span>
+                                    }
+                                    @if (task.Files is { Count: > 0 })
+                                    {
+                                        <span class="nv-kanban-prio">@L.T("tasks.files", task.Files.Count)</span>
+                                    }
                                     @if (LoggedLabel(task.Id) is { } logged)
                                     {
                                         <span class="nv-kanban-time @(IsRunning(task.Id) ? "is-on" : null)">@logged</span>
@@ -305,12 +321,38 @@
                     </select>
                 </label>
                 <label>@L["remind.task"]<input class="nv-input" type="datetime-local" disabled="@(!editingCanEdit)" @bind="editReminder" /></label>
+                <label>@L["tasks.repeat"]
+                    <select class="nv-select" disabled="@(!editingCanEdit)" @bind="editRepeat">
+                        <option value="">@L["tasks.repeatNone"]</option>
+                        <option value="Daily">@L["tasks.repeatDaily"]</option>
+                        <option value="Weekly">@L["tasks.repeatWeekly"]</option>
+                    </select>
+                </label>
+                @if (!editingShared && editing is not null)
+                {
+                    <div class="nv-task-files">
+                        <strong>@L["tasks.filesTitle"]</strong>
+                        <InputFile OnChange="AttachTaskFile" disabled="@(!editingCanEdit)" />
+                        <ul>
+                            @foreach (var file in editing.Files ?? [])
+                            {
+                                <li>
+                                    <a href="@($"/api/task-files/{file.Id}")">@file.FileName</a>
+                                    @if (editingCanEdit)
+                                    {
+                                        <button type="button" class="nv-ghost" @onclick="() => RemoveTaskFile(file.Id)">@L["common.delete"]</button>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
                 @if (!editingShared)
                 {
                 <div class="nv-clockify-log">
                     <div class="nv-clockify-log-head">
                         <strong>@L["clockify.title"]</strong>
-                        <button type="button" class="nv-ghost" disabled="@saving" @onclick="() => ToggleClock(editing)">@(IsRunning(editing.Id) ? L["clockify.stop"] : L["clockify.start"])</button>
+                        <button type="button" class="nv-ghost" disabled="@saving" @onclick="() => ToggleClock(editing!)">@(IsRunning(editing!.Id) ? L["clockify.stop"] : L["clockify.start"])</button>
                     </div>
                     <label>
                         @L["clockify.minutes"]
@@ -339,7 +381,7 @@
                 }
                 @if (!editingShared)
                 {
-                    <SharedRolePanel Kind="@ContentKinds.Task" ItemId="editing.Id" />
+                    <SharedRolePanel Kind="@ContentKinds.Task" ItemId="editing!.Id" />
                 }
                 <div class="nv-cal-panel-actions">
                     <span></span>
@@ -375,6 +417,7 @@
     private string draftDescription = "";
     private DateOnly? draftDue;
     private DateTime? draftReminder;
+    private string draftRepeat = "";
     private string draftPriority = "Medium";
     private TaskDto? editing;
     private bool editingShared;
@@ -385,6 +428,7 @@
     private DateOnly? editDue;
     private string editPriority = "Medium";
     private DateTime? editReminder;
+    private string editRepeat = "";
     private string draftStatus = "Todo";
     private string draftTagText = "";
     private readonly HashSet<string> draftTags = new(StringComparer.OrdinalIgnoreCase);
@@ -661,6 +705,54 @@
     private static DateTimeOffset? Stamp(DateTime? local) =>
         local is { } value ? new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(value)) : null;
 
+    private static RecurrenceKind? ParseRepeat(string? value) =>
+        Enum.TryParse<RecurrenceKind>(value, out var parsed) ? parsed : null;
+
+    private async Task AttachTaskFile(InputFileChangeEventArgs e)
+    {
+        if (editing is null || !editingCanEdit || e.File is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var userId = string.IsNullOrWhiteSpace(editingOwnerId) ? await Auth.RequireUserIdAsync() : editingOwnerId;
+            await using var stream = e.File.OpenReadStream(12 * 1024 * 1024);
+            await TaskApi.AddFileAsync(userId, editing.Id, e.File.Name, e.File.ContentType, stream, e.File.Size);
+            var refreshed = await TaskApi.GetAsync(userId, editing.Id);
+            if (refreshed is not null)
+            {
+                editing = refreshed;
+            }
+
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            editError = UiError.From(ex);
+            await UiToast.Error(JS, editError);
+        }
+    }
+
+    private async Task RemoveTaskFile(Guid fileId)
+    {
+        if (editing is null || !editingCanEdit)
+        {
+            return;
+        }
+
+        var userId = string.IsNullOrWhiteSpace(editingOwnerId) ? await Auth.RequireUserIdAsync() : editingOwnerId;
+        await TaskApi.DeleteFileAsync(userId, fileId);
+        var refreshed = await TaskApi.GetAsync(userId, editing.Id);
+        if (refreshed is not null)
+        {
+            editing = refreshed;
+        }
+
+        await Reload();
+    }
+
     private async Task OpenEdit(TaskDto task)
     {
         if (string.IsNullOrWhiteSpace(editingOwnerId))
@@ -676,6 +768,7 @@
         editDue = task.DueDate;
         editPriority = task.Priority.ToString();
         editReminder = task.ReminderAt?.ToLocalTime().DateTime;
+        editRepeat = task.Recurrence?.ToString() ?? "";
         logMinutes = 30;
         editError = null;
         editTitleError = null;
@@ -724,7 +817,8 @@
                 string.IsNullOrWhiteSpace(editDescription) ? null : editDescription.Trim(),
                 editDue,
                 Enum.TryParse<TaskPriority>(editPriority, out var priority) ? priority : TaskPriority.Medium,
-                Stamp(editReminder)));
+                Stamp(editReminder),
+                ParseRepeat(editRepeat)));
             if (updated is null)
             {
                 editError = L["error.taskGone"];
@@ -778,7 +872,7 @@
         try
         {
             var userId = await Auth.RequireUserIdAsync();
-            var created = await TaskApi.CreateAsync(userId, new CreateTaskRequest(title.Trim(), description, due, priority, null, taskTags, Stamp(reminder)));
+            var created = await TaskApi.CreateAsync(userId, new CreateTaskRequest(title.Trim(), description, due, priority, null, taskTags, Stamp(reminder), ParseRepeat(draftRepeat)));
             if (status != WorkStatus.Todo)
             {
                 await TaskApi.SetStatusAsync(userId, created.Id, status);
@@ -790,6 +884,7 @@
                 draftDescription = "";
                 draftDue = null;
                 draftReminder = null;
+                draftRepeat = "";
                 draftPriority = "Medium";
                 draftStatus = "Todo";
                 draftTagText = "";

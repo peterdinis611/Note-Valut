@@ -26,7 +26,9 @@ public sealed record AuthUserDto(
     string City = "",
     string ClockFormat = "24h",
     bool HasPassword = true,
-    bool ReminderEmail = false);
+    bool ReminderEmail = false,
+    bool InboxEmail = true,
+    bool InboxBrowser = true);
 
 public sealed record ProfileUpdateRequest(
     string? DisplayName,

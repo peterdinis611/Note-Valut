@@ -50,6 +50,8 @@
                 <button type="button" class="@(view == "calendar" ? "on" : null)" @onclick='() => SetView("calendar")'><Icon Name="calendar-days" /> @L["db.viewCalendar"]</button>
                 <button type="button" class="@(view == "list" ? "on" : null)" @onclick='() => SetView("list")'><Icon Name="list" /> @L["db.viewList"]</button>
                 <button type="button" class="@(view == "timeline" ? "on" : null)" @onclick='() => SetView("timeline")'><Icon Name="gantt-chart" /> @L["db.viewTimeline"]</button>
+                <button type="button" class="@(view == "form" ? "on" : null)" @onclick='() => SetView("form")'><Icon Name="clipboard-list" /> @L["db.viewForm"]</button>
+                <button type="button" class="@(view == "chart" ? "on" : null)" @onclick='() => SetView("chart")'><Icon Name="chart-column" /> @L["db.viewChart"]</button>
                 <a class="nv-ghost" href="/databases/schema"><Icon Name="map" /> @L["db.schema"]</a>
                 <a class="nv-ghost" href="@($"/api/databases/{Id}/csv")"><Icon Name="download" /> @L["db.exportCsv"]</a>
             </div>
@@ -112,6 +114,41 @@
                 <input class="nv-input" maxlength="40" placeholder="@L["db.actionName"]" @bind="actionName" @bind:event="oninput" />
                 <button type="submit" class="nv-ghost">@L["db.addAction"]</button>
             </form>
+            <form class="nv-base-add nv-auto-form" @onsubmit="SaveAutomation" @onsubmit:preventDefault="true">
+                <input class="nv-input" maxlength="40" placeholder="@L["db.autoName"]" @bind="autoName" @bind:event="oninput" />
+                <select class="nv-select" @bind="autoTrigger">
+                    <option value="status">@L["db.autoStatus"]</option>
+                    <option value="date">@L["db.autoDate"]</option>
+                </select>
+                <select class="nv-select" @bind="autoProperty">
+                    <option value="">@L["db.autoProperty"]</option>
+                    @foreach (var property in item.Properties.Where(candidate => candidate.Kind is "status" or "select" or "date"))
+                    {
+                        <option value="@property.Name">@property.Name</option>
+                    }
+                </select>
+                <input class="nv-input" maxlength="40" placeholder="@L["db.autoMatch"]" @bind="autoMatch" @bind:event="oninput" />
+                <select class="nv-select" @bind="autoStep">
+                    <option value="set">@L["db.autoSet"]</option>
+                    <option value="shiftdate">@L["db.autoShift"]</option>
+                    <option value="task">@L["db.autoTask"]</option>
+                    <option value="inbox">@L["db.autoInbox"]</option>
+                </select>
+                <button type="submit" class="nv-ghost">@L["db.addAuto"]</button>
+            </form>
+            @if (item.Automations is { Count: > 0 })
+            {
+                <ul class="nv-auto-list">
+                    @foreach (var automation in item.Automations)
+                    {
+                        <li>
+                            <strong>@automation.Name</strong>
+                            <small>@automation.Trigger · @automation.Property @(string.IsNullOrWhiteSpace(automation.Match) ? "" : "→ " + automation.Match)</small>
+                            <button type="button" class="nv-ghost" @onclick="() => DeleteAutomation(automation.Id)">@L["common.delete"]</button>
+                        </li>
+                    }
+                </ul>
+            }
             <form class="nv-base-prop" @onsubmit="AddProperty" @onsubmit:preventDefault="true">
                 <input class="nv-input" maxlength="40" placeholder="@L["db.propPlaceholder"]" @bind="propName" @bind:event="oninput" />
                 <select class="nv-select" @bind="propKind">
@@ -290,6 +327,88 @@
                 }
             </ol>
         }
+        else if (view == "form")
+        {
+            <section class="nv-base-form">
+                <header>
+                    <p class="nv-kicker">@L["db.viewForm"]</p>
+                    <h2>@L["db.formLead"]</h2>
+                </header>
+                <form class="nv-form-grid" @onsubmit="SubmitFormView" @onsubmit:preventDefault="true">
+                    <label>
+                        @L["db.name"]
+                        <input class="nv-input" maxlength="200" @bind="formTitle" @bind:event="oninput" />
+                    </label>
+                    @foreach (var property in item.Properties.Where(candidate => candidate.Kind is not "rollup" and not "formula" and not "created" and not "edited" and not "file" and not "relation"))
+                    {
+                        <label>
+                            @property.Name
+                            @if (property.Kind is "select" or "status")
+                            {
+                                <select class="nv-select" value="@FormValue(property.Name)" @onchange="e => SetFormValue(property.Name, e.Value?.ToString())">
+                                    <option value="">@L["db.none"]</option>
+                                    @foreach (var option in property.Options)
+                                    {
+                                        <option value="@option">@option</option>
+                                    }
+                                </select>
+                            }
+                            else if (property.Kind == "checkbox")
+                            {
+                                <input type="checkbox" checked="@(FormValue(property.Name) == "true")" @onchange="e => ToggleFormCheck(property.Name, e)" />
+                            }
+                            else if (property.Kind == "date")
+                            {
+                                <input class="nv-input" type="date" value="@FormValue(property.Name)" @onchange="e => SetFormValue(property.Name, e.Value?.ToString())" />
+                            }
+                            else
+                            {
+                                <input class="nv-input" value="@FormValue(property.Name)" @onchange="e => SetFormValue(property.Name, e.Value?.ToString())" />
+                            }
+                        </label>
+                    }
+                    <button type="submit" class="nv-btn" disabled="@(!canEdit)">@L["db.formSend"]</button>
+                </form>
+                @if (canEdit)
+                {
+                    <div class="nv-form-share">
+                        <button type="button" class="nv-ghost" @onclick="TogglePublicForm">@(item.FormEnabled ? L["db.formClose"] : L["db.formOpen"])</button>
+                        @if (item.FormEnabled && !string.IsNullOrWhiteSpace(item.FormToken))
+                        {
+                            <a href="@($"/form/{item.FormToken}")">@L["db.formLink"]</a>
+                            <code>/form/@item.FormToken</code>
+                        }
+                    </div>
+                }
+            </section>
+        }
+        else if (view == "chart")
+        {
+            <section class="nv-base-chart">
+                <header>
+                    <label>
+                        @L["db.chartGroup"]
+                        <select class="nv-select" value="@(item.ChartGroup ?? ChartDefault)" disabled="@(!canEdit)" @onchange="SaveChartGroup">
+                            @foreach (var property in ChartProperties)
+                            {
+                                <option value="@property.Name">@property.Name</option>
+                            }
+                        </select>
+                    </label>
+                    <p>@L.T("db.chartTotal", item.Rows.Count)</p>
+                </header>
+                <div class="nv-chart-bars">
+                    @foreach (var group in ChartGroups)
+                    {
+                        <article>
+                            <span>@group.Key</span>
+                            <b style="width:@ChartWidth(group.Count())"></b>
+                            <strong>@group.Count()</strong>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
         else if (view == "timeline")
         {
             <div class="nv-base-timeline">
@@ -349,6 +468,13 @@
     private string templateName = "";
     private string templateTitle = "";
     private string actionName = "";
+    private string autoName = "";
+    private string autoTrigger = "status";
+    private string autoProperty = "";
+    private string autoMatch = "";
+    private string autoStep = "set";
+    private string formTitle = "";
+    private readonly Dictionary<string, string> formValues = new(StringComparer.OrdinalIgnoreCase);
     private string? error;
     private string tableFilter = "";
     private string? tableSort;
@@ -382,6 +508,35 @@
     private IEnumerable<DatabaseRowDto> TimelineRows =>
         (item?.Rows ?? []).OrderBy(row => string.IsNullOrWhiteSpace(DateValue(row)) ? "9999" : DateValue(row));
     private DatabasePropertyDto? DateProp => item?.Properties.FirstOrDefault(property => property.Kind == "date");
+    private IEnumerable<DatabasePropertyDto> ChartProperties =>
+        (item?.Properties ?? []).Where(property => property.Kind is "status" or "select" or "person" or "date" or "created" or "edited");
+    private string ChartDefault => ChartProperties.FirstOrDefault()?.Name ?? "Status";
+    private IEnumerable<IGrouping<string, DatabaseRowDto>> ChartGroups
+    {
+        get
+        {
+            var key = string.IsNullOrWhiteSpace(item?.ChartGroup) ? ChartDefault : item!.ChartGroup!;
+            return (item?.Rows ?? [])
+                .GroupBy(row =>
+                {
+                    if (string.Equals(key, "title", StringComparison.OrdinalIgnoreCase)) return row.Title;
+                    return row.Values.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : L["db.none"];
+                })
+                .OrderByDescending(group => group.Count())
+                .ThenBy(group => group.Key);
+        }
+    }
+
+    private string ChartWidth(int count)
+    {
+        var max = Math.Max(1, ChartGroups.Select(group => group.Count()).DefaultIfEmpty(1).Max());
+        return Math.Max(8, (int)Math.Round(count * 100d / max)) + "%";
+    }
+
+    private string FormValue(string name) => formValues.TryGetValue(name, out var value) ? value : "";
+    private void SetFormValue(string name, string? value) => formValues[name] = value ?? "";
+    private void ToggleFormCheck(string name, ChangeEventArgs e) =>
+        formValues[name] = e.Value is bool on && on || string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase) ? "true" : "";
 
     private IReadOnlyList<string> BoardColumns
     {
@@ -1031,6 +1186,51 @@
         if (DateProp is not null) steps.Add(new("shiftDate", DateProp.Name, Days: 7));
         await Mutate(userId => DatabasesApi.SaveActionAsync(userId, Id, new SaveDatabaseActionRequest(actionName.Trim(), steps)));
         actionName = "";
+    }
+
+    private async Task SaveAutomation()
+    {
+        if (string.IsNullOrWhiteSpace(autoName) || string.IsNullOrWhiteSpace(autoProperty))
+        {
+            error = L["db.autoNeed"];
+            return;
+        }
+
+        var steps = new List<DatabaseActionStepDto>();
+        if (autoStep == "task") steps.Add(new("task", "", autoName.Trim()));
+        else if (autoStep == "inbox") steps.Add(new("inbox", "", autoName.Trim()));
+        else if (autoStep == "shiftdate") steps.Add(new("shiftdate", DateProp?.Name ?? autoProperty, Days: 1));
+        else if (StatusProp is not null) steps.Add(new("set", StatusProp.Name, string.IsNullOrWhiteSpace(autoMatch) ? "Done" : autoMatch.Trim()));
+        else steps.Add(new("set", autoProperty, autoMatch));
+
+        await Mutate(userId => DatabasesApi.SaveAutomationAsync(userId, Id, new SaveDatabaseAutomationRequest(autoName.Trim(), autoTrigger, autoProperty, autoMatch, steps)));
+        autoName = "";
+        autoMatch = "";
+    }
+
+    private Task DeleteAutomation(Guid automationId) =>
+        Mutate(userId => DatabasesApi.DeleteAutomationAsync(userId, Id, automationId));
+
+    private async Task SubmitFormView()
+    {
+        if (string.IsNullOrWhiteSpace(formTitle))
+        {
+            error = L["db.needRow"];
+            return;
+        }
+
+        await Mutate(userId => DatabasesApi.AddRowAsync(userId, Id, new SaveDatabaseRowRequest(formTitle.Trim(), formValues)));
+        formTitle = "";
+        formValues.Clear();
+    }
+
+    private Task TogglePublicForm() =>
+        Mutate(userId => DatabasesApi.SaveFormAsync(userId, Id, new SaveDatabaseFormRequest(!(item?.FormEnabled ?? false))));
+
+    private async Task SaveChartGroup(ChangeEventArgs e)
+    {
+        var group = e.Value?.ToString();
+        await Mutate(userId => DatabasesApi.SaveChartAsync(userId, Id, new SaveDatabaseChartRequest(group)));
     }
 
     private Task RunAction(Guid rowId, Guid actionId) =>

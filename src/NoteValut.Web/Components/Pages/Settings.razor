@@ -186,6 +186,23 @@
                     </section>
 
                     <section>
+                        <h2>@L["settings.inbox"]</h2>
+                        <p>@L["settings.inboxHelp"]</p>
+                        <form method="post" action="/account/inbox" class="nv-settings-form">
+                            <AntiforgeryToken />
+                            <label class="nv-chip @(user.InboxEmail ? "hot" : null)">
+                                <input type="checkbox" name="inboxEmail" value="true" checked="@user.InboxEmail" />
+                                @L["settings.inboxEmail"]
+                            </label>
+                            <label class="nv-chip @(user.InboxBrowser ? "hot" : null)">
+                                <input type="checkbox" name="inboxBrowser" value="true" checked="@user.InboxBrowser" />
+                                @L["settings.inboxBrowser"]
+                            </label>
+                            <button class="nv-btn" type="submit">@L["settings.saveName"]</button>
+                        </form>
+                    </section>
+
+                    <section>
                         <h2>@L["settings.password"]</h2>
                         @if (demo)
                         {
@@ -680,6 +697,7 @@
             "profile" => L["settings.savedProfile"],
             "password" => L["settings.savedPassword"],
             "reminders" => L["settings.savedReminders"],
+            "inbox" => L["settings.savedInbox"],
             _ => null
         };
 

@@ -350,6 +350,20 @@ public sealed partial class JwtTokenService(
         return updated.Succeeded ? [] : updated.Errors.Select(error => error.Description).ToList();
     }
 
+    public async Task<IReadOnlyList<string>> SetInboxPrefsAsync(string userId, bool email, bool browser)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null)
+        {
+            return ["Sign in again to change this vault."];
+        }
+
+        user.InboxEmail = email;
+        user.InboxBrowser = browser;
+        var updated = await users.UpdateAsync(user);
+        return updated.Succeeded ? [] : updated.Errors.Select(error => error.Description).ToList();
+    }
+
     public async Task<IReadOnlyList<string>> ChangePasswordAsync(string userId, string? current, string? next, string? confirm)
     {
         var errors = AuthRules.ValidatePasswordChange(current, next, confirm);
@@ -562,7 +576,9 @@ public sealed partial class JwtTokenService(
             user.City ?? "",
             string.IsNullOrWhiteSpace(user.ClockFormat) ? "24h" : user.ClockFormat,
             hasPassword,
-            user.ReminderEmail);
+            user.ReminderEmail,
+            user.InboxEmail,
+            user.InboxBrowser);
 
     private static OnboardingProfileDto ToOnboarding(ApplicationUser user) =>
         new(

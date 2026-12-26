@@ -177,7 +177,7 @@ public static class VaultPages
             return Templates;
         }
 
-        if (first is "tasks" or "clockify")
+        if (first is "tasks" or "clockify" or "task-files")
         {
             return Tasks;
         }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
@@ -11,8 +12,12 @@ using NoteValut.Infrastructure.Validation;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) : ITaskService
+public sealed class TaskService(NoteValutDbContext db, RequestGuard validation, IHostEnvironment env) : ITaskService
 {
+    private static readonly HashSet<string> AllowedFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".txt", ".md", ".csv", ".zip", ".docx"
+    };
     public async Task<PagedResult<TaskDto>> ListAsync(string userId, TaskQuery query, CancellationToken ct = default)
     {
         var page = Math.Max(1, query.Page);
@@ -22,6 +27,7 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
             .AsNoTracking()
             .Include(t => t.TaskTags).ThenInclude(tt => tt.Tag)
             .Include(t => t.Subtasks)
+            .Include(t => t.Files)
             .Where(t => t.UserId == userId);
 
         if (query.Status is { } status)
@@ -92,6 +98,7 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
             .AsNoTracking()
             .Include(t => t.TaskTags).ThenInclude(tt => tt.Tag)
             .Include(t => t.Subtasks)
+            .Include(t => t.Files)
             .FirstOrDefaultAsync(t => t.UserId == userId && t.Id == id, ct);
         return task is null ? null : Map(task);
     }
@@ -118,7 +125,8 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
             Priority = request.Priority,
             FolderId = request.FolderId,
             Status = WorkStatus.Todo,
-            ReminderAt = request.ReminderAt
+            ReminderAt = request.ReminderAt,
+            Recurrence = request.Recurrence
         };
 
         if (tags.Count > 0)
@@ -163,6 +171,7 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
         }
 
         task.ReminderAt = request.ReminderAt;
+        task.Recurrence = request.Recurrence;
         task.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         return await GetAsync(userId, id, ct);
@@ -186,8 +195,100 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
         {
             throw new ValidationException(ex.Message);
         }
+
+        if (status == WorkStatus.Done && task.Recurrence is { } repeat)
+        {
+            var start = task.DueDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+            task.DueDate = repeat == RecurrenceKind.Weekly ? start.AddDays(7) : start.AddDays(1);
+            task.Status = WorkStatus.Todo;
+            task.ReminderFiredAt = null;
+        }
+
         await db.SaveChangesAsync(ct);
         return await GetAsync(userId, id, ct);
+    }
+
+    public async Task<TaskFileDto> AddFileAsync(string userId, Guid taskId, string fileName, string? contentType, Stream content, long size, CancellationToken ct = default)
+    {
+        var task = await db.Tasks.FirstOrDefaultAsync(item => item.UserId == userId && item.Id == taskId, ct)
+            ?? throw new ValidationException("That task is gone.");
+        var safeName = Path.GetFileName(fileName ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(safeName) || safeName.Length > 180)
+        {
+            throw new ValidationException("The file needs a name.");
+        }
+
+        var extension = Path.GetExtension(safeName);
+        if (string.IsNullOrWhiteSpace(extension) || !AllowedFiles.Contains(extension) || size <= 0 || size > 12 * 1024 * 1024)
+        {
+            throw new ValidationException("That file cannot be attached.");
+        }
+
+        var count = await db.TaskFiles.CountAsync(file => file.UserId == userId && file.TaskId == taskId, ct);
+        if (count >= 12)
+        {
+            throw new ValidationException("A task can hold at most 12 files.");
+        }
+
+        await using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct);
+        var file = new TaskFile
+        {
+            UserId = userId,
+            TaskId = taskId,
+            FileName = safeName,
+            ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType,
+            Size = buffer.Length
+        };
+        var path = PathFor(userId, file.Id);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllBytesAsync(path, buffer.ToArray(), ct);
+        db.TaskFiles.Add(file);
+        task.UpdatedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return new TaskFileDto(file.Id, file.FileName, file.ContentType, file.Size);
+    }
+
+    public async Task<(TaskFileDto File, Stream Content)?> OpenFileAsync(string userId, Guid fileId, CancellationToken ct = default)
+    {
+        var file = await db.TaskFiles.AsNoTracking().FirstOrDefaultAsync(item => item.UserId == userId && item.Id == fileId, ct);
+        if (file is null)
+        {
+            return null;
+        }
+
+        var path = PathFor(userId, file.Id);
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        return (new TaskFileDto(file.Id, file.FileName, file.ContentType, file.Size), File.OpenRead(path));
+    }
+
+    public async Task<bool> DeleteFileAsync(string userId, Guid fileId, CancellationToken ct = default)
+    {
+        var file = await db.TaskFiles.FirstOrDefaultAsync(item => item.UserId == userId && item.Id == fileId, ct);
+        if (file is null)
+        {
+            return false;
+        }
+
+        var path = PathFor(userId, file.Id);
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+
+        db.TaskFiles.Remove(file);
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private string PathFor(string userId, Guid fileId)
+    {
+        var safeUser = string.Concat(userId.Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_'));
+        return Path.Combine(env.ContentRootPath, "App_Data", "files", safeUser, "task-" + fileId.ToString("N"));
     }
 
     public async Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default)
@@ -215,5 +316,7 @@ public sealed class TaskService(NoteValutDbContext db, RequestGuard validation) 
         t.NoteId,
         t.TaskTags.Where(x => x.Tag != null).Select(x => x.Tag!.Name).ToList(),
         t.Subtasks.OrderBy(s => s.SortOrder).Select(s => new SubtaskDto(s.Id, s.Title, s.IsDone, s.SortOrder)).ToList(),
-        t.ReminderAt);
+        t.ReminderAt,
+        t.Recurrence,
+        t.Files.OrderBy(file => file.CreatedAt).Select(file => new TaskFileDto(file.Id, file.FileName, file.ContentType, file.Size)).ToList());
 }

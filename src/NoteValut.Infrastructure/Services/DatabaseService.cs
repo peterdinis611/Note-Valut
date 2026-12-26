@@ -218,16 +218,18 @@ public sealed partial class DatabaseService(
             throw new ValidationException("A row needs a name.");
         }
 
-        db.DatabaseRows.Add(new DatabaseRow
+        var row = new DatabaseRow
         {
             DatabaseId = item.Id,
             Title = title,
             ValuesJson = WriteValues(values),
             Content = content,
-            SortOrder = item.Rows.Count == 0 ? 0 : item.Rows.Max(row => row.SortOrder) + 1
-        });
+            SortOrder = item.Rows.Count == 0 ? 0 : item.Rows.Max(candidate => candidate.SortOrder) + 1
+        };
+        db.DatabaseRows.Add(row);
         item.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
+        await ApplyAutomationsAsync(userId, item, row, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), values, ct);
         return await GetAsync(userId, id, ct);
     }
 
@@ -246,6 +248,7 @@ public sealed partial class DatabaseService(
             throw new ValidationException("That row is gone.");
         }
 
+        var before = ReadValues(row.ValuesJson);
         var values = CleanValues(item, request.Values);
         await EnsureLinksAsync(userId, item, values, ct);
         row.Title = request.Title.Trim();
@@ -258,6 +261,7 @@ public sealed partial class DatabaseService(
         row.UpdatedAt = DateTimeOffset.UtcNow;
         item.UpdatedAt = row.UpdatedAt;
         await db.SaveChangesAsync(ct);
+        await ApplyAutomationsAsync(userId, item, row, before, values, ct);
         return await GetAsync(userId, id, ct);
     }
 
@@ -617,7 +621,11 @@ public sealed partial class DatabaseService(
             views,
             templates,
             ReadActions(item.ActionsJson),
-            people);
+            people,
+            item.FormEnabled ? item.FormToken : null,
+            item.FormEnabled,
+            ReadAutomations(item.AutomationsJson),
+            item.ChartGroup);
     }
 
     private static DatabasePropertyDto MapProperty(DatabaseProperty property)

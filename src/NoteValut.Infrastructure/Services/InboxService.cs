@@ -1,14 +1,20 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Dtos;
 using NoteValut.Domain.Entities;
 using NoteValut.Infrastructure.Data;
+using NoteValut.Infrastructure.Email;
 using NoteValut.Infrastructure.Identity;
 
 namespace NoteValut.Infrastructure.Services;
 
-public sealed class InboxService(NoteValutDbContext db, UserManager<ApplicationUser> users) : IInboxService
+public sealed class InboxService(
+    NoteValutDbContext db,
+    UserManager<ApplicationUser> users,
+    IAppEmailSender email,
+    IOptions<EmailOptions> mail) : IInboxService
 {
     public async Task<IReadOnlyList<InboxItemDto>> ListAsync(string userId, CancellationToken ct = default)
     {
@@ -136,6 +142,25 @@ public sealed class InboxService(NoteValutDbContext db, UserManager<ApplicationU
             Href = href
         });
         await db.SaveChangesAsync(ct);
+        await MailAsync(userId, title, body, href, ct);
+    }
+
+    private async Task MailAsync(string userId, string title, string body, string href, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(userId);
+        if (user is null || !user.InboxEmail || string.IsNullOrWhiteSpace(user.Email))
+        {
+            return;
+        }
+
+        var root = (mail.Value.PublicBaseUrl ?? "").Trim().TrimEnd('/');
+        var link = string.IsNullOrWhiteSpace(root) ? href : root + href;
+        var name = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email : user.DisplayName;
+        await email.SendAsync(new AppEmailMessage(
+            user.Email,
+            "Note-Valut: " + title,
+            $"<p>{System.Net.WebUtility.HtmlEncode(name)},</p><p>{System.Net.WebUtility.HtmlEncode(body)}</p><p><a href=\"{System.Net.WebUtility.HtmlEncode(link)}\">{System.Net.WebUtility.HtmlEncode(title)}</a></p>",
+            $"{name},\n\n{body}\n\n{link}"), ct);
     }
 
     private async Task<List<DatabasePersonDto>> MentionableAsync(string ownerId, string kind, Guid itemId, CancellationToken ct)

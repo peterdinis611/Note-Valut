@@ -321,6 +321,27 @@ public static class AuthEndpoints
             return Results.Redirect("/settings?area=account&saved=reminders");
         }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
 
+        app.MapPost("/account/inbox", async (
+            HttpContext http,
+            JwtTokenService tokens,
+            ICurrentUser current,
+            [FromForm] bool inboxEmail = false,
+            [FromForm] bool inboxBrowser = false) =>
+        {
+            if (!current.IsAuthenticated || string.IsNullOrWhiteSpace(current.UserId))
+            {
+                return Results.Redirect("/login");
+            }
+
+            var errors = await tokens.SetInboxPrefsAsync(current.UserId, inboxEmail, inboxBrowser);
+            if (errors.Count > 0)
+            {
+                return Results.Redirect("/settings?area=account&error=profile");
+            }
+
+            return Results.Redirect("/settings?area=account&saved=inbox");
+        }).RequireAuthorization().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Auth);
+
         app.MapPost("/account/password", async (
             HttpContext http,
             JwtTokenService tokens,

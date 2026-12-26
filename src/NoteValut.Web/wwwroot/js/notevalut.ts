@@ -153,7 +153,7 @@ const noteValut: NoteValutApi = {
   async ensureEditor() {
     if (window.noteValutEditor && window.noteValutFiles) return;
     await Promise.all([
-      loadScript("/build/editor.js?v=32"),
+      loadScript("/build/editor.js?v=33"),
       loadScript("/build/files.js?v=14"),
     ]);
   },
@@ -1664,6 +1664,50 @@ const noteValut: NoteValutApi = {
       (layer.querySelector("[data-confirm-cancel]") as HTMLButtonElement | null)?.focus();
     });
   },
+  watchInbox(enabled: boolean) {
+    if (!enabled || !("Notification" in window)) return;
+    if (Notification.permission === "default") {
+      void Notification.requestPermission();
+    }
+    let known = -1;
+    const tick = async () => {
+      try {
+        const response = await fetch("/api/inbox", { credentials: "same-origin" });
+        if (!response.ok) return;
+        const items = await response.json() as { title: string; body: string; href: string; readAt?: string | null }[];
+        const unread = items.filter((item) => !item.readAt);
+        if (known >= 0 && unread.length > known && Notification.permission === "granted") {
+          const latest = unread[0];
+          const notice = new Notification(latest?.title || "Note-Valut", { body: latest?.body || "" });
+          notice.onclick = () => {
+            window.focus();
+            if (latest?.href) window.location.href = latest.href;
+          };
+        }
+        known = unread.length;
+      } catch {
+        known = known;
+      }
+    };
+    void tick();
+    window.setInterval(() => { void tick(); }, 20000);
+  },
+  watchOffline() {
+    const banner = document.querySelector("[data-offline-banner]") as HTMLElement | null;
+    const paint = () => {
+      if (!banner) return;
+      banner.hidden = navigator.onLine;
+    };
+    window.addEventListener("online", paint);
+    window.addEventListener("offline", paint);
+    paint();
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js");
+    }
+    if (document.querySelector("[data-offline-notes]")) {
+      void fillOffline();
+    }
+  },
   landInit() {
     this.bindScrollTop();
     const nav = document.querySelector(".nv-land-nav") as HTMLElement | null;
@@ -1712,6 +1756,24 @@ const noteValut: NoteValutApi = {
     }
   }
 };
+
+async function fillOffline() {
+  const notesHost = document.querySelector("[data-offline-notes]");
+  const tasksHost = document.querySelector("[data-offline-tasks]");
+  try {
+    const notes = await fetch("/api/notes", { credentials: "same-origin" }).then((response) => response.ok ? response.json() as Promise<{ id: string; title: string }[]> : []);
+    const tasks = await fetch("/api/tasks?page=1&pageSize=20", { credentials: "same-origin" }).then((response) => response.ok ? response.json() as Promise<{ items?: { id: string; title: string }[] }> : { items: [] });
+    if (notesHost) {
+      notesHost.innerHTML = (notes.slice(0, 12).map((note) => `<li><a href="/notes/${note.id}">${note.title}</a></li>`).join("")) || "<li>—</li>";
+    }
+    if (tasksHost) {
+      tasksHost.innerHTML = ((tasks.items || []).slice(0, 12).map((task) => `<li>${task.title}</li>`).join("")) || "<li>—</li>";
+    }
+  } catch {
+    if (notesHost) notesHost.innerHTML = "<li>—</li>";
+    if (tasksHost) tasksHost.innerHTML = "<li>—</li>";
+  }
+}
 
 window.noteValut = noteValut;
 

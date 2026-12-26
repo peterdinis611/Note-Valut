@@ -1,0 +1,60 @@
+@page "/offline"
+@attribute [AllowAnonymous]
+@layout ShareLayout
+@inject IJSRuntime JS
+
+<PageTitle>@L["offline.title"] · Note-Valut</PageTitle>
+
+<div class="nv-share">
+    <header class="nv-share-bar">
+        <a class="nv-land-brand" href="/">
+            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            Note-Valut
+        </a>
+        <div class="nv-share-tools">
+            <LanguageSwitch />
+            <ThemeToggle />
+        </div>
+    </header>
+    <article class="nv-share-sheet nv-offline-sheet">
+        <p class="nv-kicker">@L["offline.kicker"]</p>
+        <h1>@L["offline.title"]</h1>
+        <p>@L["offline.lead"]</p>
+        <div class="nv-offline-grid">
+            <section>
+                <h2>@L["nav.notes"]</h2>
+                <ol data-offline-notes>
+                    <li>@L["offline.loading"]</li>
+                </ol>
+            </section>
+            <section>
+                <h2>@L["nav.tasks"]</h2>
+                <ol data-offline-tasks>
+                    <li>@L["offline.loading"]</li>
+                </ol>
+            </section>
+        </div>
+        <a class="nv-btn" href="/dashboard">@L["offline.retry"]</a>
+    </article>
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("noteValut.watchOffline");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+}

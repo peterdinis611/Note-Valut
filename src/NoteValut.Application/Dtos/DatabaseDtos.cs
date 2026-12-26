@@ -52,6 +52,14 @@ public sealed record DatabaseActionStepDto(string Kind, string Property, string?
 
 public sealed record DatabaseActionDto(Guid Id, string Name, IReadOnlyList<DatabaseActionStepDto> Steps);
 
+public sealed record DatabaseAutomationDto(
+    Guid Id,
+    string Name,
+    string Trigger,
+    string Property,
+    string? Match,
+    IReadOnlyList<DatabaseActionStepDto> Steps);
+
 public sealed record DatabasePersonDto(string Id, string Name);
 
 public sealed record DatabaseRowCommentDto(
@@ -75,7 +83,11 @@ public sealed record DatabaseDto(
     IReadOnlyList<DatabaseSavedViewDto>? SavedViews = null,
     IReadOnlyList<DatabaseRowTemplateDto>? Templates = null,
     IReadOnlyList<DatabaseActionDto>? Actions = null,
-    IReadOnlyList<DatabasePersonDto>? People = null);
+    IReadOnlyList<DatabasePersonDto>? People = null,
+    string? FormToken = null,
+    bool FormEnabled = false,
+    IReadOnlyList<DatabaseAutomationDto>? Automations = null,
+    string? ChartGroup = null);
 
 public sealed record CreateDatabaseRequest(string Title);
 
@@ -100,6 +112,23 @@ public sealed record SaveDatabaseRowTemplateRequest(
     string? Content = null);
 
 public sealed record SaveDatabaseActionRequest(string Name, IReadOnlyList<DatabaseActionStepDto>? Steps = null);
+
+public sealed record SaveDatabaseAutomationRequest(
+    string Name,
+    string Trigger,
+    string Property,
+    string? Match = null,
+    IReadOnlyList<DatabaseActionStepDto>? Steps = null);
+
+public sealed record SaveDatabaseFormRequest(bool Enabled);
+
+public sealed record SaveDatabaseChartRequest(string? Group);
+
+public sealed record PublicFormDto(
+    string Title,
+    IReadOnlyList<DatabasePropertyDto> Properties);
+
+public sealed record PublicFormSubmitRequest(string Title, IReadOnlyDictionary<string, string>? Values = null);
 
 public sealed record SaveDatabaseRowCommentRequest(string Body, Guid? ParentId = null, Guid? Id = null, bool Resolve = false);
 

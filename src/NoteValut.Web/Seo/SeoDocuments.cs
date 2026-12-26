@@ -35,6 +35,8 @@ public static class SeoDocuments
         "/folders",
         "/onboarding",
         "/read/",
+        "/form/",
+        "/offline",
         "/locale/",
         "/confirm-email",
         "/forgot-password",
@@ -151,7 +153,7 @@ public static class SeoDocuments
             ## Optional
 
             - Private vault routes such as `/dashboard`, `/notes`, `/tasks` and `/settings` require an account.
-            - Shared note links under `/read/` are personal and should stay unindexed.
+            - Shared note links under `/read/` and public forms under `/form/` are personal and should stay unindexed.
             """;
     }
 

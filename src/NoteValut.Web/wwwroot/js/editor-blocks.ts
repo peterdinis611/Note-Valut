@@ -119,6 +119,16 @@ export const DatabaseEmbed = TiptapNode.create({
         default: null,
         parseHTML: (element) => element.getAttribute("data-database-id"),
         renderHTML: (attributes) => attributes.databaseId ? { "data-database-id": attributes.databaseId } : {}
+      },
+      filter: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-filter") || "",
+        renderHTML: (attributes) => attributes.filter ? { "data-filter": attributes.filter } : {}
+      },
+      view: {
+        default: "table",
+        parseHTML: (element) => element.getAttribute("data-view") || "table",
+        renderHTML: (attributes) => ({ "data-view": attributes.view || "table" })
       }
     };
   },
@@ -134,8 +144,16 @@ export const DatabaseEmbed = TiptapNode.create({
       dom.dataset.type = "database";
       dom.dataset.databaseId = String(node.attrs.databaseId || "");
       dom.contentEditable = "false";
-      void paintDatabase(dom, String(node.attrs.databaseId || ""));
-      return { dom, ignoreMutation: () => true };
+      void paintDatabase(dom, String(node.attrs.databaseId || ""), String(node.attrs.filter || ""), String(node.attrs.view || "table"));
+      return {
+        dom,
+        ignoreMutation: () => true,
+        update: (updated) => {
+          if (updated.type.name !== "databaseEmbed") return false;
+          void paintDatabase(dom, String(updated.attrs.databaseId || ""), String(updated.attrs.filter || ""), String(updated.attrs.view || "table"));
+          return true;
+        }
+      };
     };
   }
 });
@@ -234,11 +252,28 @@ export function pickDatabase(editor: Editor, root: Element) {
         button.textContent = item.title;
         button.addEventListener("mousedown", (event) => {
           event.preventDefault();
-          editor.chain().focus().insertContent({
-            type: "databaseEmbed",
-            attrs: { databaseId: item.id }
-          }).run();
-          menu.remove();
+          menu.replaceChildren();
+          const filter = document.createElement("input");
+          filter.placeholder = window.nvT("js.databaseFilter");
+          const view = document.createElement("select");
+          ["table", "list", "board", "gallery"].forEach((name) => {
+            const option = document.createElement("option");
+            option.value = name;
+            option.textContent = name;
+            view.appendChild(option);
+          });
+          const insert = document.createElement("button");
+          insert.type = "button";
+          insert.textContent = window.nvT("js.databaseInsert");
+          insert.addEventListener("mousedown", (next) => {
+            next.preventDefault();
+            editor.chain().focus().insertContent({
+              type: "databaseEmbed",
+              attrs: { databaseId: item.id, filter: filter.value.trim(), view: view.value }
+            }).run();
+            menu.remove();
+          });
+          menu.append(filter, view, insert);
         });
         menu.appendChild(button);
       });
@@ -248,7 +283,7 @@ export function pickDatabase(editor: Editor, root: Element) {
     });
 }
 
-async function paintDatabase(host: HTMLElement, id: string) {
+async function paintDatabase(host: HTMLElement, id: string, filter = "", view = "table") {
   if (!id) {
     host.textContent = window.nvT("js.databaseMissing");
     return;
@@ -261,15 +296,24 @@ async function paintDatabase(host: HTMLElement, id: string) {
       return;
     }
     const database = await response.json() as DatabaseDetail;
-    renderDatabase(host, database);
+    renderDatabase(host, database, filter, view);
   } catch {
     host.textContent = window.nvT("js.databaseMissing");
   }
 }
 
-function renderDatabase(host: HTMLElement, database: DatabaseDetail) {
+function renderDatabase(host: HTMLElement, database: DatabaseDetail, filter = "", view = "table") {
   const props = database.properties.slice(0, 3);
-  const rows = database.rows.slice(0, 8).map((row) => {
+  const needle = filter.trim().toLowerCase();
+  const matched = database.rows.filter((row) => {
+    if (!needle) return true;
+    if (row.title.toLowerCase().includes(needle)) return true;
+    return Object.values(row.values).some((value) => value.toLowerCase().includes(needle));
+  });
+  const shown = matched.slice(0, 8);
+  const rows = view === "list" || view === "board" || view === "gallery"
+    ? shown.map((row) => `<tr><th>${escapeHtml(row.title)}</th><td>${escapeHtml(row.values[props[0]?.name || ""] || "")}</td></tr>`).join("")
+    : shown.map((row) => {
     const cells = props.map((property) => `<td>${escapeHtml(row.values[property.name] || "")}</td>`).join("");
     return `<tr><th>${escapeHtml(row.title)}</th>${cells}</tr>`;
   }).join("");
@@ -299,9 +343,79 @@ function renderDatabase(host: HTMLElement, database: DatabaseDetail) {
       body: JSON.stringify({ title, values: {} })
     }).then((response) => response.ok ? response.json() as Promise<DatabaseDetail> : null)
       .then((next) => {
-        if (next) renderDatabase(host, next);
+        if (next) renderDatabase(host, next, filter, view);
       });
   });
+}
+
+export const MediaBlock = TiptapNode.create({
+  name: "mediaBlock",
+  group: "block",
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      kind: {
+        default: "video",
+        parseHTML: (element) => element.getAttribute("data-kind") || "video",
+        renderHTML: (attributes) => ({ "data-kind": attributes.kind || "video" })
+      },
+      src: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("src") || element.querySelector("video,audio,iframe")?.getAttribute("src") || "",
+        renderHTML: (attributes) => attributes.src ? { src: attributes.src } : {}
+      },
+      fileId: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-file-id") || "",
+        renderHTML: (attributes) => attributes.fileId ? { "data-file-id": attributes.fileId } : {}
+      }
+    };
+  },
+  parseHTML() {
+    return [
+      { tag: 'div[data-type="media"]' },
+      { tag: "video" },
+      { tag: "audio" },
+      { tag: 'iframe[data-kind="pdf"]' }
+    ];
+  },
+  renderHTML({ HTMLAttributes }) {
+    const kind = String(HTMLAttributes["data-kind"] || HTMLAttributes.kind || "video");
+    const src = String(HTMLAttributes.src || "");
+    if (kind === "audio") {
+      return ["div", mergeAttributes(HTMLAttributes, { "data-type": "media" }), ["audio", { src, controls: "true", preload: "metadata" }]];
+    }
+    if (kind === "pdf") {
+      return ["div", mergeAttributes(HTMLAttributes, { "data-type": "media" }), ["iframe", { src, title: "PDF", "data-kind": "pdf" }]];
+    }
+    return ["div", mergeAttributes(HTMLAttributes, { "data-type": "media" }), ["video", { src, controls: "true", playsinline: "true", preload: "metadata" }]];
+  }
+});
+
+export function pickMedia(kind: "video" | "audio" | "pdf") {
+  const noteId = commentState.noteId;
+  const editor = commentState.editor;
+  if (!noteId || !editor) return;
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = kind === "video" ? "video/mp4,video/webm,video/ogg,video/quicktime" : kind === "audio" ? "audio/mpeg,audio/wav,audio/mp4,audio/aac,audio/flac,audio/ogg" : "application/pdf";
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    const body = new FormData();
+    body.append("file", file);
+    void fetch(`/api/notes/${noteId}/files`, { method: "POST", credentials: "same-origin", body })
+      .then((response) => response.ok ? response.json() as Promise<{ id: string }> : null)
+      .then((saved) => {
+        if (!saved) return;
+        editor.chain().focus().insertContent({
+          type: "mediaBlock",
+          attrs: { kind, src: `/api/files/${saved.id}`, fileId: saved.id }
+        }).run();
+      });
+  });
+  input.click();
 }
 
 export function bindComments(root: Element, noteId: string, locked: boolean, editor: Editor | null = null) {

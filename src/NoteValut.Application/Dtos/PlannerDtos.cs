@@ -4,6 +4,8 @@ namespace NoteValut.Application.Dtos;
 
 public sealed record SubtaskDto(Guid Id, string Title, bool IsDone, int SortOrder);
 
+public sealed record TaskFileDto(Guid Id, string FileName, string ContentType, long Size);
+
 public sealed record TagDto(Guid Id, string Name, string Color);
 
 public sealed record FolderDto(Guid Id, string Name, Guid? ParentId, FolderKind Kind);
@@ -19,7 +21,9 @@ public sealed record TaskDto(
     Guid? NoteId,
     IReadOnlyList<string> Tags,
     IReadOnlyList<SubtaskDto> Subtasks,
-    DateTimeOffset? ReminderAt = null);
+    DateTimeOffset? ReminderAt = null,
+    RecurrenceKind? Recurrence = null,
+    IReadOnlyList<TaskFileDto>? Files = null);
 
 public sealed record EventDto(
     Guid Id,
@@ -272,14 +276,16 @@ public sealed record CreateTaskRequest(
     TaskPriority Priority,
     Guid? FolderId,
     IReadOnlyList<string>? Tags,
-    DateTimeOffset? ReminderAt = null);
+    DateTimeOffset? ReminderAt = null,
+    RecurrenceKind? Recurrence = null);
 
 public sealed record UpdateTaskRequest(
     string Title,
     string? Description,
     DateOnly? DueDate,
     TaskPriority Priority,
-    DateTimeOffset? ReminderAt);
+    DateTimeOffset? ReminderAt,
+    RecurrenceKind? Recurrence = null);
 
 public sealed record CreateEventRequest(
     string Title,

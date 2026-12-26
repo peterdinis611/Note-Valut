@@ -201,6 +201,42 @@ public static class DatabaseApi
                 ? Results.NoContent()
                 : Results.NotFound(new { error = "That comment is gone." }));
 
+        api.MapPost("/databases/{id:guid}/automations", async (Guid id, ICurrentUser user, IDatabaseService databases, SaveDatabaseAutomationRequest? request) =>
+        {
+            var updated = await databases.SaveAutomationAsync(user.UserId, id, Require(request));
+            return updated is null ? Results.NotFound(new { error = "That database is gone." }) : Results.Ok(updated);
+        });
+
+        api.MapDelete("/databases/{id:guid}/automations/{automationId:guid}", async (Guid id, Guid automationId, ICurrentUser user, IDatabaseService databases) =>
+        {
+            var updated = await databases.DeleteAutomationAsync(user.UserId, id, automationId);
+            return updated is null ? Results.NotFound(new { error = "That database is gone." }) : Results.Ok(updated);
+        });
+
+        api.MapPut("/databases/{id:guid}/form", async (Guid id, ICurrentUser user, IDatabaseService databases, SaveDatabaseFormRequest? request) =>
+        {
+            var updated = await databases.SaveFormAsync(user.UserId, id, Require(request));
+            return updated is null ? Results.NotFound(new { error = "That database is gone." }) : Results.Ok(updated);
+        });
+
+        api.MapPut("/databases/{id:guid}/chart", async (Guid id, ICurrentUser user, IDatabaseService databases, SaveDatabaseChartRequest? request) =>
+        {
+            var updated = await databases.SaveChartAsync(user.UserId, id, Require(request));
+            return updated is null ? Results.NotFound(new { error = "That database is gone." }) : Results.Ok(updated);
+        });
+
+        app.MapGet("/api/public/forms/{token}", async (string token, IDatabaseService databases) =>
+        {
+            var form = await databases.ReadFormAsync(token);
+            return form is null ? Results.NotFound(new { error = "That form is closed." }) : Results.Ok(form);
+        }).AllowAnonymous().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Share);
+
+        app.MapPost("/api/public/forms/{token}", async (string token, IDatabaseService databases, PublicFormSubmitRequest? request) =>
+        {
+            await databases.SubmitFormAsync(token, Require(request));
+            return Results.NoContent();
+        }).AllowAnonymous().DisableAntiforgery().RequireRateLimiting(NoteValut.Web.Security.RateLimiting.Share);
+
         api.MapGet("/people", async (ICurrentUser user, IDatabaseService databases) =>
             Results.Ok(await databases.PeopleAsync(user.UserId)));
 
@@ -243,6 +279,9 @@ public static class DatabaseApi
                 ? Results.NotFound(new { error = "That page is gone." })
                 : Results.Ok(presence.List(pageKind, id));
         });
+
+        api.MapGet("/notes", async (ICurrentUser user, INoteService notes) =>
+            Results.Ok(await notes.ListAsync(user.UserId, new NoteQuery { Limit = 40 })));
 
         api.MapGet("/notes/lookup", async (ICurrentUser user, INoteService notes, string? q = null) =>
             Results.Ok(await notes.LookupAsync(user.UserId, q)));

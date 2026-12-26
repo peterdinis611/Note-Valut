@@ -1394,6 +1394,9 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Property<int>("Priority")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("Recurrence")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTimeOffset?>("ReminderAt")
                         .HasColumnType("TEXT");
 
@@ -1572,6 +1575,47 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.ToTable("Tags");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.TaskFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Size")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("TaskId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("UserId", "TaskId");
+
+                    b.ToTable("TaskFiles");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.TaskTag", b =>
                 {
                     b.Property<Guid>("TaskId")
@@ -1710,6 +1754,15 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AutomationsJson")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ChartGroup")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -1718,6 +1771,13 @@ namespace NoteValut.Infrastructure.Data.Migrations
 
                     b.Property<string>("Filter")
                         .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("FormEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FormToken")
+                        .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("SortDesc")
@@ -1745,6 +1805,9 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FormToken")
+                        .IsUnique();
 
                     b.HasIndex("UserId", "DeletedAt");
 
@@ -1829,6 +1892,12 @@ namespace NoteValut.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("InboxBrowser")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("InboxEmail")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("JobTitle")
                         .IsRequired()
@@ -2246,6 +2315,17 @@ namespace NoteValut.Infrastructure.Data.Migrations
                     b.Navigation("Task");
                 });
 
+            modelBuilder.Entity("NoteValut.Domain.Entities.TaskFile", b =>
+                {
+                    b.HasOne("NoteValut.Domain.Entities.PlannerTask", "Task")
+                        .WithMany("Files")
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Task");
+                });
+
             modelBuilder.Entity("NoteValut.Domain.Entities.TaskTag", b =>
                 {
                     b.HasOne("NoteValut.Domain.Entities.Tag", "Tag")
@@ -2339,6 +2419,8 @@ namespace NoteValut.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("NoteValut.Domain.Entities.PlannerTask", b =>
                 {
+                    b.Navigation("Files");
+
                     b.Navigation("Subtasks");
 
                     b.Navigation("TaskTags");

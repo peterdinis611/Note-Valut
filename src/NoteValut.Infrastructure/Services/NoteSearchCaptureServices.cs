@@ -1430,84 +1430,156 @@ public sealed class SearchService(NoteValutDbContext db, RequestGuard validation
     {
         validation.Check(query);
         var term = PlannerRules.NormalizeSearch(query.Term) ?? "";
-        if (term.Length == 0)
+        var kind = (query.Kind ?? "").Trim().ToLowerInvariant();
+        var filtered = query.TagId is not null || query.FolderId is not null || query.From is not null || query.To is not null || kind.Length > 0;
+        if (term.Length == 0 && !filtered)
         {
             return [];
         }
 
         var limit = Math.Clamp(query.Limit, 1, 40);
-        var like = SearchIndex.LikePattern(term);
-        var tasks = await db.Tasks.AsNoTracking()
-            .Where(t => t.UserId == userId && (EF.Functions.Like(t.Title, like, "\\") || (t.Description != null && EF.Functions.Like(t.Description, like, "\\"))))
-            .OrderBy(t => t.Title)
-            .Take(limit)
-            .Select(t => new SearchHitDto("task", t.Id, t.Title, t.Status.ToString()))
-            .ToListAsync(ct);
+        var like = term.Length == 0 ? "%" : SearchIndex.LikePattern(term);
+        bool Want(string value) => kind.Length == 0 || kind == value;
 
-        var events = (await db.Events.AsNoTracking()
-            .Where(e => e.UserId == userId && (EF.Functions.Like(e.Title, like, "\\") || (e.Description != null && EF.Functions.Like(e.Description, like, "\\"))))
-            .ToListAsync(ct))
-            .OrderBy(e => e.Start)
-            .Take(limit)
-            .Select(e => new SearchHitDto("event", e.Id, e.Title, e.Start.ToString("g")))
+        var taskQuery = db.Tasks.AsNoTracking().Where(t => t.UserId == userId);
+        if (term.Length > 0)
+        {
+            taskQuery = taskQuery.Where(t => EF.Functions.Like(t.Title, like, "\\") || (t.Description != null && EF.Functions.Like(t.Description, like, "\\")));
+        }
+        if (query.FolderId is { } taskFolder)
+        {
+            taskQuery = taskQuery.Where(t => t.FolderId == taskFolder);
+        }
+        if (query.TagId is { } taskTag)
+        {
+            taskQuery = taskQuery.Where(t => t.TaskTags.Any(link => link.TagId == taskTag));
+        }
+        if (query.From is { } taskFrom)
+        {
+            taskQuery = taskQuery.Where(t => t.DueDate != null && t.DueDate >= taskFrom);
+        }
+        if (query.To is { } taskTo)
+        {
+            taskQuery = taskQuery.Where(t => t.DueDate != null && t.DueDate <= taskTo);
+        }
+
+        var tasks = Want("task")
+            ? await taskQuery.OrderBy(t => t.Title).Take(limit).Select(t => new SearchHitDto("task", t.Id, t.Title, t.Status.ToString())).ToListAsync(ct)
+            : [];
+
+        var eventQuery = db.Events.AsNoTracking().Where(e => e.UserId == userId);
+        if (term.Length > 0)
+        {
+            eventQuery = eventQuery.Where(e => EF.Functions.Like(e.Title, like, "\\") || (e.Description != null && EF.Functions.Like(e.Description, like, "\\")));
+        }
+        if (query.TagId is { } eventTag)
+        {
+            eventQuery = eventQuery.Where(e => e.EventTags.Any(link => link.TagId == eventTag));
+        }
+
+        var events = Want("event")
+            ? (await eventQuery.ToListAsync(ct))
+                .Where(e => query.From is null || DateOnly.FromDateTime(e.Start.UtcDateTime) >= query.From)
+                .Where(e => query.To is null || DateOnly.FromDateTime(e.Start.UtcDateTime) <= query.To)
+                .OrderBy(e => e.Start)
+                .Take(limit)
+                .Select(e => new SearchHitDto("event", e.Id, e.Title, e.Start.ToString("g")))
+                .ToList()
+            : [];
+
+        var noteQuery = db.Notes.AsNoTracking().Where(n => n.UserId == userId);
+        if (term.Length > 0)
+        {
+            noteQuery = noteQuery.Where(n => EF.Functions.Like(n.SearchText, like, "\\"));
+        }
+        if (query.FolderId is { } noteFolder)
+        {
+            noteQuery = noteQuery.Where(n => n.FolderId == noteFolder);
+        }
+        if (query.TagId is { } noteTag)
+        {
+            noteQuery = noteQuery.Where(n => n.NoteTags.Any(link => link.TagId == noteTag));
+        }
+
+        var notes = Want("note")
+            ? await noteQuery.OrderBy(n => n.Title).Take(limit).Select(n => new { n.Id, n.Title, n.Content, n.ParentId, n.UpdatedAt }).ToListAsync(ct)
+            : [];
+        notes = notes
+            .Where(n => query.From is null || DateOnly.FromDateTime(n.UpdatedAt.UtcDateTime) >= query.From)
+            .Where(n => query.To is null || DateOnly.FromDateTime(n.UpdatedAt.UtcDateTime) <= query.To)
             .ToList();
-
-        var notes = await db.Notes.AsNoTracking()
-            .Where(n => n.UserId == userId && EF.Functions.Like(n.SearchText, like, "\\"))
-            .OrderBy(n => n.Title)
-            .Take(limit)
-            .Select(n => new { n.Id, n.Title, n.Content, n.ParentId })
-            .ToListAsync(ct);
         var noteHits = await MapNoteHitsAsync(userId, notes.Select(n => (n.Id, n.Title, (string?)n.Content, n.ParentId)).ToList(), ct);
 
-        var diagrams = await db.Diagrams.AsNoTracking()
-            .Where(d => d.UserId == userId && EF.Functions.Like(d.Title, like, "\\"))
-            .OrderBy(d => d.Title)
-            .Take(limit)
-            .Select(d => new { d.Id, d.Title, d.Graph })
-            .ToListAsync(ct);
+        var diagrams = Want("diagram")
+            ? await db.Diagrams.AsNoTracking()
+                .Where(d => d.UserId == userId && (term.Length == 0 || EF.Functions.Like(d.Title, like, "\\")))
+                .OrderBy(d => d.Title)
+                .Take(limit)
+                .Select(d => new { d.Id, d.Title, d.Graph })
+                .ToListAsync(ct)
+            : [];
         var diagramHits = diagrams
             .Select(d => new SearchHitDto("diagram", d.Id, d.Title, DiagramRules.Preview(d.Graph)))
             .ToList();
 
-        var trips = await db.Trips.AsNoTracking()
-            .Where(trip => trip.UserId == userId && (
-                EF.Functions.Like(trip.Title, like, "\\")
-                || EF.Functions.Like(trip.Destination, like, "\\")
-                || (trip.Summary != null && EF.Functions.Like(trip.Summary, like, "\\"))
-                || trip.Stops.Any(stop => EF.Functions.Like(stop.Place, like, "\\"))))
-            .OrderBy(trip => trip.StartDate)
-            .Take(limit)
-            .Select(trip => new SearchHitDto("trip", trip.Id, trip.Title, trip.Destination))
-            .ToListAsync(ct);
+        var trips = Want("trip")
+            ? await db.Trips.AsNoTracking()
+                .Where(trip => trip.UserId == userId && (term.Length == 0 || (
+                    EF.Functions.Like(trip.Title, like, "\\")
+                    || EF.Functions.Like(trip.Destination, like, "\\")
+                    || (trip.Summary != null && EF.Functions.Like(trip.Summary, like, "\\"))
+                    || trip.Stops.Any(stop => EF.Functions.Like(stop.Place, like, "\\")))))
+                .OrderBy(trip => trip.StartDate)
+                .Take(limit)
+                .Select(trip => new SearchHitDto("trip", trip.Id, trip.Title, trip.Destination))
+                .ToListAsync(ct)
+            : [];
 
-        var databases = await db.Databases.AsNoTracking()
-            .Where(item => item.UserId == userId && EF.Functions.Like(item.Title, like, "\\"))
-            .OrderBy(item => item.Title)
-            .Take(limit)
-            .Select(item => new SearchHitDto("database", item.Id, item.Title, item.View))
-            .ToListAsync(ct);
+        var databases = Want("database")
+            ? await db.Databases.AsNoTracking()
+                .Where(item => item.UserId == userId && (term.Length == 0 || EF.Functions.Like(item.Title, like, "\\")))
+                .OrderBy(item => item.Title)
+                .Take(limit)
+                .Select(item => new SearchHitDto("database", item.Id, item.Title, item.View))
+                .ToListAsync(ct)
+            : [];
 
-        var templates = await db.NoteTemplates.AsNoTracking()
-            .Where(t => t.UserId == userId && EF.Functions.Like(t.SearchText, like, "\\"))
-            .OrderBy(t => t.Title)
-            .Take(limit)
-            .Select(t => new SearchHitDto("template", t.Id, t.Title, t.Summary))
-            .ToListAsync(ct);
-        var templateHits = TemplateCatalog.All(query.Language)
-            .Select(TemplateCatalog.ToListItem)
-            .Where(t =>
-                t.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || (t.Summary?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
-                || (t.Preview?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
-            .OrderBy(t => t.Title)
-            .Take(limit)
-            .Select(t => new SearchHitDto("template", t.Id, t.Title, t.BuiltIn ? t.Key : t.Summary))
-            .Concat(templates)
-            .Take(limit)
-            .ToList();
+        var rows = Want("row") || kind.Length == 0
+            ? (await db.DatabaseRows.AsNoTracking()
+                .Where(row => row.Database!.UserId == userId && (term.Length == 0 || EF.Functions.Like(row.Title, like, "\\") || EF.Functions.Like(row.ValuesJson, like, "\\") || EF.Functions.Like(row.Content, like, "\\")))
+                .OrderBy(row => row.Title)
+                .Take(limit)
+                .Select(row => new { row.Id, row.Title, row.DatabaseId, Database = row.Database!.Title })
+                .ToListAsync(ct))
+                .Select(row => new SearchHitDto("row", row.Id, row.Title, row.DatabaseId.ToString("D")))
+                .ToList()
+            : [];
 
-        return tasks.Concat(events).Concat(noteHits).Concat(diagramHits).Concat(trips).Concat(databases).Concat(templateHits).Take(limit).ToList();
+        var templates = Want("template")
+            ? await db.NoteTemplates.AsNoTracking()
+                .Where(t => t.UserId == userId && (term.Length == 0 || EF.Functions.Like(t.SearchText, like, "\\")))
+                .OrderBy(t => t.Title)
+                .Take(limit)
+                .Select(t => new SearchHitDto("template", t.Id, t.Title, t.Summary))
+                .ToListAsync(ct)
+            : [];
+        var templateHits = Want("template")
+            ? TemplateCatalog.All(query.Language)
+                .Select(TemplateCatalog.ToListItem)
+                .Where(t =>
+                    term.Length == 0
+                    || t.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || (t.Summary?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || (t.Preview?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
+                .OrderBy(t => t.Title)
+                .Take(limit)
+                .Select(t => new SearchHitDto("template", t.Id, t.Title, t.BuiltIn ? t.Key : t.Summary))
+                .Concat(templates)
+                .Take(limit)
+                .ToList()
+            : [];
+
+        return tasks.Concat(events).Concat(noteHits).Concat(diagramHits).Concat(trips).Concat(databases).Concat(rows).Concat(templateHits).Take(limit).ToList();
     }
 
     public async Task<IReadOnlyList<SearchCatalogItemDto>> CatalogAsync(string userId, string? language = null, CancellationToken ct = default)

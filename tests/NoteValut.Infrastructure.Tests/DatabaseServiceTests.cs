@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
 using NoteValut.Application.Dtos;
+using NoteValut.Domain.Enums;
 
 namespace NoteValut.Infrastructure.Tests;
 
@@ -199,5 +200,76 @@ public class DatabaseServiceTests : IAsyncLifetime
             "user-plus",
             new SaveDatabaseRowCommentRequest("Looks good"));
         Assert.Equal("Looks good", comment.Body);
+    }
+
+    [Fact]
+    public async Task Form_chart_and_status_automation_work()
+    {
+        using var scope = _host.Services.CreateScope();
+        var databases = scope.ServiceProvider.GetRequiredService<IDatabaseService>();
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        var search = scope.ServiceProvider.GetRequiredService<ISearchService>();
+
+        var created = await databases.CreateAsync("user-form", new CreateDatabaseRequest("Intake"));
+        created = (await databases.SaveAsync("user-form", created.Id, new SaveDatabaseRequest("Intake", "form")))!;
+        Assert.Equal("form", created.View);
+
+        created = (await databases.SaveFormAsync("user-form", created.Id, new SaveDatabaseFormRequest(true)))!;
+        Assert.True(created.FormEnabled);
+        Assert.False(string.IsNullOrWhiteSpace(created.FormToken));
+        var form = await databases.ReadFormAsync(created.FormToken!);
+        Assert.Equal("Intake", form?.Title);
+
+        await databases.SubmitFormAsync(created.FormToken!, new PublicFormSubmitRequest(
+            "Public row",
+            new Dictionary<string, string> { ["Status"] = "Todo" }));
+        created = (await databases.GetAsync("user-form", created.Id))!;
+        Assert.Contains(created.Rows, row => row.Title == "Public row");
+
+        created = (await databases.SaveChartAsync("user-form", created.Id, new SaveDatabaseChartRequest("Status")))!;
+        Assert.Equal("Status", created.ChartGroup);
+        created = (await databases.SaveAsync("user-form", created.Id, new SaveDatabaseRequest("Intake", "chart")))!;
+        Assert.Equal("chart", created.View);
+
+        created = (await databases.SaveAutomationAsync("user-form", created.Id, new SaveDatabaseAutomationRequest(
+            "Done task",
+            "status",
+            "Status",
+            "Done",
+            [new DatabaseActionStepDto("task", "", "Follow up")])))!;
+        var row = created.Rows.Single(item => item.Title == "Public row");
+        created = (await databases.SaveRowAsync("user-form", created.Id, row.Id, new SaveDatabaseRowRequest(
+            row.Title,
+            new Dictionary<string, string> { ["Status"] = "Done" })))!;
+        var listed = await tasks.ListAsync("user-form", new TaskQuery { Page = 1, PageSize = 20 });
+        Assert.Contains(listed.Items, task => task.Title == "Follow up");
+
+        var hits = await search.SearchAsync("user-form", new SearchQuery { Term = "Public", Kind = "row" });
+        Assert.Contains(hits, hit => hit.Kind == "row" && hit.Title == "Public row");
+    }
+
+    [Fact]
+    public async Task Recurring_task_rolls_forward_and_keeps_a_file()
+    {
+        using var scope = _host.Services.CreateScope();
+        var tasks = scope.ServiceProvider.GetRequiredService<ITaskService>();
+        var created = await tasks.CreateAsync("user-task", new CreateTaskRequest(
+            "Water plants",
+            null,
+            new DateOnly(2026, 12, 26),
+            TaskPriority.Medium,
+            null,
+            null,
+            Recurrence: RecurrenceKind.Daily));
+        Assert.Equal(RecurrenceKind.Daily, created.Recurrence);
+
+        await using var body = new MemoryStream("hello task"u8.ToArray());
+        var file = await tasks.AddFileAsync("user-task", created.Id, "note.txt", "text/plain", body, body.Length);
+        var loaded = await tasks.GetAsync("user-task", created.Id);
+        Assert.Contains(loaded!.Files ?? [], item => item.Id == file.Id);
+
+        var done = await tasks.SetStatusAsync("user-task", created.Id, WorkStatus.Done);
+        Assert.Equal(WorkStatus.Todo, done?.Status);
+        Assert.Equal(new DateOnly(2026, 12, 27), done?.DueDate);
     }
 }

@@ -59,6 +59,7 @@
     "fuse.js": "^7.5.0",
     "highlight.js": "^11.13.0",
     "html2pdf.js": "^0.14.0",
+    "lottie-web": "^5.13.0",
     "lowlight": "^3.3.0",
     "lucide": "^1.94.0",
     "mathjs": "^15.3.0",

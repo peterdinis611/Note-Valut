@@ -16,9 +16,11 @@ public class PlannerTask : Entity
     public Guid? FolderId { get; set; }
     public Guid? NoteId { get; set; }
     public Guid? HabitId { get; set; }
+    public RecurrenceKind? Recurrence { get; set; }
     public Folder? Folder { get; set; }
     public Note? Note { get; set; }
     public Habit? Habit { get; set; }
     public ICollection<Subtask> Subtasks { get; set; } = new List<Subtask>();
     public ICollection<TaskTag> TaskTags { get; set; } = new List<TaskTag>();
+    public ICollection<TaskFile> Files { get; set; } = new List<TaskFile>();
 }

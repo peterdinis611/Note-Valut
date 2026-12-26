@@ -59,6 +59,9 @@ public interface ITaskService
     Task<TaskDto?> UpdateAsync(string userId, Guid id, UpdateTaskRequest request, CancellationToken ct = default);
     Task<TaskDto?> SetStatusAsync(string userId, Guid id, WorkStatus status, CancellationToken ct = default);
     Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<TaskFileDto> AddFileAsync(string userId, Guid taskId, string fileName, string? contentType, Stream content, long size, CancellationToken ct = default);
+    Task<(TaskFileDto File, Stream Content)?> OpenFileAsync(string userId, Guid fileId, CancellationToken ct = default);
+    Task<bool> DeleteFileAsync(string userId, Guid fileId, CancellationToken ct = default);
 }
 
 public interface IEventService
@@ -131,6 +134,12 @@ public interface IDatabaseService
     Task<DatabaseDto?> SaveActionAsync(string userId, Guid id, SaveDatabaseActionRequest request, CancellationToken ct = default);
     Task<DatabaseDto?> DeleteActionAsync(string userId, Guid id, Guid actionId, CancellationToken ct = default);
     Task<DatabaseDto?> RunActionAsync(string userId, Guid id, Guid rowId, Guid actionId, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveAutomationAsync(string userId, Guid id, SaveDatabaseAutomationRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> DeleteAutomationAsync(string userId, Guid id, Guid automationId, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveFormAsync(string userId, Guid id, SaveDatabaseFormRequest request, CancellationToken ct = default);
+    Task<DatabaseDto?> SaveChartAsync(string userId, Guid id, SaveDatabaseChartRequest request, CancellationToken ct = default);
+    Task<PublicFormDto?> ReadFormAsync(string token, CancellationToken ct = default);
+    Task SubmitFormAsync(string token, PublicFormSubmitRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<DatabaseRowCommentDto>> ListRowCommentsAsync(string userId, Guid id, Guid rowId, CancellationToken ct = default);
     Task<DatabaseRowCommentDto> SaveRowCommentAsync(string userId, Guid id, Guid rowId, string actorId, SaveDatabaseRowCommentRequest request, CancellationToken ct = default);
     Task<bool> DeleteRowCommentAsync(string userId, Guid id, Guid rowId, Guid commentId, string actorId, CancellationToken ct = default);

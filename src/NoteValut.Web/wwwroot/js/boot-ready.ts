@@ -3,12 +3,14 @@ const noteValut = (window as Window & {
     watchTheme?: () => void;
     bindSideTips?: () => void;
     bindScrollTop?: () => void;
+  watchOffline?: () => void;
   };
 }).noteValut;
 
 noteValut?.watchTheme?.();
 noteValut?.bindSideTips?.();
 noteValut?.bindScrollTop?.();
+noteValut?.watchOffline?.();
 if (document.querySelector(".nv-folio")) {
   document.documentElement.classList.remove("nv-booting");
 }

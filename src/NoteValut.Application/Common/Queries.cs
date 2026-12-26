@@ -30,6 +30,11 @@ public sealed class SearchQuery
     public string Term { get; set; } = string.Empty;
     public int Limit { get; set; } = 12;
     public string? Language { get; set; }
+    public string? Kind { get; set; }
+    public Guid? TagId { get; set; }
+    public Guid? FolderId { get; set; }
+    public DateOnly? From { get; set; }
+    public DateOnly? To { get; set; }
 }
 
 public sealed class NoteQuery

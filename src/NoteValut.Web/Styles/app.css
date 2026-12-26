@@ -14169,3 +14169,35 @@ button.nv-role-stamp { cursor: pointer; }
   color: var(--mute);
   font-size: 13px;
 }
+
+.nv-base-form, .nv-base-chart, .nv-form-sheet, .nv-offline-sheet {
+  display: grid;
+  gap: 18px;
+  padding: 22px 0 8px;
+}
+.nv-form-grid { display: grid; gap: 12px; max-width: 520px; }
+.nv-form-grid label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--mute); }
+.nv-form-share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.nv-form-share code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; color: var(--mute); }
+.nv-chart-bars { display: grid; gap: 10px; }
+.nv-chart-bars article { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.nv-chart-bars b { display: block; height: 14px; border-radius: 99px; background: linear-gradient(90deg, #8a6232, #d7c7a4); }
+.nv-auto-form, .nv-auto-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nv-auto-list { list-style: none; margin: 0; padding: 0; width: 100%; }
+.nv-auto-list li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); width: 100%; }
+.nv-search-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.nv-task-files { display: grid; gap: 8px; }
+.nv-task-files ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.nv-offline-banner { margin: 0; padding: 8px 16px; background: #8a6232; color: #fff8ea; font-size: 13px; }
+.nv-offline-banner[hidden] { display: none; }
+.nv-offline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.nv-offline-grid ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ProseMirror [data-type="media"] { margin: 16px 0; }
+.ProseMirror [data-type="media"] video,
+.ProseMirror [data-type="media"] audio,
+.ProseMirror [data-type="media"] iframe { width: 100%; max-width: 720px; border: 0; background: var(--bg-soft); border-radius: 12px; }
+.ProseMirror [data-type="media"] iframe { min-height: 480px; }
+.ProseMirror [data-type="database"][data-filter]:not([data-filter=""]) header::after { content: attr(data-filter); margin-left: 8px; color: var(--mute); font-size: 12px; }
+@media (max-width: 720px) {
+  .nv-offline-grid, .nv-chart-bars article { grid-template-columns: 1fr; }
+}

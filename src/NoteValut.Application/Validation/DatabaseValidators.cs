@@ -6,7 +6,7 @@ namespace NoteValut.Application.Validation;
 
 public static class DatabaseRules
 {
-    public static readonly string[] Views = ["table", "board", "gallery", "calendar", "list", "timeline"];
+    public static readonly string[] Views = ["table", "board", "gallery", "calendar", "list", "timeline", "form", "chart"];
     public static readonly string[] Kinds =
     [
         "text", "number", "select", "date", "checkbox", "multi", "url", "file", "relation", "rollup",

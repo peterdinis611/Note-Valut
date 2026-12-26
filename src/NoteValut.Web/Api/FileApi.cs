@@ -62,7 +62,7 @@ public static class FileApi
 
         http.Response.Headers["X-Content-Type-Options"] = "nosniff";
         http.Response.Headers["X-Download-Options"] = "noopen";
-        var inline = !download && open.File.Kind is "image" or "video" or "pdf" or "text" or "csv";
+        var inline = !download && open.File.Kind is "image" or "video" or "audio" or "pdf" or "text" or "csv";
         var safeName = SafeDownloadName(open.File.FileName);
         if (inline)
         {
