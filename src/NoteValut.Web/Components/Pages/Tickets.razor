@@ -1,0 +1,296 @@
+@page "/tickets"
+@attribute [Authorize]
+@inject ISupportTicketService TicketsApi
+@inject IPageAccessService Access
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@L["tickets.title"] · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-tickets">
+    <header class="nv-tickets-head">
+        <div>
+            <p class="nv-kicker">@L["tickets.kicker"]</p>
+            <h1 class="nv-title">@L["tickets.title"]</h1>
+            <p class="nv-tickets-lead">@L["tickets.lead"]</p>
+        </div>
+        <button type="button" class="nv-btn" @onclick="ToggleCreate">@L["tickets.new"]</button>
+    </header>
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <p class="nv-error nv-banner" role="alert">@error</p>
+    }
+
+    @if (creating)
+    {
+        <form class="nv-ticket-compose" @onsubmit="Create" @onsubmit:preventDefault="true">
+            <p class="nv-ticket-compose-kicker">@L["tickets.newKicker"]</p>
+            <div class="nv-ticket-compose-grid">
+                <label>
+                    <span>@L["tickets.fieldTitle"]</span>
+                    <input class="nv-input" maxlength="160" @bind="draftTitle" @bind:event="oninput" />
+                </label>
+                <label>
+                    <span>@L["tickets.fieldKind"]</span>
+                    <select class="nv-input" @bind="draftKind">
+                        <option value="broken">@L["tickets.kindBroken"]</option>
+                        <option value="bug">@L["tickets.kindBug"]</option>
+                        <option value="access">@L["tickets.kindAccess"]</option>
+                        <option value="other">@L["tickets.kindOther"]</option>
+                    </select>
+                </label>
+                <label class="nv-ticket-place">
+                    <span>@L["tickets.fieldPlace"]</span>
+                    <input class="nv-input" maxlength="200" placeholder="/notes" @bind="draftPlace" @bind:event="oninput" />
+                </label>
+            </div>
+            <label class="nv-ticket-compose-note">
+                <span>@L["tickets.fieldBody"]</span>
+                <textarea class="nv-input" maxlength="4000" rows="4" @bind="draftBody" @bind:event="oninput"></textarea>
+            </label>
+            @if (!string.IsNullOrEmpty(formError))
+            {
+                <p class="nv-error" role="alert">@formError</p>
+            }
+            <div class="nv-ticket-compose-actions">
+                <button type="submit" class="nv-btn" disabled="@saving">@L["tickets.send"]</button>
+                <button type="button" class="nv-ghost" @onclick="ToggleCreate">@L["common.cancel"]</button>
+            </div>
+        </form>
+    }
+
+    @if (staff)
+    {
+        <div class="nv-tickets-scope" role="tablist" aria-label="@L["tickets.scope"]">
+            <button type="button" class="nv-chip @(scope == "mine" ? "hot" : null)" @onclick='() => SetScope("mine")'>@L["tickets.mine"]</button>
+            <button type="button" class="nv-chip @(scope == "queue" ? "hot" : null)" @onclick='() => SetScope("queue")'>@L["tickets.queue"]</button>
+        </div>
+    }
+
+    <div class="nv-tickets-tools">
+        <label class="nv-notes-search">
+            <Icon Name="search" />
+            <input class="nv-input" placeholder="@L["tickets.search"]" maxlength="120" @bind="search" @bind:event="oninput" />
+        </label>
+        <div class="nv-tickets-filters" role="tablist" aria-label="@L["tickets.filter"]">
+            <button type="button" class="nv-chip @(filter == "all" ? "hot" : null)" @onclick='() => filter = "all"'>@L["tickets.filterAll"]</button>
+            <button type="button" class="nv-chip @(filter == "open" ? "hot" : null)" @onclick='() => filter = "open"'>@L["tickets.filterOpen"]</button>
+            <button type="button" class="nv-chip @(filter == "done" ? "hot" : null)" @onclick='() => filter = "done"'>@L["tickets.filterDone"]</button>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <PageReload Label="@L["tickets.loading"]" />
+    }
+    else if (Visible.Count == 0)
+    {
+        <EmptySheet Icon="@(string.IsNullOrWhiteSpace(search) ? "life-buoy" : "search")"
+                    Kicker="@(string.IsNullOrWhiteSpace(search) ? L["empty.kicker"] : L["empty.search"])"
+                    Title="@(string.IsNullOrWhiteSpace(search) ? L["tickets.emptyTitle"] : L["notes.searchTitle"])"
+                    Lead="@(string.IsNullOrWhiteSpace(search) ? L["tickets.empty"] : L["tickets.noMatch"])">
+            <Actions>
+                <button type="button" class="nv-btn" @onclick="OpenCreate">@L["tickets.new"]</button>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <ol class="nv-ticket-ledger">
+            @foreach (var ticket in Visible)
+            {
+                <li @key="ticket.Id" class="nv-ticket-slip is-@ticket.Status">
+                    <a href="@($"/tickets/{ticket.Id}")">
+                        <span class="nv-ticket-stub">
+                            <em>NV</em>
+                            <small>@ticket.Number.ToString("000")</small>
+                        </span>
+                        <span class="nv-ticket-copy">
+                            <strong>@ticket.Title</strong>
+                            <span>@KindLabel(ticket.Kind) · @StatusLabel(ticket.Status)</span>
+                            <small>
+                                @if (scope == "queue")
+                                {
+                                    @ticket.ReporterName
+                                    <text> · </text>
+                                }
+                                @ticket.UpdatedAt.ToLocalTime().ToString("d. M. yyyy HH:mm", L.Culture)
+                                @if (!string.IsNullOrWhiteSpace(ticket.Place))
+                                {
+                                    <text> · </text>
+                                    @ticket.Place
+                                }
+                            </small>
+                        </span>
+                        <span class="nv-ticket-meta">@L.T("tickets.replies", ticket.ReplyCount)</span>
+                    </a>
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "new")] public string? NewFlag { get; set; }
+    [SupplyParameterFromQuery(Name = "place")] public string? PlaceHint { get; set; }
+
+    private bool loading = true;
+    private bool creating;
+    private bool saving;
+    private bool staff;
+    private string scope = "mine";
+    private string filter = "open";
+    private string search = "";
+    private string draftTitle = "";
+    private string draftBody = "";
+    private string draftKind = "broken";
+    private string draftPlace = "";
+    private string? error;
+    private string? formError;
+    private List<SupportTicketListItemDto> tickets = [];
+
+    private List<SupportTicketListItemDto> Visible => tickets
+        .Where(MatchesFilter)
+        .Where(MatchesSearch)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (NewFlag is "1" or "true")
+        {
+            creating = true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(PlaceHint) && TicketRules.NormalizePlace(PlaceHint) is { Length: > 0 } place)
+        {
+            draftPlace = place;
+            creating = true;
+        }
+
+        await Reload();
+    }
+
+    private async Task Reload()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            staff = await Access.CanManageAccessAsync(userId);
+            tickets = scope == "queue" && staff
+                ? (await TicketsApi.ListQueueAsync(userId)).ToList()
+                : (await TicketsApi.ListMineAsync(userId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            error = UiError.From(ex);
+            tickets = [];
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SetScope(string next)
+    {
+        scope = next;
+        await Reload();
+    }
+
+    private bool MatchesFilter(SupportTicketListItemDto ticket) => filter switch
+    {
+        "open" => TicketRules.IsOpen(ticket.Status),
+        "done" => ticket.Status is "resolved" or "closed",
+        _ => true
+    };
+
+    private bool MatchesSearch(SupportTicketListItemDto ticket)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return true;
+        }
+
+        var term = search.Trim();
+        return ticket.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || ticket.ReporterName.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || ticket.Place.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || ticket.Number.ToString().Contains(term, StringComparison.Ordinal);
+    }
+
+    private void ToggleCreate()
+    {
+        creating = !creating;
+        formError = null;
+    }
+
+    private void OpenCreate()
+    {
+        creating = true;
+        formError = null;
+    }
+
+    private async Task Create()
+    {
+        formError = ClientError();
+        if (formError is not null)
+        {
+            return;
+        }
+
+        saving = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            var created = await TicketsApi.CreateAsync(userId, new CreateSupportTicketRequest(
+                draftTitle.Trim(),
+                draftBody.Trim(),
+                draftKind,
+                string.IsNullOrWhiteSpace(draftPlace) ? null : draftPlace.Trim()));
+            Nav.NavigateTo($"/tickets/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private string? ClientError()
+    {
+        var errors = new List<string>();
+        TicketRules.Title(draftTitle, errors);
+        TicketRules.Body(draftBody, errors);
+        if (TicketRules.NormalizePlace(draftPlace) is null)
+        {
+            errors.Add("The page path is not valid.");
+        }
+
+        return errors.Count == 0 ? null : UiError.From(new NoteValut.Application.Common.ValidationException(errors[0]));
+    }
+
+    private string KindLabel(string kind) => kind switch
+    {
+        "bug" => L["tickets.kindBug"],
+        "access" => L["tickets.kindAccess"],
+        "other" => L["tickets.kindOther"],
+        _ => L["tickets.kindBroken"]
+    };
+
+    private string StatusLabel(string status) => status switch
+    {
+        "progress" => L["tickets.statusProgress"],
+        "waiting" => L["tickets.statusWaiting"],
+        "resolved" => L["tickets.statusResolved"],
+        "closed" => L["tickets.statusClosed"],
+        _ => L["tickets.statusOpen"]
+    };
+}

@@ -285,6 +285,21 @@ h1 {
 .na-logs time, .na-logs span, .na-logs small { color: var(--mute); margin-right: 0.6rem; }
 .na-logs p { margin: 0.25rem 0 0; }
 
+.na-tickets { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.na-tickets button {
+  width: 100%;
+  text-align: left;
+  padding: 0.85rem 1rem;
+  background: var(--bg-panel);
+  border-left: 3px solid var(--copper);
+}
+.na-tickets small { display: block; color: var(--mute); }
+.na-ticket { display: grid; gap: 0.7rem; max-width: 42rem; }
+.na-ticket-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.na-ticket-thread li { padding: 0.7rem 0.85rem; background: var(--bg-panel); }
+.na-ticket-reply { display: grid; gap: 0.55rem; }
+.na-ticket-reply textarea { width: 100%; min-height: 6rem; }
+
 .na-system { display: grid; gap: 0.7rem; max-width: 36rem; }
 .na-system div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
 .na-system dt { color: var(--mute); }

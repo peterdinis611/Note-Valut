@@ -131,6 +131,9 @@ public sealed class InboxService(
         await AddAsync(ownerId, "comment", title, body, href, ct);
     }
 
+    public Task NotifyTicketAsync(string userId, string title, string body, string href, CancellationToken ct = default) =>
+        AddAsync(userId, "ticket", title, body, href, ct);
+
     private async Task AddAsync(string userId, string kind, string title, string body, string href, CancellationToken ct)
     {
         db.InboxItems.Add(new InboxItem

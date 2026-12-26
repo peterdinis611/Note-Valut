@@ -500,6 +500,46 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             });
         }
 
+        var usedNumbers = (await db.SupportTickets.Select(item => item.Number).ToListAsync(ct)).ToHashSet();
+        foreach (var ticket in pack.Tickets)
+        {
+            var number = ticket.Number;
+            if (number <= 0 || !usedNumbers.Add(number))
+            {
+                number = usedNumbers.Count == 0 ? 1 : usedNumbers.Max() + 1;
+                usedNumbers.Add(number);
+            }
+
+            db.SupportTickets.Add(new SupportTicket
+            {
+                Id = MapId(ticket.Id),
+                UserId = userId,
+                Number = number,
+                Title = ticket.Title,
+                Body = ticket.Body,
+                Kind = ticket.Kind,
+                Status = ticket.Status,
+                Place = ticket.Place,
+                CreatedAt = ticket.CreatedAt,
+                UpdatedAt = ticket.UpdatedAt
+            });
+        }
+
+        foreach (var reply in pack.TicketReplies)
+        {
+            db.SupportTicketReplies.Add(new SupportTicketReply
+            {
+                Id = MapId(reply.Id),
+                UserId = reply.Staff ? reply.UserId : userId,
+                TicketId = MapId(reply.TicketId),
+                AuthorName = reply.AuthorName,
+                Body = reply.Body,
+                Staff = reply.Staff,
+                CreatedAt = reply.CreatedAt,
+                UpdatedAt = reply.UpdatedAt
+            });
+        }
+
         foreach (var file in pack.VaultFiles)
         {
             var id = MapId(file.Id);
@@ -629,6 +669,10 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
             DatabaseRowTemplates = await db.DatabaseRowTemplates.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
             DatabaseRowComments = await db.DatabaseRowComments.IgnoreQueryFilters().AsNoTracking().Where(item => databaseIds.Contains(item.DatabaseId)).ToListAsync(ct),
             InboxItems = await db.InboxItems.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
+            Tickets = await db.SupportTickets.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
+            TicketReplies = await db.SupportTicketReplies.AsNoTracking()
+                .Where(item => db.SupportTickets.Any(ticket => ticket.Id == item.TicketId && ticket.UserId == userId))
+                .ToListAsync(ct),
             VaultFiles = await db.VaultFiles.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             Diagrams = await db.Diagrams.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
             Templates = await db.NoteTemplates.AsNoTracking().Where(item => item.UserId == userId).ToListAsync(ct),
@@ -691,6 +735,9 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         db.VaultFiles.RemoveRange(vaultFiles);
         db.ReminderNotices.RemoveRange(await db.ReminderNotices.Where(item => item.UserId == userId).ToListAsync(ct));
         db.InboxItems.RemoveRange(await db.InboxItems.Where(item => item.UserId == userId).ToListAsync(ct));
+        var ticketIds = await db.SupportTickets.Where(item => item.UserId == userId).Select(item => item.Id).ToListAsync(ct);
+        db.SupportTicketReplies.RemoveRange(await db.SupportTicketReplies.Where(item => ticketIds.Contains(item.TicketId) || item.UserId == userId).ToListAsync(ct));
+        db.SupportTickets.RemoveRange(await db.SupportTickets.Where(item => item.UserId == userId).ToListAsync(ct));
         await db.SaveChangesAsync(ct);
 
         foreach (var file in noteFiles)
@@ -803,6 +850,8 @@ public sealed class VaultBackupService(NoteValutDbContext db, IHostEnvironment e
         public List<DatabaseRowTemplate> DatabaseRowTemplates { get; set; } = [];
         public List<DatabaseRowComment> DatabaseRowComments { get; set; } = [];
         public List<InboxItem> InboxItems { get; set; } = [];
+        public List<SupportTicket> Tickets { get; set; } = [];
+        public List<SupportTicketReply> TicketReplies { get; set; } = [];
         public List<VaultFile> VaultFiles { get; set; } = [];
         public List<Diagram> Diagrams { get; set; } = [];
         public List<NoteTemplate> Templates { get; set; } = [];

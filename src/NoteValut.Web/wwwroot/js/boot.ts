@@ -108,7 +108,7 @@ if (fontDisplay) {
 }
 
 document.documentElement.classList.toggle("nv-side-pre", localStorage.getItem("nv-side") === "collapsed");
-const navDefaults = ["dashboard", "inbox", "calendar", "notes", "graph", "databases", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
+const navDefaults = ["dashboard", "inbox", "tickets", "calendar", "notes", "graph", "databases", "templates", "tasks", "events", "trips", "diagrams", "widgets", "settings", "logs", "trash"];
 const navOrder: string[] = [];
 try {
   const storedNav = JSON.parse(localStorage.getItem("nv-nav-order") || "null") as unknown;

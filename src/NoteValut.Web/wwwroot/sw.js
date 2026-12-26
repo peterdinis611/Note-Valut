@@ -1,4 +1,4 @@
-const CACHE = "nv-offline-v17";
+const CACHE = "nv-offline-v18";
 const SHELL = ["/", "/offline", "/app.css", "/css/bb-theme.css", "/site.webmanifest", "/favicon.svg", "/lottie/vault-open.json", "/lottie/offline-pulse.json"];
 
 self.addEventListener("install", (event) => {

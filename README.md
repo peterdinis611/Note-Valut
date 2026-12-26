@@ -18,6 +18,7 @@ Personal workspace in a Notion-like shell. Pages, databases, calendar, tasks, an
 - **Sharing** can give another vault account access to a page or database, or publish a read-only link at `/read/{token}`.
 - **Permissions** (`/permissions`) assign built-in roles `User`, `Admin`, and `SuperAdmin`, custom roles, page grants, and account invites.
 - **Settings** (`/settings`) cover profile, password, theme, language, reminders, connected apps, vault backup, and account deletion. The interface is available in English and Slovak.
+- **Tickets** (`/tickets`) report that something is not working. Anyone signed in can open a ticket, follow the thread, and close it. Vault admins and the separate admin desk can work the queue, reply, and change status.
 - **Trash** (`/trash`) restores or permanently removes deleted items. **Logs** (`/logs`) show the vault activity log.
 
 Connected apps include Jira, Google Calendar, Clockify, and an optional AI assistant. Each connection is configured from Settings.

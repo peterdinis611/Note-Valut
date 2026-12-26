@@ -109,6 +109,7 @@ const names = [
   "copy",
   "database",
   "inbox",
+  "life-buoy",
   "gantt-chart",
   "layout-grid",
   "images",

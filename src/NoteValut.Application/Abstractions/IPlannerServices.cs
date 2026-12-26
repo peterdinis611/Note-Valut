@@ -156,6 +156,24 @@ public interface IInboxService
     Task MarkAllReadAsync(string userId, CancellationToken ct = default);
     Task NotifyMentionsAsync(string actorId, string ownerId, string kind, Guid itemId, string title, string href, string text, CancellationToken ct = default);
     Task NotifyCommentAsync(string actorId, string ownerId, string title, string href, string body, CancellationToken ct = default);
+    Task NotifyTicketAsync(string userId, string title, string body, string href, CancellationToken ct = default);
+}
+
+public interface ISupportTicketService
+{
+    Task<IReadOnlyList<SupportTicketListItemDto>> ListMineAsync(string userId, CancellationToken ct = default);
+    Task<IReadOnlyList<SupportTicketListItemDto>> ListQueueAsync(string actorId, CancellationToken ct = default);
+    Task<IReadOnlyList<SupportTicketListItemDto>> ListDeskQueueAsync(CancellationToken ct = default);
+    Task<SupportTicketDto?> GetAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<SupportTicketDto?> GetDeskAsync(Guid id, CancellationToken ct = default);
+    Task<SupportTicketDto> CreateAsync(string userId, CreateSupportTicketRequest request, CancellationToken ct = default);
+    Task<SupportTicketDto?> ReplyAsync(string userId, Guid id, ReplySupportTicketRequest request, CancellationToken ct = default);
+    Task<SupportTicketDto?> ReplyDeskAsync(string operatorId, string operatorName, Guid id, ReplySupportTicketRequest request, CancellationToken ct = default);
+    Task<SupportTicketDto?> SetStatusAsync(string userId, Guid id, SetSupportTicketStatusRequest request, CancellationToken ct = default);
+    Task<SupportTicketDto?> SetDeskStatusAsync(Guid id, SetSupportTicketStatusRequest request, CancellationToken ct = default);
+    Task<bool> DeleteAsync(string userId, Guid id, CancellationToken ct = default);
+    Task<bool> DeleteDeskAsync(Guid id, CancellationToken ct = default);
+    Task<int> OpenCountAsync(CancellationToken ct = default);
 }
 
 public interface IPresenceService

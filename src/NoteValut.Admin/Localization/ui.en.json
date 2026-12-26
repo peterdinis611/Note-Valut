@@ -12,6 +12,7 @@
   "nav.logs": "Logs",
   "nav.system": "System",
   "nav.operators": "Operators",
+  "nav.tickets": "Tickets",
   "nav.vault": "Open vault",
   "nav.logout": "Sign out",
   "login.title": "Admin sign-in",
@@ -42,6 +43,7 @@
   "overview.integrations": "Integrations",
   "overview.trash": "Trash",
   "overview.intErrors": "Connection errors",
+  "overview.tickets": "Open tickets",
   "overview.needConfirm": "Waiting for confirmation",
   "overview.needUnlock": "Locked accounts",
   "overview.clear": "Nothing waiting.",
@@ -199,5 +201,15 @@
   "common.no": "No",
   "role.User": "User",
   "role.Admin": "Admin",
-  "role.SuperAdmin": "SuperAdmin"
+  "role.SuperAdmin": "SuperAdmin",
+  "tickets.title": "Tickets",
+  "tickets.lead": "Reports from the vault when something is not working.",
+  "tickets.search": "Search tickets",
+  "tickets.open": "Open",
+  "tickets.all": "All",
+  "tickets.empty": "No tickets in this view.",
+  "tickets.reply": "Write a reply",
+  "tickets.send": "Send reply",
+  "tickets.delete": "Delete ticket",
+  "tickets.back": "Back to the queue"
 }

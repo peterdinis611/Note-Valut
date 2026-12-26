@@ -51,6 +51,8 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
     public DbSet<RolePageGrant> RolePageGrants => Set<RolePageGrant>();
     public DbSet<ContentShare> ContentShares => Set<ContentShare>();
     public DbSet<AccountInvite> AccountInvites => Set<AccountInvite>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportTicketReply> SupportTicketReplies => Set<SupportTicketReply>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -438,6 +440,26 @@ public class NoteValutDbContext(DbContextOptions<NoteValutDbContext> options)
             e.Property(x => x.Model).HasMaxLength(80);
             e.Property(x => x.ProtectedApiKey).HasMaxLength(4000);
             e.Property(x => x.LastError).HasMaxLength(400);
+        });
+
+        builder.Entity<SupportTicket>(e =>
+        {
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => x.Status);
+            e.Property(x => x.Title).HasMaxLength(160);
+            e.Property(x => x.Body).HasMaxLength(4000);
+            e.Property(x => x.Kind).HasMaxLength(16);
+            e.Property(x => x.Status).HasMaxLength(16);
+            e.Property(x => x.Place).HasMaxLength(200);
+            e.HasMany(x => x.Replies).WithOne().HasForeignKey(x => x.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SupportTicketReply>(e =>
+        {
+            e.HasIndex(x => x.TicketId);
+            e.Property(x => x.AuthorName).HasMaxLength(80);
+            e.Property(x => x.Body).HasMaxLength(4000);
         });
     }
 

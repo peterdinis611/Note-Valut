@@ -12,6 +12,7 @@
   "nav.logs": "Logy",
   "nav.system": "Systém",
   "nav.operators": "Operátori",
+  "nav.tickets": "Tikety",
   "nav.vault": "Otvoriť trezor",
   "nav.logout": "Odhlásiť",
   "login.title": "Vstup do administrácie",
@@ -42,6 +43,7 @@
   "overview.integrations": "Integrácie",
   "overview.trash": "Kôš",
   "overview.intErrors": "Chyby napojení",
+  "overview.tickets": "Otvorené tikety",
   "overview.needConfirm": "Čaká na potvrdenie",
   "overview.needUnlock": "Zamknuté účty",
   "overview.clear": "Nič nečaká.",
@@ -199,5 +201,15 @@
   "common.no": "Nie",
   "role.User": "User",
   "role.Admin": "Admin",
-  "role.SuperAdmin": "SuperAdmin"
+  "role.SuperAdmin": "SuperAdmin",
+  "tickets.title": "Tikety",
+  "tickets.lead": "Hlásenia z trezora, keď niečo nefunguje.",
+  "tickets.search": "Hľadať tikety",
+  "tickets.open": "Otvorené",
+  "tickets.all": "Všetky",
+  "tickets.empty": "V tomto pohľade nie sú tikety.",
+  "tickets.reply": "Napíšte odpoveď",
+  "tickets.send": "Odoslať odpoveď",
+  "tickets.delete": "Zmazať tiket",
+  "tickets.back": "Späť na frontu"
 }

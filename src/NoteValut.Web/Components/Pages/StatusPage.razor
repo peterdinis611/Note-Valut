@@ -155,8 +155,8 @@
         DetailValue = requestId;
         PrimaryHref = string.IsNullOrWhiteSpace(retry) ? "/" : retry;
         PrimaryLabel = L["error.retry"];
-        SecondaryHref = SignedIn ? "/dashboard" : "/";
-        SecondaryLabel = SignedIn ? L["missing.back"] : L["missing.home"];
+        SecondaryHref = SignedIn ? "/tickets?new=1&place=" + Uri.EscapeDataString(RequestedPath) : "/";
+        SecondaryLabel = SignedIn ? L["tickets.report"] : L["missing.home"];
     }
 
     private string ResolveCode()

@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<ITripService, TripService>();
         services.AddScoped<IDatabaseService, DatabaseService>();
         services.AddScoped<IInboxService, InboxService>();
+        services.AddScoped<ISupportTicketService, SupportTicketService>();
         services.AddSingleton<IPresenceService, PresenceService>();
         services.AddScoped<IVaultFileService, VaultFileService>();
         services.AddScoped<ILinkPreviewService, LinkPreviewService>();

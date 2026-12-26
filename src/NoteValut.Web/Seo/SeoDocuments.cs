@@ -49,6 +49,7 @@ public static class SeoDocuments
         "/trash",
         "/templates",
         "/diagrams",
+        "/tickets",
         "/widgets",
         "/settings",
         "/logs",

@@ -226,5 +226,18 @@
     "Choose a vault backup to restore.": "Choose a vault backup to restore.",
     "A backup can be at most 80 MB.": "A backup can be at most 80 MB.",
     "Send the backup as a form upload.": "Send the backup as a form upload.",
-    "A page cannot link to itself.": "A page cannot link to itself."
+    "A page cannot link to itself.": "A page cannot link to itself.",
+    "Enter a short title for the ticket.": "Enter a short title for the ticket.",
+    "Ticket title can be at most 160 characters.": "Ticket title can be at most 160 characters.",
+    "Describe what is not working.": "Describe what is not working.",
+    "Write a reply.": "Write a reply.",
+    "Ticket text can be at most 4000 characters.": "Ticket text can be at most 4000 characters.",
+    "Choose what kind of problem this is.": "Choose what kind of problem this is.",
+    "The page path is not valid.": "The page path is not valid.",
+    "That ticket status is not valid.": "That ticket status is not valid.",
+    "You already have 30 open tickets.": "You already have 30 open tickets.",
+    "Only an admin can open the ticket queue.": "Only an admin can open the ticket queue.",
+    "This ticket is closed.": "This ticket is closed.",
+    "Only an admin can change this ticket status.": "Only an admin can change this ticket status.",
+    "That ticket is gone.": "That ticket is gone."
   }

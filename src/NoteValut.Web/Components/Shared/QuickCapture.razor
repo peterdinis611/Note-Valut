@@ -247,6 +247,7 @@
             catalogParents = catalog.Where(item => item.Kind == "note").Select(item => item.Title).ToHashSet(StringComparer.Ordinal);
             catalog.Add(new SearchCatalogItemDto("settings", Guid.Empty, L["nav.settings"], L["capture.settingsBody"], L["capture.settingsKeys"]));
             catalog.Add(new SearchCatalogItemDto("diagrams", Guid.Empty, L["nav.diagrams"], L["capture.diagramsBody"], "diagrams flow canvas xyflow"));
+            catalog.Add(new SearchCatalogItemDto("tickets", Guid.Empty, L["nav.tickets"], L["capture.ticketsBody"], "tickets support help broken bug"));
             catalog.Add(new SearchCatalogItemDto("templates", Guid.Empty, L["nav.templates"], L["capture.templatesBody"], L["capture.templatesKeys"]));
             if (await Access.CanManageAccessAsync(userId))
             {
@@ -404,6 +405,7 @@
             "permissions" => "/permissions",
             "logs" => "/logs",
             "diagrams" => "/diagrams",
+            "tickets" => "/tickets",
             "diagram" => $"/diagrams/{hit.Id}",
             "templates" => "/templates",
             "template" => $"/templates/{hit.Id}",
@@ -430,6 +432,7 @@
         "permissions" => L["nav.permissions"],
         "logs" => L["nav.logs"],
         "diagrams" or "diagram" => L["nav.diagrams"],
+        "tickets" => L["nav.tickets"],
         "templates" or "template" => L["nav.templates"],
         _ => L["common.task"]
     };

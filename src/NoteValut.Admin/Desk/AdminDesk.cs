@@ -54,6 +54,8 @@ public sealed class AdminDesk(
         var sessions = await ActiveSessions().CountAsync();
         var integrations = await IntegrationCountAsync();
         var integrationErrors = await IntegrationErrorCountAsync();
+        var openTickets = (await db.SupportTickets.AsNoTracking().Select(item => item.Status).ToListAsync())
+            .Count(status => status is "open" or "progress" or "waiting");
 
         return new AdminOverview(
             people.Count,
@@ -70,6 +72,7 @@ public sealed class AdminDesk(
             sessions,
             integrations,
             integrationErrors,
+            openTickets,
             people.Where(user => !user.EmailConfirmed).Select(Name).Take(6).ToList(),
             people.Where(user => user.LockoutEnd is { } end && end > now).Select(Name).Take(6).ToList());
     }
@@ -581,6 +584,7 @@ public sealed record AdminOverview(
     int Sessions,
     int Integrations,
     int IntegrationErrors,
+    int OpenTickets,
     IReadOnlyList<string> UnconfirmedNames,
     IReadOnlyList<string> LockedNames);
 

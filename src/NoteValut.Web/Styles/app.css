@@ -499,7 +499,9 @@ html.dark .nv-mark {
 }
 
 .nv-nav-row[data-nav-id="dashboard"] { order: var(--nv-nav-dashboard, 0); }
-.nv-nav-row[data-nav-id="calendar"] { order: var(--nv-nav-calendar, 1); }
+.nv-nav-row[data-nav-id="inbox"] { order: var(--nv-nav-inbox, 1); }
+.nv-nav-row[data-nav-id="tickets"] { order: var(--nv-nav-tickets, 2); }
+.nv-nav-row[data-nav-id="calendar"] { order: var(--nv-nav-calendar, 3); }
 .nv-nav-row[data-nav-id="notes"] { order: var(--nv-nav-notes, 2); }
 .nv-nav-row[data-nav-id="databases"] { order: var(--nv-nav-databases, 3); }
 .nv-nav-row[data-nav-id="templates"] { order: var(--nv-nav-templates, 4); }
@@ -14510,4 +14512,104 @@ button.nv-role-stamp { cursor: pointer; }
 .nv-kanban-card:hover { transform: translateY(-2px); }
 @media (max-width: 720px) {
   .nv-offline-grid, .nv-chart-bars article { grid-template-columns: 1fr; }
+}
+
+.nv-tickets-head,
+.nv-tickets-tools {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.nv-tickets-lead { margin: 8px 0 0; max-width: 42rem; color: var(--mute); }
+.nv-tickets-scope,
+.nv-tickets-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.nv-tickets-scope { margin: 22px 0 8px; }
+.nv-tickets-tools { margin: 22px 0 18px; }
+.nv-ticket-compose,
+.nv-ticket-sheet {
+  margin: 22px 0;
+  padding: 22px 22px 20px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #8a3b2a 8%, var(--bg-elev)), var(--bg-elev));
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.nv-ticket-compose-kicker {
+  margin: 0 0 14px;
+  font-family: var(--nv-font-display);
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+.nv-ticket-compose-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 180px minmax(0, 1fr);
+  gap: 12px;
+}
+.nv-ticket-compose label,
+.nv-ticket-reply label { display: grid; gap: 6px; }
+.nv-ticket-compose span,
+.nv-ticket-reply span { color: var(--mute); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+.nv-ticket-compose-note { margin-top: 12px; }
+.nv-ticket-compose-actions { display: flex; gap: 10px; margin-top: 14px; }
+.nv-ticket-ledger { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nv-ticket-slip a {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px 12px 0;
+  color: inherit;
+  text-decoration: none;
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-left: 0;
+}
+.nv-ticket-slip a:hover { transform: translateX(3px); }
+.nv-ticket-stub {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  background: #8a3b2a;
+  color: #fff4ea;
+  clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%);
+}
+.nv-ticket-stub em {
+  font-family: var(--nv-font-display);
+  font-style: normal;
+  letter-spacing: 0.16em;
+  font-size: 11px;
+}
+.nv-ticket-stub small { font-variant-numeric: tabular-nums; font-size: 18px; }
+.nv-ticket-copy { display: grid; gap: 3px; min-width: 0; }
+.nv-ticket-copy strong { font-family: var(--nv-font-display); font-size: 22px; letter-spacing: -0.03em; }
+.nv-ticket-copy span, .nv-ticket-copy small, .nv-ticket-meta, .nv-ticket-who { color: var(--mute); }
+.nv-ticket-slip.is-open a { box-shadow: inset 3px 0 0 #8a3b2a; }
+.nv-ticket-slip.is-progress a { box-shadow: inset 3px 0 0 var(--accent); }
+.nv-ticket-slip.is-waiting a { box-shadow: inset 3px 0 0 #b5812a; }
+.nv-ticket-slip.is-resolved a, .nv-ticket-slip.is-closed a { opacity: 0.78; }
+.nv-ticket-back { margin: 0 0 12px; }
+.nv-ticket-sheet header {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.nv-ticket-body { white-space: pre-wrap; margin: 18px 0; line-height: 1.55; }
+.nv-ticket-status { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 18px; }
+.nv-ticket-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.nv-ticket-thread li {
+  padding: 12px 14px;
+  background: var(--bg-soft);
+  border-left: 3px solid var(--line);
+}
+.nv-ticket-thread li.is-staff { border-left-color: #8a3b2a; background: color-mix(in srgb, #8a3b2a 8%, var(--bg-soft)); }
+.nv-ticket-thread p { margin: 6px 0; white-space: pre-wrap; }
+.nv-ticket-thread time { color: var(--mute); font-size: 12px; }
+.nv-ticket-reply { display: grid; gap: 10px; margin-top: 18px; }
+.nv-ticket-delete { margin-top: 16px; }
+@media (max-width: 720px) {
+  .nv-tickets-head, .nv-tickets-tools, .nv-ticket-compose-grid, .nv-ticket-sheet header { display: grid; grid-template-columns: 1fr; }
+  .nv-ticket-slip a { grid-template-columns: 64px minmax(0, 1fr); }
+  .nv-ticket-meta { display: none; }
 }

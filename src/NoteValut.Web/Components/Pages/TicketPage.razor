@@ -1,0 +1,226 @@
+@page "/tickets/{Id:guid}"
+@attribute [Authorize]
+@inject ISupportTicketService TicketsApi
+@inject AuthenticationStateProvider Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@(ticket is null ? L["tickets.title"] : $"NV-{ticket.Number:000}") · Note-Valut</PageTitle>
+
+<div class="nv-main wide nv-ticket-page">
+    <p class="nv-ticket-back"><a href="/tickets">@L["tickets.back"]</a></p>
+
+    @if (loading)
+    {
+        <PageReload Label="@L["tickets.loading"]" />
+    }
+    else if (ticket is null)
+    {
+        <EmptySheet Missing="true" Icon="life-buoy" Kicker="@L["empty.missing"]" Title="@L["tickets.missingTitle"]" Lead="@L["tickets.missing"]">
+            <Actions>
+                <a class="nv-btn" href="/tickets">@L["tickets.back"]</a>
+            </Actions>
+        </EmptySheet>
+    }
+    else
+    {
+        <article class="nv-ticket-sheet is-@ticket.Status">
+            <header>
+                <span class="nv-ticket-stub">
+                    <em>NV</em>
+                    <small>@ticket.Number.ToString("000")</small>
+                </span>
+                <div>
+                    <p class="nv-kicker">@KindLabel(ticket.Kind) · @StatusLabel(ticket.Status)</p>
+                    <h1 class="nv-title">@ticket.Title</h1>
+                    <p class="nv-ticket-who">
+                        @ticket.ReporterName
+                        · @ticket.CreatedAt.ToLocalTime().ToString("d. M. yyyy HH:mm", L.Culture)
+                        @if (!string.IsNullOrWhiteSpace(ticket.Place))
+                        {
+                            <text> · </text>
+                            <a href="@ticket.Place">@ticket.Place</a>
+                        }
+                    </p>
+                </div>
+            </header>
+            <p class="nv-ticket-body">@ticket.Body</p>
+
+            @if (ticket.CanManage)
+            {
+                <div class="nv-ticket-status" role="group" aria-label="@L["tickets.status"]">
+                    @foreach (var status in TicketRules.Statuses)
+                    {
+                        <button type="button"
+                                class="nv-chip @(ticket.Status == status ? "hot" : null)"
+                                disabled="@busy"
+                                @onclick="() => SetStatus(status)">@StatusLabel(status)</button>
+                    }
+                </div>
+            }
+            else if (ticket.Mine)
+            {
+                <div class="nv-ticket-status">
+                    @if (ticket.Status == "closed")
+                    {
+                        <button type="button" class="nv-ghost" disabled="@busy" @onclick='() => SetStatus("open")'>@L["tickets.reopen"]</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="nv-ghost" disabled="@busy" @onclick='() => SetStatus("closed")'>@L["tickets.close"]</button>
+                    }
+                </div>
+            }
+
+            <ol class="nv-ticket-thread">
+                @foreach (var reply in ticket.Replies)
+                {
+                    <li class="@(reply.Staff ? "is-staff" : null)">
+                        <p class="nv-kicker">@(reply.Staff ? L["tickets.staff"] : reply.AuthorName)</p>
+                        <strong>@reply.AuthorName</strong>
+                        <p>@reply.Body</p>
+                        <time>@reply.CreatedAt.ToLocalTime().ToString("d. M. yyyy HH:mm", L.Culture)</time>
+                    </li>
+                }
+            </ol>
+
+            @if (ticket.Status != "closed")
+            {
+                <form class="nv-ticket-reply" @onsubmit="Reply" @onsubmit:preventDefault="true">
+                    <label>
+                        <span>@L["tickets.reply"]</span>
+                        <textarea class="nv-input" maxlength="4000" rows="3" @bind="draft" @bind:event="oninput"></textarea>
+                    </label>
+                    @if (!string.IsNullOrEmpty(formError))
+                    {
+                        <p class="nv-error" role="alert">@formError</p>
+                    }
+                    <button type="submit" class="nv-btn" disabled="@busy">@L["tickets.sendReply"]</button>
+                </form>
+            }
+
+            @if (ticket.Mine || ticket.CanManage)
+            {
+                <button type="button" class="nv-ghost nv-ticket-delete" disabled="@busy" @onclick="Remove">@L["tickets.delete"]</button>
+            }
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private bool loading = true;
+    private bool busy;
+    private string draft = "";
+    private string? formError;
+    private SupportTicketDto? ticket;
+
+    protected override async Task OnParametersSetAsync() => await Reload();
+
+    private async Task Reload()
+    {
+        loading = true;
+        formError = null;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            ticket = await TicketsApi.GetAsync(userId, Id);
+        }
+        catch
+        {
+            ticket = null;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task Reply()
+    {
+        var errors = new List<string>();
+        TicketRules.Body(draft, errors, reply: true);
+        if (errors.Count > 0)
+        {
+            formError = UiError.From(new NoteValut.Application.Common.ValidationException(errors[0]));
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            ticket = await TicketsApi.ReplyAsync(userId, Id, new ReplySupportTicketRequest(draft.Trim()));
+            draft = "";
+            formError = null;
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SetStatus(string status)
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            ticket = await TicketsApi.SetStatusAsync(userId, Id, new SetSupportTicketStatusRequest(status));
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Remove()
+    {
+        busy = true;
+        try
+        {
+            var userId = await Auth.RequireUserIdAsync();
+            if (await TicketsApi.DeleteAsync(userId, Id))
+            {
+                Nav.NavigateTo("/tickets");
+            }
+        }
+        catch (Exception ex)
+        {
+            formError = UiError.From(ex);
+            await UiToast.Error(JS, formError);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string KindLabel(string kind) => kind switch
+    {
+        "bug" => L["tickets.kindBug"],
+        "access" => L["tickets.kindAccess"],
+        "other" => L["tickets.kindOther"],
+        _ => L["tickets.kindBroken"]
+    };
+
+    private string StatusLabel(string status) => status switch
+    {
+        "progress" => L["tickets.statusProgress"],
+        "waiting" => L["tickets.statusWaiting"],
+        "resolved" => L["tickets.statusResolved"],
+        "closed" => L["tickets.statusClosed"],
+        _ => L["tickets.statusOpen"]
+    };
+}

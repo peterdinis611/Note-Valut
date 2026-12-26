@@ -284,5 +284,18 @@
   "Choose a vault backup to restore.": "Vyberte zálohu trezora na obnovenie.",
   "A backup can be at most 80 MB.": "Záloha môže mať najviac 80 MB.",
   "Send the backup as a form upload.": "Zálohu pošlite ako nahratie formulára.",
-  "A page cannot link to itself.": "Stránka nemôže odkazovať sama na seba."
+  "A page cannot link to itself.": "Stránka nemôže odkazovať sama na seba.",
+  "Enter a short title for the ticket.": "Zadajte krátky názov tiketu.",
+  "Ticket title can be at most 160 characters.": "Názov tiketu môže mať najviac 160 znakov.",
+  "Describe what is not working.": "Napíšte, čo nefunguje.",
+  "Write a reply.": "Napíšte odpoveď.",
+  "Ticket text can be at most 4000 characters.": "Text tiketu môže mať najviac 4000 znakov.",
+  "Choose what kind of problem this is.": "Vyberte, o aký problém ide.",
+  "The page path is not valid.": "Cesta stránky nie je platná.",
+  "That ticket status is not valid.": "Tento stav tiketu nie je platný.",
+  "You already have 30 open tickets.": "Už máte 30 otvorených tiketov.",
+  "Only an admin can open the ticket queue.": "Frontu tiketov môže otvoriť len správca.",
+  "This ticket is closed.": "Tento tiket je zatvorený.",
+  "Only an admin can change this ticket status.": "Stav tohto tiketu môže zmeniť len správca.",
+  "That ticket is gone.": "Tento tiket už nie je k dispozícii."
 }

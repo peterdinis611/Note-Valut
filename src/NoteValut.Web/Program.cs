@@ -345,6 +345,7 @@ app.MapPlannerApi();
 app.MapTripApi();
 app.MapDatabaseApi();
 app.MapDiagramApi();
+app.MapTicketApi();
 app.MapTemplateApi();
 app.MapFileApi();
 app.MapShareApi();

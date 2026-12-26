@@ -396,6 +396,7 @@
     [
         new("dashboard", "/dashboard", "house", "nav.dashboard", true),
         new("inbox", "/inbox", "inbox", "nav.inbox", true),
+        new("tickets", "/tickets", "life-buoy", "nav.tickets", true),
         new("calendar", "/calendar", "calendar-days", "nav.calendar"),
         new("notes", "/notes", "file-text", "nav.notes"),
         new("graph", "/graph", "share-2", "nav.graph"),
@@ -930,6 +931,7 @@
         if (path.StartsWith("trips/", StringComparison.OrdinalIgnoreCase)) return L["crumb.trip"];
         if (path.StartsWith("databases/", StringComparison.OrdinalIgnoreCase)) return L["crumb.database"];
         if (path.StartsWith("diagrams/", StringComparison.OrdinalIgnoreCase)) return L["crumb.diagram"];
+        if (path.StartsWith("tickets/", StringComparison.OrdinalIgnoreCase)) return L["crumb.ticket"];
         if (path.StartsWith("widgets/", StringComparison.OrdinalIgnoreCase)) return L["crumb.widget"];
         if (path.StartsWith("folders/", StringComparison.OrdinalIgnoreCase)) return L["crumb.folder"];
         if (path.StartsWith("tags/", StringComparison.OrdinalIgnoreCase)) return L["crumb.tag"];
@@ -946,6 +948,7 @@
             "trips" => L["crumb.trips"],
             "databases" => L["crumb.databases"],
             "diagrams" => L["crumb.diagrams"],
+            "tickets" => L["crumb.tickets"],
             "widgets" => L["crumb.widgets"],
             "settings" => L["crumb.settings"],
             "permissions" => L["crumb.permissions"],
