@@ -35,7 +35,7 @@ public sealed class SmtpEmailSender(
             return;
         }
 
-        if (!environment.IsDevelopment())
+        if (environment.IsProduction())
         {
             throw new InvalidOperationException("Email:SmtpHost must be configured before Note-Valut can send mail.");
         }

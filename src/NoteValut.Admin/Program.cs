@@ -18,6 +18,7 @@ using NoteValut.Logs;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration, runWorkers: false);
+builder.Services.AddSingleton<IAlertRecipientSource, AdminAlertRecipientSource>();
 builder.Services.AddAppLogs(builder.Configuration.GetConnectionString("Logs") ?? "Data Source=notevalut-logs.db");
 builder.Services.AddDbContext<AdminDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Admin") ?? "Data Source=notevalut-admin.db"));
@@ -151,6 +152,7 @@ app.UseStaticFiles();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAppLogs();
 app.UseAntiforgery();
 
 app.MapGet("/health", async (NoteValutDbContext db, AdminDbContext admin) =>

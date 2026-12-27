@@ -14,6 +14,7 @@ using NoteValut.Infrastructure.Email;
 using NoteValut.Infrastructure.Identity;
 using NoteValut.Infrastructure.Services;
 using NoteValut.Infrastructure.Validation;
+using NoteValut.Logs;
 
 namespace NoteValut.Infrastructure;
 
@@ -60,6 +61,9 @@ public static class DependencyInjection
 
         services.Configure<EmailOptions>(config.GetSection(EmailOptions.SectionName));
         services.AddSingleton<IAppEmailSender, SmtpEmailSender>();
+        services.AddSingleton<IAlertRecipientSource, VaultAlertRecipientSource>();
+        services.AddSingleton<AppAlertSink>();
+        services.AddSingleton<IAppAlertSink>(sp => sp.GetRequiredService<AppAlertSink>());
         services.AddValidatorsFromAssemblyContaining<CreateTaskRequestValidator>();
         services.AddScoped<RequestGuard>();
 

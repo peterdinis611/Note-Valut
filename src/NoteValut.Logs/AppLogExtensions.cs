@@ -9,7 +9,11 @@ public static class AppLogExtensions
     public static IServiceCollection AddAppLogs(this IServiceCollection services, string connectionString)
     {
         services.AddHttpContextAccessor();
-        services.AddSingleton<IAppLogStore>(_ => new SqliteAppLogStore(connectionString));
+        services.AddSingleton(_ => new SqliteAppLogStore(connectionString));
+        services.AddSingleton<IAppLogStore>(sp =>
+            new AlertingAppLogStore(
+                sp.GetRequiredService<SqliteAppLogStore>(),
+                sp.GetService<IAppAlertSink>()));
         services.AddSingleton<ILoggerProvider, AppLogProvider>();
         return services;
     }

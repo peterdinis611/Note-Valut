@@ -169,9 +169,12 @@ Vault settings live in `src/NoteValut.Web/appsettings.json`. Development overrid
 | `ConnectionStrings:Postgres` | local placeholder | Used when the provider is PostgreSQL and `Default` is still a SQLite path |
 | `Jwt:Key` | development key only | Required, at least 32 characters. The development placeholder is rejected outside Development. |
 | `Jwt:Issuer` / `Jwt:Audience` | `NoteValut` | Token issuer and audience |
-| `Email:SmtpHost` | empty | Empty host writes messages to the pickup directory |
+| `Email:SmtpHost` | empty | Empty host writes messages to the pickup directory outside Production |
 | `Email:PickupDirectory` | `App_Data/mail` | Development mail drop |
 | `Email:PublicBaseUrl` | empty | Public vault URL used in email links |
+| `Email:AlertTo` | empty | Alert mailbox. Empty sends to vault admins and, in the desk app, operators |
+| `Email:AlertEnabled` | `true` | Set to `false` to stop automatic alert mail |
+| `Email:AlertCooldownMinutes` | `10` | The same failure emails the admin once in this window |
 | `Entra:*` | empty | Microsoft sign-in stays off until tenant, client, and secret are set |
 
 Uploaded files are stored under the vault content root. Keep `notevalut.db`, `notevalut-logs.db`, and the files directory when you move a vault.

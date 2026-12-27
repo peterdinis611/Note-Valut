@@ -12,4 +12,7 @@ public sealed class EmailOptions
     public bool UseStartTls { get; set; } = true;
     public string PickupDirectory { get; set; } = "App_Data/mail";
     public string PublicBaseUrl { get; set; } = string.Empty;
+    public string AlertTo { get; set; } = string.Empty;
+    public bool AlertEnabled { get; set; } = true;
+    public int AlertCooldownMinutes { get; set; } = 10;
 }
