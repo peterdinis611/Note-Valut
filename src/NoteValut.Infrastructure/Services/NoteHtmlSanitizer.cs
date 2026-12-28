@@ -1,15 +1,16 @@
 using System.Text.RegularExpressions;
 using Ganss.Xss;
+using NoteValut.Application.Common;
 
 namespace NoteValut.Infrastructure.Services;
 
 internal static class NoteHtmlSanitizer
 {
     private static readonly HtmlSanitizer Sanitizer = Create();
-    private static readonly Regex ClassAttr = new(
+    private static readonly Regex ClassAttr = SafeRegex.Create(
         "\\sclass\\s*=\\s*([\"'])(.*?)\\1",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
-    private static readonly Regex SafeClass = new(
+    private static readonly Regex SafeClass = SafeRegex.Create(
         "^(language-[a-z0-9_+-]+|hljs(-[a-z0-9_-]+)?)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
@@ -110,52 +111,43 @@ internal static class NoteHtmlSanitizer
         });
 
     private static string RestoreWikiLinks(string html) =>
-        Regex.Replace(
-            html,
+        SafeRegex.Create(
             "(<a\\b[^>]*\\bdata-note-id\\s*=\\s*[\"'])([0-9a-fA-F-]{36})([\"'][^>]*>)",
-            match =>
+            RegexOptions.IgnoreCase).Replace(html, match =>
             {
                 var id = match.Groups[2].Value;
                 var tag = match.Value;
-                if (Regex.IsMatch(tag, "\\bhref\\s*=", RegexOptions.IgnoreCase))
+                if (SafeRegex.Create("\\bhref\\s*=", RegexOptions.IgnoreCase).IsMatch(tag))
                 {
-                    return Regex.Replace(
-                        tag,
-                        "\\bhref\\s*=\\s*([\"']).*?\\1",
-                        $"href=\"/notes/{id}\"",
-                        RegexOptions.IgnoreCase);
+                    return SafeRegex.Create("\\bhref\\s*=\\s*([\"']).*?\\1", RegexOptions.IgnoreCase)
+                        .Replace(tag, $"href=\"/notes/{id}\"");
                 }
 
                 return tag.Insert(2, $" href=\"/notes/{id}\"");
-            },
-            RegexOptions.IgnoreCase);
+            });
 
     private static string RestrictImages(string html)
     {
-        return Regex.Replace(
-            html,
+        return SafeRegex.Create(
             "(<img\\b[^>]*?\\bsrc\\s*=\\s*[\"'])([^\"']+)([\"'])",
-            match =>
+            RegexOptions.IgnoreCase).Replace(html, match =>
             {
                 var src = match.Groups[2].Value.Trim();
                 var ok = src.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-                         || Regex.IsMatch(src, "^/api/files/[0-9a-fA-F-]{36}$");
+                         || SafeRegex.Create("^/api/files/[0-9a-fA-F-]{36}$").IsMatch(src);
                 return ok ? match.Value : match.Groups[1].Value + match.Groups[3].Value;
-            },
-            RegexOptions.IgnoreCase);
+            });
     }
 
     private static string RestrictMedia(string html)
     {
-        return Regex.Replace(
-            html,
+        return SafeRegex.Create(
             "(<(?:video|audio|source|iframe)\\b[^>]*?\\bsrc\\s*=\\s*[\"'])([^\"']+)([\"'])",
-            match =>
+            RegexOptions.IgnoreCase).Replace(html, match =>
             {
                 var src = match.Groups[2].Value.Trim();
-                var ok = Regex.IsMatch(src, "^/api/(?:files|vault-files|task-files)/[0-9a-fA-F-]{36}$");
+                var ok = SafeRegex.Create("^/api/(?:files|vault-files|task-files)/[0-9a-fA-F-]{36}$").IsMatch(src);
                 return ok ? match.Value : match.Groups[1].Value + match.Groups[3].Value;
-            },
-            RegexOptions.IgnoreCase);
+            });
     }
 }

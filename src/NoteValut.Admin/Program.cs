@@ -10,6 +10,9 @@ using NoteValut.Admin.Components;
 using NoteValut.Admin.Desk;
 using NoteValut.Admin.Localization;
 using NoteValut.Application.Abstractions;
+using NoteValut.Application.Common;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using NoteValut.Infrastructure;
 using NoteValut.Infrastructure.Data;
 using NoteValut.Infrastructure.Identity;
@@ -60,6 +63,9 @@ builder.Services.AddAuthentication(options =>
             ValidIssuer = jwt.Issuer,
             ValidAudience = jwt.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            RequireSignedTokens = true,
+            RequireExpirationTime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = System.Security.Claims.ClaimTypes.Name,
             RoleClaimType = System.Security.Claims.ClaimTypes.Role
@@ -94,7 +100,7 @@ builder.Services.AddAuthentication(options =>
                 if (user is null
                     || user.IsLocked
                     || !AdminRoles.IsKnown(user.Role)
-                    || !string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal)
+                    || !SecretCompare.Equals(user.SecurityStamp, stamp)
                     || !await tokens.SessionIsActiveAsync(sessionId, id))
                 {
                     context.Fail("The session is no longer valid.");
@@ -112,8 +118,38 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestHeaderCount = 64;
+    options.Limits.MaxRequestHeadersTotalSize = 32 * 1024;
+    options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
+    options.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(2);
+    options.Limits.Http2.MaxStreamsPerConnection = 100;
+    options.Limits.Http2.HeaderTableSize = 4096;
+    options.Limits.Http2.MaxFrameSize = 16 * 1024;
+    options.AddServerHeader = false;
+});
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    foreach (var proxy in (builder.Configuration["ForwardedHeaders:KnownProxies"] ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        if (System.Net.IPAddress.TryParse(proxy, out var address))
+        {
+            options.KnownProxies.Add(address);
+        }
+    }
+});
 
 var app = builder.Build();
+
+if (!string.IsNullOrWhiteSpace(builder.Configuration["ForwardedHeaders:KnownProxies"]))
+{
+    app.UseForwardedHeaders();
+}
 
 await DatabaseSeeder.SeedAsync(app.Services);
 await AdminIdentitySeeder.SeedAsync(app.Services);
@@ -135,6 +171,17 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseAdminSecurityHeaders();
+app.Use(async (http, next) =>
+{
+    if ((http.Request.Path.StartsWithSegments("/_blazor") || http.Request.Path.StartsWithSegments("/_framework"))
+        && !SameOrigin(http))
+    {
+        http.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+
+    await next();
+});
 app.Use(async (http, next) =>
 {
     var path = http.Request.Path.Value ?? "";
@@ -266,5 +313,22 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+static bool SameOrigin(HttpContext http)
+{
+    var origin = http.Request.Headers.Origin.ToString();
+    if (string.IsNullOrWhiteSpace(origin))
+    {
+        return true;
+    }
+
+    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+    {
+        return false;
+    }
+
+    return string.Equals(uri.Scheme, http.Request.Scheme, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(uri.Authority, http.Request.Host.Value, StringComparison.OrdinalIgnoreCase);
+}
 
 public partial class Program;

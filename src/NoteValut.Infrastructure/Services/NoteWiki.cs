@@ -1,11 +1,12 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using NoteValut.Application.Common;
 
 namespace NoteValut.Infrastructure.Services;
 
 internal static class NoteWiki
 {
-    private static readonly Regex WikiAnchor = new(
+    private static readonly Regex WikiAnchor = SafeRegex.Create(
         @"<a\b[^>]*\bdata-type\s*=\s*[""']wiki[""'][^>]*>(.*?)</a>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
     private static readonly Regex WikiSpan = new(
@@ -67,7 +68,7 @@ internal static class NoteWiki
     {
         var body = html ?? "";
         var id = targetId.ToString("D");
-        body = Regex.Replace(
+        body = SafeRegex.Replace(
             body,
             $@"<a\b[^>]*\bdata-note-id\s*=\s*[""']{Regex.Escape(id)}[""'][^>]*>.*?</a>",
             "",
@@ -75,10 +76,10 @@ internal static class NoteWiki
         body = body.Replace($"[[#{id}]]", "", StringComparison.OrdinalIgnoreCase);
         if (titlePointsHere && title.Length > 0)
         {
-            body = Regex.Replace(body, $@"\[\[{Regex.Escape(title)}\]\]", "", RegexOptions.IgnoreCase);
+            body = SafeRegex.Replace(body, $@"\[\[{Regex.Escape(title)}\]\]", "", RegexOptions.IgnoreCase);
         }
 
-        body = Regex.Replace(body, @"<p>\s*</p>", "", RegexOptions.IgnoreCase);
+        body = SafeRegex.Replace(body, @"<p>\s*</p>", "", RegexOptions.IgnoreCase);
         return body;
     }
 

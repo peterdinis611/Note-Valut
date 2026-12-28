@@ -28,7 +28,7 @@ public sealed partial class JwtTokenService(
 
     public async Task<LoginAttempt> TryLoginAsync(string email, string password, CancellationToken ct = default)
     {
-        var user = await FindUserAsync(email.Trim());
+        var user = await FindUserAsync(AuthRules.NormalizeEmail(email));
         if (user is null)
         {
             _ = users.PasswordHasher.HashPassword(new ApplicationUser(), password);
@@ -76,7 +76,7 @@ public sealed partial class JwtTokenService(
             return (null, errors);
         }
 
-        var normalizedEmail = email.Trim();
+        var normalizedEmail = AuthRules.NormalizeEmail(email);
         var existing = await FindUserAsync(normalizedEmail);
         if (existing is not null)
         {
@@ -125,7 +125,7 @@ public sealed partial class JwtTokenService(
             return null;
         }
 
-        return await FindUserAsync(email.Trim());
+        return await FindUserAsync(AuthRules.NormalizeEmail(email));
     }
 
     public async Task<bool> ConfirmEmailAsync(string userId, string token)
@@ -418,7 +418,7 @@ public sealed partial class JwtTokenService(
             return null;
         }
 
-        var user = await FindUserAsync(email.Trim());
+        var user = await FindUserAsync(AuthRules.NormalizeEmail(email));
         if (user is null || !user.EmailConfirmed)
         {
             return null;

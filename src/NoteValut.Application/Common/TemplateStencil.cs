@@ -26,7 +26,7 @@ public static class TemplateStencil
 
     public static readonly string[] Tones = ["note", "warn", "ok"];
 
-    private static readonly Regex Tag = new(
+    private static readonly Regex Tag = SafeRegex.Create(
         @"</?([a-zA-Z0-9]+)([^>]*)>",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
@@ -444,7 +444,7 @@ public static class TemplateStencil
 
     private static string Attr(string attrs, string name)
     {
-        var match = Regex.Match(attrs, name + "\\s*=\\s*[\"']([^\"']*)[\"']", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var match = SafeRegex.Create(name + "\\s*=\\s*[\"']([^\"']*)[\"']", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Match(attrs);
         return match.Success ? match.Groups[1].Value : "";
     }
 
@@ -456,7 +456,7 @@ public static class TemplateStencil
     {
         var text = Tag.Replace(html, " ");
         text = WebUtility.HtmlDecode(text);
-        return Regex.Replace(text, @"\s+", " ").Trim();
+        return SafeRegex.Replace(text, @"\s+", " ").Trim();
     }
 
     private static void SkipSpace(string source, ref int index)

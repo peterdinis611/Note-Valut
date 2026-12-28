@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using NoteValut.Application.Validation;
 using NoteValut.Infrastructure.Data;
 using NoteValut.Infrastructure.Identity;
 
@@ -19,7 +20,7 @@ public sealed partial class JwtTokenService
             return new EntraSignInResult(null, "entra-email");
         }
 
-        var normalizedEmail = email.Trim();
+        var normalizedEmail = AuthRules.NormalizeEmail(email);
         if (string.Equals(normalizedEmail, DatabaseSeeder.DemoEmail, StringComparison.OrdinalIgnoreCase))
         {
             return new EntraSignInResult(null, "entra-demo");

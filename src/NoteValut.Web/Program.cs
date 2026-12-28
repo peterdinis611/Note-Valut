@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using NoteValut.Application.Abstractions;
 using NoteValut.Application.Common;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using NoteValut.Infrastructure;
 using NoteValut.Infrastructure.Data;
 using Microsoft.AspNetCore.Http.Features;
@@ -66,6 +68,9 @@ builder.Services.AddAuthentication(options =>
             ValidIssuer = jwt.Issuer,
             ValidAudience = jwt.Audience,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            RequireSignedTokens = true,
+            RequireExpirationTime = true,
             ClockSkew = TimeSpan.FromMinutes(1),
             NameClaimType = System.Security.Claims.ClaimTypes.Name,
             RoleClaimType = System.Security.Claims.ClaimTypes.Role
@@ -95,7 +100,7 @@ builder.Services.AddAuthentication(options =>
                 var user = await users.FindByIdAsync(id);
                 if (user is null
                     || !user.EmailConfirmed
-                    || !string.Equals(user.SecurityStamp, stamp, StringComparison.Ordinal))
+                    || !SecretCompare.Equals(user.SecurityStamp, stamp))
                 {
                     context.Fail("The session is no longer valid.");
                 }
@@ -138,7 +143,28 @@ builder.Services.Configure<FormOptions>(options =>
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxRequestBodySize = 16 * 1024 * 1024;
+    options.Limits.MaxRequestHeaderCount = 64;
+    options.Limits.MaxRequestHeadersTotalSize = 32 * 1024;
+    options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(30);
+    options.Limits.KeepAliveTimeout = TimeSpan.FromMinutes(2);
+    options.Limits.Http2.MaxStreamsPerConnection = 100;
+    options.Limits.Http2.HeaderTableSize = 4096;
+    options.Limits.Http2.MaxFrameSize = 16 * 1024;
     options.AddServerHeader = false;
+});
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    foreach (var proxy in (builder.Configuration["ForwardedHeaders:KnownProxies"] ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        if (System.Net.IPAddress.TryParse(proxy, out var address))
+        {
+            options.KnownProxies.Add(address);
+        }
+    }
 });
 builder.Services.AddNoteValutRateLimiting(builder.Configuration);
 builder.Services.AddResponseCompression(options =>
@@ -166,6 +192,11 @@ builder.Services.AddBlazorBlueprintComponents(configureTheme: options =>
 });
 
 var app = builder.Build();
+
+if (!string.IsNullOrWhiteSpace(builder.Configuration["ForwardedHeaders:KnownProxies"]))
+{
+    app.UseForwardedHeaders();
+}
 
 app.UseResponseCompression();
 await DatabaseSeeder.SeedAsync(app.Services);
@@ -286,6 +317,16 @@ if (HasHttpsEndpoint(app))
 app.UseNoteValutSecurityHeaders();
 app.Use(async (http, next) =>
 {
+    if (IsBlazorEndpoint(http.Request.Path) && !SameOrigin(http))
+    {
+        http.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+
+    await next();
+});
+app.Use(async (http, next) =>
+{
     var path = http.Request.Path.Value ?? "";
     if (path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase)
@@ -403,6 +444,26 @@ static bool HasHttpsEndpoint(WebApplication app)
 
     return app.Configuration.GetSection("Kestrel:Endpoints").GetChildren()
         .Any(endpoint => (endpoint["Url"] ?? "").StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+}
+
+static bool IsBlazorEndpoint(PathString path) =>
+    path.StartsWithSegments("/_blazor") || path.StartsWithSegments("/_framework");
+
+static bool SameOrigin(HttpContext http)
+{
+    var origin = http.Request.Headers.Origin.ToString();
+    if (string.IsNullOrWhiteSpace(origin))
+    {
+        return true;
+    }
+
+    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+    {
+        return false;
+    }
+
+    return string.Equals(uri.Scheme, http.Request.Scheme, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(uri.Authority, http.Request.Host.Value, StringComparison.OrdinalIgnoreCase);
 }
 
 public partial class Program;

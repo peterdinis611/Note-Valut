@@ -183,6 +183,8 @@ public class AuthRulesTests
     [InlineData("Ada <ada@example.com>", false)]
     [InlineData("ada@", false)]
     [InlineData("", false)]
+    [InlineData("аda@example.com", false)]
+    [InlineData("ada@example.com\u200b", false)]
     public void Emails_must_be_plain_addresses(string value, bool expected)
     {
         Assert.Equal(expected, AuthRules.IsEmail(value));

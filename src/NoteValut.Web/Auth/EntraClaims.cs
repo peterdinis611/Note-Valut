@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using NoteValut.Application.Validation;
 
 namespace NoteValut.Web.Auth;
 
@@ -53,7 +54,8 @@ public static class EntraClaims
             return null;
         }
 
-        return text.ToLowerInvariant();
+        var normalized = AuthRules.NormalizeEmail(text);
+        return AuthRules.IsEmail(normalized) ? normalized : null;
     }
 
     private static string? First(ClaimsPrincipal user, params string[] types)

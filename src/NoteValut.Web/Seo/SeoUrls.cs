@@ -26,7 +26,13 @@ public static class SeoUrls
             return "";
         }
 
-        return $"{http.Request.Scheme}://{http.Request.Host.Value}";
+        var host = http.Request.Host.Host;
+        if (host is "localhost" or "127.0.0.1" or "::1")
+        {
+            return $"{http.Request.Scheme}://{http.Request.Host.Value}";
+        }
+
+        return "";
     }
 
     public static bool IsIndexable(string path) => PublicPaths.Contains(Normalize(path));

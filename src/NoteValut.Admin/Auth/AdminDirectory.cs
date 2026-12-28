@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NoteValut.Application.Validation;
 
 namespace NoteValut.Admin.Auth;
 
@@ -185,5 +186,5 @@ public sealed class AdminDirectory(AdminDbContext db)
             .ToList();
     }
 
-    public static string Normalize(string email) => (email ?? "").Trim().ToUpperInvariant();
+    public static string Normalize(string email) => AuthRules.NormalizeEmail(email).ToUpperInvariant();
 }

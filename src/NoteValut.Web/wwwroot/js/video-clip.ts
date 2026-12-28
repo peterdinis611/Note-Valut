@@ -826,7 +826,7 @@ function stampFine(value: number) {
 }
 
 function uid() {
-  return Math.random().toString(36).slice(2, 9);
+  return crypto.randomUUID();
 }
 
 function escapeHtml(value: string) {

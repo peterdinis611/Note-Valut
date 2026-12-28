@@ -171,7 +171,9 @@ Vault settings live in `src/NoteValut.Web/appsettings.json`. Development overrid
 | `Jwt:Issuer` / `Jwt:Audience` | `NoteValut` | Token issuer and audience |
 | `Email:SmtpHost` | empty | Empty host writes messages to the pickup directory outside Production |
 | `Email:PickupDirectory` | `App_Data/mail` | Development mail drop |
-| `Email:PublicBaseUrl` | empty | Public vault URL used in email links |
+| `Email:PublicBaseUrl` | empty | Public vault URL used in email links and discovery files. Production should set this so Host headers cannot rewrite those URLs |
+| `ForwardedHeaders:KnownProxies` | empty | Comma-separated proxy IPs. Only these proxies may supply `X-Forwarded-For` |
+| `AllowedHosts` | `*` | Set the public host names in production |
 | `Email:AlertTo` | empty | Alert mailbox. Empty sends to vault admins and, in the desk app, operators |
 | `Email:AlertEnabled` | `true` | Set to `false` to stop automatic alert mail |
 | `Email:AlertCooldownMinutes` | `10` | The same failure emails the admin once in this window |

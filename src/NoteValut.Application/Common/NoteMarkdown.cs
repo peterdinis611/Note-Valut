@@ -6,20 +6,20 @@ namespace NoteValut.Application.Common;
 
 public static class NoteMarkdown
 {
-    private static readonly Regex Heading = new(@"^(#{1,3})\s+(.+)$", RegexOptions.Compiled);
-    private static readonly Regex Bullet = new(@"^\s*[-*+]\s+(.+)$", RegexOptions.Compiled);
-    private static readonly Regex Ordered = new(@"^\s*\d+[.)]\s+(.+)$", RegexOptions.Compiled);
-    private static readonly Regex Quote = new(@"^\s*>\s?(.*)$", RegexOptions.Compiled);
-    private static readonly Regex Fence = new(@"^```([\w+-]*)\s*$", RegexOptions.Compiled);
-    private static readonly Regex Rule = new(@"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$", RegexOptions.Compiled);
-    private static readonly Regex Link = new(@"\[([^\]]+)\]\((https://[^)\s]+)\)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex Bold = new(@"\*\*(.+?)\*\*|__(.+?)__", RegexOptions.Compiled);
-    private static readonly Regex Italic = new(@"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)|(?<!_)_(?!_)(.+?)(?<!_)_(?!_)", RegexOptions.Compiled);
-    private static readonly Regex Code = new(@"`([^`]+)`", RegexOptions.Compiled);
-    private static readonly Regex Wiki = new(@"\[\[([^\[\]]{1,80})\]\]", RegexOptions.Compiled);
-    private static readonly Regex Todo = new(@"^\s*[-*+]\s+\[([ xX])\]\s+(.+)$", RegexOptions.Compiled);
-    private static readonly Regex Tags = new("<[^>]+>", RegexOptions.Compiled);
-    private static readonly Regex WikiAnchor = new(
+    private static readonly Regex Heading = SafeRegex.Create(@"^(#{1,3})\s+(.+)$", RegexOptions.Compiled);
+    private static readonly Regex Bullet = SafeRegex.Create(@"^\s*[-*+]\s+(.+)$", RegexOptions.Compiled);
+    private static readonly Regex Ordered = SafeRegex.Create(@"^\s*\d+[.)]\s+(.+)$", RegexOptions.Compiled);
+    private static readonly Regex Quote = SafeRegex.Create(@"^\s*>\s?(.*)$", RegexOptions.Compiled);
+    private static readonly Regex Fence = SafeRegex.Create(@"^```([\w+-]*)\s*$", RegexOptions.Compiled);
+    private static readonly Regex Rule = SafeRegex.Create(@"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$", RegexOptions.Compiled);
+    private static readonly Regex Link = SafeRegex.Create(@"\[([^\]]+)\]\((https://[^)\s]+)\)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex Bold = SafeRegex.Create(@"\*\*(.+?)\*\*|__(.+?)__", RegexOptions.Compiled);
+    private static readonly Regex Italic = SafeRegex.Create(@"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)|(?<!_)_(?!_)(.+?)(?<!_)_(?!_)", RegexOptions.Compiled);
+    private static readonly Regex Code = SafeRegex.Create(@"`([^`]+)`", RegexOptions.Compiled);
+    private static readonly Regex Wiki = SafeRegex.Create(@"\[\[([^\[\]]{1,80})\]\]", RegexOptions.Compiled);
+    private static readonly Regex Todo = SafeRegex.Create(@"^\s*[-*+]\s+\[([ xX])\]\s+(.+)$", RegexOptions.Compiled);
+    private static readonly Regex Tags = SafeRegex.Create("<[^>]+>", RegexOptions.Compiled);
+    private static readonly Regex WikiAnchor = SafeRegex.Create(
         @"<a\b[^>]*\bdata-type\s*=\s*[""']wiki[""'][^>]*>(.*?)</a>",
         RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
 
@@ -289,13 +289,13 @@ public static class NoteMarkdown
             index = close + 1;
         }
 
-        var markdown = Regex.Replace(text.ToString(), @"\n{3,}", "\n\n").Trim();
+        var markdown = SafeRegex.Replace(text.ToString(), @"\n{3,}", "\n\n").Trim();
         return markdown.Length == 0 ? "" : markdown + "\n";
     }
 
     private static string ListMarkdown(string inner, bool ordered, bool todo)
     {
-        var items = Regex.Matches(inner, @"<li\b([^>]*)>(.*?)</li>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        var items = SafeRegex.Create(@"<li\b([^>]*)>(.*?)</li>", RegexOptions.IgnoreCase | RegexOptions.Singleline).Matches(inner);
         var text = new StringBuilder();
         var n = 1;
         foreach (Match item in items)
@@ -323,12 +323,12 @@ public static class NoteMarkdown
     private static string InlineMarkdown(string html)
     {
         var text = WikiAnchor.Replace(html, match => "[[" + WebUtility.HtmlDecode(Tags.Replace(match.Groups[1].Value, "")).Trim() + "]]");
-        text = Regex.Replace(text, @"<strong\b[^>]*>(.*?)</strong>", "**$1**", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        text = Regex.Replace(text, @"<b\b[^>]*>(.*?)</b>", "**$1**", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        text = Regex.Replace(text, @"<em\b[^>]*>(.*?)</em>", "*$1*", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        text = Regex.Replace(text, @"<i\b[^>]*>(.*?)</i>", "*$1*", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        text = Regex.Replace(text, @"<code\b[^>]*>(.*?)</code>", "`$1`", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-        text = Regex.Replace(text, @"<a\b[^>]*href\s*=\s*[""'](https://[^""']+)[""'][^>]*>(.*?)</a>", "[$2]($1)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        text = SafeRegex.Replace(text, @"<strong\b[^>]*>(.*?)</strong>", "**$1**", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        text = SafeRegex.Replace(text, @"<b\b[^>]*>(.*?)</b>", "**$1**", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        text = SafeRegex.Replace(text, @"<em\b[^>]*>(.*?)</em>", "*$1*", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        text = SafeRegex.Replace(text, @"<i\b[^>]*>(.*?)</i>", "*$1*", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        text = SafeRegex.Replace(text, @"<code\b[^>]*>(.*?)</code>", "`$1`", RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        text = SafeRegex.Replace(text, @"<a\b[^>]*href\s*=\s*[""'](https://[^""']+)[""'][^>]*>(.*?)</a>", "[$2]($1)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         text = Tags.Replace(text, "");
         return WebUtility.HtmlDecode(text).Replace('\n', ' ').Trim();
     }
@@ -380,7 +380,7 @@ public static class NoteMarkdown
 
     private static string Attr(string raw, string name)
     {
-        var match = Regex.Match(raw, name + @"\s*=\s*[""']([^""']+)[""']", RegexOptions.IgnoreCase);
+        var match = SafeRegex.Create(name + @"\s*=\s*[""']([^""']+)[""']", RegexOptions.IgnoreCase).Match(raw);
         return match.Success ? match.Groups[1].Value : "";
     }
 
@@ -403,7 +403,7 @@ public static class NoteMarkdown
     }
 
     private static string Plain(string text) =>
-        Regex.Replace(text, @"[*_`]+", "").Trim();
+        SafeRegex.Replace(text, @"[*_`]+", "").Trim();
 
     private static string TrimTitle(string title)
     {

@@ -40,6 +40,27 @@ public class SecurityHeaderTests : IClassFixture<NoteValutAppFactory>
     }
 
     [Fact]
+    public async Task Blazor_rejects_a_cross_site_origin()
+    {
+        var client = TestAccounts.Client(_factory);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/_blazor/negotiate");
+        request.Headers.TryAddWithoutValidation("Origin", "https://evil.example");
+        var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Unsigned_jwt_is_rejected()
+    {
+        var client = TestAccounts.Client(_factory);
+        var header = Convert.ToBase64String("""{"alg":"none","typ":"JWT"}"""u8.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var payload = Convert.ToBase64String("""{"sub":"admin","role":"SuperAdmin","exp":1999999999}"""u8.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", $"{header}.{payload}.");
+        var response = await client.GetAsync("/api/tasks");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Locale_switch_blocks_open_redirects()
     {
         var client = TestAccounts.Client(_factory);

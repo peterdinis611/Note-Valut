@@ -13,14 +13,14 @@ namespace NoteValut.Infrastructure.Services;
 public sealed class NoteShareService(NoteValutDbContext db, IAppEmailSender email) : INoteShareService
 {
     public const int PdfMaxBytes = 12 * 1024 * 1024;
-    private static readonly Regex TokenPattern = new("^[A-Za-z0-9_-]{32,64}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
-    private static readonly Regex FileSrc = new(
+    private static readonly Regex TokenPattern = SafeRegex.Create("^[A-Za-z0-9_-]{32,64}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex FileSrc = SafeRegex.Create(
         "src=(['\"])/api/files/([0-9a-fA-F-]{36})\\1",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
-    private static readonly Regex NoteHref = new(
+    private static readonly Regex NoteHref = SafeRegex.Create(
         "href=(['\"])/notes/[^'\"]*\\1",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
-    private static readonly Regex BareInput = new(
+    private static readonly Regex BareInput = SafeRegex.Create(
         "<input\\b(?![^>]*\\bdisabled\\b)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
@@ -195,7 +195,7 @@ public sealed class NoteShareService(NoteValutDbContext db, IAppEmailSender emai
     private static string SafePdfName(string title)
     {
         var cleaned = new string(title.Select(ch => char.IsLetterOrDigit(ch) || ch is ' ' or '-' or '_' ? ch : ' ').ToArray());
-        cleaned = Regex.Replace(cleaned, "\\s+", " ").Trim();
+        cleaned = SafeRegex.Replace(cleaned, "\\s+", " ").Trim();
         if (cleaned.Length == 0)
         {
             cleaned = "page";

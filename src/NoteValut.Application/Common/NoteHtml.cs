@@ -8,8 +8,8 @@ namespace NoteValut.Application.Common;
 
 public static class NoteHtml
 {
-    private static readonly Regex Tag = new("<[^>]+>", RegexOptions.Compiled);
-    private static readonly Regex Space = new(@"\s+", RegexOptions.Compiled);
+    private static readonly Regex Tag = SafeRegex.Create("<[^>]+>", RegexOptions.Compiled);
+    private static readonly Regex Space = SafeRegex.Create(@"\s+", RegexOptions.Compiled);
 
     public static string FromBlocks(IEnumerable<NoteBlock> blocks)
     {
@@ -85,11 +85,11 @@ public static class NoteHtml
             return "";
         }
 
-        var spaced = Regex.Replace(html, "</(p|h1|h2|h3|li|blockquote|div|td|th)>", " · ", RegexOptions.IgnoreCase);
+        var spaced = SafeRegex.Replace(html, "</(p|h1|h2|h3|li|blockquote|div|td|th)>", " · ", RegexOptions.IgnoreCase);
         var text = Tag.Replace(spaced, " ");
         text = WebUtility.HtmlDecode(text);
         text = Space.Replace(text, " ").Trim();
-        text = Regex.Replace(text, @"(?:\s*·\s*)+", " · ");
+        text = SafeRegex.Replace(text, @"(?:\s*·\s*)+", " · ");
         return text.Trim(' ', '·');
     }
 

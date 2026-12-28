@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net.Mail;
+using System.Text;
 using FluentValidation;
 
 namespace NoteValut.Application.Validation;
@@ -121,6 +123,12 @@ public static class AuthRules
         return "1";
     }
 
+    public static string NormalizeEmail(string? email)
+    {
+        var value = (email ?? "").Trim().Normalize(NormalizationForm.FormKC);
+        return value.ToLowerInvariant();
+    }
+
     public static bool IsEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
@@ -128,8 +136,8 @@ public static class AuthRules
             return false;
         }
 
-        var value = email.Trim();
-        if (value.Length > EmailMax)
+        var value = NormalizeEmail(email);
+        if (value.Length is 0 or > EmailMax || MixesScripts(value) || HasFormatChars(email))
         {
             return false;
         }
@@ -143,6 +151,47 @@ public static class AuthRules
         {
             return false;
         }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private static bool HasFormatChars(string email)
+    {
+        foreach (var ch in email)
+        {
+            if (char.IsControl(ch) || CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.Format)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool MixesScripts(string value)
+    {
+        var latin = false;
+        var cyrillic = false;
+        var greek = false;
+        foreach (var ch in value)
+        {
+            if (ch is >= 'A' and <= 'Z' or >= 'a' and <= 'z')
+            {
+                latin = true;
+            }
+            else if (ch is >= '\u0400' and <= '\u04FF')
+            {
+                cyrillic = true;
+            }
+            else if (ch is >= '\u0370' and <= '\u03FF')
+            {
+                greek = true;
+            }
+        }
+
+        return (latin ? 1 : 0) + (cyrillic ? 1 : 0) + (greek ? 1 : 0) > 1;
     }
 }
 
