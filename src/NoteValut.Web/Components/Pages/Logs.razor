@@ -322,8 +322,8 @@
         if (!ok) return;
         try
         {
-            var userId = await Auth.RequireUserIdAsync();
-            var removed = LogsStore.Clear(userId);
+            await Auth.RequireUserIdAsync();
+            var removed = LogsStore.Clear(null);
             await Reload();
             await UiToast.Success(JS, removed == 1 ? L["toast.logsClearedOne"] : L.T("toast.logsCleared", removed));
         }

@@ -2,7 +2,9 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using Microsoft.Extensions.DependencyInjection;
 using NoteValut.Application.Common;
+using NoteValut.Logs;
 using NoteValut.Web.Auth;
 
 namespace NoteValut.Web.Tests;
@@ -49,5 +51,20 @@ public class LogsAccessTests : IClassFixture<NoteValutAppFactory>
         var settings = await client.GetStringAsync("/settings?area=workspace");
         Assert.DoesNotContain("href=\"/logs\"", settings);
         Assert.DoesNotContain("href=\"/permissions\"", settings);
+    }
+
+    [Fact]
+    public void Clearing_the_vault_log_removes_system_and_account_entries()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<IAppLogStore>();
+        store.Write(new AppLogEntry(0, DateTimeOffset.UtcNow, "Information", "NoteValut.Tests", "account row", null, "user-a", "/notes", 200, 4));
+        store.Write(new AppLogEntry(0, DateTimeOffset.UtcNow, "Warning", "NoteValut.Tests", "system row", null, null, "/login", 200, 3));
+
+        var removed = store.Clear(null);
+
+        Assert.True(removed >= 2);
+        Assert.DoesNotContain(store.Query(new AppLogQuery(null, null, "account row", null, 20, 0)), entry => entry.Message == "account row");
+        Assert.DoesNotContain(store.Query(new AppLogQuery(null, null, "system row", null, 20, 0)), entry => entry.Message == "system row");
     }
 }

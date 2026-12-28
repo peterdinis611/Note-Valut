@@ -35,7 +35,8 @@ public sealed class AppLogProvider(IAppLogStore store, IHttpContextAccessor http
                     category,
                     formatter(state, exception),
                     exception?.ToString(),
-                    context?.User.FindFirstValue(ClaimTypes.NameIdentifier),
+                    context?.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                        ?? context?.User.FindFirstValue("sub"),
                     context?.Request.Path.Value,
                     context?.Response.HasStarted == true ? context.Response.StatusCode : null,
                     null,

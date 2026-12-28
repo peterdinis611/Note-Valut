@@ -154,8 +154,16 @@ public sealed class SqliteAppLogStore : IAppLogStore
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "DELETE FROM Logs WHERE UserId = $userId;";
-            command.Parameters.AddWithValue("$userId", (object?)userId ?? DBNull.Value);
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                command.CommandText = "DELETE FROM Logs;";
+            }
+            else
+            {
+                command.CommandText = "DELETE FROM Logs WHERE UserId = $userId;";
+                command.Parameters.AddWithValue("$userId", userId);
+            }
+
             return command.ExecuteNonQuery();
         }
     }

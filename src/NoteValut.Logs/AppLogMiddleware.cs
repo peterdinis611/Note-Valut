@@ -41,7 +41,8 @@ public sealed class AppLogMiddleware(RequestDelegate next, IAppLogStore store)
             "NoteValut.Request",
             $"{context.Request.Method} {path}{query} {status} · {ms} ms",
             exception?.ToString(),
-            context.User.FindFirstValue(ClaimTypes.NameIdentifier),
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? context.User.FindFirstValue("sub"),
             path,
             status,
             ms,
@@ -52,7 +53,8 @@ public sealed class AppLogMiddleware(RequestDelegate next, IAppLogStore store)
     private static bool Skip(PathString path)
     {
         var value = path.Value ?? "";
-        return value.StartsWith("/_", StringComparison.OrdinalIgnoreCase)
+        return value.Equals("/health", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("/_", StringComparison.OrdinalIgnoreCase)
             || value.StartsWith("/build/", StringComparison.OrdinalIgnoreCase)
             || value.StartsWith("/css/", StringComparison.OrdinalIgnoreCase)
             || value.StartsWith("/lib/", StringComparison.OrdinalIgnoreCase)
