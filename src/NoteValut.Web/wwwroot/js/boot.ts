@@ -100,11 +100,11 @@ const fontUi = cleanFont(localStorage.getItem("nv-font-ui"));
 const fontDisplay = cleanFont(localStorage.getItem("nv-font-display"));
 if (fontUi) {
   loadFont(fontUi);
-  document.documentElement.style.setProperty("--nv-font-ui", '"' + fontUi + '", "Figtree", "Avenir Next", "Segoe UI", sans-serif');
+  document.documentElement.style.setProperty("--nv-font-ui", '"' + fontUi + '", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif');
 }
 if (fontDisplay) {
   loadFont(fontDisplay);
-  document.documentElement.style.setProperty("--nv-font-display", '"' + fontDisplay + '", "Fraunces", Georgia, serif');
+  document.documentElement.style.setProperty("--nv-font-display", '"' + fontDisplay + '", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif');
 }
 
 document.documentElement.classList.toggle("nv-side-pre", localStorage.getItem("nv-side") === "collapsed");

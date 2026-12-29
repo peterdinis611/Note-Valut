@@ -130,8 +130,13 @@ function buildCss() {
     join(root, "Components"),
     join(root, "package.json"),
   ];
-  const outputs = [join(root, "wwwroot/app.css")];
-  if (!stale(inputs, outputs)) return;
+  const outputs = [join(root, "wwwroot/app.css"), join(root, "wwwroot/css/apple.css")];
+  cpSync(join(root, "Styles/apple.css"), join(root, "wwwroot/css/apple.css"));
+  if (!stale(inputs, [outputs[0]])) {
+    const now = new Date();
+    utimesSync(outputs[1], now, now);
+    return;
+  }
   const result = spawnSync("npx", ["@tailwindcss/cli", "-i", "./Styles/app.css", "-o", "./wwwroot/app.css"], {
     cwd: root,
     stdio: "inherit",
@@ -139,6 +144,7 @@ function buildCss() {
   if (result.status !== 0) process.exit(result.status ?? 1);
   const now = new Date();
   utimesSync(outputs[0], now, now);
+  utimesSync(outputs[1], now, now);
 }
 
 if (!jsOnly) copyEmbedPdf();

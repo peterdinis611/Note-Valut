@@ -623,10 +623,10 @@
     private bool collapsed;
     private string area = "account";
     private string themeMode = "dark";
-    private string customAccent = "#2eaadc";
-    private string customBg = "#191919";
-    private string customText = "#e3e2e0";
-    private string customSide = "#202020";
+    private string customAccent = "#0a84ff";
+    private string customBg = "#000000";
+    private string customText = "#f5f5f7";
+    private string customSide = "#1c1c1e";
     private string fontSlot = "ui";
     private string fontUi = "";
     private string fontDisplay = "";
@@ -798,10 +798,10 @@
 
     private async Task ResetCustomTheme()
     {
-        customAccent = "#2eaadc";
-        customBg = dark ? "#191919" : "#ffffff";
-        customText = dark ? "#e3e2e0" : "#37352f";
-        customSide = dark ? "#202020" : "#f7f6f3";
+        customAccent = dark ? "#0a84ff" : "#007aff";
+        customBg = dark ? "#000000" : "#ffffff";
+        customText = dark ? "#f5f5f7" : "#1d1d1f";
+        customSide = dark ? "#1c1c1e" : "#f5f5f7";
         await SaveCustomTheme();
         dark = await JS.InvokeAsync<bool>("noteValut.isDark");
     }
@@ -827,10 +827,10 @@
 
     private sealed class CustomThemeColors
     {
-        public string Accent { get; set; } = "#2eaadc";
-        public string Bg { get; set; } = "#191919";
-        public string Text { get; set; } = "#e3e2e0";
-        public string Side { get; set; } = "#202020";
+        public string Accent { get; set; } = "#0a84ff";
+        public string Bg { get; set; } = "#000000";
+        public string Text { get; set; } = "#f5f5f7";
+        public string Side { get; set; } = "#1c1c1e";
     }
 
     private async Task ReadFonts()

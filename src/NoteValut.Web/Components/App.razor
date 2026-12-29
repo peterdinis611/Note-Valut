@@ -16,17 +16,17 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#2c4a3e" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#d7c7a4" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <SeoHead />
     <style>
-        :root { --bg: #ffffff; --bg-soft: #f1f1ef; --bg-hover: #ececea; --text: #37352f; --mute: #787774; --line: rgba(55, 53, 47, 0.16); --accent: #2eaadc; }
-        html.dark { --bg: #191919; --bg-soft: #2f2f2f; --bg-hover: #3a3a3a; --text: #e3e2e0; --mute: #9b9a97; --line: rgba(255, 255, 255, 0.13); --accent: #2eaadc; }
-        html, body { margin: 0; background: var(--bg); color: var(--text); }
+        :root { --bg: #ffffff; --bg-soft: #f2f2f7; --bg-hover: #e8e8ed; --text: #1d1d1f; --mute: #6e6e73; --line: rgba(60, 60, 67, 0.12); --accent: #007aff; }
+        html.dark { --bg: #000000; --bg-soft: #1c1c1e; --bg-hover: #2c2c2e; --text: #f5f5f7; --mute: #98989d; --line: rgba(84, 84, 88, 0.65); --accent: #0a84ff; }
+        html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
         .nv-boot { display: none; }
-        html.nv-booting .nv-boot { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 88%, transparent); }
+        html.nv-booting .nv-boot { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(20px); }
         html.nv-booting body { overflow: hidden; }
-        .nv-reload { display: grid; justify-items: center; gap: 14px; width: min(280px, 100%); padding: 28px 16px; text-align: center; font: 14px/1.4 "Figtree", "Avenir Next", sans-serif; }
+        .nv-reload { display: grid; justify-items: center; gap: 14px; width: min(280px, 100%); padding: 28px 16px; text-align: center; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
         .nv-reload p { margin: 0; color: var(--mute); }
         .nv-reload-mark { position: relative; width: 72px; height: 72px; }
         .nv-reload-mark .nv-lottie { position: absolute; inset: 0; }
@@ -41,18 +41,12 @@
         @@keyframes nv-reload-sheen { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
     </style>
     <ResourcePreloader />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500&display=swap" />
-    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-    <noscript>
-        <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-    </noscript>
     <link rel="preload" href="@Assets["css/bb-theme.css"]" as="style" />
     <link rel="preload" href="@Assets["app.css"]" as="style" />
     <link rel="stylesheet" href="@Assets["css/bb-theme.css"]" />
     <link rel="stylesheet" href="@Assets["_content/BlazorBlueprint.Components/blazorblueprint.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["css/apple.css"]" />
     <link rel="stylesheet" href="@Assets["NoteValut.Web.styles.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="InteractiveServer" />

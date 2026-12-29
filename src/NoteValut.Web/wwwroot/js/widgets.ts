@@ -51,7 +51,7 @@
       parent.postMessage({ type: "nv-widget-boot" }, "*");
     `;
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:;"><style>
-      html,body{margin:0;background:transparent;color:#e3e2e0;color-scheme:dark;font:14px/1.45 Figtree,sans-serif}
+      html,body{margin:0;background:transparent;color:#f5f5f7;color-scheme:dark;font:14px/1.45 -apple-system,BlinkMacSystemFont,sans-serif}
       body{padding:2px 0}
       p,ul{margin:0 0 8px}
       ul{padding-left:18px}

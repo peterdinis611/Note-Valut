@@ -3,7 +3,7 @@
    quiet hover surface, so component nodes remap it without changing the brand color. */
 
 :root {
-  --nv-brand: #2eaadc;
+  --nv-brand: #007aff;
   --background: var(--bg);
   --foreground: var(--text);
   --card: var(--bg-elev);
@@ -17,7 +17,7 @@
   --muted: var(--bg-soft);
   --muted-foreground: var(--mute);
   --accent-foreground: #ffffff;
-  --destructive: #c4554d;
+  --destructive: #ff3b30;
   --destructive-foreground: #ffffff;
   --border: var(--line);
   --input: var(--line);
@@ -33,8 +33,9 @@
 }
 
 html.dark {
-  --destructive: #e08a82;
-  --destructive-foreground: #191919;
+  --nv-brand: #0a84ff;
+  --destructive: #ff453a;
+  --destructive-foreground: #ffffff;
 }
 
 [class*="bb:"] {

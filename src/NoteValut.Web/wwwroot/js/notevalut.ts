@@ -415,10 +415,10 @@ const noteValut: NoteValutApi = {
     if (stored) return stored;
     const styles = getComputedStyle(document.documentElement);
     return {
-      accent: this.cssHex(styles.getPropertyValue("--accent"), "#2eaadc"),
-      bg: this.cssHex(styles.getPropertyValue("--bg"), this.isDark() ? "#191919" : "#ffffff"),
-      text: this.cssHex(styles.getPropertyValue("--text"), this.isDark() ? "#e3e2e0" : "#37352f"),
-      side: this.cssHex(styles.getPropertyValue("--bg-side"), this.isDark() ? "#202020" : "#f7f6f3")
+      accent: this.cssHex(styles.getPropertyValue("--accent"), this.isDark() ? "#0a84ff" : "#007aff"),
+      bg: this.cssHex(styles.getPropertyValue("--bg"), this.isDark() ? "#000000" : "#ffffff"),
+      text: this.cssHex(styles.getPropertyValue("--text"), this.isDark() ? "#f5f5f7" : "#1d1d1f"),
+      side: this.cssHex(styles.getPropertyValue("--bg-side"), this.isDark() ? "#1c1c1e" : "#f5f5f7")
     };
   },
   setCustomTheme(theme) {
@@ -559,13 +559,13 @@ const noteValut: NoteValutApi = {
     const root = document.documentElement;
     if (fonts.ui) {
       void this.loadGoogleFont(fonts.ui);
-      root.style.setProperty("--nv-font-ui", `"${fonts.ui}", "Figtree", "Avenir Next", "Segoe UI", sans-serif`);
+      root.style.setProperty("--nv-font-ui", `"${fonts.ui}", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`);
     } else {
       root.style.removeProperty("--nv-font-ui");
     }
     if (fonts.display) {
       void this.loadGoogleFont(fonts.display);
-      root.style.setProperty("--nv-font-display", `"${fonts.display}", "Fraunces", Georgia, serif`);
+      root.style.setProperty("--nv-font-display", `"${fonts.display}", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif`);
     } else {
       root.style.removeProperty("--nv-font-display");
     }

@@ -473,7 +473,7 @@ async function renderEmbeddedPdf(host: HTMLElement, file: NoteValutFile) {
     src: new Blob([data], { type: "application/pdf" }),
     readOnly: true,
     locale: document.documentElement.lang || "en",
-    theme: { preference: dark ? "dark" : "light", accent: "#2c4a3e" },
+    theme: { preference: dark ? "dark" : "light", accent: "#007aff" },
     engine: {
       assetsUrl: "/build/embedpdf/",
       worker: "/build/embedpdf/embedpdf-worker.js",

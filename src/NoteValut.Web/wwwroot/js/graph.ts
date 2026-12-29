@@ -198,10 +198,10 @@ function mountGraph() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const ratio = window.devicePixelRatio || 1;
-    const ink = token("--text", "#37352f");
-    const mute = token("--mute", "#787774");
-    const accent = token("--accent", "#2eaadc");
-    const line = token("--line", "rgba(55,53,47,.16)");
+    const ink = token("--text", "#1d1d1f");
+    const mute = token("--mute", "#6e6e73");
+    const accent = token("--accent", "#007aff");
+    const line = token("--line", "rgba(60,60,67,.12)");
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
     ctx.translate(cam.x, cam.y);
