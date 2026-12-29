@@ -12,7 +12,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": false,
-    "types": ["node"]
+    "types": ["node", "alpinejs"]
   },
   "include": [
     "Scripts/**/*.ts",

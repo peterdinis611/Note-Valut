@@ -103,6 +103,7 @@ async function buildJs() {
     ["wwwroot/js/table.ts", "wwwroot/build/table.js", true],
     ["wwwroot/js/toast.ts", "wwwroot/build/toast.js", true],
     ["wwwroot/js/notevalut.ts", "wwwroot/build/notevalut.js", true],
+    ["wwwroot/js/alpine.ts", "wwwroot/build/alpine.js", true],
     ["wwwroot/js/tasks.ts", "wwwroot/build/tasks.js", true],
     ["wwwroot/js/folders.ts", "wwwroot/build/folders.js", true],
     ["wwwroot/js/nav.ts", "wwwroot/build/nav.js", true],

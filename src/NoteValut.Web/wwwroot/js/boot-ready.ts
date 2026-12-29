@@ -11,6 +11,7 @@ noteValut?.watchTheme?.();
 noteValut?.bindSideTips?.();
 noteValut?.bindScrollTop?.();
 noteValut?.watchOffline?.();
+window.noteValutAlpine?.scan();
 if (document.querySelector(".nv-folio")) {
   document.documentElement.classList.remove("nv-booting");
 }

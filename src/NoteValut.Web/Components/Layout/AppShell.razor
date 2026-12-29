@@ -207,7 +207,7 @@
                     <span class="nv-label">@workspaceName</span>
                 </span>
                 <div class="nv-foot-tools">
-                    <button type="button" class="nv-foot-btn" @onclick="ToggleTheme" data-tip="@(dark ? L["nav.lightMode"] : L["nav.darkMode"])" aria-label="@(dark ? L["nav.lightMode"] : L["nav.darkMode"])">
+                    <button type="button" class="nv-foot-btn" x-data="nvTheme" x-on:click="toggle" data-tip="@(dark ? L["nav.lightMode"] : L["nav.darkMode"])" aria-label="@(dark ? L["nav.lightMode"] : L["nav.darkMode"])">
                         @if (dark)
                         {
                             <Icon Name="sun" Class="nv-ico" />
@@ -457,6 +457,7 @@
             await JS.InvokeVoidAsync("noteValut.watchOffline");
             await BindFolderDrag();
             await BindNavDrag();
+            await ScanAlpine();
             sideReady = true;
             StateHasChanged();
             return;
@@ -464,10 +465,25 @@
 
         await BindFolderDrag();
         await BindNavDrag();
+        await ScanAlpine();
         if (sideReady && !sideMotion)
         {
             sideMotion = true;
             StateHasChanged();
+        }
+    }
+
+    private async Task ScanAlpine()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutAlpine.scan");
+        }
+        catch (JSException)
+        {
+        }
+        catch (JSDisconnectedException)
+        {
         }
     }
 
@@ -960,12 +976,6 @@
             "500" or "error" or "Error" => L["crumb.error"],
             _ => L["crumb.missing"]
         };
-    }
-
-    private async Task ToggleTheme()
-    {
-        await JS.InvokeVoidAsync("noteValut.toggleTheme");
-        await RefreshPrefs();
     }
 
     [JSInvokable]

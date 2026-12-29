@@ -306,8 +306,14 @@ interface NoteValutPresence {
   beat(kind: string, id: string, editing: boolean): Promise<Array<{ userId: string; name: string; editing: boolean; seenAt: string }>>;
 }
 
+interface NoteValutAlpine {
+  scan(root?: ParentNode): void;
+}
+
 interface Window {
   nvAssets?: Record<string, string>;
+  Alpine?: Alpine.Alpine;
+  noteValutAlpine?: NoteValutAlpine;
   noteValut: NoteValutApi;
   noteValutPresence?: NoteValutPresence;
   noteValutSheet?: NoteValutSheet;

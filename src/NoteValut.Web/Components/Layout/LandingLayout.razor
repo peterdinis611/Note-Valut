@@ -19,5 +19,12 @@
     {
         await JS.InvokeVoidAsync("noteValut.watchTheme");
         await JS.InvokeVoidAsync("noteValut.landInit");
+        try
+        {
+            await JS.InvokeVoidAsync("noteValutAlpine.scan");
+        }
+        catch (JSException)
+        {
+        }
     }
 }

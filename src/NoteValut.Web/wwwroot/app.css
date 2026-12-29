@@ -2093,6 +2093,9 @@ html.dark {
 html.dark {
   color-scheme: dark;
 }
+[x-cloak] {
+  display: none !important;
+}
 html, body {
   min-height: 100%;
   background: var(--bg);

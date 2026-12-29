@@ -33,11 +33,23 @@ function paletteRoot() {
   return document.getElementById(paletteId);
 }
 
-function closePalette() {
+function paletteStore() {
+  const store = window.Alpine?.store("naPalette");
+  if (!store || typeof store !== "object" || !("open" in store)) return null;
+  return store as { open: boolean };
+}
+
+function setPaletteOpen(open: boolean) {
+  paletteOpen = open;
+  const store = paletteStore();
+  if (store) store.open = open;
   const root = paletteRoot();
-  if (!root) return;
-  root.hidden = true;
-  paletteOpen = false;
+  if (root) root.hidden = !open;
+}
+
+function closePalette() {
+  if (!paletteRoot()) return;
+  setPaletteOpen(false);
 }
 
 function renderPalette(filter: string) {
@@ -62,8 +74,7 @@ function openPalette() {
   const root = paletteRoot();
   const input = root?.querySelector("input");
   if (!root || !(input instanceof HTMLInputElement)) return;
-  root.hidden = false;
-  paletteOpen = true;
+  setPaletteOpen(true);
   input.value = "";
   renderPalette("");
   input.focus();

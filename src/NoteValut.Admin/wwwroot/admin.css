@@ -30,6 +30,7 @@
 }
 
 * { box-sizing: border-box; }
+[x-cloak] { display: none !important; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
 body {
   font: 15px/1.47 var(--font);

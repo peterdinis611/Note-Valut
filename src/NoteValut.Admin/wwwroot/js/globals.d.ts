@@ -1,4 +1,5 @@
 interface Window {
+  Alpine?: Alpine.Alpine;
   noteValutAdminTable?: {
     order: (request: unknown) => unknown;
   };

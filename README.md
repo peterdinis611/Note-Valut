@@ -37,6 +37,7 @@ Identity cookie auth stays on the server, and interactive pages update without a
 - ASP.NET Identity
 - Tailwind CSS v4
 - TypeScript in `wwwroot/js`, compiled to `wwwroot/build`
+- Alpine.js CSP build, started from TypeScript
 - TipTap for the page editor
 
 ## Requirements
