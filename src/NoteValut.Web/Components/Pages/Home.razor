@@ -11,14 +11,14 @@
 <div class="nv-land">
     <header class="nv-land-nav">
         <a class="nv-land-brand" href="/">
-            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            <span class="nv-land-logo" aria-hidden="true"><LandArt Name="mark" /></span>
             Note-Valut
         </a>
         <nav class="nv-land-links">
-            <a href="#today">@L["land.today"]</a>
-            <a href="#pages">@L["land.pages"]</a>
-            <a href="#capture">@L["land.capture"]</a>
-            <a href="#calendar">@L["land.calendar"]</a>
+            <a href="#today"><LandArt Name="today" />@L["land.today"]</a>
+            <a href="#pages"><LandArt Name="notes" />@L["land.pages"]</a>
+            <a href="#capture"><LandArt Name="search" />@L["land.capture"]</a>
+            <a href="#calendar"><LandArt Name="calendar" />@L["land.calendar"]</a>
         </nav>
         <div class="nv-land-end">
             <LanguageSwitch />
@@ -46,10 +46,10 @@
                 <BbSheetDescription>@L["land.menuLead"]</BbSheetDescription>
             </BbSheetHeader>
             <nav id="nv-land-sheet" class="nv-land-sheet-nav" aria-label="@L["land.menuTitle"]">
-                <a href="#today" @onclick="CloseMenu">@L["land.today"]</a>
-                <a href="#pages" @onclick="CloseMenu">@L["land.pages"]</a>
-                <a href="#capture" @onclick="CloseMenu">@L["land.capture"]</a>
-                <a href="#calendar" @onclick="CloseMenu">@L["land.calendar"]</a>
+                <a href="#today" @onclick="CloseMenu"><LandArt Name="today" />@L["land.today"]</a>
+                <a href="#pages" @onclick="CloseMenu"><LandArt Name="notes" />@L["land.pages"]</a>
+                <a href="#capture" @onclick="CloseMenu"><LandArt Name="search" />@L["land.capture"]</a>
+                <a href="#calendar" @onclick="CloseMenu"><LandArt Name="calendar" />@L["land.calendar"]</a>
             </nav>
             <div class="nv-land-sheet-actions">
                 <AuthorizeView>
@@ -87,7 +87,10 @@
 
         <div class="nv-desk" aria-hidden="true">
             <span class="nv-desk-mark">@today.Day</span>
+            <LandArt Name="lock" Class="nv-land-draw nv-land-lock" />
+            <LandArt Name="ribbon" Class="nv-land-draw nv-land-ribbon" />
             <article class="nv-sheet nv-sheet-note">
+                <LandArt Name="clip" Class="nv-land-clip" />
                 <p class="nv-sheet-kicker">@L["land.demoPersonal"]</p>
                 <h3>@L["land.demoLisbon"]</h3>
                 <p>@L["land.demoTram"]</p>
@@ -100,15 +103,23 @@
                 <ul>
                     @foreach (var item in TodayItems.Take(3))
                     {
-                        <li class="@(item.Done ? "done" : null)"><i></i><span>@item.Title</span></li>
+                        <li class="@(item.Done ? "done" : null)">
+                            @if (item.Done)
+                            {
+                                <LandArt Name="check" Class="nv-land-tick" />
+                            }
+                            else
+                            {
+                                <i></i>
+                            }
+                            <span>@item.Title</span>
+                        </li>
                     }
                 </ul>
             </article>
             <p class="nv-stamp">@HeroStamp</p>
-            <svg class="nv-doodle" viewBox="0 0 120 80" fill="none">
-                <path d="M8 52c18-28 36-34 54-22 10 7 14 20 8 30" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-                <path d="M78 18l8-10 6 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            <LandArt Name="doodle" Class="nv-doodle" />
+            <LandArt Name="pencil" Class="nv-land-draw nv-land-pencil" />
         </div>
     </section>
 
@@ -116,7 +127,7 @@
         <div class="nv-paper">
             <div class="nv-paper-margin" aria-hidden="true"></div>
             <div class="nv-land-check-copy">
-                <p class="nv-land-kicker">@L["land.morning"]</p>
+                <p class="nv-land-kicker nv-land-kicker-ico"><LandArt Name="today" />@L["land.morning"]</p>
                 <h2>@L["land.checklist"]</h2>
                 <p>@L["land.checkLead"]</p>
                 @if (TodayItems.Count == 0)
@@ -131,7 +142,7 @@
                             <li>
                                 @if (item.Kind == "event")
                                 {
-                                    <span class="mark">◷</span>
+                                    <span class="mark"><LandArt Name="clock" /></span>
                                 }
                                 else
                                 {
@@ -143,7 +154,7 @@
                         }
                     </ul>
                 }
-                <a class="nv-land-next" href="#pages">@L["land.seeRest"] <span>→</span></a>
+                <a class="nv-land-next" href="#pages">@L["land.seeRest"] <span><LandArt Name="arrow" /></span></a>
             </div>
             <aside class="nv-paper-side" aria-hidden="true">
                 <strong>@L["land.stillOpen"]</strong>
@@ -155,25 +166,25 @@
 
     <section class="nv-land-product" data-reveal>
         <div class="nv-land-product-head">
-            <p class="nv-land-kicker">@L["land.working"]</p>
+            <p class="nv-land-kicker nv-land-kicker-ico"><LandArt Name="today" />@L["land.working"]</p>
             <h2>@L["land.click"]</h2>
         </div>
         <div class="nv-land-frame">
             <div class="nv-land-shot">
                 <aside class="nv-land-rail">
-                    <strong>Note-Valut</strong>
-                    <span>@L["land.searchOr"]</span>
-                    <span class="on">@L["land.today"]</span>
-                    <span>@L["nav.notes"]</span>
-                    <span>@L["nav.tasks"]</span>
-                    <span>@L["land.calendar"]</span>
+                    <strong><LandArt Name="mark" /> Note-Valut</strong>
+                    <span><LandArt Name="search" />@L["land.searchOr"]</span>
+                    <span class="on"><LandArt Name="today" />@L["land.today"]</span>
+                    <span><LandArt Name="notes" />@L["nav.notes"]</span>
+                    <span><LandArt Name="tasks" />@L["nav.tasks"]</span>
+                    <span><LandArt Name="calendar" />@L["land.calendar"]</span>
                     <em>@L["land.recent"]</em>
-                    <span>@L["land.welcome"]</span>
-                    <span>@L["land.demoLisbon"]</span>
-                    <span>@L["land.demoLaunch"]</span>
+                    <span><LandArt Name="notes" />@L["land.welcome"]</span>
+                    <span><LandArt Name="notes" />@L["land.demoLisbon"]</span>
+                    <span><LandArt Name="notes" />@L["land.demoLaunch"]</span>
                     <em>@L["nav.folders"]</em>
-                    <span>@L["land.work"]</span>
-                    <span>@L["land.personal"]</span>
+                    <span><LandArt Name="folder" />@L["land.work"]</span>
+                    <span><LandArt Name="folder" />@L["land.personal"]</span>
                 </aside>
                 <div class="nv-land-day">
                     <p class="date">@DayLabel</p>
@@ -201,7 +212,7 @@
                                 <li class="@(item.Done ? "done" : null)">
                                     @if (item.Kind == "event")
                                     {
-                                        <span class="dot"></span>
+                                        <span class="dot"><LandArt Name="clock" /></span>
                                     }
                                     else
                                     {
@@ -222,11 +233,12 @@
 
     <section class="nv-land-feature" id="pages" data-reveal>
         <div class="nv-land-copy">
-            <p class="nv-land-kicker">@L["land.pages"]</p>
+            <p class="nv-land-kicker nv-land-kicker-ico"><LandArt Name="notes" />@L["land.pages"]</p>
             <h2>@L["land.pagesTitle"]</h2>
             <p>@L["land.pagesLead"]</p>
         </div>
         <div class="nv-scene nv-scene-pages">
+            <LandArt Name="pages" Class="nv-land-scene-art" />
             <article class="nv-sheet nv-sheet-back">
                 <p class="nv-sheet-kicker">@L["land.work"]</p>
                 <h3>@L["land.demoLaunch"]</h3>
@@ -243,18 +255,19 @@
 
     <section class="nv-land-feature alt flip" id="capture" data-reveal>
         <div class="nv-land-copy">
-            <p class="nv-land-kicker">@L["land.capture"]</p>
+            <p class="nv-land-kicker nv-land-kicker-ico"><LandArt Name="search" />@L["land.capture"]</p>
             <h2>@L["land.captureTitle"]</h2>
             <p>@L["land.captureLead"]</p>
         </div>
         <div class="nv-scene nv-scene-capture">
+            <LandArt Name="capture" Class="nv-land-scene-art" />
             <div class="nv-palette-demo">
-                <p class="nv-palette-query"><span>@L["land.searchLis"]</span><i></i></p>
+                <p class="nv-palette-query"><LandArt Name="search" /><span>@L["land.searchLis"]</span><i></i></p>
                 <ul>
-                    <li class="on">@L["land.demoLisbon"]</li>
-                    <li>@L["land.newPage"]</li>
-                    <li>@L["land.newTask"]</li>
-                    <li>@L["land.newEvent"]</li>
+                    <li class="on"><LandArt Name="notes" />@L["land.demoLisbon"]</li>
+                    <li><LandArt Name="notes" />@L["land.newPage"]</li>
+                    <li><LandArt Name="tasks" />@L["land.newTask"]</li>
+                    <li><LandArt Name="calendar" />@L["land.newEvent"]</li>
                 </ul>
             </div>
         </div>
@@ -262,11 +275,12 @@
 
     <section class="nv-land-feature" id="calendar" data-reveal>
         <div class="nv-land-copy">
-            <p class="nv-land-kicker">@L["land.calendar"]</p>
+            <p class="nv-land-kicker nv-land-kicker-ico"><LandArt Name="calendar" />@L["land.calendar"]</p>
             <h2>@L["land.calTitle"]</h2>
             <p>@L["land.calLead"]</p>
         </div>
         <div class="nv-scene nv-scene-cal">
+            <LandArt Name="week" Class="nv-land-scene-art" />
             <div class="nv-cal-card">
                 <p>@today.ToDateTime(TimeOnly.MinValue).ToString("MMMM yyyy", L.Culture)</p>
                 <div class="nv-cal-grid">
@@ -286,6 +300,7 @@
     </section>
 
     <section class="nv-land-cta" data-reveal>
+        <LandArt Name="vault" Class="nv-land-cta-art" />
         <p class="nv-land-kicker">@L["land.ready"]</p>
         <AuthorizeView>
             <Authorized>
@@ -306,14 +321,14 @@
 
     <footer class="nv-land-foot">
         <a class="nv-land-brand" href="/">
-            <span class="nv-land-logo" aria-hidden="true">NV</span>
+            <span class="nv-land-logo" aria-hidden="true"><LandArt Name="mark" /></span>
             Note-Valut
         </a>
         <nav>
-            <a href="#today">@L["land.today"]</a>
-            <a href="#pages">@L["land.pages"]</a>
-            <a href="#capture">@L["land.capture"]</a>
-            <a href="#calendar">@L["land.calendar"]</a>
+            <a href="#today"><LandArt Name="today" />@L["land.today"]</a>
+            <a href="#pages"><LandArt Name="notes" />@L["land.pages"]</a>
+            <a href="#capture"><LandArt Name="search" />@L["land.capture"]</a>
+            <a href="#calendar"><LandArt Name="calendar" />@L["land.calendar"]</a>
             <a href="/login">@L["land.login"]</a>
             <a href="/terms">@L["land.terms"]</a>
         </nav>

@@ -190,15 +190,25 @@
                         <p>@L["settings.inboxHelp"]</p>
                         <form method="post" action="/account/inbox" class="nv-settings-form">
                             <AntiforgeryToken />
-                            <label class="nv-chip @(user.InboxEmail ? "hot" : null)">
-                                <input type="checkbox" name="inboxEmail" value="true" checked="@user.InboxEmail" />
-                                @L["settings.inboxEmail"]
-                            </label>
-                            <label class="nv-chip @(user.InboxBrowser ? "hot" : null)">
-                                <input type="checkbox" name="inboxBrowser" value="true" checked="@user.InboxBrowser" />
-                                @L["settings.inboxBrowser"]
-                            </label>
-                            <button class="nv-btn" type="submit">@L["settings.saveName"]</button>
+                            <div class="nv-settings-toggles">
+                                <label class="nv-toggle">
+                                    <span>
+                                        <strong>@L["settings.inboxEmail"]</strong>
+                                        <small>@L["settings.inboxEmailHelp"]</small>
+                                    </span>
+                                    <input type="checkbox" name="inboxEmail" value="true" checked="@user.InboxEmail" />
+                                    <i aria-hidden="true"></i>
+                                </label>
+                                <label class="nv-toggle">
+                                    <span>
+                                        <strong>@L["settings.inboxBrowser"]</strong>
+                                        <small>@L["settings.inboxBrowserHelp"]</small>
+                                    </span>
+                                    <input type="checkbox" name="inboxBrowser" value="true" checked="@user.InboxBrowser" />
+                                    <i aria-hidden="true"></i>
+                                </label>
+                            </div>
+                            <button class="nv-btn" type="submit">@L["common.save"]</button>
                         </form>
                     </section>
 

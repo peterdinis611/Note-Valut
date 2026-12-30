@@ -175,11 +175,19 @@ html.dark .nv-page.active {
   border: 0.5px solid var(--line);
   border-radius: 10px;
   background: var(--bg-elev);
+  transition: border-color 160ms ease, box-shadow 180ms ease, background-color 160ms ease, opacity 180ms ease;
 }
 
-.nv-input:focus, .nv-select:focus, .nv-area:focus {
+.nv-input:focus, .nv-select:focus, .nv-area:focus,
+.nv-input:focus-visible, .nv-select:focus-visible, .nv-area:focus-visible {
   border-color: var(--accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.nv-input:disabled, .nv-select:disabled, .nv-area:disabled {
+  opacity: 0.46;
+  cursor: not-allowed;
+  background: var(--bg-soft);
 }
 
 .nv-btn, .nv-ghost {
@@ -318,21 +326,116 @@ html.dark .nv-palette { background: rgba(0, 0, 0, 0.48); }
 .nv-theme-swatch.light { background: #f5f5f7; }
 .nv-theme-swatch.dark { background: #000000; }
 
-/* Press feedback on pointer-down, never wait for click. */
-.nv-btn:active,
-.nv-ghost:active,
+/* Interaction states: rest, hover, focus, press, disabled. */
+:root {
+  --nv-press: 90ms ease-out;
+  --nv-release: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button,
+.nv-btn,
+.nv-ghost,
+.nv-chip,
+.nv-iconbtn,
+.nv-land-btn,
+.nv-land-menu,
+.nv-side-new,
+.nv-search,
+.nv-link,
+.nv-page,
+.nv-theme,
+.nv-lang a,
+.nv-nav-row,
+.nv-tree-row,
+.nv-toggle,
+.nv-check,
+.nv-theme-pick,
+a.nv-btn,
+a.nv-ghost {
+  transition:
+    transform var(--nv-release),
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease,
+    filter 160ms ease;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 58%, transparent);
+  outline-offset: 2px;
+}
+
+button:not(:disabled):not([aria-disabled="true"]):not(.nv-nav-grip):not(.nv-widget-grip):not(.nv-widget-resize):not(.nv-schema-resize):active,
+.nv-btn:not(:disabled):not([aria-disabled="true"]):active,
+.nv-ghost:not(:disabled):not([aria-disabled="true"]):active,
+.nv-chip:not(:disabled):not([aria-disabled="true"]):active,
+.nv-iconbtn:not(:disabled):active,
 .nv-land-btn:active,
+.nv-land-menu:active,
 .nv-side-new:active,
 .nv-search:active,
 .nv-link:active,
 .nv-page:active,
-.nv-chip:active,
-.nv-lang a:active,
 .nv-theme:active,
-.nv-land-menu:active,
-button.nv-log-row:active {
+.nv-lang a:active,
+.nv-nav-row:active,
+.nv-tree-row:active,
+.nv-check:active,
+.nv-theme-pick:active,
+a.nv-btn:active,
+a.nv-ghost:active {
   transform: scale(0.97);
-  transition: transform 100ms ease-out;
+  filter: brightness(0.94);
+  transition-duration: 90ms, 90ms, 90ms, 90ms, 90ms, 90ms, 90ms;
+}
+
+.nv-toggle:active {
+  background: var(--bg-hover);
+}
+
+.nv-toggle:active i {
+  filter: brightness(0.96);
+}
+
+.nv-toggle:active i::after {
+  transform: scale(1.12, 0.92);
+}
+
+.nv-toggle:active input:checked + i::after {
+  transform: translateX(20px) scale(1.12, 0.92);
+}
+
+.nv-toggle:has(input:focus-visible) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+button:disabled,
+.nv-btn:disabled,
+.nv-ghost:disabled,
+.nv-chip:disabled,
+.nv-iconbtn:disabled,
+.nv-btn-danger:disabled,
+[aria-disabled="true"] {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: saturate(0.5);
+  transform: none;
+  box-shadow: none;
+}
+
+[aria-disabled="true"] {
+  pointer-events: none;
+}
+
+button:disabled:active,
+.nv-btn:disabled:active,
+.nv-ghost:disabled:active,
+.nv-chip:disabled:active,
+[aria-disabled="true"]:active {
+  transform: none;
+  filter: saturate(0.5);
 }
 
 /* Landing, auth, onboarding */
@@ -402,6 +505,14 @@ button.nv-log-row:active {
 
 .nv-land-btn:hover,
 .nv-auth .nv-btn:hover { background: var(--btn-hover); transform: none; }
+
+.nv-land-btn:active,
+.nv-land-menu:active,
+.nv-theme:active,
+.nv-auth .nv-btn:active {
+  transform: scale(0.97);
+  filter: brightness(0.94);
+}
 
 .nv-land-ghost { font-weight: 600; color: var(--accent); }
 
@@ -595,19 +706,45 @@ body:has(.nv-auth) .nv-jump {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  button:active,
   .nv-btn:active,
   .nv-ghost:active,
+  .nv-chip:active,
+  .nv-iconbtn:active,
   .nv-land-btn:active,
+  .nv-land-menu:active,
   .nv-side-new:active,
   .nv-search:active,
   .nv-link:active,
   .nv-page:active,
-  .nv-chip:active,
-  .nv-lang a:active,
   .nv-theme:active,
-  .nv-land-menu:active,
-  button.nv-log-row:active {
+  .nv-lang a:active,
+  .nv-nav-row:active,
+  .nv-tree-row:active,
+  .nv-check:active,
+  .nv-theme-pick:active,
+  a.nv-btn:active,
+  a.nv-ghost:active,
+  .nv-auth .nv-btn:active,
+  .nv-toggle:active i::after {
     transform: none;
+  }
+
+  .nv-toggle:active input:checked + i::after {
+    transform: translateX(20px);
+  }
+
+  button,
+  .nv-btn,
+  .nv-ghost,
+  .nv-chip,
+  .nv-iconbtn,
+  .nv-toggle i,
+  .nv-toggle i::after,
+  .nv-input,
+  .nv-select,
+  .nv-area {
+    transition-duration: 1ms;
   }
 
   .nv-auth-art, .nv-land *, .nv-onboard * {

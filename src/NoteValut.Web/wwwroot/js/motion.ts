@@ -101,9 +101,9 @@ function playHero(root: Element) {
   const note = root.querySelector(".nv-sheet-note");
   const today = root.querySelector(".nv-sheet-today");
   const stamp = root.querySelector(".nv-stamp");
-  const doodle = root.querySelector(".nv-doodle");
+  const doodle = [...root.querySelectorAll(".nv-doodle, .nv-land-draw")];
   const mark = root.querySelector(".nv-land-hero h1 span") as HTMLElement | null;
-  const checks = root.querySelectorAll(".nv-sheet-today .done i");
+  const checks = root.querySelectorAll(".nv-sheet-today .done i, .nv-sheet-today .done .nv-land-tick");
 
   if (reduced()) {
     (root as HTMLElement).dataset.nvHero = "1";
@@ -115,12 +115,12 @@ function playHero(root: Element) {
   if (note) set(note, { opacity: 0, y: -28, rotate: -14 });
   if (today) set(today, { opacity: 0, y: 32, rotate: 10 });
   if (stamp) set(stamp, { opacity: 0, scale: 1.16, rotate: -16 });
-  if (doodle) set(doodle, { opacity: 0, y: 8 });
+  if (doodle.length) set(doodle, { opacity: 0, y: 8 });
   (root as HTMLElement).dataset.nvHero = "1";
 
   const tl = createTimeline({
     defaults: { ease: "outCubic" },
-    onComplete: () => release([...copy, note, today, stamp, doodle, ...checks])
+    onComplete: () => release([...copy, note, today, stamp, ...doodle, ...checks])
   });
 
   if (copy.length) {
@@ -138,7 +138,7 @@ function playHero(root: Element) {
   }
   if (note) tl.add(note, { opacity: [0, 1], y: [-28, 0], rotate: [-14, -7], duration: 760 }, 160);
   if (today) tl.add(today, { opacity: [0, 1], y: [32, 0], rotate: [10, 4], duration: 800 }, 280);
-  if (doodle) tl.add(doodle, { opacity: [0, 1], y: [8, 0], duration: 700 }, 420);
+  if (doodle.length) tl.add(doodle, { opacity: [0, 1], y: [8, 0], duration: 700, delay: stagger(70) }, 420);
   if (stamp) tl.add(stamp, { opacity: [0, 1], scale: [1.16, 1], rotate: [-16, -8], duration: 620 }, 640);
   if (checks.length) {
     tl.add(checks, { scale: [0.86, 1], duration: 360, ease: "outCubic" }, 980);
